@@ -300,4 +300,3 @@ Frontend sem alteração (o cliente já usa o `code` devolvido pelo ingresso): `
 - O descolamento completo do runtime em relação ao código (token de participante autossuficiente)
   exigiria reestruturar `validateJoinAccess`, WebSocket e rotas `/api/join/{code}/…`; **não** foi feito
   nesta correção e fica registrado como evolução.
-

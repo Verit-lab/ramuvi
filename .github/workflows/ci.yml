@@ -89,6 +89,10 @@ jobs:
       # remembered device may also study for 30 days (journey-gradual-release.spec.ts).
       # Production default is false.
       APP_STUDY_LIVE_DEVICE_CLAIM_STUDY_ENABLED: "true"
+      # Enable only the new teacher hub and anonymous library share in this
+      # isolated E2E stack. The production Compose defaults remain OFF.
+      APP_CLASSROOM_HUB_ENABLED: "true"
+      APP_LIBRARY_SHARING_ENABLED: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v5
