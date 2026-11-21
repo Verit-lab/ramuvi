@@ -201,7 +201,12 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: capabilities }));
   }
 
-  test("Minha Biblioteca sem matrícula: vazia, salvar por link SAVE, ler e remover", async ({ page }) => {
+  test("Minha Biblioteca sem matrícula: vazia, salvar por link SAVE, ler e remover", async ({ page, allowedBrowserErrors }) => {
+    // WebKit may cancel a speculative Next.js RSC prefetch when navigation moves
+    // between Learn and Minha Biblioteca. This does not represent a failed API
+    // operation; all explicit navigation, save, read and delete assertions remain.
+    // Keep this exception scoped to this scenario and to the /learn RSC prefetch.
+    allowedBrowserErrors.push(/\/learn\?_rsc=[^ ]+ due to access control checks\./);
     await mockStudent(page, { liveMemberJoin: false, personalLibrary: true });
     const items: Array<Record<string, unknown>> = [];
     const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
