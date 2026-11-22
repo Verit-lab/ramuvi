@@ -14,7 +14,7 @@ const VIEWPORTS = [320, 360, 390, 430, 768, 1024, 1440, 1920];
 test("landing: code form opens /join with the typed code, without JavaScript of its own", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/");
-  const form = page.getByRole("form", { name: "Vai entrar em uma aula agora?" });
+  const form = page.getByRole("form", { name: "Recebeu um código de aula?" });
   await form.getByLabel("Código da aula").fill("abc123");
   await form.getByRole("button", { name: "Entrar na aula" }).click();
   await expect(page).toHaveURL(/\/join\?code=abc123$/);
