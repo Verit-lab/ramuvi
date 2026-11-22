@@ -73,3 +73,44 @@ test("live experiences remain available at /join without a student account", asy
   await expect(page).toHaveURL(/\/join$/);
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toHaveCount(0);
 });
+
+test("login Google com matrícula existente abre o Learn sem ficar em Minha conta", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({
+      accountId: "11111111-1111-4111-8111-111111111111",
+      studentId: "22222222-2222-4222-8222-222222222222", role: "STUDENT",
+    }),
+  }));
+  await page.route("**/api/student-account/study/journeys", route => route.fulfill({
+    status: 200, contentType: "application/json", body: "[]",
+  }));
+  await page.route("**/api/student-account/capabilities", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: false, personalLibrary: false }),
+  }));
+  await page.goto("/learn?connected=1");
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toHaveCount(0);
+});
+
+test("login Google com convite de outra turma mantém a confirmação explícita", async ({ page }) => {
+  const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  await page.addInitScript((value) => sessionStorage.setItem("ramuvi:pending-join-link", value), token);
+  await page.route("**/api/student-account/session", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({
+      accountId: "11111111-1111-4111-8111-111111111111",
+      studentId: "22222222-2222-4222-8222-222222222222", role: "STUDENT",
+    }),
+  }));
+  await page.route("**/api/student-account/classrooms", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/classroom-links/requests", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/auth/csrf", route => route.fulfill({ status: 200, json: { token: "csrf-test" } }));
+  await page.route("**/api/student-account/providers", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/classroom-links/preview", route => route.fulfill({
+    status: 200, json: { classroomName: "Nova turma", expiresAt: "2026-12-30T00:00:00Z", requiresApproval: true, alreadyMember: false, pendingRequest: false },
+  }));
+  await page.goto("/learn?connected=1");
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  await expect(page.getByText("Entrar na turma Nova turma com esta conta?")).toBeVisible();
+  await expect(page).toHaveURL(/\/learn\?connected=1$/);
+});

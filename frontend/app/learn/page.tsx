@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import StudyShell from "@/components/study/StudyShell";
 import StudentAccountAccess from "@/components/student/StudentAccountAccess";
 import MemberLiveClasses from "@/components/study/MemberLiveClasses";
 import { consumeShareResume } from "@/lib/student-library-api";
-import { fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentOidcSession } from "@/lib/student-oidc-api";
+import { captureJoinLinkFromLocation, fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentOidcSession } from "@/lib/student-oidc-api";
 import { fetchAllStudyJourneys, type MultiClassroomJourneySummary } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 
@@ -81,12 +82,14 @@ function StudyDashboard() {
 /** /learn is the only student account entry; the study dashboard stays at the same URL. */
 function LearnEntry() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [status, setStatus] = useState<"checking" | "guest" | "authenticated">("checking");
   const [session, setSession] = useState<StudentOidcSession | null>(null);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [sessionError, setSessionError] = useState("");
   const [showAccountAfterClaim, setShowAccountAfterClaim] = useState(false);
+  const [hasPendingJoinLink, setHasPendingJoinLink] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +100,14 @@ function LearnEntry() {
         if (current && consumeShareResume()) {
           window.location.replace("/learn/library/shared");
           return;
+        }
+        // Preserve classroom invitations received before the Google redirect.
+        // Existing linked students should return straight to Learn, not get stuck
+        // on the account-management card simply because OAuth appended connected=1.
+        const pendingJoin = current ? captureJoinLinkFromLocation() : null;
+        setHasPendingJoinLink(Boolean(pendingJoin));
+        if (current?.studentId && !pendingJoin && searchParams.get("connected") === "1") {
+          router.replace("/learn");
         }
         setSession(current);
         setSessionUnavailable(false);
@@ -111,13 +122,14 @@ function LearnEntry() {
         setStatus("guest"); // Never silently fall back to a remembered device token.
       });
     return () => { active = false; };
-  }, []);
+  }, [router, searchParams]);
 
   if (status === "checking") {
     return <main role="status" aria-live="polite" className={styles.entryLoading}>Verificando seu acesso...</main>;
   }
 
-  const accountRequested = searchParams.get("account") === "1" || searchParams.get("connected") === "1";
+  const accountRequested = searchParams.get("account") === "1"
+    || (searchParams.get("connected") === "1" && (!session?.studentId || hasPendingJoinLink));
   if (status === "guest" || accountRequested || !session?.studentId || showAccountAfterClaim) {
     return <StudentAccountAccess
       session={session}
