@@ -58,8 +58,16 @@ public class StudentOidcAccountController {
         String subject = principal.getIdToken().getClaimAsString("sub");
         var account = accounts.findActiveVerifiedOidcAccount(issuer, subject)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        // Profile claims come only from the validated Spring OIDC principal. They are
+        // display data, NOT authorization or evidence of a classroom enrollment.
+        // An unverified e-mail is not presented as a verified contact address.
+        String name = limited(principal.getFullName(), 160);
+        boolean emailVerified = Boolean.TRUE.equals(principal.getEmailVerified());
+        String email = emailVerified ? limited(principal.getEmail(), 254) : null;
+        String provider = StudentOidcConfiguration.GOOGLE_ISSUER.equals(issuer) ? "google" : "microsoft";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new StudentSessionView(account.accountId(), account.studentId(), "STUDENT"));
+                .body(new StudentSessionView(account.accountId(), account.studentId(), "STUDENT",
+                        name, email, emailVerified && email != null, provider));
     }
 
     @PostMapping("/logout")
@@ -71,5 +79,13 @@ public class StudentOidcAccountController {
     }
 
     public record ProviderView(String id, String name, String path) { }
-    public record StudentSessionView(java.util.UUID accountId, java.util.UUID studentId, String role) { }
+    private static String limited(String value, int maxLength) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.strip();
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+    }
+
+    public record StudentSessionView(java.util.UUID accountId, java.util.UUID studentId, String role,
+                                     String displayName, String email, boolean emailVerified,
+                                     String provider) { }
 }

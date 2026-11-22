@@ -124,3 +124,52 @@ test("v0.12 / I2: flag desligada não oferece resgate nem oculta a entrada por c
   await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
     .toHaveAttribute("href", "/join");
 });
+
+test("a conta Google apresenta nome e e-mail verificado sem inventar matrícula", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({
+    status: 200, json: {
+      accountId: "11111111-1111-4111-8111-111111111111", studentId: null,
+      role: "STUDENT", displayName: "Ana Costa", email: "ana@example.test",
+      emailVerified: true, provider: "google",
+    },
+  }));
+  await page.route("**/api/student-account/providers", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/classrooms", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/classroom-links/requests", route => route.fulfill({ status: 200, json: [] }));
+  await page.goto("/learn?account=1");
+  await expect(page.getByRole("region", { name: "Identidade da conta conectada" })).toContainText("Ana Costa");
+  await expect(page.getByRole("region", { name: "Identidade da conta conectada" })).toContainText("ana@example.test");
+  await expect(page.getByRole("heading", { name: "Minhas turmas" })).toBeVisible();
+  await expect(page.getByText("Nenhuma turma ativa foi encontrada para esta conta.")).toBeVisible();
+});
+
+test("e-mail sem confirmação no provedor não aparece como verificado", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({
+    status: 200, json: {
+      accountId: "11111111-1111-4111-8111-111111111111", studentId: null,
+      role: "STUDENT", displayName: "Ana Costa", email: null,
+      emailVerified: false, provider: "google",
+    },
+  }));
+  await page.route("**/api/student-account/providers", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/classrooms", route => route.fulfill({ status: 200, json: [] }));
+  await page.goto("/learn?account=1");
+  await expect(page.getByRole("region", { name: "Identidade da conta conectada" })).toContainText("Não disponibilizado como verificado");
+  await expect(page.getByRole("region", { name: "Identidade da conta conectada" })).not.toContainText("ana@example.test");
+});
+
+test("painel Learn dá boas-vindas à identidade vinculada sem revelar dados de outra conta", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({
+    status: 200, json: {
+      accountId: "11111111-1111-4111-8111-111111111111",
+      studentId: "22222222-2222-4222-8222-222222222222", role: "STUDENT",
+      displayName: "Ana Costa", email: "ana@example.test", emailVerified: true, provider: "google",
+    },
+  }));
+  await page.route("**/api/student-account/study/journeys", route => route.fulfill({ status: 200, json: [] }));
+  await page.route("**/api/student-account/capabilities", route => route.fulfill({ status: 200, json: {} }));
+  await page.goto("/learn?connected=1");
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByText("Olá, Ana Costa.")).toBeVisible();
+  await expect(page.getByText("ana@example.test")).toHaveCount(0); // account detail only
+});

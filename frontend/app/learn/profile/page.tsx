@@ -7,6 +7,7 @@ import { fetchAllStudentProfiles, updateStudentProfile, type StudentProfileEntry
 import styles from "@/components/study/study.module.css";
 import { revokeRememberedDevice } from "@/lib/realtime-api";
 import { clearStudentDeviceAccess } from "@/lib/student-session";
+import { fetchStudentOidcSession, type StudentOidcSession } from "@/lib/student-oidc-api";
 
 function ProfileForm({ profile, onSaved, onForgot }: { profile: StudentProfileEntry; onSaved: (next: StudentProfileEntry) => void; onForgot: (classroomId: string, studentId: string) => void }) {
   const [name, setName] = useState(profile.namePending ? "" : profile.name);
@@ -76,10 +77,14 @@ function ProfileForm({ profile, onSaved, onForgot }: { profile: StudentProfileEn
 
 export default function ProfilePage() {
   const [profiles, setProfiles] = useState<StudentProfileEntry[] | null>(null);
+  const [account, setAccount] = useState<StudentOidcSession | null>(null);
 
   useEffect(() => {
     let active = true;
     void fetchAllStudentProfiles().then((loaded) => { if (active) setProfiles(loaded); });
+    void fetchStudentOidcSession()
+      .then((session) => { if (active) setAccount(session); })
+      .catch(() => { if (active) setAccount(null); });
     return () => { active = false; };
   }, []);
 
@@ -87,6 +92,16 @@ export default function ProfilePage() {
     <p className={styles.eyebrow}>Minha conta</p>
     <h1 className={styles.title}>Configurações</h1>
     <p className={styles.lead}>Ajuste sua experiência de estudo e gerencie seus dados e dispositivos em um só lugar.</p>
+    {account && <section className={styles.profilePreferences} aria-labelledby="connected-identity-title">
+      <h2 id="connected-identity-title">Identidade conectada</h2>
+      <p>Dados disponibilizados pelo {account.provider === "google" ? "Google" : account.provider === "microsoft" ? "Microsoft" : "provedor de acesso"}. Não substituem a matrícula da turma.</p>
+      <dl className={styles.identityDetails}>
+        <div><dt>Nome</dt><dd>{account.displayName || "Não informado pelo provedor"}</dd></div>
+        <div><dt>E-mail verificado</dt><dd>{account.emailVerified && account.email ? account.email : "Não disponibilizado como verificado"}</dd></div>
+        <div><dt>Matrícula associada</dt><dd>{account.studentId ? "Vinculada" : "Ainda não vinculada"}</dd></div>
+      </dl>
+      <Link href="/learn?account=1">Gerenciar turmas e minha conta</Link>
+    </section>}
     <section className={styles.profilePreferences} aria-labelledby="study-preferences-heading">
       <h2 id="study-preferences-heading">Aparência e acessibilidade</h2>
       <p>Tamanho do conteúdo, tema e movimento. O tamanho ajusta os materiais e a área de estudo, sem ampliar o menu de navegação.</p>
