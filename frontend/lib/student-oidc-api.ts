@@ -49,6 +49,11 @@ export type StudentOidcSession = {
   accountId: string;
   studentId: string | null;
   role: "STUDENT";
+  /** Verified OIDC profile attributes, returned only for the authenticated session. */
+  displayName?: string | null;
+  email?: string | null;
+  emailVerified?: boolean;
+  provider?: "google" | "microsoft";
 };
 
 export async function fetchStudentOidcProviders(): Promise<StudentOidcProvider[]> {

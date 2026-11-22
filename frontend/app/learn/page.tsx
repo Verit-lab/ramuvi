@@ -24,7 +24,7 @@ function learnerDescription(description: string | null | undefined) {
 }
 
 
-function StudyDashboard() {
+function StudyDashboard({ session }: { session: StudentOidcSession }) {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,6 +52,7 @@ function StudyDashboard() {
 
   return <>
     <p className={styles.eyebrow}>Seu espaço de estudo</p>
+    {session.displayName && <p className={styles.lead}>Olá, {session.displayName}.</p>}
     <h1 className={styles.title}>{journeys.length ? "Continue de onde parou." : "Seu espaço de estudo"}</h1>
     <p className={styles.lead}>Retome seus estudos, acompanhe o progresso e acesse rapidamente o próximo conteúdo.</p>
 
@@ -154,7 +155,7 @@ function LearnEntry() {
     />;
   }
 
-  return <StudyShell><StudyDashboard /></StudyShell>;
+  return <StudyShell><StudyDashboard session={session} /></StudyShell>;
 }
 
 export default function LearnHomePage() {

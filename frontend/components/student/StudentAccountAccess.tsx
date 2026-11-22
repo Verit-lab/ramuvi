@@ -222,6 +222,14 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         {session ? (
           <div className={styles.status}>
             <strong>Conta autenticada</strong>
+            <section className={styles.identity} aria-label="Identidade da conta conectada">
+              <h2 className={styles.identityHeading}>Dados da conta {session.provider === "google" ? "Google" : session.provider === "microsoft" ? "Microsoft" : "conectada"}</h2>
+              <dl className={styles.identityFields}>
+                <div><dt>Nome</dt><dd>{session.displayName || "Não informado pelo provedor"}</dd></div>
+                <div><dt>E-mail</dt><dd>{session.emailVerified && session.email ? session.email : "Não disponibilizado como verificado"}</dd></div>
+              </dl>
+              <p className={styles.identityNote}>Esses dados identificam sua conta. A matrícula e o histórico de cada turma são vinculados separadamente, mediante ingresso ou aprovação.</p>
+            </section>
             <p>{session.studentId
               ? "Sua identidade está vinculada a um aluno. Confira as turmas associadas abaixo."
               : "Conta verificada. Abra o link de ingresso da turma ou use o convite individual enviado pelo professor."}</p>
