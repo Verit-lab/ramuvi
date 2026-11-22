@@ -8,7 +8,7 @@ import StudentAccountAccess from "@/components/student/StudentAccountAccess";
 import MemberLiveClasses from "@/components/study/MemberLiveClasses";
 import { consumeShareResume } from "@/lib/student-library-api";
 import { fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentOidcSession } from "@/lib/student-oidc-api";
-import { fetchAllStudyJourneys, fetchAllStudyLiveSessions, type LiveSessionSummary, type MultiClassroomJourneySummary } from "@/lib/study-api";
+import { fetchAllStudyJourneys, type MultiClassroomJourneySummary } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 
 function learnerDescription(description: string | null | undefined) {
@@ -25,10 +25,6 @@ function learnerDescription(description: string | null | undefined) {
 
 function StudyDashboard() {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
-  const [liveSessions, setLiveSessions] = useState<LiveSessionSummary[]>([]);
-  const [liveLoading, setLiveLoading] = useState(true);
-  const [liveError, setLiveError] = useState(false);
-  const [liveRetry, setLiveRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [journeyRetry, setJourneyRetry] = useState(0);
@@ -48,36 +44,6 @@ function StudyDashboard() {
     setJourneyRetry((value) => value + 1);
   }
 
-  function retryLive() {
-    setLiveLoading(true);
-    setLiveError(false);
-    setLiveRetry((value) => value + 1);
-  }
-
-  // A live class is the most urgent thing on a student's phone: load it on its
-  // own (a journeys failure must not hide it) and refresh when the tab returns.
-  useEffect(() => {
-    let active = true;
-    let request = 0;
-    const refreshLive = () => {
-      if (document.visibilityState !== "visible") return;
-      const current = ++request;
-      void fetchAllStudyLiveSessions()
-        .then((sessions) => { if (active && current === request) setLiveSessions(sessions); })
-        .catch(() => { if (active && current === request) setLiveError(true); })
-        .finally(() => { if (active && current === request) setLiveLoading(false); });
-    };
-    refreshLive();
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      setLiveLoading(true);
-      setLiveError(false);
-      refreshLive();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { active = false; document.removeEventListener("visibilitychange", onVisible); };
-  }, [liveRetry]);
-
   const current = useMemo(() => journeys.find((journey) => journey.started && journey.progress.percent < 100)
     ?? journeys.find((journey) => journey.progress.percent < 100)
     ?? null, [journeys]);
@@ -89,15 +55,6 @@ function StudyDashboard() {
     <p className={styles.lead}>Retome seus estudos, acompanhe o progresso e acesse rapidamente o próximo conteúdo.</p>
 
     <MemberLiveClasses />
-    {liveLoading && <p className={styles.liveLoadStatus} role="status">Consultando aulas ao vivo...</p>}
-    {!liveLoading && liveError && <div className={styles.liveLoadError} role="alert">
-      <span>Não foi possível consultar suas aulas ao vivo. Confira sua conexão.</span>
-      <button type="button" onClick={retryLive}>Tentar novamente</button>
-    </div>}
-    {!liveLoading && !liveError && liveSessions.length > 0 && <section className={styles.homeLive} aria-label="Aula ao vivo">
-      <div><span>AGORA</span><strong>{liveSessions.length === 1 ? liveSessions[0].classroomName : liveSessions.length + " aulas acontecendo"}</strong><p>{liveSessions.length === 1 ? liveSessions[0].sessionTitle : "Escolha a aula que deseja acompanhar."}</p></div>
-      <Link href="/learn/live" className={styles.button}>Entrar ao vivo</Link>
-    </section>}
     {loading && <div className={`${styles.hero} ${styles.skeleton}`}><h2>Carregando seus estudos…</h2><p className={styles.muted}>Recuperando jornadas e progresso.</p></div>}
     {!loading && error && <div className={styles.error} role="alert">
       <strong>Não foi possível abrir seu espaço de estudo.</strong>

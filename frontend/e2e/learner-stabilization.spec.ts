@@ -125,31 +125,109 @@ test("vínculo por convite orienta primeiro acesso e apresenta erro de limite de
   await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
 });
 
-test("home do aluno diferencia falha de aulas ao vivo e permite tentar novamente", async ({ page }) => {
+test("home de conta verificada não consulta token de dispositivo e recupera falha das aulas da matrícula", async ({ page }) => {
   let attempts = 0;
+  let legacyCalls = 0;
   await page.addInitScript(() => {
-    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "device-token");
+    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "token-de-outro-aluno");
   });
   await page.route("**/api/student-account/session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
   await page.route("**/api/student-account/study/journeys", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
-  await page.route("**/api/learn/live", async (route) => {
+  await page.route("**/api/student-account/capabilities", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: true, personalLibrary: false }) }));
+  await page.route("**/api/learn/live", (route) => {
+    legacyCalls += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
+  });
+  await page.route("**/api/student-account/live-sessions", (route) => {
     attempts += 1;
     return route.fulfill(attempts === 1 ? { status: 503 } : {
-      status: 200, contentType: "application/json", body: JSON.stringify([session]),
+      status: 200, contentType: "application/json", body: JSON.stringify([{ ...session, classroomName: "Turma da conta B" }]),
     });
   });
   await page.goto("/learn");
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar suas aulas ao vivo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByRole("region", { name: "Aula ao vivo" })).toContainText("Turma A");
-  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Suas aulas ao vivo" })).toContainText("Turma da conta B");
+  await expect(page.getByText("Turma A")).toHaveCount(0);
   expect(attempts).toBe(2);
+  expect(legacyCalls).toBe(0);
+});
+
+test("/learn/live isola conta OIDC de tokens locais e mantém ingresso de convidado explícito", async ({ page }) => {
+  let legacyCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "token-de-outro-aluno");
+  });
+  await page.route("**/api/student-account/session", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
+  await page.route("**/api/student-account/capabilities", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: true, personalLibrary: false }) }));
+  await page.route("**/api/student-account/live-sessions", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...session, classroomName: "Turma da conta B" }]) }));
+  await page.route("**/api/learn/live", (route) => {
+    legacyCalls += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
+  });
+  await page.goto("/learn/live");
+  await expect(page.getByRole("heading", { name: "Aulas das minhas turmas" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Suas aulas ao vivo" })).toContainText("Turma da conta B");
+  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
+  await expect(page.getByText("Turma A")).toHaveCount(0);
+  expect(legacyCalls).toBe(0);
+});
+
+test("conta OIDC com flag de ingresso desligada não recebe aulas de outros alunos pelo dispositivo", async ({ page }) => {
+  let legacyCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "token-de-outro-aluno");
+  });
+  await page.route("**/api/student-account/session", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
+  await page.route("**/api/student-account/capabilities", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: false, personalLibrary: false }) }));
+  await page.route("**/api/learn/live", (route) => {
+    legacyCalls += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
+  });
+  await page.goto("/learn/live");
+  await expect(page.getByRole("status").filter({ hasText: "O ingresso por conta ainda não está disponível" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
+  await expect(page.getByText("Turma A")).toHaveCount(0);
+  expect(legacyCalls).toBe(0);
+});
+
+test("/learn/live falha fechado quando a sessão verificada expira", async ({ page }) => {
+  let legacyCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "token-de-outro-aluno");
+    localStorage.setItem("ramuvi:student-account-observed", "1");
+  });
+  await page.route("**/api/student-account/session", (route) => route.fulfill({ status: 401 }));
+  await page.route("**/api/learn/live", (route) => { legacyCalls += 1; return route.fulfill({ status: 200, body: "[]" }); });
+  await page.goto("/learn/live");
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível verificar sua conta" })).toBeVisible();
+  expect(legacyCalls).toBe(0);
+});
+
+test("/learn/live não recupera token local quando o endpoint OIDC desaparece após uma conta observada", async ({ page }) => {
+  let legacyCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("ramuvi:student-account-observed", "1");
+    localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "token-de-outro-aluno");
+  });
+  await page.route("**/api/student-account/session", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/api/learn/live", (route) => { legacyCalls += 1; return route.fulfill({ status: 200, body: "[]" }); });
+  await page.goto("/learn/live");
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível verificar sua conta" })).toBeVisible();
+  expect(legacyCalls).toBe(0);
 });
 
 test("hub ao vivo apresenta falha e permite tentar novamente", async ({ page }) => {
+  await page.route("**/api/student-account/session", (route) => route.fulfill({ status: 404 }));
   let attempts = 0;
   await page.addInitScript(() => {
     localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "device-token");
@@ -170,6 +248,7 @@ test("hub ao vivo apresenta falha e permite tentar novamente", async ({ page }) 
 });
 
 test("consultas parciais preservam aulas de turma válida quando outra credencial expirou", async ({ page }) => {
+  await page.route("**/api/student-account/session", (route) => route.fulfill({ status: 404 }));
   await page.addInitScript(() => {
     localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "expired-token");
     localStorage.setItem("arena-dev-device:44444444-4444-4444-8444-444444444444", "valid-token");

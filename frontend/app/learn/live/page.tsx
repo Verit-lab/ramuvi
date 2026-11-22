@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import MemberLiveClasses from "@/components/study/MemberLiveClasses";
+import { fetchStudentOidcSession } from "@/lib/student-oidc-api";
 import StudentJoinFlow from "@/components/StudentJoinFlow";
 import { fetchAllStudyLiveSessions, studyDeviceClaims, type LiveSessionSummary } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 
-export default function LivePage() {
+function GuestLivePage() {
   const [sessions, setSessions] = useState<LiveSessionSummary[]>([]);
   const [selectedCode, setSelectedCode] = useState("");
   const [loading, setLoading] = useState(true);
@@ -71,6 +73,37 @@ export default function LivePage() {
     <section className={styles.liveManual}>
       {(sessions.length > 0 || hasRememberedClassroom) && <div className={styles.liveDivider}><span>OUTRA AULA? ENTRE COM CÓDIGO</span></div>}
       <div className={styles.embeddedJoin}><StudentJoinFlow embedded /></div>
+    </section>
+  </>;
+}
+
+/**
+ * Verified accounts must never discover live classes through device claims left
+ * in this browser by another learner. Guests retain the explicit /join path.
+ * Errors/revoked sessions fail closed; no implicit device-token fallback.
+ */
+export default function LivePage() {
+  const [access, setAccess] = useState<"checking" | "account" | "guest" | "error">("checking");
+  useEffect(() => {
+    let active = true;
+    void fetchStudentOidcSession()
+      .then((session) => { if (active) setAccess(session ? "account" : "guest"); })
+      .catch(() => { if (active) setAccess("error"); });
+    return () => { active = false; };
+  }, []);
+  if (access === "checking") return <p role="status">Verificando suas turmas...</p>;
+  if (access === "error") return <div role="alert" className={styles.liveLoadError}>
+    Não foi possível verificar sua conta. <Link href="/learn?account=1">Entrar novamente</Link>
+  </div>;
+  if (access === "guest") return <GuestLivePage />;
+  return <>
+    <p className={styles.eyebrow}>Arena ao vivo</p>
+    <h1 className={styles.title}>Aulas das minhas turmas</h1>
+    <p className={styles.lead}>Aulas disponíveis para a sua conta e suas matrículas ativas aparecem aqui quando o ingresso por conta está habilitado.</p>
+    <MemberLiveClasses showEmptyState />
+    <section className={styles.liveManual}>
+      <p>Tem um código para participar como convidado?</p>
+      <Link href="/join">Entrar em uma aula com código</Link>
     </section>
   </>;
 }

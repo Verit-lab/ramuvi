@@ -6,10 +6,12 @@ ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT"
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 
-RAMUVI_V012_EXPECTED_VERSION=0.12.2 "$SCRIPT_DIR/verify-v0.12.1-contract.sh" >/dev/null
-node -e 'if(require("./frontend/package.json").version!=="0.12.2") process.exit(1)' ||
-  fail "v0.12.2 exige artefatos 0.12.2 alinhados"
-grep -q "<version>0.12.2</version>" backend/pom.xml || fail "backend/pom.xml deve estar em 0.12.2"
+expected_version="${RAMUVI_V0122_EXPECTED_VERSION:-0.12.2}"
+[[ "$expected_version" =~ ^0\.12\.[23]$ ]] || fail "versão de contrato herdado inválida: $expected_version"
+RAMUVI_V012_EXPECTED_VERSION="$expected_version" "$SCRIPT_DIR/verify-v0.12.1-contract.sh" >/dev/null
+EXPECTED_V012="$expected_version" node -e 'if(require("./frontend/package.json").version!==process.env.EXPECTED_V012) process.exit(1)' ||
+  fail "v$expected_version exige artefatos $expected_version alinhados"
+grep -q "<version>$expected_version</version>" backend/pom.xml || fail "backend/pom.xml deve estar em $expected_version"
 V73=backend/src/main/resources/db/migration/V73__library_snapshots_shares_personal_library.sql
 test -s "$V73" || fail 'V73 (snapshots, links e Minha Biblioteca) ausente'
 ! grep -Eqi '^\s*(drop|alter|update|delete|truncate)\b' "$V73" ||

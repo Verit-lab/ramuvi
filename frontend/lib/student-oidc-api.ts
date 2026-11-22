@@ -68,8 +68,12 @@ export async function fetchStudentOidcProviders(): Promise<StudentOidcProvider[]
 
 export async function fetchStudentOidcSession(): Promise<StudentOidcSession | null> {
   const response = await apiFetch("/api/student-account/session");
-  // 404: OIDC is disabled and the existing code-based learner mode remains available.
-  if (response.status === 404) return null;
+  // 404: OIDC is disabled. A browser that has already held an account
+  // must never silently switch to another student's saved device credentials.
+  if (response.status === 404) {
+    if (accountWasObserved()) throw new StudentAccountSessionUnavailable();
+    return null;
+  }
   if (response.status === 401) {
     if (accountWasObserved()) throw new StudentAccountSessionUnavailable();
     return null; // never signed in here, so guest mode remains intentional
