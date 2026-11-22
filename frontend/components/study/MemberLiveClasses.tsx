@@ -10,8 +10,9 @@ import styles from "./study.module.css";
  * for the projected code; the backend re-checks account, enrollment, classroom and session.
  * Renders nothing while the switch is OFF, so the v0.12.1 flow stays unchanged.
  */
-export default function MemberLiveClasses() {
+export default function MemberLiveClasses({ showEmptyState = false }: { showEmptyState?: boolean }) {
   const [enabled, setEnabled] = useState(false);
+  const [capabilityChecked, setCapabilityChecked] = useState(false);
   const [classes, setClasses] = useState<MemberLiveClass[]>([]);
   const [error, setError] = useState("");
   const [joining, setJoining] = useState<string | null>(null);
@@ -21,7 +22,9 @@ export default function MemberLiveClasses() {
     let active = true;
     void (async () => {
       const capabilities = await fetchStudentCapabilities();
-      if (!active || !capabilities.liveMemberJoin) return;
+      if (!active) return;
+      setCapabilityChecked(true);
+      if (!capabilities.liveMemberJoin) return;
       setEnabled(true);
       try {
         const loaded = await fetchMemberLiveClasses();
@@ -45,14 +48,23 @@ export default function MemberLiveClasses() {
     }
   }
 
-  if (!enabled) return null;
+  if (!enabled) {
+    if (!showEmptyState) return null;
+    return <p role="status" className={styles.muted}>
+      {capabilityChecked
+        ? "O ingresso por conta ainda não está disponível. Se recebeu um código, use o acesso de convidado."
+        : "Verificando aulas disponíveis para sua conta..."}
+    </p>;
+  }
   if (error && classes.length === 0) {
     return <div className={styles.liveLoadError} role="alert" data-testid="member-live-error">
       <span>{error}</span>
       <button type="button" onClick={() => { setError(""); setRetry((value) => value + 1); }}>Tentar novamente</button>
     </div>;
   }
-  if (classes.length === 0) return null;
+  if (classes.length === 0) return showEmptyState
+    ? <p role="status" className={styles.muted}>Nenhuma aula ao vivo disponível para suas turmas neste momento.</p>
+    : null;
   return <section className={styles.homeLive} aria-label="Suas aulas ao vivo" data-testid="member-live">
     <div>
       <span>AO VIVO NAS SUAS TURMAS</span>

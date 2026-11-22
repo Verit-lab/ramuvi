@@ -1,6 +1,11 @@
 import { expect, test } from "./fixtures";
 
+test.use({ serviceWorkers: "block" });
+
 test("primeiro acesso mantém código; dispositivo lembrado oferece atalhos de retorno", async ({ page }) => {
+  // Frontend-only: unmocked API requests must not reach a missing backend.
+  await page.route("**/api/**", route => route.fulfill({ status: 404 }));
+  await page.route("**/api/student-account/session", route => route.fulfill({ status: 404 }));
   await page.route("**/api/learn/live", route => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto("/join");
   await expect(page.getByRole("textbox", { name: "Código da sessão" })).toBeVisible();

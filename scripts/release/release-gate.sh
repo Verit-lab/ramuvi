@@ -109,7 +109,11 @@ node_line="$(node --version)"
 
 "$SCRIPT_DIR/check-metadata.sh"
 if [[ -f backend/src/main/resources/db/migration/V73__library_snapshots_shares_personal_library.sql ]]; then
-  "$SCRIPT_DIR/verify-v0.12.2-contract.sh"
+  if [[ "$RELEASE_VERSION" == "0.12.3" ]]; then
+    "$SCRIPT_DIR/verify-v0.12.3-contract.sh"
+  else
+    "$SCRIPT_DIR/verify-v0.12.2-contract.sh"
+  fi
   expected_schema_version=73
 elif [[ -f backend/src/main/resources/db/migration/V72__classroom_join_links_and_requests.sql ]]; then
   "$SCRIPT_DIR/verify-v0.12.1-contract.sh"
@@ -168,8 +172,8 @@ printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -ge 73 ]]; then
-    [[ "$RELEASE_VERSION" == "0.12.2" ]] ||
-      fail "o gate final V73 exige versão estável 0.12.2; candidata $RELEASE_VERSION não pode ser publicada"
+    [[ "$RELEASE_VERSION" == "0.12.2" || "$RELEASE_VERSION" == "0.12.3" ]] ||
+      fail "o gate final V73 exige versão estável 0.12.2 ou 0.12.3; candidata $RELEASE_VERSION não pode ser publicada"
   elif [[ "$expected_schema_version" -ge 69 ]]; then
     [[ "$RELEASE_VERSION" == "0.12.1" ]] ||
       fail "o gate final V69 exige versão estável 0.12.1; candidata $RELEASE_VERSION não pode ser publicada"
@@ -233,7 +237,7 @@ if [[ "$MODE" == "final" ]]; then
     # evidence in addition to the v0.11 physical and authorization gates.
     readiness_args=()
     if [[ "$expected_schema_version" -ge 73 ]]; then
-      readiness_args+=(--expected-version 0.12.2)
+      readiness_args+=(--expected-version "$RELEASE_VERSION")
     elif [[ "$expected_schema_version" -ge 69 ]]; then
       readiness_args+=(--expected-version 0.12.1)
     elif [[ "$expected_schema_version" -ge 68 ]]; then

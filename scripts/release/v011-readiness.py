@@ -48,7 +48,16 @@ V0122_REQUIRED = V0121_REQUIRED + (
     "v0122_flags_off_until_cohort_acceptance",
 )
 
+V0123_REQUIRED = V0122_REQUIRED + (
+    "verified_account_live_session_isolation_shared_browser",
+    "no_implicit_device_fallback_revocation_and_guest_choice",
+    "v0123_architectural_audit_regression_and_release_ci",
+)
+
+
 def required_for_version(version: str) -> tuple[str, ...]:
+    if version == "0.12.3":
+        return V0123_REQUIRED
     if version == "0.12.2":
         return V0122_REQUIRED
     if version == "0.12.1":
@@ -99,7 +108,7 @@ def decide(document: dict, candidate: str, expected_version: str = "0.11.1") -> 
     return problems
 
 
-def gh_verify(repo: str, sha: str, run_id: str) -> list[str]:
+def gh_verify(repo: str, sha: str, run_id: str, expected_version: str = "0.11.1") -> list[str]:
     if not run_id.isdigit():
         return ["CI run id must be numeric"]
     try:
@@ -120,7 +129,9 @@ def gh_verify(repo: str, sha: str, run_id: str) -> list[str]:
     passed = {job["name"] for job in run.get("jobs", [])
               if job.get("status") == "completed"
               and job.get("conclusion") == "success"}
-    for name in CI_JOBS:
+    required_jobs = CI_JOBS + (("v0.12.2 — isolated Compose, Chromium and WebKit",)
+                               if expected_version == "0.12.3" else ())
+    for name in required_jobs:
         if name not in passed:
             issues.append(f"Missing green CI gate: {name}")
     return issues
@@ -132,7 +143,7 @@ def main() -> int:
     parser.add_argument("--candidate", help="Full 40-character exact candidate SHA")
     parser.add_argument("--ci-run-id", help="Required to claim GO")
     parser.add_argument("--repo", default="Verit-lab/ramuvi")
-    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2"), default="0.11.1")
+    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2", "0.12.3"), default="0.11.1")
     parser.add_argument("--check-template", action="store_true",
                         help="CI check: template must be deliberately incomplete")
     args = parser.parse_args()
@@ -146,7 +157,7 @@ def main() -> int:
         ids = [g.get("id") for g in gates if isinstance(g, dict)]
         required = required_for_version(args.expected_version)
         if (len(ids) != len(required) or set(ids) != set(required)
-                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2")
+                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2", "0.12.3")
                     and doc.get("version") != args.expected_version)
                 or doc.get("decision") != "NO-GO"
                 or any(g.get("status") != "PENDING" for g in gates)
@@ -160,7 +171,7 @@ def main() -> int:
     if not args.ci_run_id:
         problems.append("Missing CI run ID tied to exact candidate SHA")
     elif not problems:
-        problems.extend(gh_verify(args.repo, args.candidate, args.ci_run_id))
+        problems.extend(gh_verify(args.repo, args.candidate, args.ci_run_id, args.expected_version))
     if problems:
         print(f"NO-GO for v{args.expected_version} — release not authorized:")
         for issue in problems:
