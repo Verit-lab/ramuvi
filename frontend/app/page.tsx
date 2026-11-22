@@ -5,7 +5,7 @@ import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
 
-const PAGE_TITLE = `${BRAND.name} · Prepare, conduza e acompanhe suas aulas`;
+const PAGE_TITLE = `${BRAND.name} · Ensine ao vivo. Aprenda no seu ritmo.`;
 
 export const metadata: Metadata = {
   title: { absolute: PAGE_TITLE },
@@ -32,88 +32,51 @@ export const metadata: Metadata = {
  * draft behind a flag and is deliberately not mentioned as available).
  */
 
-type Phase = { id: string; name: string; teach: string; learn: string };
+type Phase = { id: string; name: string; text: string };
 
-/** The real sequence of a class in the product, from both seats. */
 const PHASES: Phase[] = [
-  {
-    id: "preparar",
-    name: "Preparar",
-    teach: "Monte a jornada em capítulos, reaproveite materiais da biblioteca e crie atividades com questões e entregas.",
-    learn: "Recebe o convite da turma e encontra os conteúdos liberados, na ordem em que fazem sentido.",
-  },
-  {
-    id: "conduzir",
-    name: "Conduzir",
-    teach: "Abra a aula ao vivo no projetor e use quiz, votação, nuvem de palavras, buzzer, sorteio e cronômetro.",
-    learn: "Entra pelo código ou QR da aula, responde pelo celular e acompanha a dinâmica junto com a turma.",
-  },
-  {
-    id: "acompanhar",
-    name: "Acompanhar",
-    teach: "Corrija entregas com critérios, devolva comentários e consulte o histórico e o ranking de cada aula.",
-    learn: "Vê o próprio progresso, retoma de onde parou e recebe a devolutiva do professor.",
-  },
+  { id: "preparar", name: "Prepare", text: "Organize sua turma, os materiais e as atividades." },
+  { id: "conduzir", name: "Conduza", text: "Abra a aula ao vivo e envolva os alunos." },
+  { id: "acompanhar", name: "Acompanhe", text: "Consulte entregas, devolutivas e progresso." },
 ];
 
 const TEACH_POINTS = [
-  "Turmas com alunos e convites individuais",
-  "Jornadas com liberação gradual de capítulos",
-  "Atividades com questões, entregas, critérios e devolutiva",
-  "Biblioteca de materiais reaproveitáveis",
-  "Aulas ao vivo com tela de projeção",
-  "Histórico das aulas e ranking da turma",
+  "Planeje jornadas e reutilize materiais.",
+  "Conduza quizzes e interações ao vivo.",
+  "Acompanhe turmas, atividades e devolutivas.",
 ];
 
 const LEARN_POINTS = [
-  "Jornadas organizadas em capítulos e conteúdos",
-  "Progresso salvo para continuar de onde parou",
-  "Atividades e devolutivas do professor",
-  "Conquistas que reconhecem a participação",
-  "Ajuste do tamanho do texto e redução de animações",
-  "Entrada nas aulas ao vivo da turma",
-];
-
-/** Product decisions a visitor can verify in use; not marketing claims. */
-const COMMITMENTS = [
-  {
-    title: "Pontuação não é nota",
-    text: "XP, ranking e conquistas reconhecem participação. A avaliação continua sendo do professor, com critérios e devolutiva.",
-  },
-  {
-    title: "Cada aluno, um convite",
-    text: "O vínculo com a turma usa convite individual. O código da aula ao vivo vale só para aquela aula.",
-  },
-  {
-    title: "No ritmo da turma",
-    text: "O professor decide quando cada capítulo é liberado. O aluno vê o que já está disponível, sem antecipar o restante.",
-  },
-  {
-    title: "Leitura confortável",
-    text: "Navegação por teclado, temas claro e escuro, ajuste de texto e respeito à preferência por menos movimento.",
-  },
+  "Acesse jornadas e conteúdos liberados.",
+  "Participe das atividades e aulas ao vivo.",
+  "Retome os estudos e acompanhe seu progresso.",
 ];
 
 const FAQ = [
   {
     question: "Preciso criar uma conta para participar de uma aula ao vivo?",
-    answer: "Não. Basta o código ou o QR mostrado pelo professor. A conta é usada para acessar jornadas e o progresso nas turmas.",
+    answer:
+      "Não. Basta o código ou o QR mostrado pelo professor. A conta é usada para acessar jornadas e o progresso nas turmas.",
   },
   {
     question: "Como o aluno entra na turma?",
-    answer: "Quando a instituição habilita o acesso por conta, o aluno entra com uma conta verificada (por exemplo, Google) e confirma o convite individual enviado pelo professor.",
+    answer:
+      "Quando o acesso por conta está habilitado, o aluno entra com uma identidade verificada e utiliza o convite ou vínculo aprovado pelo professor. Após vinculado, pode acessar os conteúdos da turma sem repetir o código de cada aula.",
   },
   {
     question: "XP e ranking contam como nota?",
-    answer: "Não. São formas de reconhecer participação. Notas e avaliações formais seguem as regras da instituição e são definidas pelo professor.",
+    answer:
+      "Não. São formas de reconhecer participação. Notas e avaliações formais seguem as regras da instituição e são definidas pelo professor.",
   },
   {
     question: "Quem vê os dados dos alunos?",
-    answer: "O professor das turmas às quais o aluno está vinculado. Na aula ao vivo, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação; o professor decide se o ranking aparece e se fica anônimo. Os detalhes estão na Política de Privacidade.",
+    answer:
+      "O professor das turmas às quais o aluno está vinculado. Na aula ao vivo, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação; o professor decide se o ranking aparece e se fica anônimo. Os detalhes estão na Política de Privacidade.",
   },
   {
     question: "A Ramuvi funciona sem internet?",
-    answer: "Ainda não. Hoje é preciso estar conectado para estudar e participar das aulas.",
+    answer:
+      "As aulas ao vivo precisam de conexão. O acesso offline a Jornadas pode ser disponibilizado pela instituição quando essa função estiver habilitada; nem todos os materiais ficam disponíveis sem rede.",
   },
 ];
 
@@ -127,18 +90,30 @@ const FAQ = [
 export default function LandingPage() {
   return (
     <div className={styles.page}>
-      <a className={styles.skipLink} href="#conteudo">Pular para o conteúdo</a>
+      <a className={styles.skipLink} href="#conteudo">
+        Pular para o conteúdo
+      </a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href={ENTRY_ROUTES.landing} className={styles.logo} aria-label={`${BRAND.name}, página inicial`}>
+          <Link
+            href={ENTRY_ROUTES.landing}
+            className={styles.logo}
+            aria-label={`${BRAND.name}, página inicial`}
+          >
             <RamuviMark size={30} />
             <span>{BRAND.name}</span>
           </Link>
           <nav className={styles.nav} aria-label="Navegação principal">
-            <a href="#como-funciona" className={styles.navAnchor}>Como funciona</a>
-            <a href="#perguntas" className={styles.navAnchor}>Perguntas</a>
+            <a href="#como-funciona" className={styles.navAnchor}>
+              Como funciona
+            </a>
+            <a href="#perguntas" className={styles.navAnchor}>
+              Perguntas
+            </a>
             <Link href={ENTRY_ROUTES.learn}>Sou aluno</Link>
-            <Link href={ENTRY_ROUTES.teach} className={styles.navCta}>Sou professor</Link>
+            <Link href={ENTRY_ROUTES.teach} className={styles.navCta}>
+              Sou professor
+            </Link>
           </nav>
         </div>
       </header>
@@ -146,22 +121,87 @@ export default function LandingPage() {
       <main id="conteudo" tabIndex={-1} className={styles.main}>
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroCopy}>
-            <h1 id="hero-title" className={styles.heroTitle}>{BRAND.tagline}</h1>
+            <p className={styles.eyebrow}>Ensino e aprendizagem conectados</p>
+            <h1 id="hero-title" className={styles.heroTitle}>
+              Ensine ao vivo.
+              <br />
+              <span>Aprenda no seu ritmo.</span>
+            </h1>
             <p className={styles.heroText}>
-              {BRAND.teach} organiza o trabalho do professor. {BRAND.learn} dá ao aluno um lugar
-              para estudar e participar. As mesmas turmas e os mesmos conteúdos, nos dois lados da aula.
+              Da preparação da aula ao progresso de cada aluno: turmas, jornadas, atividades e
+              encontros ao vivo em uma só plataforma.
             </p>
-            <div className={styles.heroActions}>
-              <Link href={ENTRY_ROUTES.teach} className={styles.primary}>Sou professor</Link>
-              <Link href={ENTRY_ROUTES.learn} className={styles.secondary}>Sou aluno</Link>
+            <div className={styles.heroActions} aria-label="Escolha seu ambiente">
+              <Link href={ENTRY_ROUTES.learn} className={styles.primary}>
+                Acessar como aluno <span aria-hidden="true">→</span>
+              </Link>
+              <Link href={ENTRY_ROUTES.teach} className={styles.secondary}>
+                Acessar como professor <span aria-hidden="true">→</span>
+              </Link>
             </div>
+            <p className={styles.heroHint}>
+              Já participa de uma turma? Entre no Ramuvi Learn para continuar seus estudos.
+            </p>
           </div>
 
-          <form className={styles.codeForm} action={ENTRY_ROUTES.liveJoin} method="get" aria-labelledby="code-title">
-            <h2 id="code-title" className={styles.codeTitle}>Vai entrar em uma aula agora?</h2>
-            <p id="code-help" className={styles.codeHelp}>Digite o código que o professor mostrou na tela.</p>
+          <div
+            className={styles.productStory}
+            aria-label="Uma experiência conectada do professor ao aluno"
+          >
+            <div className={styles.storyTop}>
+              <span className={styles.storyIndicator} aria-hidden="true" />
+              <span>Uma turma. Dois ambientes.</span>
+            </div>
+            <div className={styles.storyCardTeach}>
+              <span className={styles.storyLabel}>Ramuvi Teach · Professor</span>
+              <strong>Planeje e conduza</strong>
+              <span className={styles.storyMeta}>Jornada da turma</span>
+              <div className={styles.storySteps} aria-hidden="true">
+                <span>01 · Conteúdos</span>
+                <span>02 · Atividades</span>
+                <span>03 · Aula ao vivo</span>
+              </div>
+            </div>
+            <div className={styles.storyConnector} aria-hidden="true">
+              <span>↓</span>
+              <span>Da aula para a aprendizagem</span>
+            </div>
+            <div className={styles.storyCardLearn}>
+              <span className={styles.storyLabel}>Ramuvi Learn · Aluno</span>
+              <strong>Estude e participe</strong>
+              <div className={styles.storyProgress} aria-hidden="true">
+                <span />
+              </div>
+              <span className={styles.storyMeta}>
+                Conteúdos, atividades e progresso no mesmo lugar
+              </span>
+            </div>
+            <p className={styles.storyCaption}>
+              Representação do fluxo, não uma captura da aplicação.
+            </p>
+          </div>
+        </section>
+
+        <section className={styles.quickJoin} aria-labelledby="code-title">
+          <div className={styles.quickJoinCopy}>
+            <h2 id="code-title" className={styles.codeTitle}>
+              Recebeu um código de aula?
+            </h2>
+            <p id="code-help" className={styles.codeHelp}>
+              Informe o código recebido para participar da aula. Já usa uma conta de aluno? Acesse
+              pelo Ramuvi Learn.
+            </p>
+          </div>
+          <form
+            className={styles.codeForm}
+            action={ENTRY_ROUTES.liveJoin}
+            method="get"
+            aria-labelledby="code-title"
+          >
             <div className={styles.codeRow}>
-              <label htmlFor="landing-code" className={styles.visuallyHidden}>Código da aula</label>
+              <label htmlFor="landing-code" className={styles.visuallyHidden}>
+                Código da aula
+              </label>
               <input
                 id="landing-code"
                 name="code"
@@ -174,72 +214,77 @@ export default function LandingPage() {
                 placeholder="ABC123"
                 required
               />
-              <button type="submit" className={styles.codeSubmit}>Entrar na aula</button>
+              <button type="submit" className={styles.codeSubmit}>
+                Entrar na aula
+              </button>
             </div>
           </form>
         </section>
 
         <section id="como-funciona" className={styles.flow} aria-labelledby="flow-title">
           <div className={styles.sectionHead}>
-            <h2 id="flow-title" className={styles.sectionTitle}>Uma aula, dos dois lados</h2>
+            <p className={styles.eyebrow}>Como funciona</p>
+            <h2 id="flow-title" className={styles.sectionTitle}>
+              Da primeira atividade à última devolutiva.
+            </h2>
             <p className={styles.sectionLead}>
-              O que o professor faz no {BRAND.teach} aparece para o aluno no {BRAND.learn}, em cada etapa.
+              Três momentos de um mesmo processo de aprendizagem.
             </p>
           </div>
           <ol className={styles.phases}>
             {PHASES.map((phase, index) => (
               <li key={phase.id} className={styles.phase} aria-labelledby={`phase-${phase.id}`}>
                 <h3 id={`phase-${phase.id}`} className={styles.phaseName}>
-                  <span className={styles.phaseIndex} aria-hidden="true">{index + 1}</span>
+                  <span className={styles.phaseIndex} aria-hidden="true">
+                    {index + 1}
+                  </span>
                   {phase.name}
                 </h3>
-                <dl className={styles.phaseRoles}>
-                  <div className={styles.roleTeach}>
-                    <dt>Professor</dt>
-                    <dd>{phase.teach}</dd>
-                  </div>
-                  <div className={styles.roleLearn}>
-                    <dt>Aluno</dt>
-                    <dd>{phase.learn}</dd>
-                  </div>
-                </dl>
+                <p className={styles.phaseDescription}>{phase.text}</p>
               </li>
             ))}
           </ol>
         </section>
 
         <section id="ambientes" className={styles.environments} aria-labelledby="ambientes-title">
-          <h2 id="ambientes-title" className={styles.visuallyHidden}>Os dois ambientes da Ramuvi</h2>
+          <h2 id="ambientes-title" className={styles.visuallyHidden}>
+            Os dois ambientes da Ramuvi
+          </h2>
           <article className={styles.envTeach} aria-labelledby="env-teach">
             <p className={styles.envRole}>Para professores</p>
             <h3 id="env-teach">{BRAND.teach}</h3>
-            <p className={styles.envLead}>Prepare, conduza e acompanhe as turmas em um só lugar.</p>
-            <ul>{TEACH_POINTS.map((point) => <li key={point}>{point}</li>)}</ul>
-            <Link href={ENTRY_ROUTES.teach} className={styles.envLink}>Acessar Teach</Link>
+            <p className={styles.envLead}>Tudo para preparar e conduzir suas turmas.</p>
+            <ul>
+              {TEACH_POINTS.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <Link href={ENTRY_ROUTES.teach} className={styles.envLink}>
+              Conhecer o Teach <span aria-hidden="true">→</span>
+            </Link>
           </article>
           <article className={styles.envLearn} aria-labelledby="env-learn">
             <p className={styles.envRole}>Para alunos</p>
             <h3 id="env-learn">{BRAND.learn}</h3>
-            <p className={styles.envLead}>Estude no seu ritmo e participe das aulas da turma.</p>
-            <ul>{LEARN_POINTS.map((point) => <li key={point}>{point}</li>)}</ul>
-            <Link href={ENTRY_ROUTES.learn} className={styles.envLink}>Acessar Learn</Link>
+            <p className={styles.envLead}>Seu espaço para aprender e participar.</p>
+            <ul>
+              {LEARN_POINTS.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <Link href={ENTRY_ROUTES.learn} className={styles.envLink}>
+              Conhecer o Learn <span aria-hidden="true">→</span>
+            </Link>
           </article>
         </section>
 
-        <section className={styles.commitments} aria-labelledby="commitments-title">
-          <h2 id="commitments-title" className={styles.sectionTitle}>Decisões que você percebe no uso</h2>
-          <dl className={styles.commitmentList}>
-            {COMMITMENTS.map((item) => (
-              <div key={item.title}>
-                <dt>{item.title}</dt>
-                <dd>{item.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
         <section id="perguntas" className={styles.faq} aria-labelledby="faq-title">
-          <h2 id="faq-title" className={styles.sectionTitle}>Perguntas frequentes</h2>
+          <div>
+            <p className={styles.eyebrow}>Dúvidas frequentes</p>
+            <h2 id="faq-title" className={styles.sectionTitle}>
+              Antes de começar
+            </h2>
+          </div>
           <div className={styles.faqList}>
             {FAQ.map((item) => (
               <details key={item.question} className={styles.faqItem}>
@@ -255,7 +300,9 @@ export default function LandingPage() {
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
             <RamuviMark size={22} />
-            <p><strong>{BRAND.name}</strong>, uma plataforma da {BRAND.publisher}.</p>
+            <p>
+              <strong>{BRAND.name}</strong>, uma plataforma da {BRAND.publisher}.
+            </p>
           </div>
           <nav aria-label="Ambientes" className={styles.footerNav}>
             <Link href={ENTRY_ROUTES.teach}>{BRAND.teach}</Link>

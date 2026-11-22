@@ -33,15 +33,15 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/$/);
   await expect(page).toHaveTitle(/Ramuvi/);
-  await expect(page.getByRole("heading", { level: 1, name: "Prepare a aula, conduza ao vivo e acompanhe cada aluno." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ensine ao vivo. Aprenda no seu ritmo." })).toBeVisible();
   await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Ramuvi");
   await expect(page.getByText(/Arena Dev/i)).toHaveCount(0);
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Sou aluno" })).toHaveAttribute("href", "/learn");
-  await expect(main.getByRole("link", { name: "Sou professor" })).toHaveAttribute("href", "/teach");
-  await expect(page.getByRole("link", { name: "Acessar Learn" })).toHaveAttribute("href", "/learn");
-  await expect(page.getByRole("link", { name: "Acessar Teach" })).toHaveAttribute("href", "/teach");
+  await expect(main.getByRole("link", { name: /Acessar como aluno/ })).toHaveAttribute("href", "/learn");
+  await expect(main.getByRole("link", { name: /Acessar como professor/ })).toHaveAttribute("href", "/teach");
+  await expect(page.getByRole("link", { name: /Conhecer o Learn/ })).toHaveAttribute("href", "/learn");
+  await expect(page.getByRole("link", { name: /Conhecer o Teach/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/privacidade");
   await expect(page.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
@@ -107,7 +107,7 @@ test("v0.12 / Ramuvi: legacy teacher links at / keep their screen on /teach", as
   // Unknown parameters never turn the landing page into a redirect.
   await page.goto("/?next=https://example.invalid");
   await expect(page).toHaveURL(/\/\?next=/);
-  await expect(page.getByRole("heading", { level: 1, name: "Prepare a aula, conduza ao vivo e acompanhe cada aluno." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ensine ao vivo. Aprenda no seu ritmo." })).toBeVisible();
 });
 
 test("v0.12 / Ramuvi: a student session does not open Teach; teacher APIs stay closed", async ({ page }) => {
@@ -146,7 +146,7 @@ test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and
 
   // The landing page does not log the teacher out and links back to Teach.
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: "Sou professor" }).click();
+  await page.getByRole("main").getByRole("link", { name: /Acessar como professor/ }).click();
   await expect(page).toHaveURL(/\/teach$/);
   await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
 
