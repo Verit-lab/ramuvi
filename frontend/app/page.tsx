@@ -188,8 +188,8 @@ export default function LandingPage() {
               Recebeu um código de aula?
             </h2>
             <p id="code-help" className={styles.codeHelp}>
-              Entre como participante convidado. Alunos vinculados à turma podem acessar pelo Learn
-              quando habilitado.
+              Informe o código recebido para participar da aula. Já usa uma conta de aluno? Acesse
+              pelo Ramuvi Learn.
             </p>
           </div>
           <form
