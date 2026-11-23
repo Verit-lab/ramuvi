@@ -1,8 +1,8 @@
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page, type Route } from "./fixtures";
 
 /**
- * R-07 / R-26: the teacher decides join requests on the classroom Home and on the Alunos tab,
- * without opening Gerenciar turma. Teacher login and the classroom are real; the ADR-0074
+ * R-07 / R-26: the teacher decides join requests in Gerenciar turma or on the Alunos tab.
+ * Home contains only a compact status and pending-count summary. Teacher login and the classroom are real; the ADR-0074
  * join endpoints are mocked (their security is covered by ClassroomJoinLinkHttpIT), so the
  * test checks what the UI sends: the decision body and the CSRF header.
  */
@@ -75,7 +75,7 @@ async function openClassroom(page: Page, classroomName: string) {
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
 }
 
-test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
+test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () => {
   test.use({ serviceWorkers: "block" });
   let api: APIRequestContext;
   let headers: Record<string, string>;
@@ -99,7 +99,7 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     await api.dispose();
   });
 
-  test("Home: aprovar como novo, vincular por e-mail e recusar com confirmação, sem inferir por nome", async ({ page }) => {
+  test("Gerenciar turma: aprovar como novo, vincular por e-mail e recusar, sem inferir por nome", async ({ page }) => {
     const candidates = [{ studentId, name: "Ana Fictícia", registration: "PI-1", preferredName: null, hasEmail: true }];
     const queue = { requests: [
       // Same name as the enrolled student but no e-mail match: must default to a NEW record.
@@ -112,8 +112,12 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
+    const summary = page.getByTestId("classroom-join-quick-card");
+    await expect(summary.getByText("3 pedidos pendentes")).toBeVisible();
+    await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
+    await summary.getByRole("button", { name: "Gerenciar ingresso" }).click();
 
-    const home = page.getByTestId("classroom-home-join-requests");
+    const home = page.getByTestId("classroom-join-requests-manage");
     await expect(home.getByRole("heading", { name: "Pedidos de ingresso (3)" })).toBeVisible();
     const items = home.getByTestId("join-request-item");
     await expect(items).toHaveCount(3);
@@ -133,7 +137,6 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     expect(mocked.decisions.filter(item => item.action === "reject")).toHaveLength(0); // confirmation first
     await visitor.getByRole("button", { name: "Confirmar recusa: Visitante" }).click();
     await expect(home.getByText("Nenhum pedido aguardando.")).toBeVisible();
-    await expect(home.getByRole("status").filter({ hasText: "Pedido recusado." })).toBeVisible();
 
     expect(mocked.decisions.map(({ requestId, action, body }) => ({ requestId, action, body }))).toEqual([
       { requestId: "r-mail", action: "approve", body: { mode: "LINK_EXISTING", studentId } },
@@ -141,9 +144,7 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
       { requestId: "r-visitor", action: "reject", body: {} },
     ]);
     for (const decision of mocked.decisions) expect(decision.csrf).toBeTruthy();
-    // Still on the Home: Gerenciar turma was never needed.
-    await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Gerenciar ingresso e aprovações/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
   });
 
   test("Alunos: erro com nova tentativa, vínculo escolhido pelo professor e estado vazio", async ({ page }) => {
@@ -154,8 +155,8 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
-    // Let the Home queue finish its own load before arming the failure for the Alunos tab.
-    await expect(page.getByTestId("classroom-home-join-requests").getByRole("heading", { name: "Pedidos de ingresso (1)" })).toBeVisible();
+    // Home only queries status; the pending queue belongs to the Alunos tab.
+    await expect(page.getByTestId("classroom-join-quick-card").getByText("1 pedido pendente")).toBeVisible();
     queue.failNextList = true;
     await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
 

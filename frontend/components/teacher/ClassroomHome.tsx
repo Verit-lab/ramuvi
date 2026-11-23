@@ -55,7 +55,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, onStudentsChanged, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
@@ -63,8 +63,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   onOpenArena: () => void;
   onManageClassroom: () => void;
   onManageIntegration: () => void;
-  /** Called after an inline join-request decision (R-07) so rosters and counts refresh. */
-  onStudentsChanged?: () => void | Promise<void>;
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -85,10 +83,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
     <ClassroomJoinQuickCard
       key={`classroom-join-${classroom.id}`}
       classroomId={classroom.id}
-      classroomName={classroom.name}
-      classroomActive={classroom.active !== false}
       onManage={onManageClassroom}
-      onStudentsChanged={onStudentsChanged}
     />
   );
 
@@ -160,8 +155,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>}
       </section>
 
-      {/* R-21: with the hub, "Ingresso na turma" sits beside the classes block on wide screens
-          (wireframe 4.3) instead of below the class history. Narrow screens keep one column. */}
+      {/* Summary only; ingress controls and approvals live in Gerenciar turma and Alunos. */}
       {hub && (
         <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
           <ClassroomSessionHub

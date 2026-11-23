@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type Notify } from "@/components/ui";
 import {
   fetchJoinLinkCapabilities,
@@ -11,6 +11,7 @@ import {
   type JoinLinkStatus,
 } from "@/lib/classroom-join-link-api";
 import { ClassroomJoinRequestQueue } from "./ClassroomJoinRequestQueue";
+import qrStyles from "./ClassroomJoinQuickCard.module.css";
 import { errorMessage } from "./format";
 
 /**
@@ -26,6 +27,8 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
   const [capabilities, setCapabilities] = useState<JoinLinkCapabilities | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
   const [freshUrl, setFreshUrl] = useState<string | null>(null);
+  const [qrImage, setQrImage] = useState<string | null>(null);
+  const [qrError, setQrError] = useState("");
   const [validDays, setValidDays] = useState(7);
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,13 +37,26 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
     setStatus(await fetchJoinLinkStatus(classroomId));
   }, [classroomId]);
 
+  // The parent may recreate notify on state changes. This must never erase a
+  // newly issued one-time enrollment token. Only classroom changes reset it.
+  const notifyRef = useRef(notify);
+  useEffect(() => { notifyRef.current = notify; }, [notify]);
   useEffect(() => {
+    let active = true;
     setFreshUrl(null);
-    void fetchJoinLinkCapabilities().then((value) => {
-      setCapabilities(value);
-      if (value.classroomJoinLinksEnabled) void refresh().catch((error) => notify(errorMessage(error), "error"));
-    });
-  }, [classroomId, refresh, notify]);
+    setQrImage(null);
+    setQrError("");
+    void fetchJoinLinkCapabilities()
+      .then((value) => {
+        if (!active) return;
+        setCapabilities(value);
+        if (value.classroomJoinLinksEnabled) void refresh().catch((error) => {
+          if (active) notifyRef.current(errorMessage(error), "error");
+        });
+      })
+      .catch((error) => { if (active) notifyRef.current(errorMessage(error), "error"); });
+    return () => { active = false; };
+  }, [classroomId, refresh]);
 
   if (!capabilities?.classroomJoinLinksEnabled) return null;
 
@@ -54,6 +70,8 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
     if (status?.active && !window.confirm("Gerar um novo link desativa o link atual. Continuar?")) return;
     const issued = await issueJoinLink(classroomId, validDays, requiresApproval);
     setFreshUrl(joinLinkUrl(window.location.origin, issued));
+    setQrImage(null);
+    setQrError("");
     await refresh();
     notify("Link de ingresso gerado. Copie agora: por segurança ele não poderá ser exibido de novo.");
   });
@@ -68,9 +86,23 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
     }
   };
 
+  const toggleQr = async () => {
+    if (!freshUrl) return;
+    if (qrImage) { setQrImage(null); return; }
+    setQrError("");
+    try {
+      const { toDataURL } = await import("qrcode");
+      setQrImage(await toDataURL(freshUrl, { width: 360, margin: 2, errorCorrectionLevel: "M" }));
+    } catch {
+      setQrError("Não foi possível gerar o QR Code. Compartilhe o link por texto.");
+    }
+  };
+
   const revoke = () => run(async () => {
     await revokeJoinLink(classroomId);
     setFreshUrl(null);
+    setQrImage(null);
+    setQrError("");
     await refresh();
     notify("Link revogado. Matrículas e pedidos existentes foram preservados.");
   });
@@ -102,7 +134,20 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
         <div className="stack-sm">
           <label htmlFor="fresh-join-link"><strong>Novo link (mostrado só agora)</strong></label>
           <input id="fresh-join-link" className="input" readOnly value={freshUrl} onFocus={(event) => event.target.select()} />
-          <button type="button" className="button secondary" onClick={() => { void copy(); }}>Copiar link para alunos</button>
+          <div className={qrStyles.actions}>
+            <button type="button" className="button secondary" onClick={() => { void copy(); }}>Copiar link para alunos</button>
+            <button type="button" className="button secondary" onClick={() => { void toggleQr(); }}
+              aria-expanded={Boolean(qrImage)} aria-controls="manage-classroom-join-qr">
+              {qrImage ? "Ocultar QR Code" : "Mostrar QR Code"}
+            </button>
+          </div>
+          {qrError && <p role="alert">{qrError}</p>}
+          {qrImage && <div id="manage-classroom-join-qr" className={qrStyles.qr}>
+            {/* QR created locally; no token sent to third-party image services. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrImage} alt="QR Code de ingresso da turma" width={260} height={260} />
+            <p>Mostre aos alunos ou compartilhe. O QR Code tem a mesma validade do link.</p>
+          </div>}
         </div>
       )}
 
