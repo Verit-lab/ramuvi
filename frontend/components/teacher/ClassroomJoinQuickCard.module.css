@@ -1,0 +1,144 @@
+.card {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--radius-xl);
+  background: var(--ds-surface);
+  box-shadow: var(--shadow);
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.header > div {
+  flex: 1;
+  min-width: 220px;
+}
+.header h3 {
+  font-size: var(--font-size-xl);
+  margin: 5px 0 6px;
+}
+.header p,
+.muted {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  margin: 0;
+}
+.header button {
+  flex-shrink: 0;
+}
+.statusRow {
+  display: flex;
+  gap: 8px 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.statusRow strong {
+  font-size: var(--font-size-sm);
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.controls > label:first-child {
+  display: grid;
+  gap: 5px;
+  font-size: var(--font-size-sm);
+}
+.controls select {
+  min-width: 116px;
+}
+.controls .checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  font-size: var(--font-size-sm);
+}
+.controls button {
+  min-height: 42px;
+}
+.share {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  border-top: 1px solid var(--ds-border);
+  padding-top: 15px;
+}
+.share > label {
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+.share > input {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+.actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.qr {
+  display: grid;
+  justify-items: center;
+  justify-self: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #17252b;
+  max-width: 100%;
+}
+.qr img {
+  max-width: 100%;
+  height: auto;
+  image-rendering: auto;
+}
+.qr p {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 290px;
+  margin: 0;
+}
+.error {
+  color: var(--ds-danger, #b12727);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+.success {
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+@media (max-width: 680px) {
+  .card {
+    padding: 16px;
+  }
+  .header button {
+    width: 100%;
+  }
+  .controls > * {
+    width: 100%;
+  }
+  .controls .checkbox {
+    padding-bottom: 0;
+  }
+  .controls button {
+    width: 100%;
+  }
+  .actions button {
+    flex: 1;
+  }
+  .qr {
+    justify-self: center;
+  }
+}
