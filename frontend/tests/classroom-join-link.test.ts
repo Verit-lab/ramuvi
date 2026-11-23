@@ -101,6 +101,18 @@ test("Home da turma mostra identificação administrativa separada do card de in
   assert.doesNotMatch(quick, /fetch\(.*qr/i);
 });
 
+test("R-26: uma única fila de pedidos (Gerenciar turma, Home e Alunos) e um único algoritmo de aprovação", () => {
+  const queue = read("components/teacher/ClassroomJoinRequestQueue.tsx");
+  const users = ["components/teacher/ClassroomJoinLinkPanel.tsx", "components/teacher/ClassroomJoinQuickCard.tsx", "components/teacher/StudentsView.tsx"];
+  for (const file of users) {
+    const source = read(file);
+    assert.match(source, /<ClassroomJoinRequestQueue/, file);
+    assert.doesNotMatch(source, /approveJoinRequest|rejectJoinRequest|fetchJoinReviewQueue/, file);
+  }
+  assert.match(queue, /joinApprovalDecision\(request, choice\[request\.requestId\]\)/);
+  assert.doesNotMatch(queue, /localStorage|sessionStorage|issueJoinLink|joinLinkUrl/);
+});
+
 test("Jornadas: nenhum formulário de nome/matrícula para liberar estudo", () => {
   const page = read("app/learn/journeys/page.tsx");
   assert.doesNotMatch(page, /bootstrapJourneyRedemption|Matrícula, e-mail ou nome/);

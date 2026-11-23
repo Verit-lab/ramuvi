@@ -104,8 +104,23 @@ export async function fetchJoinReviewQueue(classroomId: string): Promise<JoinRev
   return (await response.json()) as JoinReviewQueue;
 }
 
+export type JoinApprovalDecision = { mode: "CREATE_NEW" } | { mode: "LINK_EXISTING"; studentId: string };
+
+/**
+ * Single approval rule shared by every queue view: the teacher's explicit choice wins,
+ * otherwise only the backend e-mail match is suggested. A name alone never selects a record.
+ * An explicit empty choice ("Cadastro novo") overrides the e-mail suggestion.
+ */
+export function joinApprovalDecision(
+  request: Pick<PendingJoinRequest, "emailMatchStudentId">,
+  explicitChoice: string | undefined,
+): JoinApprovalDecision {
+  const selected = explicitChoice ?? request.emailMatchStudentId ?? "";
+  return selected ? { mode: "LINK_EXISTING", studentId: selected } : { mode: "CREATE_NEW" };
+}
+
 export async function approveJoinRequest(
-  classroomId: string, requestId: string, decision: { mode: "CREATE_NEW" } | { mode: "LINK_EXISTING"; studentId: string },
+  classroomId: string, requestId: string, decision: JoinApprovalDecision,
 ): Promise<void> {
   const response = await apiFetch(`${base(classroomId)}/join-requests/${encodeURIComponent(requestId)}/approve`, {
     method: "POST",

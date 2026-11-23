@@ -242,6 +242,35 @@ class LiveMemberJoinHttpIT extends OidcHttpSupport {
     }
 
     @Test
+    void codeHolderCannotJoinAsALinkedMemberButTheMemberStillJoinsByAccount() throws Exception {
+        // R-01: the projected code plus the member's name must not mint a token or a device claim.
+        UUID room = room();
+        var member = student("google", sub(), null, null, "Rita Vinculada");
+        UUID memberId = linkAndEnroll(member, room, "Rita Vinculada");
+        UUID session = sessions.start(room, "Aula", Set.of()).id();
+        String code = codeOf(session);
+        var anonymous = new Browser(client(), null);
+
+        var impersonation = send(anonymous.client(), "POST", "/api/join/" + code,
+                "{\"identity\":\"Rita Vinculada\",\"rememberDevice\":true}", null);
+        var unknown = send(anonymous.client(), "POST", "/api/join/" + code,
+                "{\"identity\":\"Ninguém " + UUID.randomUUID() + "\",\"rememberDevice\":true}", null);
+        assertThat(impersonation.statusCode()).as(impersonation.body()).isEqualTo(unknown.statusCode()).isEqualTo(400);
+        assertThat(field(impersonation.body(), "message")).isEqualTo(field(unknown.body(), "message"));
+        assertThat(impersonation.body()).doesNotContain("token").doesNotContain("deviceToken").doesNotContain(memberId.toString());
+        assertThat(present(session, memberId)).isFalse();
+        assertThat(jdbc.queryForObject("select access_token_hash from session_participants where session_id = ? and student_id = ?",
+                String.class, session, memberId)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from enrollment_device_claims e join enrollments n"
+                + " on n.id = e.enrollment_id where n.student_id = ?", Integer.class, memberId)).isZero();
+
+        var joined = post(member, LIVE + "/" + session + "/join", "{}");
+        assertThat(joined.statusCode()).as(joined.body()).isEqualTo(200);
+        assertThat(field(joined.body(), "studentId")).isEqualTo(memberId.toString());
+        assertThat(present(session, memberId)).isTrue();
+    }
+
+    @Test
     void expiredGuestCodeDoesNotLockTheMemberOutOfAnActiveClass() throws Exception {
         UUID room = room();
         var first = student("google", sub(), null, null, "Olga Doze Horas");

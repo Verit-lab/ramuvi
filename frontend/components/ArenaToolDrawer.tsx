@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import styles from "./ArenaToolDrawer.module.css";
 import { DialogCloseButton } from "@/components/ui";
 
@@ -103,6 +103,16 @@ export default function ArenaToolDrawer({ open, title, subtitle, size = "default
           role="region"
           aria-label={`Configurações e controles de ${title}`}
           tabIndex={0}
+          onKeyDown={(event: ReactKeyboardEvent<HTMLDivElement>) => {
+            // WebKit iOS may not scroll a nested, focused region on Home/End.
+            // Preserve native editing shortcuts inside fields and interactive controls.
+            if (event.target !== event.currentTarget) return;
+            if (event.key === "Home" || event.key === "End") {
+              event.preventDefault();
+              const area = event.currentTarget;
+              area.scrollTop = event.key === "Home" ? 0 : area.scrollHeight;
+            }
+          }}
         >{children}</div>
       </aside>
     </div>

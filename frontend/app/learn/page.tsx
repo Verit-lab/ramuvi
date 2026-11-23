@@ -8,8 +8,9 @@ import StudyShell from "@/components/study/StudyShell";
 import StudentAccountAccess from "@/components/student/StudentAccountAccess";
 import MemberLiveClasses from "@/components/study/MemberLiveClasses";
 import { consumeShareResume } from "@/lib/student-library-api";
-import { captureJoinLinkFromLocation, fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentOidcSession } from "@/lib/student-oidc-api";
-import { fetchAllStudyJourneys, type MultiClassroomJourneySummary } from "@/lib/study-api";
+import { captureJoinLinkFromLocation, fetchStudentClassrooms, fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentActiveClassroom, type StudentOidcSession } from "@/lib/student-oidc-api";
+import { fetchStudyJourneyCatalog, type MultiClassroomJourneySummary } from "@/lib/study-api";
+import { learnEmptyState, progressBarAttributes, type LearnEmptyState } from "@/lib/learn-home-state";
 import styles from "@/components/study/study.module.css";
 
 function learnerDescription(description: string | null | undefined) {
@@ -24,16 +25,48 @@ function learnerDescription(description: string | null | undefined) {
 }
 
 
-function StudyDashboard({ session }: { session: StudentOidcSession }) {
+/** R-03: explains an empty dashboard from the account's classrooms, never masking a failed lookup. */
+function EmptyStudyState({ state, onRetry }: { state: LearnEmptyState; onRetry: () => void }) {
+  switch (state.kind) {
+    case "loading":
+      return <div className={styles.empty} role="status"><strong>Verificando suas turmas…</strong></div>;
+    case "unknown-error":
+      return <div className={styles.error} role="alert"><strong>Não foi possível verificar suas turmas.</strong><p>Suas Jornadas podem não estar aparecendo enquanto isso não for resolvido.</p>
+        <button type="button" className={styles.button} onClick={onRetry}>Verificar turmas novamente</button></div>;
+    case "no-classrooms":
+      return <div className={styles.empty}><strong>Você ainda não participa de nenhuma turma.</strong><p>Abra o link de ingresso enviado pelo professor. <Link href="/learn?account=1">Entrar em uma turma</Link></p></div>;
+    case "study-blocked":
+      return <div className={styles.empty}><strong>Acesso aos estudos ainda não liberado.</strong>
+        <p>O professor ainda não liberou o acesso a estudos {state.blockedClassroomNames.length === 1 ? "da turma" : "das turmas"} {state.blockedClassroomNames.join(", ")}. Quando liberar, as Jornadas disponíveis aparecerão aqui.</p>
+        {state.hasEnabledClassrooms && <p>Nas demais turmas, ainda não há Jornadas disponíveis para você.</p>}</div>;
+    case "no-available-journeys":
+      return <div className={styles.empty}><strong>Nenhuma Jornada disponível no momento.</strong><p>O acesso a estudos das suas turmas está liberado. Quando houver Jornadas disponíveis para você, elas aparecerão aqui.</p></div>;
+    case "unknown":
+      return <div className={styles.empty}><strong>Seu espaço de estudo ainda está vazio.</strong><p>Quando uma jornada for publicada em uma das suas turmas, ela aparecerá aqui.</p></div>;
+  }
+}
+
+function StudyDashboard({ session, notice }: { session: StudentOidcSession; notice?: string }) {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [journeyRetry, setJourneyRetry] = useState(0);
+  // undefined = not loaded yet; null = listing unavailable (switch OFF or not in ACCOUNT mode).
+  const [classrooms, setClassrooms] = useState<StudentActiveClassroom[] | null | undefined>(undefined);
+  const [classroomsFailed, setClassroomsFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void fetchAllStudyJourneys()
-      .then((loaded) => { if (active) setJourneys(loaded); })
+    void fetchStudyJourneyCatalog()
+      .then((catalog) => {
+        if (!active) return;
+        setJourneys(catalog.journeys);
+        // Only an authenticated account explains classroom access; DEVICE claims are never consulted here.
+        if (catalog.mode !== "ACCOUNT" || catalog.journeys.length > 0) { setClassrooms(null); return; }
+        void fetchStudentClassrooms()
+          .then((items) => { if (active) setClassrooms(items); })
+          .catch(() => { if (active) setClassroomsFailed(true); });
+      })
       .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "Não foi possível recuperar seu espaço de estudo."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -42,6 +75,8 @@ function StudyDashboard({ session }: { session: StudentOidcSession }) {
   function retryJourneys() {
     setLoading(true);
     setError("");
+    setClassrooms(undefined);
+    setClassroomsFailed(false);
     setJourneyRetry((value) => value + 1);
   }
 
@@ -49,6 +84,7 @@ function StudyDashboard({ session }: { session: StudentOidcSession }) {
     ?? journeys.find((journey) => journey.progress.percent < 100)
     ?? null, [journeys]);
   const others = current ? journeys.filter((journey) => journey.id !== current.id) : journeys;
+  const currentProgress = current ? progressBarAttributes(current.progress.percent, `Progresso da jornada ${current.title}`) : null;
 
   return <>
     <p className={styles.eyebrow}>Seu espaço de estudo</p>
@@ -56,6 +92,7 @@ function StudyDashboard({ session }: { session: StudentOidcSession }) {
     <h1 className={styles.title}>{journeys.length ? "Continue de onde parou." : "Seu espaço de estudo"}</h1>
     <p className={styles.lead}>Retome seus estudos, acompanhe o progresso e acesse rapidamente o próximo conteúdo.</p>
 
+    {notice && <p className={styles.lead} role="status">{notice}</p>}
     <MemberLiveClasses />
     {loading && <div className={`${styles.hero} ${styles.skeleton}`}><h2>Carregando seus estudos…</h2><p className={styles.muted}>Recuperando jornadas e progresso.</p></div>}
     {!loading && error && <div className={styles.error} role="alert">
@@ -64,14 +101,14 @@ function StudyDashboard({ session }: { session: StudentOidcSession }) {
       <button type="button" className={styles.button} onClick={retryJourneys}>Tentar novamente</button>
       <Link href="/join" className={styles.errorSecondary}>Entrar em uma aula com código</Link>
     </div>}
-    {!loading && !error && !current && journeys.length === 0 && <div className={styles.empty}><strong>Seu espaço de estudo ainda está vazio.</strong><p>Quando uma jornada for publicada em uma das suas turmas, ela aparecerá aqui.</p></div>}
+    {!loading && !error && !current && journeys.length === 0 && <EmptyStudyState state={learnEmptyState(classrooms, classroomsFailed)} onRetry={retryJourneys} />}
     {!loading && !error && !current && journeys.length > 0 && <div className={styles.empty}><strong>Você está em dia.</strong><p>Todas as jornadas disponíveis foram concluídas. <Link href="/learn/journeys">Ver jornadas concluídas</Link></p></div>}
 
 
     {current && <section className={styles.hero} aria-labelledby="continue-title">
       <div className={styles.heroTop}><div><p className={styles.eyebrow}>Jornada em andamento</p><h2 id="continue-title">{current.title}</h2>{learnerDescription(current.description) && <p className={styles.muted}>{learnerDescription(current.description)}</p>}{current.currentContentTitle && <p className={styles.current}>Próximo conteúdo<strong>{current.currentContentTitle}</strong></p>}</div>
       <Link className={styles.button} href={current.currentContentId ? `/learn/journeys/${current.id}/content/${current.currentContentId}` : `/learn/journeys/${current.id}`}>{current.started ? "Continuar" : "Começar"}</Link></div>
-      <div className={styles.progress} aria-label={`${current.progress.percent}% concluído`}><span style={{ width: `${current.progress.percent}%` }} /></div>
+      <div className={styles.progress} {...currentProgress}><span style={{ width: `${currentProgress?.["aria-valuenow"] ?? 0}%` }} /></div>
       <div className={styles.progressMeta}><span>{current.progress.completedContents} de {current.progress.totalContents} conteúdos</span><strong>{current.progress.percent}%</strong></div>
     </section>}
 
@@ -91,6 +128,7 @@ function LearnEntry() {
   const [sessionError, setSessionError] = useState("");
   const [showAccountAfterClaim, setShowAccountAfterClaim] = useState(false);
   const [hasPendingJoinLink, setHasPendingJoinLink] = useState(false);
+  const [joinNotice, setJoinNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -145,7 +183,19 @@ function LearnEntry() {
         setStatus(updated ? "authenticated" : "guest");
         setShowAccountAfterClaim(true);
       }}
+      onJoinedStudy={(updated, message) => {
+        // R-11: membership is effective and linked; open the dashboard on a clean /learn
+        // (drops the account/connected query so the account card is not requested again).
+        setSession(updated);
+        setSignedOut(false);
+        setStatus("authenticated");
+        setHasPendingJoinLink(false);
+        setShowAccountAfterClaim(false);
+        setJoinNotice(message);
+        router.replace("/learn");
+      }}
       onLogout={() => {
+        setJoinNotice("");
         setSession(null);
         setSessionError("");
         setSessionUnavailable(true); // Keep device-token fallback blocked until explicit selection.
@@ -155,7 +205,7 @@ function LearnEntry() {
     />;
   }
 
-  return <StudyShell><StudyDashboard session={session} /></StudyShell>;
+  return <StudyShell><StudyDashboard session={session} notice={joinNotice} /></StudyShell>;
 }
 
 export default function LearnHomePage() {

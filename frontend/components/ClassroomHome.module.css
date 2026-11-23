@@ -334,3 +334,21 @@
 .internalCode{margin:10px 0 0;color:var(--ds-text-secondary);font-size:var(--font-size-sm);line-height:1.5;overflow-wrap:anywhere}
 .internalCode strong{color:var(--ds-text-primary);font-weight:700}
 .internalCode small{font-size:inherit}
+
+/* R-21: classes and classroom entry side by side on wide screens (wireframe 4.3). */
+.operationsGrid {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.operationsGrid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1180px) {
+  .operationsGrid {
+    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+    align-items: start;
+  }
+}
