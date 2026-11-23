@@ -31,6 +31,9 @@ async function mockAccount(page: Page, state: { authenticated: boolean; linked: 
   await page.route("**/api/auth/csrf", route => route.fulfill({
     status: 200, contentType: "application/json", body: '{"token":"csrf-mock"}',
   }));
+  await page.route("**/api/student-account/study/journeys", route => route.fulfill({
+    status: 200, contentType: "application/json", body: "[]",
+  }));
 }
 
 test("link de ingresso sobrevive ao login, pede confirmação e só então ingressa", async ({ page }) => {
@@ -56,6 +59,12 @@ test("link de ingresso sobrevive ao login, pede confirmação e só então ingre
 
   await page.goto("/learn?account=1#ingresso=" + token.toLowerCase());
   await expect(page.getByRole("link", { name: "Continuar com Google" })).toBeVisible();
+  // R-18: short notice before login, with no classroom name or token revealed.
+  const invite = page.getByRole("status").filter({ hasText: "Você recebeu um convite" });
+  await expect(invite).toHaveText("Você recebeu um convite. Entre com sua conta para continuar.");
+  await expect(page.getByText(classroomName)).toHaveCount(0);
+  await expect(page.getByText(token, { exact: false })).toHaveCount(0);
+  expect(previews).toBe(0);
   expect(new URL(page.url()).hash).toBe("");
   expect(await page.evaluate(() => sessionStorage.getItem("ramuvi:pending-join-link"))).toBe(token);
 
@@ -69,6 +78,14 @@ test("link de ingresso sobrevive ao login, pede confirmação e só então ingre
   const status = page.getByRole("status").filter({ hasText: "Você entrou na turma" });
   await expect(status).toContainText("quando o professor liberar o acesso a estudos");
   await expect(status).not.toContainText("pontuações");
+  await expect(status).not.toContainText("unir o histórico");
+  // R-11: effective membership opens the study dashboard on a clean /learn.
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toHaveCount(0);
+  // R-03: the blocked classroom is named instead of claiming there are no Journeys.
+  await expect(page.getByText("Acesso aos estudos ainda não liberado.")).toBeVisible();
+  await expect(page.getByText(`liberou o acesso a estudos da turma ${classroomName}`)).toBeVisible();
+  await expect(page.getByText("Seu espaço de estudo ainda está vazio.")).toHaveCount(0);
   expect(accepted).toEqual([{ token }]);
   expect(await page.evaluate(() => sessionStorage.getItem("ramuvi:pending-join-link"))).toBeNull();
   expect(requests.filter(url => url.includes(token) || url.includes(token.toLowerCase()))).toEqual([]);
@@ -113,4 +130,94 @@ test("código administrativo da turma é recusado no cliente e convite individua
   await expect(page.getByRole("alert").filter({ hasText: "32 caracteres" })).toBeVisible();
   expect(calls).toBe(0);
   await expect(page.getByText("Tenho um convite individual do professor")).toBeVisible();
+});
+
+type RequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/** R-06 helper: simulate the tab being hidden/shown without a real window switch. */
+async function setTabVisible(page: Page, visible: boolean) {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (value ? "visible" : "hidden") });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => !value });
+    document.dispatchEvent(new Event("visibilitychange"));
+    if (value) window.dispatchEvent(new Event("focus")); // browsers fire both together
+  }, visible);
+}
+
+async function mockOwnRequests(page: Page, server: { status: RequestStatus; offline: boolean }) {
+  const calls = { count: 0 };
+  await page.route("**/api/student-account/classroom-links/requests", route => {
+    calls.count++;
+    if (server.offline) return route.abort("internetdisconnected");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{
+      requestId: "req-1", status: server.status, classroomName,
+      createdAt: "2026-11-23T10:00:00Z", decidedAt: server.status === "PENDING" ? null : "2026-11-23T10:05:00Z",
+    }]) });
+  });
+  return calls;
+}
+
+test("R-06: pedido pendente se atualiza sozinho, não consulta com aba oculta e abre o painel quando aprovado", async ({ page }) => {
+  const state = { authenticated: true, linked: false };
+  await mockAccount(page, state);
+  const server: { status: RequestStatus; offline: boolean } = { status: "PENDING", offline: false };
+  const calls = await mockOwnRequests(page, server);
+  await page.clock.install();
+  await page.goto("/learn?account=1");
+
+  await expect(page.getByText("Aguardando o professor. Nada foi vinculado ainda.")).toBeVisible();
+  await expect(page.getByText("confere a resposta do professor automaticamente")).toBeVisible();
+  await page.clock.runFor(1_000);
+  const initial = calls.count;
+
+  // Hidden tab: no requests at all, however long it stays hidden.
+  await setTabVisible(page, false);
+  await page.clock.runFor(120_000);
+  expect(calls.count).toBe(initial);
+
+  // Back to the tab (visibilitychange + focus together): exactly one immediate refresh.
+  await setTabVisible(page, true);
+  await expect.poll(() => calls.count).toBe(initial + 1);
+  await page.clock.runFor(1_000);
+  expect(calls.count).toBe(initial + 1);
+
+  // A network failure is not a decision: still pending, nothing announced.
+  server.offline = true;
+  await page.clock.runFor(30_000);
+  await expect.poll(() => calls.count).toBe(initial + 2);
+  await expect(page.getByText("Aguardando o professor. Nada foi vinculado ainda.")).toBeVisible();
+  await expect(page.getByTestId("join-request-notice")).toHaveText("");
+
+  // Teacher approves elsewhere: the next tick loads the linked session and opens the dashboard.
+  server.offline = false;
+  server.status = "APPROVED";
+  state.linked = true;
+  await page.clock.runFor(30_000);
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByText(`Seu pedido para a turma ${classroomName} foi aprovado.`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toHaveCount(0);
+  const afterApproval = calls.count;
+  await page.clock.runFor(90_000);
+  expect(calls.count).toBe(afterApproval); // polling stopped with the account card
+});
+
+test("R-06: recusa aparece como estado explícito e o polling para", async ({ page }) => {
+  await mockAccount(page, { authenticated: true, linked: false });
+  const server: { status: RequestStatus; offline: boolean } = { status: "PENDING", offline: false };
+  const calls = await mockOwnRequests(page, server);
+  await page.clock.install();
+  await page.goto("/learn?account=1");
+  await expect(page.getByText("Aguardando o professor. Nada foi vinculado ainda.")).toBeVisible();
+
+  server.status = "REJECTED";
+  await page.clock.runFor(30_000);
+  const notice = page.getByTestId("join-request-notice");
+  await expect(notice).toHaveAttribute("aria-live", "polite");
+  await expect(notice).toContainText(`O professor recusou seu pedido para a turma ${classroomName}`);
+  await expect(page.getByText("Recusado pelo professor. Fale com ele ou peça um novo link.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  await expect(page.getByText("confere a resposta do professor automaticamente")).toHaveCount(0);
+  const afterRejection = calls.count;
+  await page.clock.runFor(90_000);
+  expect(calls.count).toBe(afterRejection);
 });

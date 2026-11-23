@@ -534,6 +534,7 @@ export default function ArenaApp() {
                     onOpenArena={() => setView("arena")}
                     onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
                     onManageIntegration={() => setView("integrations")}
+                    onStudentsChanged={() => refreshClassroomDomain(activeClassroom.id)}
                     hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                   />
                 )}

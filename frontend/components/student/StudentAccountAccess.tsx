@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   clearPendingJoinLink,
   ClassroomLinkError,
   fetchOwnJoinRequests,
+  loadOwnJoinRequests,
   joinResultMessage,
   normalizeJoinLinkToken,
   previewClassroomLink,
@@ -30,6 +31,13 @@ import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./student-account.module.css";
 import PersonalLibraryLink from "@/components/library/PersonalLibraryLink";
 import { studyDeviceClaims } from "@/lib/study-api";
+import { shouldOpenStudyAfterJoin } from "@/lib/learn-home-state";
+import {
+  createJoinRequestPoller,
+  documentVisibility,
+  hasPendingJoinRequest,
+  joinRequestTransitions,
+} from "@/lib/join-request-polling";
 
 type Props = {
   session: StudentOidcSession | null;
@@ -39,11 +47,13 @@ type Props = {
   oidcError: boolean;
   onBackToStudies: () => void;
   onSessionChange: (session: StudentOidcSession | null) => void;
+  /** R-11: effective membership with a linked student opens the study dashboard directly. */
+  onJoinedStudy: (session: StudentOidcSession, message: string) => void;
   onLogout: () => void;
 };
 
 /** Unified access and account management on /learn; never grants study access itself. */
-export default function StudentAccountAccess({ session, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onLogout }: Props) {
+export default function StudentAccountAccess({ session, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
   const router = useRouter();
   const hasDeviceClaim = studyDeviceClaims().length > 0;
   const [providers, setProviders] = useState<StudentOidcProvider[]>([]);
@@ -62,6 +72,57 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   const [linkBusy, setLinkBusy] = useState(false);
   const [manualLink, setManualLink] = useState("");
   const [ownRequests, setOwnRequests] = useState<OwnJoinRequest[]>([]);
+  // R-06: teacher decisions observed by the automatic refresh, announced politely.
+  const [requestNotice, setRequestNotice] = useState("");
+  const ownRequestsRef = useRef<OwnJoinRequest[]>([]);
+  const accountKey = session?.accountId ?? null;
+  const accountRef = useRef<string | null>(accountKey);
+  useEffect(() => { accountRef.current = accountKey; }, [accountKey]);
+  useEffect(() => { ownRequestsRef.current = ownRequests; }, [ownRequests]);
+  const shouldRefreshRequests = Boolean(accountKey) && hasPendingJoinRequest(ownRequests);
+
+  useEffect(() => {
+    // Runs only while this verified account still has a PENDING request; stops on logout,
+    // unmount, account switch or when nothing is pending. Hidden tabs do not poll.
+    if (!shouldRefreshRequests || !accountKey) return;
+    const owner = accountKey;
+    const poller = createJoinRequestPoller({
+      load: loadOwnJoinRequests,
+      visibility: documentVisibility(),
+      // Failures keep the last known statuses: a network error is never a decision.
+      onResult: (next) => {
+        if (accountRef.current === owner) void applyRequestUpdate(owner, next);
+      },
+    });
+    poller.start();
+    return () => poller.stop();
+  }, [shouldRefreshRequests, accountKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function applyRequestUpdate(owner: string, next: OwnJoinRequest[]) {
+    const { approved, rejected } = joinRequestTransitions(ownRequestsRef.current, next);
+    ownRequestsRef.current = next;
+    setOwnRequests(next);
+    const names = (items: OwnJoinRequest[]) => [...new Set(items.map((item) => item.classroomName))].join(", ");
+    if (rejected.length) {
+      setRequestNotice(`O professor recusou seu pedido para a turma ${names(rejected)}. Nada foi vinculado; fale com o professor ou peça um novo link.`);
+    }
+    if (!approved.length) return;
+    const message = `Seu pedido para a turma ${names(approved)} foi aprovado.`;
+    setRequestNotice(message);
+    try {
+      const current = await fetchStudentOidcSession();
+      if (accountRef.current !== owner || !current || current.accountId !== owner) return;
+      if (current.studentId) {
+        onJoinedStudy(current, message);
+        return;
+      }
+      onSessionChange(current); // reloads memberships and requests for this same account
+    } catch {
+      if (accountRef.current === owner) {
+        setError("Seu pedido foi aprovado, mas não foi possível atualizar suas turmas agora. Recarregue a página.");
+      }
+    }
+  }
 
   useEffect(() => {
     void fetchStudentOidcProviders()
@@ -121,10 +182,15 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     try {
       const result = await acceptClassroomLink(pendingLink);
       discardLink();
-      setClaimSuccess(joinResultMessage(result));
+      const message = joinResultMessage(result);
+      setClaimSuccess(message);
       const [current, memberships, requests] = await Promise.all([
         fetchStudentOidcSession(), fetchStudentClassrooms(), fetchOwnJoinRequests(),
       ]);
+      if (current && shouldOpenStudyAfterJoin(result, current)) {
+        onJoinedStudy(current, message);
+        return;
+      }
       onSessionChange(current);
       setClassrooms(memberships);
       setOwnRequests(requests);
@@ -181,6 +247,8 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
       setClassrooms(null);
       setInviteCode("");
       setClaimSuccess("");
+      setOwnRequests([]);
+      setRequestNotice("");
       discardLink();
     } catch {
       setError("Não foi possível sair. Tente novamente.");
@@ -256,8 +324,13 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
                     ))}
                   </ul>
                 ) : <p>Nenhuma turma ativa foi encontrada para esta conta.</p>}
+                <p role="status" aria-live="polite" className={requestNotice ? styles.success : undefined}
+                  data-testid="join-request-notice">{requestNotice}</p>
                 {ownRequests.filter((item) => item.status !== "APPROVED").length > 0 && <>
                   <h2 className={styles.subheading}>Pedidos de ingresso</h2>
+                  {shouldRefreshRequests && <p className={styles.inviteHelp}>
+                    Esta página confere a resposta do professor automaticamente enquanto estiver aberta.
+                  </p>}
                   <ul className={styles.classroomList}>
                     {ownRequests.filter((item) => item.status !== "APPROVED").map((item) => (
                       <li key={item.requestId}>
@@ -334,6 +407,11 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         ) : loading ? (
           <p role="status">Consultando opções de acesso...</p>
         ) : providers.length ? (
+          <>
+          {/* R-18: the captured link stays in sessionStorage; nothing about the classroom is shown before login. */}
+          {pendingLink && <p role="status" className={styles.notice}>
+            Você recebeu um convite. Entre com sua conta para continuar.
+          </p>}
           <nav aria-label="Provedores de identidade" className={styles.actions}>
             {providers.map((provider) => (
               <a className={styles.primary} href={provider.path} key={provider.id}>
@@ -341,6 +419,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
               </a>
             ))}
           </nav>
+          </>
         ) : (
           <p className={styles.notice} role="status">
             O acesso por conta ainda não foi habilitado nesta instalação. Você pode participar de uma aula com o código informado pelo professor.

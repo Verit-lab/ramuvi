@@ -9,6 +9,7 @@ import {
   type JoinLinkStatus,
 } from "@/lib/classroom-join-link-api";
 import styles from "@/components/teacher/ClassroomJoinQuickCard.module.css";
+import { ClassroomJoinRequestQueue } from "@/components/teacher/ClassroomJoinRequestQueue";
 
 /** Primary classroom entrance. Tokens remain ephemeral and are never re-fetched from the API. */
 export function ClassroomJoinQuickCard({
@@ -16,11 +17,14 @@ export function ClassroomJoinQuickCard({
   classroomName,
   classroomActive,
   onManage,
+  onStudentsChanged,
 }: {
   classroomId: string;
   classroomName: string;
   classroomActive: boolean;
   onManage: () => void;
+  /** R-07: an inline approval enrolls a student; lets the Home refresh its roster. */
+  onStudentsChanged?: () => void | Promise<void>;
 }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
@@ -168,6 +172,20 @@ export function ClassroomJoinQuickCard({
               </span>
             )}
           </div>
+          {/* R-07: decide join requests here, without opening Gerenciar turma. */}
+          <ClassroomJoinRequestQueue
+            classroomId={classroomId}
+            available={available}
+            testId="classroom-home-join-requests"
+            onDecided={async () => {
+              try {
+                setStatus(await fetchJoinLinkStatus(classroomId));
+              } catch {
+                /* The queue already reloaded; the counter catches up on the next visit. */
+              }
+              await onStudentsChanged?.();
+            }}
+          />
           <div className={styles.controls}>
             <label>
               Validade

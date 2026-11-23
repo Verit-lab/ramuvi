@@ -1,27 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Notify } from "@/components/ui";
 import {
-  approveJoinRequest,
   fetchJoinLinkCapabilities,
   fetchJoinLinkStatus,
-  fetchJoinReviewQueue,
   issueJoinLink,
   joinLinkUrl,
-  rejectJoinRequest,
   revokeJoinLink,
   setJoinLinkApproval,
   type JoinLinkCapabilities,
   type JoinLinkStatus,
-  type JoinRequestReason,
-  type JoinReviewQueue,
 } from "@/lib/classroom-join-link-api";
+import { ClassroomJoinRequestQueue } from "./ClassroomJoinRequestQueue";
 import { errorMessage } from "./format";
-
-const REASONS: Record<JoinRequestReason, string> = {
-  APPROVAL_REQUIRED: "Aprovação ligada no link",
-  POSSIBLE_DUPLICATE: "Pode ser um aluno já cadastrado",
-  EMAIL_REVIEW: "E-mail Google já conhecido: confirme o cadastro",
-};
 
 /**
  * ADR-0074. Rendered only when the backend capability is ON (same condition as the API).
@@ -35,19 +25,13 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
 }) {
   const [capabilities, setCapabilities] = useState<JoinLinkCapabilities | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
-  const [queue, setQueue] = useState<JoinReviewQueue | null>(null);
   const [freshUrl, setFreshUrl] = useState<string | null>(null);
   const [validDays, setValidDays] = useState(7);
   const [requiresApproval, setRequiresApproval] = useState(false);
-  const [choice, setChoice] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [current, requests] = await Promise.all([
-      fetchJoinLinkStatus(classroomId), fetchJoinReviewQueue(classroomId),
-    ]);
-    setStatus(current);
-    setQueue(requests);
+    setStatus(await fetchJoinLinkStatus(classroomId));
   }, [classroomId]);
 
   useEffect(() => {
@@ -93,22 +77,6 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
 
   const toggleApproval = () => run(async () => {
     setStatus(await setJoinLinkApproval(classroomId, !(status?.requiresApproval ?? false)));
-  });
-
-  /** Default selection: the student whose teacher-entered e-mail matched, else a new record. */
-  const approve = (requestId: string, suggested: string | null) => run(async () => {
-    const selected = choice[requestId] ?? suggested ?? "";
-    await approveJoinRequest(classroomId, requestId, selected
-      ? { mode: "LINK_EXISTING", studentId: selected }
-      : { mode: "CREATE_NEW" });
-    await refresh();
-    notify(selected ? "Conta vinculada ao cadastro existente; histórico preservado." : "Aluno aprovado com cadastro novo.");
-  });
-
-  const reject = (requestId: string) => run(async () => {
-    await rejectJoinRequest(classroomId, requestId);
-    await refresh();
-    notify("Pedido recusado.");
   });
 
   const formatDate = (value: string | null) => value ? new Date(value).toLocaleString("pt-BR") : "—";
@@ -159,38 +127,15 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
         </>}
       </div>
 
-      <h4>Pedidos de ingresso ({queue?.requests.length ?? 0})</h4>
-      {queue && queue.requests.length === 0 && <p>Nenhum pedido aguardando.</p>}
-      {queue && queue.requests.length > 0 && (
-        <ul className="stack-sm" aria-label="Pedidos de ingresso">
-          {queue.requests.map((request) => (
-            <li key={request.requestId} className="stack-sm">
-              <strong>{request.displayName}</strong>
-              <small>{REASONS[request.reason]}{request.verifiedEmail ? ` · ${request.verifiedEmail}` : ""} · {formatDate(request.createdAt)}</small>
-              {!request.accountAlreadyLinked && (
-                <label>Vincular a
-                  <select className="select" value={choice[request.requestId] ?? request.emailMatchStudentId ?? ""}
-                    onChange={(event) => setChoice({ ...choice, [request.requestId]: event.target.value })}>
-                    <option value="">Cadastro novo</option>
-                    {request.emailMatchStudentId && !queue.candidates.some((item) => item.studentId === request.emailMatchStudentId) &&
-                      <option value={request.emailMatchStudentId}>Cadastro com este e-mail (outra turma)</option>}
-                    {queue.candidates.map((candidate) => (
-                      <option key={candidate.studentId} value={candidate.studentId}>
-                        {candidate.preferredName || candidate.name}{candidate.registration ? ` (${candidate.registration})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div>
-                <button type="button" className="button" disabled={busy}
-                  onClick={() => { void approve(request.requestId, request.emailMatchStudentId); }}>Aprovar</button>{" "}
-                <button type="button" className="button secondary" disabled={busy} onClick={() => { void reject(request.requestId); }}>Recusar</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* R-26: the same queue component used by the classroom Home and the Alunos tab. */}
+      <ClassroomJoinRequestQueue
+        key={classroomId}
+        classroomId={classroomId}
+        available
+        notify={notify}
+        onDecided={() => refresh().catch((error) => notify(errorMessage(error), "error"))}
+        testId="classroom-join-requests-manage"
+      />
     </section>
   );
 }

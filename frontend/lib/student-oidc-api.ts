@@ -234,19 +234,31 @@ export async function acceptClassroomLink(token: string): Promise<ClassroomJoinR
   return (await response.json()) as ClassroomJoinResult;
 }
 
+/**
+ * Strict variant used by the R-06 refresh: network/HTTP failures and malformed bodies
+ * throw, so a failed refresh can never be read as "no longer pending".
+ */
+export async function loadOwnJoinRequests(): Promise<OwnJoinRequest[]> {
+  const response = await apiFetch("/api/student-account/classroom-links/requests");
+  if (!response.ok) throw new Error(`join requests: HTTP ${response.status}`);
+  const items: unknown = await response.json();
+  if (!Array.isArray(items)) throw new Error("join requests: unexpected body");
+  return items as OwnJoinRequest[];
+}
+
 /** Informational only: any failure (feature OFF, offline) simply shows no requests. */
 export async function fetchOwnJoinRequests(): Promise<OwnJoinRequest[]> {
   try {
-    const response = await apiFetch("/api/student-account/classroom-links/requests");
-    if (!response.ok) return [];
-    const items: unknown = await response.json();
-    return Array.isArray(items) ? (items as OwnJoinRequest[]) : [];
+    return await loadOwnJoinRequests();
   } catch {
     return [];
   }
 }
 
-/** Honest copy: XP is recovered only when the teacher's record was proven (or approved). */
+/**
+ * Honest copy: XP is recovered only when the teacher's record was proven (or approved).
+ * There is no history-merge feature, so a new record must not promise one (R-13).
+ */
 export function joinResultMessage(result: ClassroomJoinResult): string {
   const journeys = result.journeysAvailable
     ? "As Jornadas publicadas desta turma aparecem no seu espaço de estudo."
@@ -255,7 +267,7 @@ export function joinResultMessage(result: ClassroomJoinResult): string {
     case "LINKED_EXISTING_STUDENT":
       return `Você entrou na turma ${result.classroomName} com o cadastro que o professor já tinha, incluindo pontuações e progresso. ${journeys}`;
     case "JOINED_NEW_STUDENT":
-      return `Você entrou na turma ${result.classroomName} com um cadastro novo. Se você já participava antes com outro e-mail, avise o professor para unir o histórico. ${journeys}`;
+      return `Você entrou na turma ${result.classroomName} com um cadastro novo, que começa sem histórico de participações anteriores. ${journeys}`;
     case "JOINED":
       return `Você entrou na turma ${result.classroomName}. ${journeys}`;
     case "ALREADY_MEMBER":

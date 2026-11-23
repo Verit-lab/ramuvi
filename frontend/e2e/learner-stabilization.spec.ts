@@ -291,6 +291,8 @@ test("erro ao carregar Jornadas permite repetir sem perder o acesso ao vivo", as
       ? { status: 503 }
       : { status: 200, contentType: "application/json", body: "[]" });
   });
+  // Classroom listing switched OFF: the generic empty state is the only honest one.
+  await page.route("**/api/student-account/classrooms", (route) => route.fulfill({ status: 404 }));
   await page.goto("/learn");
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível abrir seu espaço de estudo." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toBeVisible();
@@ -298,4 +300,45 @@ test("erro ao carregar Jornadas permite repetir sem perder o acesso ao vivo", as
   await expect(page.getByText("Seu espaço de estudo ainda está vazio.")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível abrir" })).toHaveCount(0);
   expect(attempts).toBe(2);
+});
+
+test("R-03: falha ao consultar turmas não vira 'sem Jornadas' e permite repetir", async ({ page }) => {
+  let classroomCalls = 0;
+  await page.route("**/api/student-account/session", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
+  await page.route("**/api/student-account/study/journeys", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route("**/api/student-account/classrooms", (route) => {
+    classroomCalls += 1;
+    return route.fulfill(classroomCalls === 1
+      ? { status: 503 }
+      : { status: 200, contentType: "application/json", body: JSON.stringify([
+        { enrollmentId: "e1", classroomId: "c1", classroomName: "Turma A", studentStudyAccessEnabled: true },
+      ]) });
+  });
+  await page.goto("/learn");
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível verificar suas turmas." })).toBeVisible();
+  await expect(page.getByText("Seu espaço de estudo ainda está vazio.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Verificar turmas novamente" }).click();
+  await expect(page.getByText("Nenhuma Jornada disponível no momento.")).toBeVisible();
+  expect(classroomCalls).toBe(2);
+});
+
+test("R-24: barra de progresso da Jornada atual é um progressbar acessível", async ({ page }) => {
+  let classroomCalls = 0;
+  await page.route("**/api/student-account/session", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
+  await page.route("**/api/student-account/study/journeys", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{
+      id: "j1", title: "Frações", description: null,
+      progress: { completedContents: 1, totalContents: 4, percent: 25 },
+      currentContentId: "c2", currentContentTitle: "Equivalência", started: true, lastStudiedAt: null,
+    }]) }));
+  await page.route("**/api/student-account/classrooms", (route) => { classroomCalls += 1; return route.fulfill({ status: 200, contentType: "application/json", body: "[]" }); });
+  await page.goto("/learn");
+  const bar = page.getByRole("progressbar", { name: "Progresso da jornada Frações" });
+  await expect(bar).toHaveAttribute("aria-valuenow", "25");
+  await expect(bar).toHaveAttribute("aria-valuemin", "0");
+  await expect(bar).toHaveAttribute("aria-valuemax", "100");
+  expect(classroomCalls).toBe(0); // Journeys exist: no need to explain an empty dashboard.
 });

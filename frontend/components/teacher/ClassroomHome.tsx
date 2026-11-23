@@ -55,7 +55,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, onStudentsChanged, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
@@ -63,6 +63,8 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   onOpenArena: () => void;
   onManageClassroom: () => void;
   onManageIntegration: () => void;
+  /** Called after an inline join-request decision (R-07) so rosters and counts refresh. */
+  onStudentsChanged?: () => void | Promise<void>;
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -79,7 +81,16 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
     currentSession?.title,
   );
   const classroomTheme = classroomThemePresentation(classroom);
-
+  const joinCard = (
+    <ClassroomJoinQuickCard
+      key={`classroom-join-${classroom.id}`}
+      classroomId={classroom.id}
+      classroomName={classroom.name}
+      classroomActive={classroom.active !== false}
+      onManage={onManageClassroom}
+      onStudentsChanged={onStudentsChanged}
+    />
+  );
 
   return (
     <div className="stack-lg">
@@ -149,14 +160,19 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>}
       </section>
 
+      {/* R-21: with the hub, "Ingresso na turma" sits beside the classes block on wide screens
+          (wireframe 4.3) instead of below the class history. Narrow screens keep one column. */}
       {hub && (
-        <ClassroomSessionHub
-          key={classroom.id}
-          classroomId={classroom.id}
-          onOpenArena={onOpenArena}
-          refreshClassroomDomain={hub.refreshClassroomDomain}
-          notify={hub.notify}
-        />
+        <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
+          <ClassroomSessionHub
+            key={classroom.id}
+            classroomId={classroom.id}
+            onOpenArena={onOpenArena}
+            refreshClassroomDomain={hub.refreshClassroomDomain}
+            notify={hub.notify}
+          />
+          {joinCard}
+        </div>
       )}
 
       {!hub && <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
@@ -172,13 +188,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>
       </section>}
 
-      <ClassroomJoinQuickCard
-        key={`classroom-join-${classroom.id}`}
-        classroomId={classroom.id}
-        classroomName={classroom.name}
-        classroomActive={classroom.active !== false}
-        onManage={onManageClassroom}
-      />
+      {!hub && joinCard}
 
       <ClassroomIntegrationWorkspace
         classroomId={classroom.id}
