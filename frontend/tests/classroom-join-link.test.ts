@@ -84,6 +84,23 @@ test("UI: confirmação explícita, retry, convite como exceção e sem classroo
   assert.doesNotMatch(read("components/teacher/ClassroomManagementPage.tsx"), /selfEnrollment|classCode/);
 });
 
+test("Home da turma mostra identificação administrativa separada do card de ingresso", () => {
+  const home = read("components/teacher/ClassroomHome.tsx");
+  const quick = read("components/teacher/ClassroomJoinQuickCard.tsx");
+  assert.match(home, /Identificação interna da turma/);
+  assert.match(home, /ClassroomJoinQuickCard/);
+  // React sibling keys must be unique: the session hub uses classroom.id.
+  assert.match(home, /key=\{`classroom-join-\$\{classroom.id\}`\}/);
+  assert.ok(home.indexOf("<ClassroomJoinQuickCard") < home.indexOf("<ClassroomIntegrationWorkspace"));
+  assert.match(quick, /issueJoinLink\(/);
+  assert.match(quick, /fetchJoinLinkStatus\(/);
+  assert.match(quick, /Gerenciar ingresso e aprovações/);
+  assert.match(quick, /await import\("qrcode"\)/);
+  assert.match(quick, /gerado. Copie ou mostre o QR Code agora/);
+  assert.doesNotMatch(quick, /(?:window\.)?(?:localStorage|sessionStorage)\.(?:setItem|getItem)/);
+  assert.doesNotMatch(quick, /fetch\(.*qr/i);
+});
+
 test("Jornadas: nenhum formulário de nome/matrícula para liberar estudo", () => {
   const page = read("app/learn/journeys/page.tsx");
   assert.doesNotMatch(page, /bootstrapJourneyRedemption|Matrícula, e-mail ou nome/);

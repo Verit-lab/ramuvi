@@ -6,6 +6,7 @@ import { classroomArenaCtaState } from "@/lib/classroom-arena-cta";
 import { type ClassroomTab } from "@/lib/teacher-location";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import { ClassroomSessionHub } from "@/components/teacher/ClassroomSessionHub";
+import { ClassroomJoinQuickCard } from "@/components/teacher/ClassroomJoinQuickCard";
 import type { Notify } from "@/components/ui";
 
 const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[] = [
@@ -95,6 +96,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <div className={classroomHomeStyles.identity}>
             <span className="eyebrow accent">INÍCIO DA TURMA</span>
             <h2>{classroom.name}</h2>
+            {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
           </div>
 
           <button
@@ -169,6 +171,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <small>conteúdos preparados para a turma</small>
         </div>
       </section>}
+
+      <ClassroomJoinQuickCard
+        key={`classroom-join-${classroom.id}`}
+        classroomId={classroom.id}
+        classroomName={classroom.name}
+        classroomActive={classroom.active !== false}
+        onManage={onManageClassroom}
+      />
 
       <ClassroomIntegrationWorkspace
         classroomId={classroom.id}
