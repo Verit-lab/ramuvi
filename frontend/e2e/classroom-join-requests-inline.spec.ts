@@ -112,10 +112,9 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
-    const summary = page.getByTestId("classroom-join-quick-card");
-    await expect(summary.getByText("3 pedidos pendentes")).toBeVisible();
+    await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
-    await summary.getByRole("button", { name: "Gerenciar ingresso" }).click();
+    await page.getByRole("button", { name: "Gerenciar turma" }).click();
 
     const home = page.getByTestId("classroom-join-requests-manage");
     await expect(home.getByRole("heading", { name: "Pedidos de ingresso (3)" })).toBeVisible();
@@ -155,8 +154,8 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
-    // Home only queries status; the pending queue belongs to the Alunos tab.
-    await expect(page.getByTestId("classroom-join-quick-card").getByText("1 pedido pendente")).toBeVisible();
+    // Home does not display ingress queues; the Alunos tab does.
+    await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     queue.failNextList = true;
     await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
 
@@ -179,40 +178,30 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     await page.keyboard.press("Enter");
     await expect.poll(() => mocked.listCalls()).toBe(before + 1);
   });
-  test("R-21: Central da Turma mantém ingresso junto da aula, sem overflow de 320 a 1920 px", async ({ page }) => {
+  test("R-21: a Central da Turma usa largura completa sem card de ingresso de 320 a 1920 px", async ({ page }) => {
     const queue = { requests: [] as Pending[] };
     await mockJoinEndpoints(page, queue, []);
     await openClassroom(page, classroom.name);
-
     const operations = page.getByTestId("classroom-home-operations");
-    // The default CI/legacy profile keeps the v0.12.2 hub OFF; the ON layout is
-    // exercised in the isolated hub-enabled profile instead of asserting it exists while disabled.
     test.skip((await operations.count()) === 0,
-      "Central da Turma desabilitada neste perfil; homologar R-21 com APP_CLASSROOM_HUB_ENABLED=true");
+      "Central da Turma desabilitada neste perfil; homologar com APP_CLASSROOM_HUB_ENABLED=true");
     await expect(operations).toBeVisible();
     for (const width of [320, 390, 430, 768, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 850 });
-      await expect(page.getByTestId("classroom-join-quick-card")).toBeVisible();
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
       const layout = await operations.evaluate((element) => {
-        const [classes, join] = Array.from(element.children);
-        const a = classes.getBoundingClientRect();
-        const b = join.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
-          sameRow: Math.abs(a.top - b.top) < 5,
-          gapHorizontal: b.left - a.right,
-          gapVertical: b.top - a.bottom,
+          columns: element.children.length,
+          width: bounds.width,
+          childWidth: element.firstElementChild?.getBoundingClientRect().width ?? 0,
         };
       });
-      expect(layout.overflow, `overflow horizontal no modo hub em ${width}px`).toBeLessThanOrEqual(1);
-      if (width >= 1180) {
-        expect(layout.sameRow, `cards lado a lado em ${width}px`).toBe(true);
-        expect(layout.gapHorizontal, `separação entre cards em ${width}px`).toBeGreaterThanOrEqual(0);
-      } else {
-        expect(layout.sameRow, `cards empilhados em ${width}px`).toBe(false);
-        expect(layout.gapVertical, `separação vertical em ${width}px`).toBeGreaterThanOrEqual(0);
-      }
+      expect(layout.overflow, `overflow em ${width}px`).toBeLessThanOrEqual(1);
+      expect(layout.columns).toBe(1);
+      expect(Math.abs(layout.width - layout.childWidth)).toBeLessThanOrEqual(2);
     }
   });
-
 });

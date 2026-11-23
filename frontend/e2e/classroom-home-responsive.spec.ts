@@ -233,7 +233,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
   });
   test.describe("Ingressos sem interferência do service worker da PWA", () => {
     test.use({ serviceWorkers: "block" });
-    test("Home compacta; geração e QR ficam apenas em Gerenciar turma; token não persiste após reload", async ({
+    test("Home exibe apenas ações de compartilhamento após emissão; QR não persiste após reload", async ({
       page,
     }) => {
       const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -275,30 +275,13 @@ test.describe.serial("Classroom Home responsive contract", () => {
       });
 
       await loginAndOpenClassroom(page, fixture.classroom.name);
-      const card = page.getByTestId("classroom-join-quick-card");
-      await expect(card).toBeVisible();
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+      await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-hero")).toContainText(
         "Identificação interna da turma:",
       );
-      await expect(card.getByText("Nenhum link de ingresso ativo")).toBeVisible();
-      await expect(card.getByRole("button", { name: "Gerenciar ingresso" })).toBeVisible();
-      await expect(card.getByRole("checkbox")).toHaveCount(0);
-      await expect(card.getByRole("combobox")).toHaveCount(0);
-      await expect(card.getByRole("button", { name: /Gerar/ })).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
-      const layout = await page.evaluate(() => {
-        const join = document
-          .querySelector('[data-testid="classroom-join-quick-card"]')!
-          .getBoundingClientRect();
-        const integrations = document
-          .querySelector('[data-testid="classroom-integration-workspace"]')!
-          .getBoundingClientRect();
-        return { joinY: join.y, integrationsY: integrations.y, joinHeight: join.height };
-      });
-      expect(layout.joinY).toBeLessThan(layout.integrationsY);
-      expect(layout.joinHeight).toBeLessThan(220);
-
-      await card.getByRole("button", { name: "Gerenciar ingresso" }).click();
+      await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
       await page
         .getByRole("checkbox", { name: "Exigir minha aprovação para alunos novos" })
@@ -320,11 +303,16 @@ test.describe.serial("Classroom Home responsive contract", () => {
       expect(stored.session).not.toContain(token);
 
       await page.getByRole("button", { name: /Voltar para a turma/ }).click();
-      await expect(card.getByText("Link de ingresso ativo")).toBeVisible();
-      await expect(card.getByRole("img")).toHaveCount(0);
+      const share = page.getByTestId("classroom-home-share-actions");
+      await expect(share.getByRole("button", { name: "Copiar link" })).toBeVisible();
+      await share.getByRole("button", { name: "QR Code" }).click();
+      const dialog = page.getByRole("dialog", { name: "QR Code de ingresso" });
+      await expect(dialog.getByRole("img", { name: "QR Code de ingresso da turma" })).toBeVisible();
+      await dialog.getByRole("button", { name: /Fechar qr code de ingresso/i }).click();
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await page.reload();
-      await expect(card.getByText("Link de ingresso ativo")).toBeVisible();
-      await card.getByRole("button", { name: "Gerenciar ingresso" }).click();
+      await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
+      await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
     });

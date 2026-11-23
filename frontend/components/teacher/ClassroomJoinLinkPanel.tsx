@@ -11,22 +11,26 @@ import {
   type JoinLinkStatus,
 } from "@/lib/classroom-join-link-api";
 import { ClassroomJoinRequestQueue } from "./ClassroomJoinRequestQueue";
-import qrStyles from "./ClassroomJoinQuickCard.module.css";
+import qrStyles from "./ClassroomJoinShareActions.module.css";
 import { errorMessage } from "./format";
 
 /**
  * ADR-0074. Rendered only when the backend capability is ON (same condition as the API).
  * The link URL lives only in component state right after generation; it cannot be shown
- * again later (only its hash exists), so "Gerar novo link" is the way to share it again.
+ * after a page reload (only its hash exists). The current tab may share it
+ * from the classroom header until reload or logout, with no browser persistence.
  */
-export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }: {
+export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, shareUrl, onShareLinkIssued, onShareLinkRevoked }: {
   classroomId: string;
   classroomActive: boolean;
   notify: Notify;
+  shareUrl: string | null;
+  onShareLinkIssued: (url: string, expiresAt: string) => void;
+  onShareLinkRevoked: () => void;
 }) {
   const [capabilities, setCapabilities] = useState<JoinLinkCapabilities | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
-  const [freshUrl, setFreshUrl] = useState<string | null>(null);
+  const [freshUrl, setFreshUrl] = useState<string | null>(shareUrl);
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [qrError, setQrError] = useState("");
   const [validDays, setValidDays] = useState(7);
@@ -43,7 +47,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
   useEffect(() => { notifyRef.current = notify; }, [notify]);
   useEffect(() => {
     let active = true;
-    setFreshUrl(null);
+    setFreshUrl(shareUrl);
     setQrImage(null);
     setQrError("");
     void fetchJoinLinkCapabilities()
@@ -69,11 +73,13 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
   const generate = () => run(async () => {
     if (status?.active && !window.confirm("Gerar um novo link desativa o link atual. Continuar?")) return;
     const issued = await issueJoinLink(classroomId, validDays, requiresApproval);
-    setFreshUrl(joinLinkUrl(window.location.origin, issued));
+    const url = joinLinkUrl(window.location.origin, issued);
+    setFreshUrl(url);
+    onShareLinkIssued(url, issued.expiresAt);
     setQrImage(null);
     setQrError("");
     await refresh();
-    notify("Link de ingresso gerado. Copie agora: por segurança ele não poderá ser exibido de novo.");
+    notify("Link gerado. Copie ou mostre o QR Code na gestão ou no início da turma enquanto esta aba estiver aberta.");
   });
 
   const copy = async () => {
@@ -100,6 +106,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify }:
 
   const revoke = () => run(async () => {
     await revokeJoinLink(classroomId);
+    onShareLinkRevoked();
     setFreshUrl(null);
     setQrImage(null);
     setQrError("");

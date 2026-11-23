@@ -1,0 +1,40 @@
+.actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.actions button {
+  white-space: nowrap;
+}
+.qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #17252b;
+}
+.qr img {
+  max-width: 100%;
+  height: auto;
+}
+.qr p {
+  margin: 0;
+  max-width: 290px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (max-width: 680px) {
+  .actions {
+    width: 100%;
+  }
+  .actions button {
+    flex: 1;
+  }
+}

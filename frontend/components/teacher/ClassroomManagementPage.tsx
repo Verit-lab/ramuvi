@@ -14,6 +14,9 @@ export function ClassroomManagementPage({
   onBack,
   onDeleted,
   notify,
+  shareUrl,
+  onShareLinkIssued,
+  onShareLinkRevoked,
   refreshClassroomDomain,
 }: {
   classroom: Classroom;
@@ -23,6 +26,9 @@ export function ClassroomManagementPage({
   onBack: () => void;
   onDeleted: () => void;
   notify: Notify;
+  shareUrl: string | null;
+  onShareLinkIssued: (url: string, expiresAt: string) => void;
+  onShareLinkRevoked: () => void;
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
   const [name, setName] = useState(classroom.name);
@@ -253,7 +259,9 @@ export function ClassroomManagementPage({
             </div>
           </section>
 
-          <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false} notify={notify} />
+          <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
+            notify={notify} shareUrl={shareUrl}
+            onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
 
           <section className="classroom-settings-card">
             <div className="classroom-settings-section-heading">

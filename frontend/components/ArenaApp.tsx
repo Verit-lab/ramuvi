@@ -57,6 +57,10 @@ export default function ArenaApp() {
   const [hydrated, setHydrated] = useState(false);
   const [view, setView] = useState<View>("dashboard");
   const [classroomTab, setClassroomTab] = useState<ClassroomTab>("home");
+  // Temporary sharing state: cleared on reload/logout, never stored in the browser.
+  const [recentJoinShare, setRecentJoinShare] = useState<{
+    classroomId: string; url: string; expiresAt: string;
+  } | null>(null);
   // "Editar jornada" in the study preview links to /?journey=<id>.
   const [editJourneyId, setEditJourneyId] = useState<string | undefined>();
   const [classroomSettingsIntent, setClassroomSettingsIntent] = useState<"general" | "delete">("general");
@@ -84,7 +88,7 @@ export default function ArenaApp() {
     // re-authenticates in place instead of dropping the open screen.
     const requireAuth = () => {
       if (teacherSessionRef.current) setSessionExpired(true);
-      else setTeacherSession(null);
+      else { setTeacherSession(null); setRecentJoinShare(null); }
     };
     window.addEventListener("arena-auth-required", requireAuth);
     return () => { cancelled = true; window.removeEventListener("arena-auth-required", requireAuth); };
@@ -488,6 +492,7 @@ export default function ArenaApp() {
                 onSelect={() => {
                   void logoutTeacher().finally(() => {
                     setTeacherSession(null);
+                    setRecentJoinShare(null);
                     setData(EMPTY_DATA);
                     setHydrated(false);
                   });
@@ -534,6 +539,9 @@ export default function ArenaApp() {
                     onOpenArena={() => setView("arena")}
                     onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
                     onManageIntegration={() => setView("integrations")}
+                    shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
+                    onShareLinkUnavailable={() => setRecentJoinShare(null)}
+                    notify={notify}
                     hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                   />
                 )}
@@ -608,6 +616,7 @@ export default function ArenaApp() {
           {view === "classroom-settings" && (
             activeClassroom ? (
               <ClassroomManagementPage
+                key={activeClassroom.id}
                 classroom={activeClassroom}
                 data={data}
                 currentSession={currentSession}
@@ -615,6 +624,11 @@ export default function ArenaApp() {
                 onBack={() => setView("classroom")}
                 onDeleted={() => setView("dashboard")}
                 notify={notify}
+                shareUrl={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare.url : null}
+                onShareLinkIssued={(url, expiresAt) => setRecentJoinShare({
+                  classroomId: activeClassroom.id, url, expiresAt,
+                })}
+                onShareLinkRevoked={() => setRecentJoinShare(null)}
                 refreshClassroomDomain={refreshClassroomDomain}
               />
             ) : (
@@ -644,6 +658,7 @@ export default function ArenaApp() {
                 onLogout={() => {
                   void logoutTeacher().finally(() => {
                     setTeacherSession(null);
+                    setRecentJoinShare(null);
                     setData(EMPTY_DATA);
                     setHydrated(false);
                   });
