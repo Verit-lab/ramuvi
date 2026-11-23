@@ -173,7 +173,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
       </section>}
 
       <ClassroomJoinQuickCard
-        key={classroom.id}
+        key={`classroom-join-${classroom.id}`}
         classroomId={classroom.id}
         classroomName={classroom.name}
         classroomActive={classroom.active !== false}

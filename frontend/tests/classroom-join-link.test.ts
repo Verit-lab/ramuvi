@@ -89,6 +89,8 @@ test("Home da turma mostra identificação administrativa separada do card de in
   const quick = read("components/teacher/ClassroomJoinQuickCard.tsx");
   assert.match(home, /Identificação interna da turma/);
   assert.match(home, /ClassroomJoinQuickCard/);
+  // React sibling keys must be unique: the session hub uses classroom.id.
+  assert.match(home, /key=\{`classroom-join-\$\{classroom.id\}`\}/);
   assert.ok(home.indexOf("<ClassroomJoinQuickCard") < home.indexOf("<ClassroomIntegrationWorkspace"));
   assert.match(quick, /issueJoinLink\(/);
   assert.match(quick, /fetchJoinLinkStatus\(/);
