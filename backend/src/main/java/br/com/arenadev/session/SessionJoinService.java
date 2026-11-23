@@ -8,6 +8,7 @@ import br.com.arenadev.identity.DisplayNamePolicy;
 import br.com.arenadev.identity.EnrollmentDeviceClaim;
 import br.com.arenadev.identity.DisplayNameService;
 import br.com.arenadev.shared.ResourceNotFoundException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,7 @@ public class SessionJoinService {
     private final EnrollmentRepository enrollmentRepository;
     private final DeviceClaimService deviceClaimService;
     private final SessionParticipantSync participantSync;
+    private final JdbcTemplate jdbc;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public SessionJoinService(
@@ -45,7 +47,8 @@ public class SessionJoinService {
             DisplayNameService displayNameService,
             EnrollmentRepository enrollmentRepository,
             DeviceClaimService deviceClaimService,
-            SessionParticipantSync participantSync
+            SessionParticipantSync participantSync,
+            JdbcTemplate jdbc
     ) {
         this.joinCodeRepository = joinCodeRepository;
         this.sessionRepository = sessionRepository;
@@ -54,6 +57,7 @@ public class SessionJoinService {
         this.enrollmentRepository = enrollmentRepository;
         this.deviceClaimService = deviceClaimService;
         this.participantSync = participantSync;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -140,6 +144,14 @@ public class SessionJoinService {
         }
 
         SessionParticipant participant = matches.getFirst();
+        // ADR-0076 D4/D5: a typed name/e-mail/registration never proves ownership. A Student
+        // linked to an ACTIVE StudentAccount enters through the account (issueMemberAccess) or
+        // a device claim it already holds; the declared path must not mint a token or claim for
+        // them. Same reply as "not found", before any other check, so the code holder cannot
+        // learn that this identity exists or has an account.
+        if (hasActiveLinkedAccount(participant.getStudent().getId())) {
+            throw new UnknownParticipantIdentityException();
+        }
         if (participant.isConnected() || participant.getAccessTokenHash() != null) {
             throw new IllegalArgumentException("Este aluno já possui um dispositivo conectado. Peça ao professor para liberar o dispositivo antes de entrar novamente.");
         }
@@ -357,6 +369,17 @@ public class SessionJoinService {
         return matches;
     }
 
+
+    /**
+     * Link proof is the FK {@code student_accounts.student_id} (unique; set only by the invite or
+     * join-link flows after OIDC). It is never inferred from name or e-mail. Fail-closed: an ACTIVE
+     * account counts even if its OIDC identities are currently revoked.
+     */
+    private boolean hasActiveLinkedAccount(UUID studentId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from student_accounts where student_id = ? and status = 'ACTIVE')",
+                Boolean.class, studentId));
+    }
 
     private JoinAccessView issueParticipantAccess(SessionJoinCode joinCode, SessionParticipant participant) {
         String token = generateToken();
