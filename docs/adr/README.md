@@ -107,3 +107,4 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0073 — Download seletivo e cópia de Jornadas](ADR-0073-journey-offline-permissions.md) — **Implementado em branch; rollout não aceito**.
 - [ADR-0074 — Link de ingresso da turma e vínculo por e-mail com prova de turma](ADR-0074-classroom-join-link-and-scoped-email-linking.md) — **Proposto; implementado em branch, não integrado**. Substitui em parte ADR-0070 e o desenho V70.
 - [ADR-0075 — Remoção do bootstrap legado de Jornada e escopo dos device claims](ADR-0075-legacy-journey-bootstrap-removal-and-device-claim-scope.md) — **Proposto; implementado em branch, não integrado** (P0 de segurança).
+- [ADR-0077 — Sessão HTTP persistente com Spring Session JDBC](ADR-0077-sessao-http-persistente-spring-session-jdbc.md) — **Proposto; implementado em branch, não integrado** (R-04/R-05/R-27, V74).

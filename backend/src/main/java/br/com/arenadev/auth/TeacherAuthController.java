@@ -67,6 +67,8 @@ public class TeacherAuthController {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
+        // Session fixation: a pre-existing (now durable) session ID never becomes the teacher's.
+        if (servletRequest.getSession(false) != null) servletRequest.changeSessionId();
         HttpSession session = servletRequest.getSession(true);
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
         session.setMaxInactiveInterval(preferences.get(authentication.getName()).sessionTimeoutMinutes() * 60);
