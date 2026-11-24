@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ArenaDynamic, ArenaTool } from "./ArenaLiveChrome";
+import type { ArenaDynamic, ArenaTool } from "./arena-types";
 
 export function useArenaToolState() {
   const [activeDynamic, setActiveDynamic] = useState<ArenaDynamic>("draw");

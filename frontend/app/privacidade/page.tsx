@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
       "Conta verificada do aluno (quando habilitada): o identificador do provedor de identidade e o identificador da conta nesse provedor, a data da verificação e o vínculo com o cadastro do aluno. A Ramuvi não recebe nem guarda a senha da conta Google ou de outro provedor.",
       "Convites individuais: a Ramuvi guarda apenas uma impressão criptográfica (hash) do convite, com datas de emissão, validade, uso e revogação.",
       "Estudo e atividades: jornadas e conteúdos acessados, progresso, respostas, arquivos e textos entregues, prazos, avaliações, critérios, notas e devolutivas do professor.",
-      "Aulas ao vivo: nome de exibição informado ao entrar, respostas em quiz, votação, nuvem de palavras e buzzer, participação em sorteios e pontuação da aula.",
+      "Aulas ao vivo: nome de exibição informado ao entrar, respostas em quiz, enquete, nuvem de palavras e buzzer, participação em sorteios e pontuação da aula.",
       "Participação e reconhecimento: XP, conquistas e posição no ranking da turma.",
       "Professores: usuário de acesso, preferências da interface e o conteúdo que criam (turmas, jornadas, materiais e atividades).",
       "Dados técnicos: cookies de sessão e de proteção contra falsificação de requisição, além de registros técnicos do servidor usados para segurança e diagnóstico.",

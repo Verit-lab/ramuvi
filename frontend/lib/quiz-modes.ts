@@ -17,3 +17,17 @@ export function quizRoundInProgress(status: QuizStatus | null | undefined) {
 export function learningCheckInProgress(status: InteractionRunStatus | null | undefined) {
   return status === "ACTIVE";
 }
+
+/**
+ * Which mode the single "Quiz" entry opens. Re-selecting the entry keeps the
+ * mode already on screen; otherwise it opens where a round is running, so a
+ * live formative check is never hidden behind the competitive mode.
+ */
+export function quizEntryMode({ current, quizInProgress, checkInProgress }: {
+  current: QuizMode | null;
+  quizInProgress: boolean;
+  checkInProgress: boolean;
+}): QuizMode {
+  if (current) return current;
+  return checkInProgress && !quizInProgress ? "learning-check" : "quiz";
+}
