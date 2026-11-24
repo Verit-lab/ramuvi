@@ -19,17 +19,15 @@ test("a Learning Check is in progress only while its run is active", () => {
   assert.equal(learningCheckInProgress("CLOSED"), false);
 });
 
-test("both Quiz modes keep their own runtime and pedagogical contract", () => {
-  const arena = readFileSync(resolve(process.cwd(), "components/teacher/ArenaView.tsx"), "utf8");
+test("both Quiz modes keep their own pedagogical contract in the mode switch", () => {
+  // Which panel each mode renders, and that it sits in the tabpanel, is asserted
+  // in the rendered DOM by e2e/arena-shell.spec.ts (v0.12.7: no JSX-layout regex).
   const modes = readFileSync(resolve(process.cwd(), "components/arena/dynamics/QuizModeSwitch.tsx"), "utf8");
-  // Each mode still renders its own existing panel; the switch only selects which.
-  assert.match(arena, /\{quizModeSwitch\}\s*<QuizPanel/);
-  assert.match(arena, /\{quizModeSwitch\}\s*<LearningCheckPanel/);
   assert.match(modes, /Questões da atividade · vale XP/);
   assert.match(modes, /data-testid="quiz-mode-in-progress"/);
   assert.match(modes, /Verificar aprendizagem · evidência, sem XP/);
-  // A-02: honest about the projector gap instead of silently showing a waiting screen.
-  assert.match(modes, /não aparece no projetor/);
+  // v0.12.7 (R-1): the formative check is projected, so the A-02 disclaimer is gone.
+  assert.doesNotMatch(modes, /não aparece no projetor/);
 });
 
 test("the Quiz entry keeps the current mode and otherwise opens where a round runs", async () => {

@@ -1,7 +1,43 @@
 .switch {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Tablist above, the selected mode's panel fills the rest (the panel replaced
+   the workspace's direct <section> child, so the full-height rules live here). */
+.tabs {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
+}
+
+.panel > section {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@media (min-width: 74.01rem) {
+  .panel > section {
+    overflow: auto;
+  }
+}
+
+@media (max-width: 74rem) {
+  .switch,
+  .tabs {
+    height: auto;
+  }
 }
 
 .note {

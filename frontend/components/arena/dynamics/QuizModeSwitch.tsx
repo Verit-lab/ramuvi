@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Tabs } from "@/components/ui";
 import type { QuizMode } from "@/lib/quiz-modes";
 import styles from "./QuizModeSwitch.module.css";
@@ -9,17 +10,21 @@ const inProgress = (show: boolean) => show
 /**
  * Chooses which existing Quiz runtime the teacher is driving. A round still
  * running in the other mode is announced so it is never left open unnoticed.
+ * `children` is the selected mode's panel; it is rendered as the tabpanel the
+ * selected tab controls (v0.12.7, R-4).
  */
-export default function QuizModeSwitch({ mode, onChange, quizInProgress, checkInProgress }: {
+export default function QuizModeSwitch({ mode, onChange, quizInProgress, checkInProgress, children }: {
   mode: QuizMode;
   onChange: (mode: QuizMode) => void;
   quizInProgress: boolean;
   checkInProgress: boolean;
+  children: ReactNode;
 }) {
   return (
     <div className={styles.switch} data-testid="quiz-mode-switch">
       <Tabs
         className={styles.tabs}
+        panelClassName={styles.panel}
         label="Modalidade do Quiz"
         activeId={mode}
         onChange={(id) => onChange(id as QuizMode)}
@@ -35,12 +40,9 @@ export default function QuizModeSwitch({ mode, onChange, quizInProgress, checkIn
             description: <>Verificar aprendizagem · evidência, sem XP{inProgress(checkInProgress && mode !== "learning-check")}</>,
           },
         ]}
-      />
-      {mode === "learning-check" && (
-        <p className={styles.note} data-testid="quiz-mode-projector-note">
-          A verificação formativa ainda não aparece no projetor; os alunos respondem pelo próprio dispositivo.
-        </p>
-      )}
+      >
+        {children}
+      </Tabs>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { LiveStageState } from "./live-stage-api";
 import type { PublicRankingState } from "./ranking-api";
 import type { PollParticipantState, PollState } from "./poll-api";
 import type { QuizParticipantState, QuizState } from "./quiz-api";
-import type { LearningCheckParticipantState } from "./learning-check-api";
+import type { LearningCheckParticipantState, LearningCheckProjectorState } from "./learning-check-api";
 import type { TimerState } from "./timer-api";
 import type { WordCloudParticipantState, WordCloudState } from "./word-cloud-api";
 
@@ -40,6 +40,8 @@ export type PublicRuntimeSnapshot = {
   quiz: QuizState;
   boss?: PublicBossState | null;
   ranking: PublicRankingState;
+  /** v0.12.7 (R-1), additive; absent from older servers. */
+  learningCheck?: LearningCheckProjectorState | null;
 };
 
 export type ParticipantRuntimeSnapshot = PublicRuntimeSnapshot & {

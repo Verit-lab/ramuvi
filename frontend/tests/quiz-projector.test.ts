@@ -31,7 +31,10 @@ test("projector marks the correct option only inside the revealed result branch"
 
 test("projector mirrors the Arena lifecycle vocabulary for public dynamics", () => {
   // v0.12.6: same definition as the teacher panels (lib/interaction-lifecycle.ts).
-  assert.match(projector, /import \{ bossPhase, pollPhase, quizPhase, wordCloudPhase \} from "@\/lib\/interaction-lifecycle"/);
+  const lifecycleImport = projector.match(/import \{([^}]*)\} from "@\/lib\/interaction-lifecycle"/)?.[1] ?? "";
+  for (const phase of ["bossPhase", "pollPhase", "quizPhase", "wordCloudPhase", "learningCheckPhase"]) {
+    assert.match(lifecycleImport, new RegExp(`\\b${phase}\\b`), `${phase} must come from the shared lifecycle module`);
+  }
   for (const call of ["quizPhase(quizRound.status)", "pollPhase(pollRound.status)", "wordCloudPhase(wordCloudRound.status)", "bossPhase(bossState)"]) {
     assert.ok(projector.includes(call), call);
   }

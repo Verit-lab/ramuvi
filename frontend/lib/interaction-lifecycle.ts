@@ -6,7 +6,7 @@ import type { QuizStatus } from "./quiz-api";
  * the same way. Pure mapping only — no state machine, no component.
  *
  * Learning Check intentionally keeps its own, more granular labels
- * (PREPARADA, RESPOSTAS BLOQUEADAS, CORREÇÃO REVELADA) in LearningCheckPanel.
+ * (PREPARADA, RESPOSTAS BLOQUEADAS, CORREÇÃO REVELADA): see learningCheckPhase.
  */
 export type InteractionPhase = "PREPARAR" | "AO VIVO" | "RESULTADO" | "ENCERRADO";
 
@@ -33,4 +33,24 @@ export function wordCloudPhase(status: string): InteractionPhase {
 export function bossPhase(boss: { currentHp: number } | null | undefined): Exclude<InteractionPhase, "ENCERRADO"> {
   if (!boss) return "PREPARAR";
   return boss.currentHp === 0 ? "RESULTADO" : "AO VIVO";
+}
+
+export type LearningCheckPhase =
+  | "PREPARAR" | "PREPARADA" | "AO VIVO" | "RESPOSTAS BLOQUEADAS" | "CORREÇÃO REVELADA" | "ENCERRADA";
+
+/**
+ * Formative check phase, shared by the teacher panel and (v0.12.7, R-1) the
+ * projector. "ENCERRADA" agrees with "verificação".
+ */
+export function learningCheckPhase(run: {
+  status: string;
+  acceptsResponses: boolean;
+  resultsVisiblePublicly: boolean;
+} | null | undefined): LearningCheckPhase {
+  if (!run) return "PREPARAR";
+  if (run.status === "CREATED") return "PREPARADA";
+  if (run.status === "CLOSED") return "ENCERRADA";
+  if (run.resultsVisiblePublicly) return "CORREÇÃO REVELADA";
+  if (!run.acceptsResponses) return "RESPOSTAS BLOQUEADAS";
+  return "AO VIVO";
 }

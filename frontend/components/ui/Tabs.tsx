@@ -3,9 +3,10 @@
 import {
   type KeyboardEvent,
   type ReactNode,
-  useMemo,
+  useId,
   useRef,
 } from "react";
+import { nextTabId, tabElementIds } from "@/lib/tabs";
 import styles from "./ui.module.css";
 
 export type TabItem = {
@@ -15,52 +16,40 @@ export type TabItem = {
   disabled?: boolean;
 };
 
+/**
+ * Tabs with automatic activation (WAI-ARIA APG): arrows/Home/End move focus
+ * and select. `children` is the content of the selected tab, rendered in the
+ * single `tabpanel` that the selected tab controls (`aria-controls`) and that
+ * is named by it (`aria-labelledby`). Ids come from `useId`, so several
+ * instances can share a page.
+ */
 export default function Tabs({
   items,
   activeId,
   onChange,
   label,
   className = "",
+  panelClassName = "",
+  children,
 }: {
   items: TabItem[];
   activeId: string;
   onChange: (id: string) => void;
   label: string;
   className?: string;
+  panelClassName?: string;
+  children: ReactNode;
 }) {
+  const base = useId();
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const enabled = useMemo(
-    () => items.filter((item) => !item.disabled),
-    [items],
-  );
+  const { tabId: activeTabId, panelId } = tabElementIds(base, activeId);
 
-  function moveFocus(
-    event: KeyboardEvent<HTMLButtonElement>,
-    currentId: string,
-  ) {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-      return;
-    }
-
+  function moveFocus(event: KeyboardEvent<HTMLButtonElement>, currentId: string) {
+    const next = nextTabId(items, currentId, event.key);
+    if (next === null) return;
     event.preventDefault();
-
-    const currentIndex = enabled.findIndex((item) => item.id === currentId);
-    if (currentIndex < 0 || !enabled.length) return;
-
-    let nextIndex = currentIndex;
-
-    if (event.key === "Home") nextIndex = 0;
-    if (event.key === "End") nextIndex = enabled.length - 1;
-    if (event.key === "ArrowRight") {
-      nextIndex = (currentIndex + 1) % enabled.length;
-    }
-    if (event.key === "ArrowLeft") {
-      nextIndex = (currentIndex - 1 + enabled.length) % enabled.length;
-    }
-
-    const next = enabled[nextIndex];
-    refs.current[next.id]?.focus();
-    onChange(next.id);
+    refs.current[next]?.focus();
+    if (next !== currentId) onChange(next);
   }
 
   return (
@@ -72,12 +61,15 @@ export default function Tabs({
           return (
             <button
               key={item.id}
+              id={tabElementIds(base, item.id).tabId}
               ref={(node) => {
                 refs.current[item.id] = node;
               }}
               type="button"
               role="tab"
               aria-selected={active}
+              // Only the selected tab's content is in the DOM, so only it controls the panel.
+              aria-controls={active ? panelId : undefined}
               aria-disabled={item.disabled || undefined}
               tabIndex={active ? 0 : -1}
               disabled={item.disabled}
@@ -97,6 +89,14 @@ export default function Tabs({
             </button>
           );
         })}
+      </div>
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={activeTabId}
+        className={panelClassName || undefined}
+      >
+        {children}
       </div>
     </div>
   );

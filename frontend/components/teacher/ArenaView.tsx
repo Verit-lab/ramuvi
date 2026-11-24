@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
 import TimerPanel from "@/components/TimerPanel";
 import ArenaToolDrawer from "@/components/ArenaToolDrawer";
@@ -807,13 +807,15 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           : "Inteiro";
   const bossLifecycle = bossLifecyclePhase(currentSession?.boss);
   // v0.12.6 (D12-DYN-01): one "Quiz" entry; the mode picks the existing runtime.
-  const quizModeSwitch = (
+  const quizModeSwitch = (panel: ReactNode) => (
     <QuizModeSwitch
       mode={activeDynamic === "learning-check" ? "learning-check" : "quiz"}
       onChange={selectDynamic}
       quizInProgress={quizRoundInProgress(quizState.round?.status)}
       checkInProgress={learningCheckInProgress(learningCheckState.run?.status)}
-    />
+    >
+      {panel}
+    </QuizModeSwitch>
   );
   if (!currentSession) {
     return (
@@ -1172,8 +1174,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             </div>
           ) : activeDynamic === "quiz" ? (
             <div className="arena-quiz-workspace">
-              {quizModeSwitch}
-              <QuizPanel
+              {quizModeSwitch(<QuizPanel
                 sessionId={currentSession.id}
                 state={quizState}
                 onStateChange={setQuizState}
@@ -1183,19 +1184,18 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                 notify={notify}
                 canAdvanceFlow={Boolean(liveFlowState?.started && liveFlowState.hasNext)}
                 onContinue={() => movePreparedFlow("next")}
-              />
+              />)}
             </div>
           ) : activeDynamic === "learning-check" ? (
             <div className="arena-dynamic-workspace">
-              {quizModeSwitch}
-              <LearningCheckPanel
+              {quizModeSwitch(<LearningCheckPanel
                 sessionId={currentSession.id}
                 state={learningCheckState}
                 onStateChange={setLearningCheckState}
                 presentCount={sessionParticipants.filter((participant) => participant.present).length}
                 notify={notify}
                 onOpenGroups={() => selectTool("groups")}
-              />
+              />)}
             </div>
           ) : activeDynamic === "buzzer" ? (
             <div className="arena-dynamic-workspace buzzer-workspace">

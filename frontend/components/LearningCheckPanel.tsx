@@ -1,5 +1,6 @@
 "use client";
 
+import { learningCheckPhase } from "@/lib/interaction-lifecycle";
 import { secureId } from "@/lib/secure-id";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -48,13 +49,7 @@ function initialOptions(): DraftOption[] {
 }
 
 function statusLabel(state: LearningCheckState) {
-  const run = state.run;
-  if (!run) return "PREPARAR";
-  if (run.status === "CREATED") return "PREPARADA";
-  if (run.status === "CLOSED") return "ENCERRADA";
-  if (run.resultsVisiblePublicly) return "CORREÇÃO REVELADA";
-  if (!run.acceptsResponses) return "RESPOSTAS BLOQUEADAS";
-  return "AO VIVO";
+  return learningCheckPhase(state.run);
 }
 
 function percentage(value?: number | null) {
