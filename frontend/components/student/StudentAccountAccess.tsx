@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   fetchStudentOidcProviders,
+  beginStudentOidcLogin,
   fetchStudentOidcSession,
   fetchStudentClassrooms,
   acceptClassroomLink,
@@ -310,7 +311,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
             </p>}
             <nav aria-label="Provedores de identidade" className={styles.actions}>
               {providers.map((provider) => (
-                <a className={styles.primary} href={provider.path} key={provider.id}>
+                <a className={styles.primary} href={provider.path} key={provider.id} onClick={beginStudentOidcLogin}>
                   Continuar com {provider.name}
                 </a>
               ))}
