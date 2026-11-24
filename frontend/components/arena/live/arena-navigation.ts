@@ -35,7 +35,7 @@ export const ARENA_NAV_GROUPS: readonly ArenaNavGroup[] = [
     entries: [
       // One entry for both Quiz modes; "Verificar aprendizagem" is the formative mode inside it.
       { id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz", covers: ["learning-check"] },
-      { id: "poll", label: "Votação", icon: "poll", kind: "dynamic", target: "poll" },
+      { id: "poll", label: "Enquete", icon: "poll", kind: "dynamic", target: "poll" },
       { id: "wordcloud", label: "Nuvem de Palavras", icon: "wordcloud", kind: "dynamic", target: "wordcloud" },
       { id: "buzzer", label: "Buzzer", icon: "buzzer", kind: "dynamic", target: "buzzer" },
     ],

@@ -1092,7 +1092,7 @@ export default function ProjectorView() {
         ) : showPoll && pollRound ? (
           <div className={styles.pollStage}>
             <div className={styles.pollTop}>
-              <div><span className={styles.eyebrow}>VOTAÇÃO</span><h1>{pollRound.prompt}</h1></div>
+              <div><span className={styles.eyebrow}>ENQUETE</span><h1>{pollRound.prompt}</h1></div>
               <div className={styles.pollMeta}><strong>{pollRound.totalVotes} voto(s)</strong><span>{pollLifecycleLabel(pollRound.status)}</span></div>
             </div>
             {showTimerOverlay && timer && status && <div className={styles.miniTimer}><span>{timer.title}</span><strong>{formatTimer(remaining)}</strong></div>}
@@ -1104,7 +1104,7 @@ export default function ProjectorView() {
                 </div>)}
               </div>
             ) : (
-              <div className={styles.pollProtected}><strong>Votação em andamento</strong><p>Os resultados serão revelados pelo professor.</p><span>{pollRound.totalVotes} voto(s) recebido(s)</span></div>
+              <div className={styles.pollProtected}><strong>Enquete em andamento</strong><p>Os resultados serão revelados pelo professor.</p><span>{pollRound.totalVotes} voto(s) recebido(s)</span></div>
             )}
           </div>
         ) : showTimerPrimary && timer ? (

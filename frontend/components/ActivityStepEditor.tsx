@@ -115,7 +115,7 @@ export default function ActivityStepEditor({
           <strong>Nenhum bloco no roteiro</strong>
           <p>
             Comece por um Slide, uma Questão, uma Nuvem de Palavras ou uma
-            Votação.
+            Enquete.
           </p>
         </div>
       ) : (
@@ -312,7 +312,7 @@ export default function ActivityStepEditor({
                 {step.type === "POLL" && (
                   <div className={styles.pollConfig}>
                     <label>
-                      Pergunta da votação
+                      Pergunta da enquete
                       <input
                         className="input"
                         maxLength={280}
