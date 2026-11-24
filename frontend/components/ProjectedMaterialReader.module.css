@@ -66,3 +66,7 @@
   .markdown :is(p,li,blockquote,td,th) { font-size:clamp(1rem,3.6vw,1.2rem); }
   .markdown pre { font-size:.9rem; padding:.7rem; }
 }
+
+/* The reading surface fills the available stage instead of a nested card. */
+.reader { width:100%; }
+.body { border:0; border-radius:0; background:transparent; padding:clamp(.25rem,1vw,1rem) 0; }

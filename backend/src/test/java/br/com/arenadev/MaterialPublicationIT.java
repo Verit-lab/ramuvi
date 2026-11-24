@@ -86,7 +86,7 @@ class MaterialPublicationIT {
         var published = publish(s,0,requestId);
         assertThat(published.status()).isEqualTo("ACTIVE");
         assertThat(stage.projectorState(s.sessionId()).primary().type()).isEqualTo(LiveStageType.MATERIAL);
-        assertThat(stage.participantState(s.sessionId()).primary().type()).isEqualTo(LiveStageType.IDLE);
+        assertThat(stage.participantState(s.sessionId()).primary().type()).isEqualTo(LiveStageType.MATERIAL);
         assertThat(stage.version(s.sessionId())).isEqualTo(1);
         assertThat(publications.publish(s.sessionId(),
                 new MaterialPublicationService.PublishCommand(s.resourceId(),0L,requestId)).id())
@@ -138,7 +138,7 @@ class MaterialPublicationIT {
         assertThat(stage.projectorState(s.sessionId()).primary().type())
                 .isEqualTo(LiveStageType.MATERIAL);
         assertThat(stage.participantState(s.sessionId()).primary().type())
-                .isEqualTo(LiveStageType.IDLE);
+                .isEqualTo(LiveStageType.MATERIAL);
     }
 
     @Test
@@ -238,7 +238,7 @@ class MaterialPublicationIT {
         assertThat(publications.publicMaterial(s.code()).contentHash()).hasSize(64);
         assertThat(publications.publicMaterial(s.code()).body()).contains("Fim");
 
-        assertThat(stage.participantState(s.sessionId()).primary().sectionAnchor()).isNull();
+        assertThat(stage.participantState(s.sessionId()).primary().sectionAnchor()).isEqualTo("selecao-2");
         assertThat(jdbc.queryForObject("""
                 select count(*) from arena_material_section_commands where session_id=?
                 """, Integer.class, s.sessionId())).isEqualTo(1);

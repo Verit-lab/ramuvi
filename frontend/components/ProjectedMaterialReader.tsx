@@ -5,7 +5,7 @@ import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { splitNotionAsides } from "@/lib/notion-callout";
 import type { PublicPresentedMaterial } from "@/lib/material-presentation-api";
 import styles from "./ProjectedMaterialReader.module.css";
-import { flattenMaterialOutline, sectionNumber, renderedHeadingMatches } from "@/lib/material-section-sync";
+import { materialHeading } from "@/lib/material-section-sync";
 
 /**
  * Public renderer: Markdown only. Raw HTML, embedded images, interactive form
@@ -39,14 +39,8 @@ export default function ProjectedMaterialReader({ material, anchor, stageVersion
     const region = bodyRef.current;
     if (!region) return;
     if (!anchor) { region.scrollTop = 0; return; }
-    const nodes = flattenMaterialOutline(material.outline);
-    const index = sectionNumber(material.outline, anchor);
-    if (index < 0) return;
-    const headings = region.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6");
-    const target = headings.item(index);
-    // The server's immutable outline is the sole authority. If the renderer's
-    // heading order diverges, do not jump to a different heading.
-    if (!target || !renderedHeadingMatches(nodes[index].title, target.textContent ?? "")) return;
+    const target = materialHeading(region, material.outline, anchor);
+    if (!target) return;
     const regionRect = region.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     region.scrollTo({ top: region.scrollTop + targetRect.top - regionRect.top - 12, behavior: "instant" });

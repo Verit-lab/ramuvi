@@ -3062,3 +3062,10 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
   .classroom-settings-main > .classroom-settings-danger { padding: 16px; }
   .settings-join-controls { align-items: stretch; flex-direction: column; }
 }
+
+@media (max-width: 720px) {
+  .student-join-shell:has(.student-live-view) { min-height:100dvh; display:block; padding:12px; align-content:start; }
+  .student-join-shell .student-join-card:has(.student-live-view) { width:calc(100% / var(--student-content-scale,1)); max-width:none; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+  .student-live-view { min-width:0; width:100%; }
+  .student-live-view > * { min-width:0; }
+}

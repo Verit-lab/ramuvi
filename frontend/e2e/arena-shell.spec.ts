@@ -1577,8 +1577,9 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
   const { api, csrfHeaders } = await authenticatedApi();
   const anonymous = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const projector = await anonymous.newPage();
+  const student = await anonymous.newPage();
   try {
-    const fixture = await createArenaFixture(api, csrfHeaders, 0);
+    const fixture = await createArenaFixture(api, csrfHeaders, 1);
     const title = `Leitura SQL ${fixture.session.id.slice(0,8)}`;
     const publishedText = "Conteúdo preservado da revisão publicada";
     const body = [
@@ -1622,10 +1623,10 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
     const placed = await api.get(`/api/sessions/${fixture.session.id}/contextual-material`);
     await expectOk(placed, "Vínculo de material");
     expect((await placed.json() as { resourceId: string }).resourceId).toBe(resource.id);
-    await expect(dialog.getByRole("button", { name: "Apresentar no projetor" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Apresentar na aula" })).toBeVisible();
     await expect(dialog.getByText("Material vinculado · ainda não apresentado")).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Apresentar no projetor" }).click();
+    await dialog.getByRole("button", { name: "Apresentar na aula" }).click();
     await expect(dialog.getByText(/Publicado no palco · revisão 1/)).toBeVisible();
     const stage = await api.get(`/api/sessions/${fixture.session.id}/stage`);
     await expectOk(stage, "Palco após publicação");
@@ -1668,7 +1669,16 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
     }
 
     // 11.3: teacher navigates the canonical outline without republishing.
-    const sectionSelect = dialog.getByLabel("Seção apresentada no projetor");
+    await student.setViewportSize({ width: 390, height: 844 });
+    await student.goto(`/join?code=${code}`);
+    await student.getByPlaceholder("Matrícula, e-mail ou nome").fill("Aluno Shell 01");
+    await student.getByRole("button", { name: "Entrar na sessão" }).click();
+    const studentReader = student.getByTestId("student-material-stage");
+    await expect(studentReader).toBeVisible({ timeout: 15_000 });
+    await expect(studentReader.getByText("Acompanhando professor")).toBeVisible();
+    await expect(studentReader.getByText(publishedText)).toBeVisible();
+    await expect(studentReader.locator("iframe,script,img,form,a[href]")).toHaveCount(0);
+    const sectionSelect = dialog.getByLabel("Seção apresentada na aula");
     await expect(sectionSelect).toBeVisible();
     await sectionSelect.selectOption("exemplo-30");
     await expect(sectionSelect).toHaveValue("exemplo-30");
@@ -1679,6 +1689,15 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
     await expect.poll(async () => projector.getByRole("region", {
       name: "Conteúdo publicado para o projetor",
     }).evaluate((element) => element.scrollTop), { timeout: 12_000 }).toBeGreaterThan(100);
+    await expect(studentReader.getByRole("heading", { name: "Exemplo 30", exact: true })).toBeInViewport();
+    await studentReader.getByRole("button", { name: "Ler no meu ritmo" }).click();
+    await studentReader.getByLabel("Seção do material").selectOption("exemplo-10");
+    await expect(studentReader.getByRole("heading", { name: "Exemplo 10", exact: true })).toBeInViewport();
+    await sectionSelect.selectOption("exemplo-20");
+    await expect(studentReader.getByText("Leitura independente")).toBeVisible();
+    await expect(studentReader.getByRole("heading", { name: "Exemplo 10", exact: true })).toBeInViewport();
+    await studentReader.getByRole("button", { name: "Acompanhar professor" }).click();
+    await expect(studentReader.getByRole("heading", { name: "Exemplo 20", exact: true })).toBeInViewport();
     const stillSame = await anonymous.request.get(`${apiBaseUrl}${publicPath}`);
     expect(stillSame.status()).toBe(200);
     expect((await stillSame.json() as { publicationId: string }).publicationId)
@@ -1694,9 +1713,10 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
       name: "Conteúdo publicado para o projetor",
     }).evaluate((element) => element.scrollTop), { timeout: 12_000 }).toBe(0);
 
-    await dialog.getByRole("button", { name: "Retirar do projetor" }).click();
+    await dialog.getByRole("button", { name: "Encerrar apresentação" }).click();
     await expect(dialog.getByText("Material vinculado · ainda não apresentado")).toBeVisible();
     await expect(projector.getByTestId("projector-material-stage")).toHaveCount(0, { timeout: 12_000 });
+    await expect(studentReader).toHaveCount(0, { timeout: 12_000 });
     await expect(projector.getByRole("heading", { name: "Aguardando próxima dinâmica" })).toBeVisible();
     await expect(projector.getByText(publishedText)).toHaveCount(0);
     const revoked = await anonymous.request.get(`${apiBaseUrl}${publicPath}`);
@@ -1740,7 +1760,7 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
     const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     await dialog.getByRole("button", { name: new RegExp(title) }).click();
-    await dialog.getByRole("button", { name: "Apresentar no projetor" }).click();
+    await dialog.getByRole("button", { name: "Apresentar na aula" }).click();
     await expect(dialog.getByText(/Publicado no palco/)).toBeVisible();
     await Promise.all([
       projectorA.goto(`/projector?code=${code}`),
@@ -1750,7 +1770,7 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
       await expect(projector.getByTestId("projector-material-stage")).toBeVisible();
       await expect(projector.getByRole("heading", { name: title })).toBeVisible();
     }
-    const select = dialog.getByLabel("Seção apresentada no projetor");
+    const select = dialog.getByLabel("Seção apresentada na aula");
     await select.selectOption("topico-20");
     await expect.poll(async () => {
       const currentStage = await api.get(`/api/sessions/${fixture.session.id}/stage`);
@@ -1792,7 +1812,7 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
     expect(publicSnapshot.status()).toBe(200);
     expect(JSON.stringify(await publicSnapshot.json()))
       .not.toMatch(/sourceReference|sourceUrl|resourceId|classroomId/);
-    await dialog.getByRole("button", { name: "Retirar do projetor" }).click();
+    await dialog.getByRole("button", { name: "Encerrar apresentação" }).click();
     for (const projector of [projectorA, projectorB]) {
       await expect(projector.getByTestId("projector-material-stage"))
         .toHaveCount(0, { timeout: 15_000 });

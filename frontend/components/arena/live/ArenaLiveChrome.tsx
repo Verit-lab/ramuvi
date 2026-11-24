@@ -189,7 +189,7 @@ export function ArenaSidebar({
           </div>
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
             <span className="arena-cockpit-nav-label">SESSÃO E CONTA</span>
-            <div className="arena-nav-elapsed">Tempo de sessão: <strong>{sessionElapsed}</strong></div>
+            <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}`}><strong>{sessionElapsed}</strong></div>
             <button type="button" onClick={() => { closeMenu(); onOpenSettings(); }}>
               <span aria-hidden="true">⚙</span><strong>Configurações</strong>
             </button>
@@ -291,7 +291,6 @@ export function ArenaSessionHeader({
           <span aria-hidden="true">◷</span>
           <div>
             <strong>{elapsed}</strong>
-            <small>Tempo de sessão</small>
           </div>
         </div>
         <ArenaProjectorButton

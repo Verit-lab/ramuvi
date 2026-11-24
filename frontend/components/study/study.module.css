@@ -621,3 +621,7 @@
 .accountSignOut{justify-self:start;min-height:44px;padding:0 16px;border:1px solid var(--study-line-strong);border-radius:8px;background:transparent;color:var(--study-fg);font:inherit;font-weight:700;cursor:pointer}
 .accountSignOut:disabled{opacity:.6;cursor:wait}
 .accountPage .profileCard{width:min(720px,100%)}
+
+@media(max-width:720px) {
+  .embeddedJoin :global(.student-join-card:has(.student-live-view)) { padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+}

@@ -35,3 +35,11 @@ export function renderedHeadingMatches(canonicalTitle: string, renderedText: str
   return canonicalTitle.replace(/[*_`~]/g, "").trim().replace(/\s+/g, " ")
     === renderedText.trim().replace(/\s+/g, " ");
 }
+
+/** Find the exact heading in the immutable outline; never guess a different anchor. */
+export function materialHeading(region: HTMLElement, outline: ContentOutlineNode[], anchor: string): HTMLElement | null {
+  const index = sectionNumber(outline, anchor);
+  if (index < 0) return null;
+  const target = region.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6").item(index);
+  return target && renderedHeadingMatches(flattenMaterialOutline(outline)[index].title, target.textContent ?? "") ? target : null;
+}
