@@ -120,9 +120,8 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Install Chromium and WebKit
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium webkit
+      - name: Prepare Playwright Chromium and WebKit runtime
+        run: docker pull mcr.microsoft.com/playwright:v1.62.1-noble
 
       - name: Validate Compose model
         run: docker compose config --quiet
@@ -149,12 +148,10 @@ jobs:
           test "$(docker compose exec -T frontend id -un)" = "arena"
 
       - name: Run Chromium critical flows
-        working-directory: frontend
-        run: npm run test:e2e -- --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
+        run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
 
       - name: Validate iOS-like WebKit mobile presentation and security
-        working-directory: frontend
-        run: npm run test:e2e -- --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:'
+        run: bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:'
 
       - name: Upload Playwright evidence
         if: always()
@@ -202,9 +199,8 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Install Chromium and WebKit
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium webkit
+      - name: Prepare Playwright Chromium and WebKit runtime
+        run: docker pull mcr.microsoft.com/playwright:v1.62.1-noble
 
       - name: Validate isolated feature configuration
         run: docker compose config --quiet
@@ -213,8 +209,7 @@ jobs:
         run: docker compose up --detach --build --wait
 
       - name: Test v0.12.2 end-to-end in both browsers
-        working-directory: frontend
-        run: npm run test:e2e -- e2e/v0122-classroom-library.spec.ts
+        run: bash scripts/ci/run-playwright.sh e2e/v0122-classroom-library.spec.ts
 
       - name: Upload v0.12.2 Playwright evidence
         if: always()
