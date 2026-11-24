@@ -6,7 +6,7 @@ import { classroomArenaCtaState } from "@/lib/classroom-arena-cta";
 import { type ClassroomTab } from "@/lib/teacher-location";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import { ClassroomSessionHub } from "@/components/teacher/ClassroomSessionHub";
-import { ClassroomJoinQuickCard } from "@/components/teacher/ClassroomJoinQuickCard";
+import { ClassroomJoinShareActions } from "@/components/teacher/ClassroomJoinShareActions";
 import type { Notify } from "@/components/ui";
 
 const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[] = [
@@ -55,7 +55,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, onStudentsChanged, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
@@ -63,8 +63,9 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   onOpenArena: () => void;
   onManageClassroom: () => void;
   onManageIntegration: () => void;
-  /** Called after an inline join-request decision (R-07) so rosters and counts refresh. */
-  onStudentsChanged?: () => void | Promise<void>;
+  shareLink: { url: string; expiresAt: string } | null;
+  onShareLinkUnavailable: () => void;
+  notify: Notify;
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -81,16 +82,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
     currentSession?.title,
   );
   const classroomTheme = classroomThemePresentation(classroom);
-  const joinCard = (
-    <ClassroomJoinQuickCard
-      key={`classroom-join-${classroom.id}`}
-      classroomId={classroom.id}
-      classroomName={classroom.name}
-      classroomActive={classroom.active !== false}
-      onManage={onManageClassroom}
-      onStudentsChanged={onStudentsChanged}
-    />
-  );
 
   return (
     <div className="stack-lg">
@@ -110,12 +101,22 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
           </div>
 
-          <button
-            className={`button ghost ${classroomHomeStyles.manageButton}`}
-            onClick={onManageClassroom}
-          >
-            Gerenciar turma
-          </button>
+          <div className={classroomHomeStyles.headerActions}>
+            <ClassroomJoinShareActions
+              key={classroom.id}
+              classroomId={classroom.id}
+              shareUrl={shareLink?.url ?? null}
+              expiresAt={shareLink?.expiresAt ?? null}
+              onUnavailable={onShareLinkUnavailable}
+              notify={notify}
+            />
+            <button
+              className={`button ghost ${classroomHomeStyles.manageButton}`}
+              onClick={onManageClassroom}
+            >
+              Gerenciar turma
+            </button>
+          </div>
         </div>
 
         {!hub && <div className={`${classroomHomeStyles.sessionPanel} ${arenaCta.live ? classroomHomeStyles.sessionPanelLive : ""} ${arenaCta.disabled ? classroomHomeStyles.sessionPanelDisabled : ""}`} data-testid="classroom-session-panel">
@@ -160,8 +161,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>}
       </section>
 
-      {/* R-21: with the hub, "Ingresso na turma" sits beside the classes block on wide screens
-          (wireframe 4.3) instead of below the class history. Narrow screens keep one column. */}
+      {/* Summary only; ingress controls and approvals live in Gerenciar turma and Alunos. */}
       {hub && (
         <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
           <ClassroomSessionHub
@@ -171,7 +171,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             refreshClassroomDomain={hub.refreshClassroomDomain}
             notify={hub.notify}
           />
-          {joinCard}
         </div>
       )}
 
@@ -187,8 +186,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <small>conteúdos preparados para a turma</small>
         </div>
       </section>}
-
-      {!hub && joinCard}
 
       <ClassroomIntegrationWorkspace
         classroomId={classroom.id}

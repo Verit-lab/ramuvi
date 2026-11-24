@@ -1,8 +1,8 @@
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page, type Route } from "./fixtures";
 
 /**
- * R-07 / R-26: the teacher decides join requests on the classroom Home and on the Alunos tab,
- * without opening Gerenciar turma. Teacher login and the classroom are real; the ADR-0074
+ * R-07 / R-26: the teacher decides join requests in Gerenciar turma or on the Alunos tab.
+ * Home contains only a compact status and pending-count summary. Teacher login and the classroom are real; the ADR-0074
  * join endpoints are mocked (their security is covered by ClassroomJoinLinkHttpIT), so the
  * test checks what the UI sends: the decision body and the CSRF header.
  */
@@ -75,7 +75,7 @@ async function openClassroom(page: Page, classroomName: string) {
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
 }
 
-test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
+test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () => {
   test.use({ serviceWorkers: "block" });
   let api: APIRequestContext;
   let headers: Record<string, string>;
@@ -99,7 +99,7 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     await api.dispose();
   });
 
-  test("Home: aprovar como novo, vincular por e-mail e recusar com confirmação, sem inferir por nome", async ({ page }) => {
+  test("Gerenciar turma: aprovar como novo, vincular por e-mail e recusar, sem inferir por nome", async ({ page }) => {
     const candidates = [{ studentId, name: "Ana Fictícia", registration: "PI-1", preferredName: null, hasEmail: true }];
     const queue = { requests: [
       // Same name as the enrolled student but no e-mail match: must default to a NEW record.
@@ -112,8 +112,11 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
+    await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+    await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
+    await page.getByRole("button", { name: "Gerenciar turma" }).click();
 
-    const home = page.getByTestId("classroom-home-join-requests");
+    const home = page.getByTestId("classroom-join-requests-manage");
     await expect(home.getByRole("heading", { name: "Pedidos de ingresso (3)" })).toBeVisible();
     const items = home.getByTestId("join-request-item");
     await expect(items).toHaveCount(3);
@@ -133,7 +136,6 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     expect(mocked.decisions.filter(item => item.action === "reject")).toHaveLength(0); // confirmation first
     await visitor.getByRole("button", { name: "Confirmar recusa: Visitante" }).click();
     await expect(home.getByText("Nenhum pedido aguardando.")).toBeVisible();
-    await expect(home.getByRole("status").filter({ hasText: "Pedido recusado." })).toBeVisible();
 
     expect(mocked.decisions.map(({ requestId, action, body }) => ({ requestId, action, body }))).toEqual([
       { requestId: "r-mail", action: "approve", body: { mode: "LINK_EXISTING", studentId } },
@@ -141,9 +143,7 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
       { requestId: "r-visitor", action: "reject", body: {} },
     ]);
     for (const decision of mocked.decisions) expect(decision.csrf).toBeTruthy();
-    // Still on the Home: Gerenciar turma was never needed.
-    await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Gerenciar ingresso e aprovações/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
   });
 
   test("Alunos: erro com nova tentativa, vínculo escolhido pelo professor e estado vazio", async ({ page }) => {
@@ -154,8 +154,8 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     ] as Pending[] };
     const mocked = await mockJoinEndpoints(page, queue, candidates);
     await openClassroom(page, classroom.name);
-    // Let the Home queue finish its own load before arming the failure for the Alunos tab.
-    await expect(page.getByTestId("classroom-home-join-requests").getByRole("heading", { name: "Pedidos de ingresso (1)" })).toBeVisible();
+    // Home does not display ingress queues; the Alunos tab does.
+    await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     queue.failNextList = true;
     await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
 
@@ -178,40 +178,30 @@ test.describe.serial("R-07 pedidos de ingresso fora de Gerenciar turma", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => mocked.listCalls()).toBe(before + 1);
   });
-  test("R-21: Central da Turma mantém ingresso junto da aula, sem overflow de 320 a 1920 px", async ({ page }) => {
+  test("R-21: a Central da Turma usa largura completa sem card de ingresso de 320 a 1920 px", async ({ page }) => {
     const queue = { requests: [] as Pending[] };
     await mockJoinEndpoints(page, queue, []);
     await openClassroom(page, classroom.name);
-
     const operations = page.getByTestId("classroom-home-operations");
-    // The default CI/legacy profile keeps the v0.12.2 hub OFF; the ON layout is
-    // exercised in the isolated hub-enabled profile instead of asserting it exists while disabled.
     test.skip((await operations.count()) === 0,
-      "Central da Turma desabilitada neste perfil; homologar R-21 com APP_CLASSROOM_HUB_ENABLED=true");
+      "Central da Turma desabilitada neste perfil; homologar com APP_CLASSROOM_HUB_ENABLED=true");
     await expect(operations).toBeVisible();
     for (const width of [320, 390, 430, 768, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 850 });
-      await expect(page.getByTestId("classroom-join-quick-card")).toBeVisible();
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
       const layout = await operations.evaluate((element) => {
-        const [classes, join] = Array.from(element.children);
-        const a = classes.getBoundingClientRect();
-        const b = join.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
         return {
           overflow: document.documentElement.scrollWidth - window.innerWidth,
-          sameRow: Math.abs(a.top - b.top) < 5,
-          gapHorizontal: b.left - a.right,
-          gapVertical: b.top - a.bottom,
+          columns: element.children.length,
+          width: bounds.width,
+          childWidth: element.firstElementChild?.getBoundingClientRect().width ?? 0,
         };
       });
-      expect(layout.overflow, `overflow horizontal no modo hub em ${width}px`).toBeLessThanOrEqual(1);
-      if (width >= 1180) {
-        expect(layout.sameRow, `cards lado a lado em ${width}px`).toBe(true);
-        expect(layout.gapHorizontal, `separação entre cards em ${width}px`).toBeGreaterThanOrEqual(0);
-      } else {
-        expect(layout.sameRow, `cards empilhados em ${width}px`).toBe(false);
-        expect(layout.gapVertical, `separação vertical em ${width}px`).toBeGreaterThanOrEqual(0);
-      }
+      expect(layout.overflow, `overflow em ${width}px`).toBeLessThanOrEqual(1);
+      expect(layout.columns).toBe(1);
+      expect(Math.abs(layout.width - layout.childWidth)).toBeLessThanOrEqual(2);
     }
   });
-
 });

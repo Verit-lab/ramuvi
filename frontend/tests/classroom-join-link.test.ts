@@ -84,31 +84,45 @@ test("UI: confirmação explícita, retry, convite como exceção e sem classroo
   assert.doesNotMatch(read("components/teacher/ClassroomManagementPage.tsx"), /selfEnrollment|classCode/);
 });
 
-test("Home da turma mostra identificação administrativa separada do card de ingresso", () => {
+test("Home oferece somente compartilhar via dois atalhos, sem card; gestão controla o ingresso", () => {
   const home = read("components/teacher/ClassroomHome.tsx");
-  const quick = read("components/teacher/ClassroomJoinQuickCard.tsx");
+  const quick = read("components/teacher/ClassroomJoinShareActions.tsx");
+  const manage = read("components/teacher/ClassroomJoinLinkPanel.tsx");
+  const app = read("components/ArenaApp.tsx");
   assert.match(home, /Identificação interna da turma/);
-  assert.match(home, /ClassroomJoinQuickCard/);
-  // React sibling keys must be unique: the session hub uses classroom.id.
-  assert.match(home, /key=\{`classroom-join-\$\{classroom.id\}`\}/);
-  assert.ok(home.indexOf("<ClassroomJoinQuickCard") < home.indexOf("<ClassroomIntegrationWorkspace"));
-  assert.match(quick, /issueJoinLink\(/);
+  assert.match(home, /ClassroomJoinShareActions/);
+  assert.match(home, /<div className=\{classroomHomeStyles.headerActions\}>/);
+  assert.doesNotMatch(home, /joinCard|classroom-join-quick-card/);
+  assert.match(quick, /Copiar link/);
+  assert.match(quick, /QR Code/);
   assert.match(quick, /fetchJoinLinkStatus\(/);
-  assert.match(quick, /Gerenciar ingresso e aprovações/);
-  assert.match(quick, /await import\("qrcode"\)/);
-  assert.match(quick, /gerado. Copie ou mostre o QR Code agora/);
+  assert.match(quick, /<Modal open=\{open\}/);
+  assert.doesNotMatch(quick, /issueJoinLink|revokeJoinLink|setJoinLinkApproval|ClassroomJoinRequestQueue|validDays|requiresApproval/);
   assert.doesNotMatch(quick, /(?:window\.)?(?:localStorage|sessionStorage)\.(?:setItem|getItem)/);
-  assert.doesNotMatch(quick, /fetch\(.*qr/i);
+  assert.match(manage, /issueJoinLink\(/);
+  assert.match(manage, /ClassroomJoinRequestQueue/);
+  assert.match(manage, /onShareLinkIssued/);
+  assert.match(manage, /onShareLinkRevoked/);
+  assert.match(app, /setRecentJoinShare\(/);
+  assert.match(app, /setRecentJoinShare\(null\)/);
+  assert.doesNotMatch(manage, /(?:window\.)?(?:localStorage|sessionStorage)\.(?:setItem|getItem)/);
 });
 
-test("R-26: uma única fila de pedidos (Gerenciar turma, Home e Alunos) e um único algoritmo de aprovação", () => {
+test("R-26: fila única de decisões em Gerenciar turma e Alunos; Home não exibe pedidos", () => {
   const queue = read("components/teacher/ClassroomJoinRequestQueue.tsx");
-  const users = ["components/teacher/ClassroomJoinLinkPanel.tsx", "components/teacher/ClassroomJoinQuickCard.tsx", "components/teacher/StudentsView.tsx"];
+  const users = [
+    "components/teacher/ClassroomJoinLinkPanel.tsx",
+    "components/teacher/StudentsView.tsx",
+  ];
   for (const file of users) {
     const source = read(file);
     assert.match(source, /<ClassroomJoinRequestQueue/, file);
     assert.doesNotMatch(source, /approveJoinRequest|rejectJoinRequest|fetchJoinReviewQueue/, file);
   }
+  assert.doesNotMatch(
+    read("components/teacher/ClassroomJoinShareActions.tsx"),
+    /<ClassroomJoinRequestQueue/,
+  );
   assert.match(queue, /joinApprovalDecision\(request, choice\[request\.requestId\]\)/);
   assert.doesNotMatch(queue, /localStorage|sessionStorage|issueJoinLink|joinLinkUrl/);
 });

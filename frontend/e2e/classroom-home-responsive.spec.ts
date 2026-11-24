@@ -233,55 +233,88 @@ test.describe.serial("Classroom Home responsive contract", () => {
   });
   test.describe("Ingressos sem interferência do service worker da PWA", () => {
     test.use({ serviceWorkers: "block" });
-    test("card de ingresso na Home gera link e QR local, mas não recupera token após recarregar", async ({ page }) => {
-    const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    let generated = false;
-    let generatedRequest: { validDays: number; requiresApproval: boolean } | undefined;
-    await page.route("**/api/student-account-invitations/capabilities", route => route.fulfill({
-      status: 200, json: { classroomJoinLinksEnabled: true, autoEmailLinkEnabled: false },
-    }));
-    await page.route(/\/api\/classrooms\/[^/]+\/join-link$/, async route => {
-      if (route.request().method() === "POST") {
-        generatedRequest = route.request().postDataJSON() as typeof generatedRequest;
-        generated = true;
-        return route.fulfill({ status: 201, json: {
-          token, path: `/learn?account=1#ingresso=${token}`,
-          expiresAt: "2026-12-30T12:00:00Z", requiresApproval: true,
-        } });
-      }
-      return route.fulfill({ status: 200, json: {
-        active: generated, createdAt: generated ? "2026-11-23T12:00:00Z" : null,
-        expiresAt: generated ? "2026-12-30T12:00:00Z" : null, expired: false,
-        requiresApproval: generated, acceptedCount: 0, lastAcceptedAt: null, pendingRequests: 0,
-      } });
-    });
-    await loginAndOpenClassroom(page, fixture.classroom.name);
-    const card = page.getByTestId("classroom-join-quick-card");
-    await expect(card).toBeVisible();
-    await expect(page.getByTestId("classroom-home-hero")).toContainText("Identificação interna da turma:");
-    await expect(card.getByText("Nenhum link de ingresso ativo")).toBeVisible();
-    const layout = await page.evaluate(() => {
-      const join = document.querySelector('[data-testid="classroom-join-quick-card"]')!.getBoundingClientRect();
-      const integrations = document.querySelector('[data-testid="classroom-integration-workspace"]')!.getBoundingClientRect();
-      return { joinY: join.y, integrationsY: integrations.y };
-    });
-    expect(layout.joinY).toBeLessThan(layout.integrationsY);
-    await card.getByRole("checkbox", { name: "Exigir aprovação dos alunos" }).check();
-    await card.getByRole("button", { name: "Gerar link de ingresso" }).click();
-    await expect(card.getByLabel("Link gerado (visível somente agora)")).toHaveValue(new URL(`/learn?account=1#ingresso=${token}`, page.url()).toString());
-    expect(generatedRequest).toEqual({ validDays: 7, requiresApproval: true });
-    await card.getByRole("button", { name: "Mostrar QR Code" }).click();
-    await expect(card.getByRole("img", { name: /QR Code de ingresso da turma/ })).toBeVisible();
-    expect(await card.getByRole("img", { name: /QR Code de ingresso da turma/ }).getAttribute("src")).toMatch(/^data:image\/png;base64,/);
-    const stored = await page.evaluate(() => ({
-      local: JSON.stringify({ ...localStorage }), session: JSON.stringify({ ...sessionStorage }),
-    }));
-    expect(stored.local).not.toContain(token);
-    expect(stored.session).not.toContain(token);
-    await page.reload();
-    await expect(page.getByTestId("classroom-join-quick-card").getByText("Link de ingresso ativo")).toBeVisible();
-    await expect(page.getByLabel("Link gerado (visível somente agora)")).toHaveCount(0);
-    await expect(card.getByText(/o link atual não pode ser reexibido/)).toBeVisible();
+    test("Home exibe apenas ações de compartilhamento após emissão; QR não persiste após reload", async ({
+      page,
+    }) => {
+      const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+      let generated = false;
+      let generatedRequest: { validDays: number; requiresApproval: boolean } | undefined;
+      await page.route("**/api/student-account-invitations/capabilities", (route) =>
+        route.fulfill({
+          status: 200,
+          json: { classroomJoinLinksEnabled: true, autoEmailLinkEnabled: false },
+        }),
+      );
+      await page.route(/\/api\/classrooms\/[^/]+\/join-link$/, (route) => {
+        if (route.request().method() === "POST") {
+          generatedRequest = route.request().postDataJSON() as typeof generatedRequest;
+          generated = true;
+          return route.fulfill({
+            status: 201,
+            json: {
+              token,
+              path: `/learn?account=1#ingresso=${token}`,
+              expiresAt: "2026-12-30T12:00:00Z",
+              requiresApproval: true,
+            },
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          json: {
+            active: generated,
+            createdAt: generated ? "2026-11-23T12:00:00Z" : null,
+            expiresAt: generated ? "2026-12-30T12:00:00Z" : null,
+            expired: false,
+            requiresApproval: generated,
+            acceptedCount: 0,
+            lastAcceptedAt: null,
+            pendingRequests: 0,
+          },
+        });
+      });
+
+      await loginAndOpenClassroom(page, fixture.classroom.name);
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+      await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
+      await expect(page.getByTestId("classroom-home-hero")).toContainText(
+        "Identificação interna da turma:",
+      );
+      await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
+      await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
+      await page
+        .getByRole("checkbox", { name: "Exigir minha aprovação para alunos novos" })
+        .check();
+      await page.getByRole("button", { name: "Gerar link de ingresso", exact: true }).click();
+      await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveValue(
+        new URL(`/learn?account=1#ingresso=${token}`, page.url()).toString(),
+      );
+      expect(generatedRequest).toEqual({ validDays: 7, requiresApproval: true });
+      await page.getByRole("button", { name: "Mostrar QR Code" }).click();
+      const qr = page.getByRole("img", { name: "QR Code de ingresso da turma" });
+      await expect(qr).toBeVisible();
+      expect(await qr.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+      const stored = await page.evaluate(() => ({
+        local: JSON.stringify({ ...localStorage }),
+        session: JSON.stringify({ ...sessionStorage }),
+      }));
+      expect(stored.local).not.toContain(token);
+      expect(stored.session).not.toContain(token);
+
+      await page.getByRole("button", { name: /Voltar para a turma/ }).click();
+      const share = page.getByTestId("classroom-home-share-actions");
+      await expect(share.getByRole("button", { name: "Copiar link" })).toBeVisible();
+      await share.getByRole("button", { name: "QR Code" }).click();
+      const dialog = page.getByRole("dialog", { name: "QR Code de ingresso" });
+      await expect(dialog.getByRole("img", { name: "QR Code de ingresso da turma" })).toBeVisible();
+      await dialog.getByRole("button", { name: /Fechar qr code de ingresso/i }).click();
+      await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
+      await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
     });
   });
 
