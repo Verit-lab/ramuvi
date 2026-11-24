@@ -21,9 +21,9 @@ test("classroom management no longer duplicates students", () => {
   assert.doesNotMatch(block, /modal-tabs/);
 });
 
-test("management page has a responsive settings navigation and danger section at the bottom", () => {
+test("management page has a responsive settings navigation and independent danger section", () => {
   assert.match(css, /\.classroom-settings-navigation/);
-  assert.match(css, /grid-template-columns:\s*216px minmax\(0, 860px\)/);
+  assert.match(css, /grid-template-columns:\s*clamp\(200px, 17vw, 240px\) minmax\(0, 1fr\)/);
   assert.match(arena, /Seções das configurações da turma/);
   assert.match(arena, /classroom-settings-danger/);
   assert.match(arena, /ZONA DE RISCO/);

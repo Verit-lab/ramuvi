@@ -568,8 +568,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 .settings-page {
   gap: var(--page-section-gap);
-  max-width: var(--page-form-width);
-  /* Forms keep a readable width but share the page's left edge. */
+  width: 100%;
+  max-width: none;
   margin-inline: 0;
 }
 
@@ -1651,13 +1651,13 @@ html[data-theme="light"] .classroom-color-swatch{color:#ffffff}html[data-theme="
    inspirado na organização do GitHub sem copiar seu tema ou seus controles. */
 .classroom-settings-page {
   width: 100%;
-  max-width: 1220px;
+  max-width: none;
   margin-inline: 0;
   gap: var(--page-section-gap);
 }
 .classroom-settings-grid {
   display: grid;
-  grid-template-columns: 216px minmax(0, 860px);
+  grid-template-columns: clamp(200px, 17vw, 240px) minmax(0, 1fr);
   align-items: start;
   gap: clamp(20px, 3vw, 44px);
 }
@@ -1722,9 +1722,9 @@ html[data-theme="light"] .classroom-color-swatch{color:#ffffff}html[data-theme="
 .classroom-settings-join { min-width: 0; }
 .classroom-settings-section-heading h3 { font-size: 19px; }
 .classroom-settings-section-heading p { max-width: 660px; }
-.classroom-settings-fields { grid-template-columns: minmax(0, 1.5fr) minmax(140px, .7fr); }
+.classroom-settings-fields { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.5fr) minmax(140px, .7fr); }
 .classroom-settings-help { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 5px; }
-.classroom-settings-appearance { max-width: 740px; }
+.classroom-settings-appearance { max-width: none; }
 .classroom-settings-icon-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .classroom-settings-preview { min-height: 86px; }
 .classroom-settings-status { max-width: 700px; }
@@ -1735,7 +1735,7 @@ html[data-theme="light"] .classroom-color-swatch{color:#ffffff}html[data-theme="
 }
 .classroom-settings-main > .classroom-settings-danger > .button { justify-self: end; }
 .classroom-settings-main > .classroom-settings-danger {
-  margin-top: 24px;
+  margin-top: 0;
   padding: 23px;
   border: 1px solid rgba(255, 107, 115, .42);
   border-radius: 10px;
@@ -3034,4 +3034,31 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
   bottom: auto;
   transform: none;
   margin: clamp(1rem, 2vw, 1.5rem) auto 0;
+}
+
+
+/* Shared settings workspace: flexible content, bounded reading measure. */
+.classroom-settings-main { align-content: start; }
+.classroom-settings-main > section { min-width: 0; }
+.classroom-settings-fields { max-width: 68rem; }
+.settings-profile-section, .settings-system-section, .settings-session-section { max-width: 68rem; }
+.classroom-settings-heading-actions { flex-wrap: wrap; }
+.classroom-settings-main > .classroom-settings-card:not(.classroom-settings-danger),
+.classroom-settings-join > .classroom-settings-card { border-bottom: 0; }
+.classroom-settings-main > .classroom-settings-danger { padding: 23px; }
+.classroom-settings-appearance > .field { min-width: 0; }
+.settings-join-options { display: grid; gap: 16px; max-width: 68rem; }
+.settings-join-options summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.settings-join-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.settings-join-controls > label { display: flex; align-items: center; gap: 8px; }
+@media (min-width: 1200px) {
+  .classroom-settings-appearance { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  .classroom-settings-appearance > .field { grid-column: 1; }
+  .classroom-settings-preview { grid-column: 2; grid-row: 1 / span 2; }
+  .settings-page .integration-settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .classroom-settings-fields { grid-template-columns: minmax(0, 1fr); }
+  .classroom-settings-main > .classroom-settings-danger { padding: 16px; }
+  .settings-join-controls { align-items: stretch; flex-direction: column; }
 }

@@ -60,9 +60,13 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
     const content = page.locator("#classroom-settings-content");
     await expect(nav.getByRole("button")).toHaveCount(7);
     await expect(page.getByText("Identificador administrativo. Não serve para ingresso de alunos.")).toBeVisible();
+    await expect(page.locator("#classroom-settings-entry")).toHaveCount(0);
+    await nav.getByRole("button", { name: "Primeiro acesso" }).click();
     await expect(page.locator("#classroom-settings-entry")).toContainText("Ingresso de alunos");
     await expect(page.locator("#classroom-settings-entry")).toContainText("não está habilitado");
 
+    await nav.getByRole("button", { name: "Identificação" }).click();
+    await expect(page.locator("#classroom-settings-entry")).toHaveCount(0);
     for (const width of [320, 390, 430, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(nav).toBeVisible();
@@ -94,6 +98,7 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
         }
       }
       if (width > 980) {
+        expect(geometry.contentRight).toBeGreaterThan(width * 0.9);
         expect(geometry.navRight, `menu lateral à esquerda em ${width}px`).toBeLessThan(geometry.contentLeft);
       } else {
         expect(geometry.navBottom, `menu acima do conteúdo em ${width}px`).toBeLessThanOrEqual(geometry.contentTop + 2);
