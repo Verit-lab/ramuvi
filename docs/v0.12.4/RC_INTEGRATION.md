@@ -32,3 +32,7 @@ Data: 24/11/2026. Base: main com PRs #166 e #169 incorporadas. Branch: integrati
 - Login real Google em celular/desktop, aceite visual Figma e testes físicos: requerem usuário/credenciais e dispositivos, não simulados pelo CI
 
 **Não declarar release estável sem os gates e aceites físicos.** A publicação pode ser tratada como release candidate e mantida com flags seguras.
+
+## Verificação cruzada V74 + V75
+
+O primeiro `mvn verify` integrado identificou **uma falha no próprio teste** `SpringSessionSchemaDriftIT`: ele exigia que a *última* versão Flyway fosse 74 e, portanto, reprovava a versão 75 mesmo com a estrutura das sessões intacta. O teste foi corrigido para verificar que a V74 foi realmente aplicada em `flyway_schema_history`, mantendo as verificações estruturais de colunas, índices, PK e FK. Nenhuma migration de produção foi alterada. O novo teste será executado no backend/CI antes de autorizar integração.

@@ -25,9 +25,14 @@ class SpringSessionSchemaDriftIT {
     void flywayV74MatchesTheSchemaOfTheInstalledSpringSessionJdbc() throws Exception {
         var dataSource = new DriverManagerDataSource(
                 SharedPostgres.jdbcUrl(SpringSessionSchemaDriftIT.class), SharedPostgres.username(), SharedPostgres.password());
-        var result = Flyway.configure().dataSource(dataSource).load().migrate();
-        assertThat(result.targetSchemaVersion).isEqualTo("74");
+        Flyway.configure().dataSource(dataSource).load().migrate();
         var jdbc = new JdbcTemplate(dataSource);
+        // V74 must have been applied, but later independent migrations (V75+) must
+        // not invalidate the Spring Session schema drift check.
+        assertThat(jdbc.queryForObject("""
+                select count(*) from flyway_schema_history
+                 where version = '74' and success
+                """, Integer.class)).isEqualTo(1);
 
         // The reference: Spring Session's own script, applied to an isolated schema.
         String script = new String(new ClassPathResource(SCRIPT, JdbcIndexedSessionRepository.class.getClassLoader())
