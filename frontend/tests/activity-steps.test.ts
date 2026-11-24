@@ -60,7 +60,7 @@ test("validates question ownership and poll configuration", () => {
   const errors = validateActivitySteps(steps, [question]);
 
   assert.ok(errors.some((error) => error.includes("não pertence à atividade")));
-  assert.ok(errors.some((error) => error.includes("pergunta da votação")));
+  assert.ok(errors.some((error) => error.includes("pergunta da enquete")));
   assert.ok(errors.some((error) => error.includes("entre 2 e 6 opções")));
 });
 

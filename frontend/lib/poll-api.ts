@@ -50,7 +50,7 @@ export class PollApiError extends HttpApiError {
 
 function pollRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return apiRequest<T>(path, init, {
-    errorMessage: (status) => `Falha na API de Votação (${status}).`,
+    errorMessage: (status) => `Falha na API de Enquete (${status}).`,
     errorFactory: (message, status) => new PollApiError(message, status),
   });
 }

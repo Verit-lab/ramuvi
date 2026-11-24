@@ -876,7 +876,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             {!sessionFinished && liveStage.primary.type === "POLL" && poll.round && (
               <section className={pollStyles.card}>
                 <div className={pollStyles.heading}>
-                  <div><span>VOTAÇÃO</span><h2>{poll.round.prompt}</h2></div>
+                  <div><span>ENQUETE</span><h2>{poll.round.prompt}</h2></div>
                   <strong>{poll.round.status === "OPEN" ? "ABERTA" : poll.round.status === "REVEALED" ? "REVELADA" : "ENCERRADA"}</strong>
                 </div>
                 {pollParticipant.selectedOptionId && <div className={pollStyles.done}>Seu voto foi registrado. Você pode acompanhar o estado desta rodada aqui.</div>}

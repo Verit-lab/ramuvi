@@ -77,7 +77,7 @@ test("Professor Arena cockpit exposes dynamics and transversal tools together", 
   for (const label of [
     "Sorteio",
     "Quiz",
-    "Votação",
+    "Enquete",
     "Nuvem de Palavras",
     "Buzzer",
     "Boss Battle",
@@ -276,7 +276,7 @@ test("Votação 2.0 preserves reveal and explicit close control", () => {
   const poll = read("components/PollPanel.tsx");
 
   assert.match(poll, /Revelar resultados/);
-  assert.match(poll, /Encerrar votação/);
+  assert.match(poll, /Encerrar enquete/);
   assert.match(poll, /window\.confirm/);
   assert.match(poll, /Resultados ao vivo/);
   assert.match(poll, /Resultados protegidos/);

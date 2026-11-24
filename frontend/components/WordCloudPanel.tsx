@@ -142,7 +142,7 @@ export default function WordCloudPanel({
         <section className={`${styles.shell} ${styles.prepareShell}`}>
           <DynamicHeader dynamic="wordcloud"
             title="Nuvem de Palavras"
-            description="Transforme respostas curtas da turma em um painel visual coletivo."
+            description="Respostas abertas e curtas da turma, agregadas em uma nuvem visual coletiva."
             secondaryActions={(
               <div className={styles.headerRevealControl}>
                 <ToggleField
