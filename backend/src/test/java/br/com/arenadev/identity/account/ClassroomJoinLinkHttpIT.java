@@ -83,6 +83,13 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
         // Only the hash is persisted.
         assertThat(jdbc.queryForObject("select count(*) from classroom_join_links where classroom_id = ?"
                 + " and encode(token_hash, 'escape') like ?", Integer.class, room, "%" + token + "%")).isZero();
+        // v0.12.4 R-08 OFF (default): nothing is sealed and nothing can be revealed.
+        assertThat(status.body()).contains("\"recoverable\":false");
+        assertThat(jdbc.queryForObject("select count(*) from classroom_join_links where classroom_id = ?"
+                + " and (token_ciphertext is not null or token_key_id is not null)", Integer.class, room)).isZero();
+        var reveal = post(teacher, linkPath + "/reveal", null);
+        assertThat(reveal.statusCode()).isEqualTo(409);
+        assertThat(reveal.body()).contains("NOT_RECOVERABLE").doesNotContain(token);
 
         var student = student("google", sub(), mail(), true, "Aluna Papel");
         for (var path : List.of(linkPath, "/api/classrooms/" + room + "/join-requests")) {

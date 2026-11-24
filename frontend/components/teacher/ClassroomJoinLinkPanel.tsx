@@ -5,6 +5,8 @@ import {
   fetchJoinLinkStatus,
   issueJoinLink,
   joinLinkUrl,
+  JoinLinkRevealError,
+  revealJoinLink,
   revokeJoinLink,
   setJoinLinkApproval,
   type JoinLinkCapabilities,
@@ -17,9 +19,10 @@ import { errorMessage } from "./format";
 
 /**
  * ADR-0074. Rendered only when the backend capability is ON (same condition as the API).
- * The link URL lives only in component state right after generation; it cannot be shown
- * after a page reload (only its hash exists). The current tab may share it
- * from the classroom header until reload or logout, with no browser persistence.
+ * The link URL lives only in component state right after generation. After a reload it can
+ * be shown again only by an explicit "Recuperar link" (v0.12.4 R-08, POST reveal) and only
+ * for links issued with recovery ON; legacy hash-only links require a new link. The current
+ * tab may share it from the classroom header until reload or logout, with no browser persistence.
  */
 export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, shareUrl, onShareLinkIssued, onShareLinkRevoked }: {
   classroomId: string;
@@ -32,6 +35,9 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
   const [capabilities, setCapabilities] = useState<JoinLinkCapabilities | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
   const [freshUrl, setFreshUrl] = useState<string | null>(shareUrl);
+  // Derived, so a classroom switch or a new link never shows a stale "recovered" label.
+  const [recoveredUrl, setRecoveredUrl] = useState<string | null>(null);
+  const recovered = freshUrl !== null && freshUrl === recoveredUrl;
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [qrError, setQrError] = useState("");
   const [validDays, setValidDays] = useState(7);
@@ -50,6 +56,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
   useEffect(() => {
     let active = true;
     setFreshUrl(shareUrl);
+    setRecoveredUrl(null);
     setQrImage(null);
     setQrError("");
     void fetchJoinLinkCapabilities()
@@ -76,6 +83,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     const issued = await issueJoinLink(classroomId, validDays, requiresApproval);
     const url = joinLinkUrl(window.location.origin, issued);
     setFreshUrl(url);
+    setRecoveredUrl(null);
     onShareLinkIssued(url, issued.expiresAt);
     setQrImage(null);
     setQrError("");
@@ -88,6 +96,23 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     if (status?.active) { setConfirmation("replace"); return; }
     void issueNew();
   };
+
+  // R-08: explicit action only; the secret stays in React state, never in storage.
+  const recover = () => run(async () => {
+    try {
+      const revealed = await revealJoinLink(classroomId);
+      const url = joinLinkUrl(window.location.origin, revealed);
+      setFreshUrl(url);
+      setRecoveredUrl(url);
+      onShareLinkIssued(url, revealed.expiresAt);
+      setQrImage(null);
+      setQrError("");
+      notify("Link recuperado. Ele fica visível só nesta aba até recarregar ou sair.");
+    } catch (error) {
+      if (error instanceof JoinLinkRevealError && error.code) await refresh().catch(() => undefined);
+      throw error;
+    }
+  });
 
   const copy = async () => {
     if (!freshUrl) return;
@@ -115,6 +140,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     await revokeJoinLink(classroomId);
     onShareLinkRevoked();
     setFreshUrl(null);
+    setRecoveredUrl(null);
     setQrImage(null);
     setQrError("");
     await refresh();
@@ -144,9 +170,18 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
           {" "}{status.acceptedCount} ingresso(s){status.requiresApproval ? " · com aprovação" : ""}</p>
       ) : <p role="status">Nenhum link ativo. Convites individuais continuam disponíveis como exceção.</p>}
 
+      {status?.active && !status.expired && !freshUrl && (status.recoverable
+        ? <div className={qrStyles.actions}>
+          <button type="button" className="button secondary" disabled={busy}
+            onClick={() => { void recover(); }} data-testid="join-link-recover">Recuperar link</button>
+        </div>
+        : <p data-testid="join-link-not-recoverable">Este link não pode ser exibido novamente. Para compartilhar outra vez, gere um novo link.</p>)}
+
       {freshUrl && (
         <div className="stack-sm">
-          <label htmlFor="fresh-join-link"><strong>Novo link (mostrado só agora)</strong></label>
+          <label htmlFor="fresh-join-link"><strong>{recovered
+            ? "Link atual (visível só nesta aba)"
+            : "Novo link (mostrado só agora)"}</strong></label>
           <input id="fresh-join-link" className="input" readOnly value={freshUrl} onFocus={(event) => event.target.select()} />
           <div className={qrStyles.actions}>
             <button type="button" className="button secondary" onClick={() => { void copy(); }}>Copiar link para alunos</button>
