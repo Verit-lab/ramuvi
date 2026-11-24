@@ -151,7 +151,8 @@ jobs:
         run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
 
       - name: Validate iOS-like WebKit mobile presentation and security
-        run: bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:'
+        run: |
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque'
 
       - name: Upload Playwright evidence
         if: always()

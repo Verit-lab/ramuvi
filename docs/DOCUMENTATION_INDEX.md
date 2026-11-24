@@ -2,6 +2,10 @@
 
 Este índice separa **fontes operacionais vigentes**, **propostas**, **diários de execução** e **histórico**. Um plano não é evidência de implementação; testes locais não são autorização de release.
 
+## v0.12.5 — experiência integrada (candidata)
+
+- [Contrato e gates da candidata](v0.12.5/RELEASE_CANDIDATE.md) · [ADR-0078](adr/ADR-0078-live-material-follow.md).
+
 ## v0.12.1 — Ramuvi (em desenvolvimento)
 
 - [Identidade Ramuvi, landing pública e entradas Learn/Teach](v0.12.1/RAMUVI_BRAND_AND_ROUTES.md) · [ADR-0072](adr/ADR-0072-landing-publica-e-entradas-learn-teach.md) · [entrada unificada do aluno](v0.12.1/STUDENT_ENTRY_ROUTING.md).
