@@ -1,0 +1,21 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  border: 1px solid var(--ds-border);
+  border-inline-start: 4px solid var(--ds-accent);
+  border-radius: 12px;
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+  padding: 14px 18px;
+}
+.copy { min-width: 0; flex: 1 1 240px; display: grid; gap: 3px; }
+.copy strong { font-size: 14px; line-height: 1.4; }
+.copy p { font-size: 13px; color: var(--ds-text-secondary); margin: 0; line-height: 1.5; }
+.actions { flex: 0 1 auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.dialogCopy { display: grid; gap: 15px; line-height: 1.55; }
+.dialogCopy p { margin: 0; }
+.dialogActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 680px) { .actions { width: 100%; } .actions button { flex: 1; } }

@@ -198,7 +198,7 @@ export default function LibraryImportPanel({
           <span>IMPORTAÇÃO</span>
           <h2>Importar material</h2>
           <p>
-            A Arena preserva estrutura e proveniência. Conteúdo bem estruturado
+            A importação preserva estrutura e proveniência. Conteúdo bem estruturado
             é processado deterministicamente, sem depender de IA.
           </p>
         </div>

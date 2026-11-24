@@ -315,6 +315,19 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
+
+      // R-22: destructive link operations need an accessible dialog, never window.confirm.
+      await page.getByRole("button", { name: "Gerar novo link (desativa o atual)" }).click();
+      const replaceDialog = page.getByRole("dialog", { name: "Substituir link de ingresso?" });
+      await expect(replaceDialog).toContainText("revoga imediatamente");
+      await replaceDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(replaceDialog).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Revogar link" }).click();
+      const revokeDialog = page.getByRole("dialog", { name: "Revogar link de ingresso?" });
+      await expect(revokeDialog).toContainText("Matrículas existentes");
+      await revokeDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(revokeDialog).toHaveCount(0);
     });
   });
 
@@ -344,6 +357,57 @@ test.describe.serial("Classroom Home responsive contract", () => {
     } finally {
       await context.close();
     }
+  });
+
+  test.describe("Aviso de Jornada publicada, mas invisível (R-03)", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("Home e aba Jornadas avisam e exigem confirmação antes de liberar", async ({ page }) => {
+      await page.route(/\/api\/journeys\?classroomId=/, (route) => route.fulfill({
+        status: 200,
+        json: [{
+          id: "fixture-published-journey", classroomId: fixture.classroom.id,
+          title: "Jornada publicada", description: null, status: "PUBLISHED",
+          stages: [], copyProtected: false, offlineAllowed: false,
+          createdAt: "2026-11-23T12:00:00Z", updatedAt: "2026-11-23T12:00:00Z",
+          releasedChapterCount: null,
+        }],
+      }));
+
+      await loginAndOpenClassroom(page, fixture.classroom.name);
+      const notice = page.getByTestId("classroom-study-visibility-warning");
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText("1 Jornada publicada");
+      await page.getByRole("tab", { name: "Jornadas" }).click();
+      await expect(notice).toBeVisible();
+
+      await notice.getByRole("button", { name: "Liberar para alunos" }).click();
+      const confirmation = page.getByRole("dialog", { name: "Disponibilizar Jornadas?" });
+      await expect(confirmation).toContainText("toda a turma");
+      await confirmation.getByRole("button", { name: "Cancelar" }).click();
+      await expect(notice).toBeVisible();
+
+      await notice.getByRole("button", { name: "Liberar para alunos" }).click();
+      await confirmation.getByRole("button", { name: "Liberar Jornadas" }).click();
+      await expect(notice).toHaveCount(0);
+      const current = await api.get("/api/classrooms?includeInactive=true");
+      await expectOk(current, "Consultar liberação de estudos");
+      const currentClassroom = (await current.json() as Array<{
+        id: string; code: string | null; studentStudyAccessEnabled: boolean;
+      }>).find((item) => item.id === fixture.classroom.id);
+      expect(currentClassroom?.studentStudyAccessEnabled).toBe(true);
+
+      const rollback = await api.put(`/api/classrooms/${fixture.classroom.id}`, {
+        headers: csrfHeaders,
+        data: {
+          name: fixture.classroom.name,
+          code: currentClassroom?.code ?? "",
+          active: true,
+          studentStudyAccessEnabled: false,
+        },
+      });
+      await expectOk(rollback, "Restaurar flag de estudos do fixture");
+    });
   });
 
   test("reloads the idle Home through all target breakpoints and themes without overflow or collisions", async ({
