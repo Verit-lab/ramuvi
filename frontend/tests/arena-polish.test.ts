@@ -70,8 +70,9 @@ test("Professor Arena cockpit replaces the old session tabs", () => {
 test("Professor Arena cockpit exposes dynamics and transversal tools together", () => {
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const registry = read("components/arena/live/arena-navigation.ts");
-  assert.match(chrome, /ARENA_DYNAMICS\.map\(renderEntry\)/);
-  assert.match(chrome, /ARENA_TOOLS\.map\(renderEntry\)/);
+  // v0.12.6: one canonical, grouped registry rendered by the single sidebar (desktop + mobile).
+  assert.match(chrome, /ARENA_NAV_GROUPS\.map\(\(group\)/);
+  assert.match(chrome, /group\.entries\.map\(renderEntry\)/);
 
   for (const label of [
     "Sorteio",
@@ -172,8 +173,10 @@ test("Arena separates primary dynamics from contextual tools", () => {
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const toolState = read("components/arena/live/useArenaToolState.ts");
 
-  assert.match(chrome, /export type ArenaDynamic = "runbook" \| "draw"/);
-  assert.match(chrome, /export type ArenaTool = "timer" \| "groups" \| "attendance" \| "ranking" \| "score" \| null/);
+  const types = read("components/arena/live/arena-types.ts");
+  assert.match(types, /export type ArenaDynamic = "runbook" \| "draw"/);
+  assert.match(types, /export type ArenaTool = "timer" \| "groups" \| "attendance" \| "ranking" \| "score" \| null/);
+  assert.match(chrome, /export type \{ ArenaDynamic, ArenaGlyphName, ArenaTool \} from "\.\/arena-types"/);
   assert.match(toolState, /const \[activeDynamic, setActiveDynamic\]/);
   assert.match(toolState, /const \[activeTool, setActiveTool\]/);
   assert.match(app, /useArenaToolState\(\)/);
@@ -762,7 +765,7 @@ test("Manual XP stays in the contextual tool, not duplicated below the draw", ()
   assert.match(app, /open=\{activeTool === "score"\}/);
   assert.match(app, /title="Pontuação rápida"/);
   assert.match(app, /className="score-presets arena-tool-score-presets"/);
-  assert.match(navigation, /ARENA_TOOLS\.map\(renderEntry\)/);
+  assert.match(navigation, /group\.entries\.map\(renderEntry\)/);
 });
 
 test("Live Arena stretches the cockpit to the full dynamic viewport height", () => {

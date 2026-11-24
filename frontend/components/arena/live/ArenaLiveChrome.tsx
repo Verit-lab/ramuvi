@@ -1,37 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ARENA_DYNAMICS, ARENA_TOOLS, type ArenaNavEntry } from "./arena-navigation";
+import { ARENA_NAV_GROUPS, arenaNavEntryActive, type ArenaNavEntry } from "./arena-navigation";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { Button, Menu, MenuItem } from "@/components/ui";
 import styles from "./ArenaLiveChrome.module.css";
 
-export type ArenaDynamic = "runbook" | "draw" | "wordcloud" | "poll" | "quiz" | "learning-check" | "buzzer" | "boss";
-export type ArenaTool = "timer" | "groups" | "attendance" | "ranking" | "score" | null;
+import type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
 
-export type ArenaGlyphName =
-  | "arena"
-  | "draw"
-  | "quiz"
-  | "learning-check"
-  | "poll"
-  | "wordcloud"
-  | "buzzer"
-  | "boss"
-  | "runbook"
-  | "timer"
-  | "groups"
-  | "attendance"
-  | "ranking"
-  | "score"
-  | "material"
-  | "evidence"
-  // 11.7: shared with the teacher shell (classroom tabs and global nav).
-  | "home"
-  | "activities"
-  | "journeys"
-  | "history"
-  | "classrooms";
+export type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
 
 export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
   const common = {
@@ -129,7 +106,7 @@ export function ArenaSidebar({
   const pickDynamic = (id: ArenaDynamic) => { closeMenu(); onSelectDynamic(id); };
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
-    const active = item.kind === "dynamic" ? activeDynamic === item.id : activeTool === item.id;
+    const active = arenaNavEntryActive(item, activeDynamic, activeTool);
     return <button key={item.id} type="button" className={active ? "active" : ""}
       aria-current={active ? "page" : undefined} aria-label={item.label} title={item.label}
       onClick={() => item.kind === "dynamic"
@@ -168,21 +145,19 @@ export function ArenaSidebar({
         </div>
         <div className="arena-nav-scroll" role="navigation" aria-label="Dinâmicas da Arena">
           <div className="arena-cockpit-nav-group arena-nav-group-aula">
-            <span className="arena-cockpit-nav-label">AULA</span>
+            <span className="arena-cockpit-nav-label">CONTEÚDO</span>
             <div className="arena-nav-slot" onClick={closeMenu}>{materialAction}</div>
             <button type="button" className={activeDynamic === "runbook" ? "active" : ""}
               aria-label="Roteiro da aula" title="Roteiro da aula" onClick={() => pickDynamic("runbook")}>
               <span aria-hidden="true"><ArenaGlyph name="runbook" /></span><strong>Roteiro da aula</strong>
             </button>
           </div>
-          <div className="arena-cockpit-nav-group">
-            <span className="arena-cockpit-nav-label">DINÂMICAS</span>
-            {ARENA_DYNAMICS.map(renderEntry)}
-          </div>
-          <div className="arena-cockpit-nav-group">
-            <span className="arena-cockpit-nav-label">FERRAMENTAS</span>
-            {ARENA_TOOLS.map(renderEntry)}
-          </div>
+          {ARENA_NAV_GROUPS.map((group) => (
+            <div key={group.id} className="arena-cockpit-nav-group" data-nav-group={group.id}>
+              <span className="arena-cockpit-nav-label">{group.label}</span>
+              {group.entries.map(renderEntry)}
+            </div>
+          ))}
           <div className="arena-cockpit-nav-group arena-nav-group-followup">
             <span className="arena-cockpit-nav-label">ACOMPANHAMENTO</span>
             <div className="arena-nav-slot" onClick={closeMenu}>{evidenceAction}</div>
