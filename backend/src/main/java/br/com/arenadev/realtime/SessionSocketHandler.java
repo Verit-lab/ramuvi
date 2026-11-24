@@ -267,7 +267,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         try {
             optionId = UUID.fromString(String.valueOf(rawOptionId));
         } catch (IllegalArgumentException error) {
-            throw new IllegalArgumentException("Opção de votação inválida.");
+            throw new IllegalArgumentException("Opção de enquete inválida.");
         }
         PollService.ParticipantStateView participantState = pollService.vote(
                 sessionId,

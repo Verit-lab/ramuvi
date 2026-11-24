@@ -40,11 +40,19 @@ export function mergeClassroomHistory(
   });
 }
 
+/**
+ * v0.12.7 (R-3): poll events recorded before the rename say "Votação"; newer ones
+ * say "Enquete". Persisted history is never rewritten, so search finds both terms.
+ */
+function pollSearchAlias(eventType: string) {
+  return eventType.startsWith("POLL_") ? " enquete votação" : "";
+}
+
 export function filterClassroomHistory(entries: readonly HistoryEntry[], filter: HistoryFilter, query: string): HistoryEntry[] {
   const needle = query.trim().toLocaleLowerCase("pt-BR");
   return entries.filter((entry) =>
     (filter === "all" || entry.kind === filter) &&
-    (!needle || `${entry.title} ${entry.detail} ${entry.category} ${entry.kind === "xp" ? entry.score.points + " XP" : entry.operation.eventType}`
+    (!needle || `${entry.title} ${entry.detail} ${entry.category} ${entry.kind === "xp" ? entry.score.points + " XP" : `${entry.operation.eventType}${pollSearchAlias(entry.operation.eventType)}`}`
       .toLocaleLowerCase("pt-BR").includes(needle)),
   );
 }

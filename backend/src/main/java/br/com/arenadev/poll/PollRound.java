@@ -73,7 +73,7 @@ public class PollRound {
 
     public void reveal(Instant now) {
         if (status == PollStatus.CLOSED) {
-            throw new IllegalArgumentException("A votação já foi encerrada.");
+            throw new IllegalArgumentException("A enquete já foi encerrada.");
         }
         if (status == PollStatus.REVEALED) return;
         status = PollStatus.REVEALED;

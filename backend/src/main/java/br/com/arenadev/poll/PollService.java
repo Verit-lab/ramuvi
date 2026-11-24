@@ -76,7 +76,7 @@ public class PollService {
         List<String> options = normalizeOptions(command.options());
         List<PollRound> openRounds = roundRepository.findOpenBySessionIdForUpdate(sessionId, OPEN_STATUSES);
         if (openRounds.stream().anyMatch(PollRound::acceptsVotes)) {
-            throw new IllegalArgumentException("Já existe uma votação aberta nesta sessão.");
+            throw new IllegalArgumentException("Já existe uma enquete aberta nesta sessão.");
         }
 
         PollRound round = new PollRound(session, prompt, command.liveResults());
@@ -93,7 +93,7 @@ public class PollService {
                 session,
                 SessionEventType.POLL_OPENED,
                 SessionEventActor.TEACHER,
-                "Votação aberta: " + prompt,
+                "Enquete aberta: " + prompt,
                 Map.of(
                         "roundId", round.getId().toString(),
                         "prompt", prompt,
@@ -115,9 +115,9 @@ public class PollService {
         ensureActive(session);
 
         PollRound round = roundRepository.findByIdForUpdate(roundId)
-                .orElseThrow(() -> new ResourceNotFoundException("Votação não encontrada."));
+                .orElseThrow(() -> new ResourceNotFoundException("Enquete não encontrada."));
         if (!round.getSession().getId().equals(sessionId)) {
-            throw new IllegalArgumentException("A votação não pertence a esta sessão.");
+            throw new IllegalArgumentException("A enquete não pertence a esta sessão.");
         }
 
         StateView teacher = stateOf(round, Projection.TEACHER);
@@ -158,7 +158,7 @@ public class PollService {
                     session,
                     SessionEventType.POLL_REVEALED,
                     SessionEventActor.TEACHER,
-                    "Resultados da votação revelados: " + round.getPrompt(),
+                    "Resultados da enquete revelados: " + round.getPrompt(),
                     Map.of(
                             "roundId", round.getId().toString(),
                             "prompt", round.getPrompt(),
@@ -184,7 +184,7 @@ public class PollService {
                     session,
                     SessionEventType.POLL_CLOSED,
                     SessionEventActor.TEACHER,
-                    "Votação encerrada com " + state.round().totalVotes() + " voto(s).",
+                    "Enquete encerrada com " + state.round().totalVotes() + " voto(s).",
                     Map.of(
                             "roundId", round.getId().toString(),
                             "prompt", round.getPrompt(),
@@ -200,7 +200,7 @@ public class PollService {
         ensureActive(getSession(sessionId));
         PollRound round = latestOpenRoundForUpdate(sessionId);
         if (!round.acceptsVotes()) {
-            throw new IllegalArgumentException("A votação já foi encerrada.");
+            throw new IllegalArgumentException("A enquete já foi encerrada.");
         }
 
         SessionParticipant participant = participantRepository.findByIdAndSessionIdForUpdate(participantId, sessionId)
@@ -208,14 +208,14 @@ public class PollService {
         PollOption option = round.getOptions().stream()
                 .filter(item -> item.getId().equals(optionId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Opção inválida para esta votação."));
+                .orElseThrow(() -> new IllegalArgumentException("Opção inválida para esta enquete."));
 
         var existing = voteRepository.findByRoundIdAndParticipantId(round.getId(), participantId);
         if (existing.isPresent()) {
             if (existing.get().getOption().getId().equals(optionId)) {
                 return participantStateOf(round, participantId);
             }
-            throw new IllegalArgumentException("Seu voto já foi registrado nesta votação.");
+            throw new IllegalArgumentException("Seu voto já foi registrado nesta enquete.");
         }
 
         voteRepository.save(new PollVote(round, participant, option));
@@ -313,14 +313,14 @@ public class PollService {
         return roundRepository.findOpenBySessionIdForUpdate(sessionId, OPEN_STATUSES)
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Não há votação aberta nesta sessão."));
+                .orElseThrow(() -> new IllegalArgumentException("Não há enquete aberta nesta sessão."));
     }
 
     private PollRound lockRound(UUID sessionId, UUID roundId) {
         PollRound round = roundRepository.findByIdForUpdate(roundId)
-                .orElseThrow(() -> new ResourceNotFoundException("Votação não encontrada."));
+                .orElseThrow(() -> new ResourceNotFoundException("Enquete não encontrada."));
         if (!round.getSession().getId().equals(sessionId)) {
-            throw new IllegalArgumentException("A votação não pertence à sessão informada.");
+            throw new IllegalArgumentException("A enquete não pertence à sessão informada.");
         }
         return round;
     }
@@ -338,7 +338,7 @@ public class PollService {
 
     private static String normalizePrompt(String prompt) {
         String value = prompt == null ? "" : prompt.trim().replaceAll("\\s+", " ");
-        if (value.isBlank()) throw new IllegalArgumentException("Informe a pergunta da votação.");
+        if (value.isBlank()) throw new IllegalArgumentException("Informe a pergunta da enquete.");
         if (value.length() > MAX_PROMPT_LENGTH) {
             throw new IllegalArgumentException("A pergunta deve ter no máximo 280 caracteres.");
         }
@@ -347,7 +347,7 @@ public class PollService {
 
     private static List<String> normalizeOptions(List<String> rawOptions) {
         if (rawOptions == null || rawOptions.size() < MIN_OPTIONS || rawOptions.size() > MAX_OPTIONS) {
-            throw new IllegalArgumentException("A votação deve ter entre 2 e 6 opções.");
+            throw new IllegalArgumentException("A enquete deve ter entre 2 e 6 opções.");
         }
         List<String> options = new ArrayList<>();
         Set<String> normalized = new LinkedHashSet<>();
@@ -358,7 +358,7 @@ public class PollService {
                 throw new IllegalArgumentException("Cada opção deve ter no máximo 160 caracteres.");
             }
             String key = label.toLowerCase(Locale.ROOT);
-            if (!normalized.add(key)) throw new IllegalArgumentException("As opções da votação não podem ser repetidas.");
+            if (!normalized.add(key)) throw new IllegalArgumentException("As opções da enquete não podem ser repetidas.");
             options.add(label);
         }
         return options;
