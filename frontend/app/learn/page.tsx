@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import StudyShell from "@/components/study/StudyShell";
@@ -34,7 +34,7 @@ function EmptyStudyState({ state, onRetry }: { state: LearnEmptyState; onRetry: 
       return <div className={styles.error} role="alert"><strong>Não foi possível verificar suas turmas.</strong><p>Suas Jornadas podem não estar aparecendo enquanto isso não for resolvido.</p>
         <button type="button" className={styles.button} onClick={onRetry}>Verificar turmas novamente</button></div>;
     case "no-classrooms":
-      return <div className={styles.empty}><strong>Você ainda não participa de nenhuma turma.</strong><p>Abra o link de ingresso enviado pelo professor. <Link href="/learn?account=1">Entrar em uma turma</Link></p></div>;
+      return <div className={styles.empty}><strong>Você ainda não participa de nenhuma turma.</strong><p>Abra o link de ingresso enviado pelo professor. <Link href="/learn/conta#entrar-em-turma">Entrar em uma turma</Link></p></div>;
     case "study-blocked":
       return <div className={styles.empty}><strong>Acesso aos estudos ainda não liberado.</strong>
         <p>O professor ainda não liberou o acesso a estudos {state.blockedClassroomNames.length === 1 ? "da turma" : "das turmas"} {state.blockedClassroomNames.join(", ")}. Quando liberar, as Jornadas disponíveis aparecerão aqui.</p>
@@ -117,7 +117,10 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
 }
 
 
-/** /learn is the only student account entry; the study dashboard stays at the same URL. */
+/**
+ * /learn is the student entry: focused access steps (StudentAccountAccess) or the study
+ * dashboard at the same URL. Account management lives in /learn/conta (R-19).
+ */
 function LearnEntry() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -129,12 +132,19 @@ function LearnEntry() {
   const [showAccountAfterClaim, setShowAccountAfterClaim] = useState(false);
   const [hasPendingJoinLink, setHasPendingJoinLink] = useState(false);
   const [joinNotice, setJoinNotice] = useState("");
+  // A late response from a request started before logout must never reauthenticate
+  // this tab or silently open another student's cached study identity.
+  const logoutInThisVisit = useRef(false);
+  // R-25: the session is checked once per visit. Query changes made by this page itself
+  // (router.replace after OIDC or after a join) must not trigger a second lookup.
+  const initialQuery = useRef(searchParams.toString());
 
   useEffect(() => {
     let active = true;
+    const query = new URLSearchParams(initialQuery.current);
     void fetchStudentOidcSession()
       .then((current) => {
-        if (!active) return;
+        if (!active || logoutInThisVisit.current) return;
         // A shared Library material that required login: return to it (token stays in this tab).
         if (current && consumeShareResume()) {
           window.location.replace("/learn/library/shared");
@@ -145,8 +155,14 @@ function LearnEntry() {
         // on the account-management card simply because OAuth appended connected=1.
         const pendingJoin = current ? captureJoinLinkFromLocation() : null;
         setHasPendingJoinLink(Boolean(pendingJoin));
-        if (current?.studentId && !pendingJoin && searchParams.get("connected") === "1") {
+        if (current?.studentId && !pendingJoin && query.get("connected") === "1") {
           router.replace("/learn");
+        } else if (current?.studentId && !pendingJoin && query.get("account") === "1") {
+          // R-19: "Minha conta" of a linked student is a page of the study shell. Decided only
+          // here, on the initial lookup, so it never races with the R-11 replace("/learn")
+          // after a join or an approval observed by polling.
+          router.replace("/learn/conta");
+          return; // stay on the loading state while navigating
         }
         setSession(current);
         setSessionUnavailable(false);
@@ -154,14 +170,14 @@ function LearnEntry() {
         setStatus(current ? "authenticated" : "guest");
       })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (!active || logoutInThisVisit.current) return;
         setSessionUnavailable(error instanceof StudentAccountSessionUnavailable);
         setSignedOut(error instanceof StudentAccountSessionUnavailable && studentAccountWasSignedOut());
         if (!(error instanceof StudentAccountSessionUnavailable)) setSessionError("Não foi possível verificar a sessão. Confira sua conexão e tente novamente.");
         setStatus("guest"); // Never silently fall back to a remembered device token.
       });
     return () => { active = false; };
-  }, [router, searchParams]);
+  }, [router]);
 
   if (status === "checking") {
     return <main role="status" aria-live="polite" className={styles.entryLoading}>Verificando seu acesso...</main>;
@@ -178,12 +194,14 @@ function LearnEntry() {
       oidcError={searchParams.get("error") === "oidc"}
       onBackToStudies={() => setShowAccountAfterClaim(false)}
       onSessionChange={(updated) => {
+        if (logoutInThisVisit.current) return;
         setSession(updated);
         setSignedOut(false);
         setStatus(updated ? "authenticated" : "guest");
         setShowAccountAfterClaim(true);
       }}
       onJoinedStudy={(updated, message) => {
+        if (logoutInThisVisit.current) return;
         // R-11: membership is effective and linked; open the dashboard on a clean /learn
         // (drops the account/connected query so the account card is not requested again).
         setSession(updated);
@@ -195,6 +213,7 @@ function LearnEntry() {
         router.replace("/learn");
       }}
       onLogout={() => {
+        logoutInThisVisit.current = true;
         setJoinNotice("");
         setSession(null);
         setSessionError("");

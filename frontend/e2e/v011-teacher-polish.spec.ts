@@ -97,6 +97,21 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
     await expect(page.getByText("Nenhum participante encontrado")).toBeVisible();
   });
 
+  test("remoção da turma usa confirmação acessível e cancelamento não altera matrícula", async ({ page }) => {
+    await openClassroom(page);
+    await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
+    const trigger = page.getByRole("button", { name: `Mais ações para ${student.name}` });
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "Remover da turma" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Remover aluno da turma?" });
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toContainText(student.name);
+    await expect(confirmation).toContainText("cadastro global");
+    await confirmation.getByRole("button", { name: "Cancelar" }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Mais ações para ${student.name}` })).toBeVisible();
+  });
+
   test("configurações protegem contra descarte acidental e evitam salvar dados inalterados", async ({ page }) => {
     await openClassroom(page);
     await page.getByRole("button", { name: "Gerenciar turma" }).first().click();

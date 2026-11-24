@@ -4,16 +4,17 @@ import { readFileSync } from "node:fs";
 
 const shell = readFileSync("components/study/StudyShell.tsx", "utf8");
 const journeys = readFileSync("app/learn/journeys/page.tsx", "utf8");
-const profile = readFileSync("app/learn/profile/page.tsx", "utf8");
+const profile = readFileSync("app/learn/conta/page.tsx", "utf8");
 const controls = readFileSync("components/student/StudentAccessibilityControls.tsx", "utf8");
 const reader = readFileSync("components/study/JourneyContentReader.tsx", "utf8");
 const css = readFileSync("components/study/study.module.css", "utf8");
 const controlCss = readFileSync("components/student/student-accessibility.module.css", "utf8");
 
-test("iPhone student menu has a single way to Configurações", () => {
+test("iPhone student menu has a single way to Minha conta (settings consolidated)", () => {
   assert.doesNotMatch(shell, /className=\{.*styles\.mobileProfile/);
   assert.match(shell, /id="student-mobile-navigation"/);
-  assert.match(shell, /href="\/learn\/profile" aria-current=\{profileActive/);
+  assert.match(shell, /href="\/learn\/conta" aria-current=\{accountActive/);
+  assert.doesNotMatch(shell, /href="\/learn\/profile"|href="\/learn\?account=1"/);
 });
 
 test("Journey filters are mobile-friendly and absent for a truly empty catalog", () => {

@@ -559,7 +559,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
 
         <section className={styles.editor}>
           {!draft ? (
-            <div className={styles.editorEmpty}><strong>Selecione ou crie uma jornada</strong><span>O Journey Core começa pela estrutura e pelas regras de progressão.</span></div>
+            <div className={styles.editorEmpty}><strong>Selecione ou crie uma jornada</strong><span>Organize os conteúdos da Jornada e defina como seus alunos avançam.</span></div>
           ) : (
             <>
               <div className={styles.editorHead}>

@@ -74,14 +74,31 @@
 }
 .overview-metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 .overview-metrics .metric {
-  min-height: 5.75rem;
-  padding: var(--space-4);
+  min-height: 3.3rem;
+  padding: var(--space-2) var(--space-3);
   border-color: var(--ds-border-subtle);
   background: var(--ds-surface-subtle);
   box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.overview-metrics .metric span {
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+.overview-metrics .metric strong {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: 1.1;
+}
+.overview-metrics .metric small {
+  display: none;
 }
 .overview-toolbar {
   display: block;

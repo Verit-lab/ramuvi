@@ -5,7 +5,7 @@
 .legal a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;color:var(--muted,#68787c);text-underline-offset:3px}
 .legal a:hover{color:var(--text,#14282d)}
 .back:focus-visible,.legal a:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
-.card{align-self:center;width:min(460px,100%);display:grid;gap:15px;padding:clamp(24px,5vw,40px);border:1px solid var(--border,#d9e1e1);border-radius:20px;background:var(--surface,#fff);box-shadow:0 12px 36px #14282d12}
+.card{align-self:center;width:min(560px,100%);min-width:0;display:grid;gap:15px;padding:clamp(24px,5vw,40px);border:1px solid var(--border,#d9e1e1);border-radius:20px;background:var(--surface,#fff);box-shadow:0 12px 36px #14282d12}
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-weight:750;font-size:16px;letter-spacing:-.01em;color:var(--text,#14282d)}
 .card h1{font-size:clamp(24px,5vw,30px);line-height:1.2;margin:0}
 .description{margin:0;color:var(--muted,#68787c);font-size:14px;line-height:1.6}
@@ -49,3 +49,33 @@
 .identityFields dt{font-size:12px;color:var(--muted,#68787c)}
 .identityFields dd{margin:0;overflow-wrap:anywhere;font-size:14px;color:var(--text,#14282d)}
 .identityNote{font-size:12px;line-height:1.5;margin:12px 0 0!important}
+
+/* v0.12.4 PR A (R-10): one focused step per screen; same tokens, no new brand decisions. */
+.card h1:focus{outline:none}
+.card h1:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:4px;border-radius:4px}
+.step{display:grid;gap:12px;min-width:0}
+.step>.secondary{margin-top:0}
+.steps{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;list-style:none;counter-reset:step;font-size:13px;color:var(--muted,#68787c)}
+.steps li{counter-increment:step;display:inline-flex;align-items:center;gap:6px}
+.steps li::before{content:counter(step);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--border,#c3d0d0);font-size:12px;font-weight:700}
+.steps li[data-state="done"]::before{content:"✓";background:var(--accent,#126c64);border-color:var(--accent,#126c64);color:var(--ds-accent-contrast,#04110b)}
+.steps li[aria-current="step"]{color:var(--text,#14282d);font-weight:700}
+.steps li[aria-current="step"]::before{border-color:var(--accent,#126c64);border-width:2px}
+.previewBox,.warningBox{display:grid;gap:6px;padding:14px 16px;border:1px solid var(--border,#d9e1e1);border-radius:12px;background:var(--ds-surface-raised,var(--surface,#fff));font-size:14px;line-height:1.55}
+.previewBox p,.warningBox p{margin:0;color:var(--muted,#68787c)}
+.warningBox{border-color:var(--ds-warning,#b7791f)}
+.previewHeadline{color:var(--text,#14282d)!important;font-size:16px;font-weight:750;overflow-wrap:anywhere}
+.liveEmpty{margin:0;min-height:0}
+.liveEmpty:empty{display:none}
+.secondaryLink{justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:var(--ds-accent-text,#126c64);font-size:14px;font-weight:650;text-underline-offset:3px}
+.signedInAs{margin:4px 0 0;color:var(--muted,#68787c);font-size:13px;overflow-wrap:anywhere}
+.signedInAs strong{color:var(--text,#14282d)}
+.linkButton{min-height:44px;padding:0;border:0;background:none;color:var(--ds-accent-text,#126c64);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkButton:disabled{color:var(--muted,#68787c);cursor:wait}
+.linkButton:focus-visible,.secondaryLink:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
+.footer a{display:inline-flex;align-items:center;min-height:44px}
+.exception{border-top:1px solid var(--border,#d9e1e1);padding-top:10px}
+.exception summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:650;color:var(--text,#14282d)}
+.exception summary:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px;border-radius:4px}
+.step .primary{width:100%}
+@media(max-width:520px){.steps{font-size:12px}}

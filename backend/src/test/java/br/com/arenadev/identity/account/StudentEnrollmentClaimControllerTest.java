@@ -47,7 +47,7 @@ class StudentEnrollmentClaimControllerTest {
         var controller = new StudentEnrollmentClaimController(accounts, limiter());
         var principal = principal("https://accounts.google.com", "my-sub");
         var member = new StudentAccountService.ActiveClassroom(
-                UUID.randomUUID(), UUID.randomUUID(), "Turma", true);
+                UUID.randomUUID(), UUID.randomUUID(), "Turma", true, "Ana Acadêmica", null);
         when(accounts.listActiveClassroomsForVerifiedOidc(
                 "https://accounts.google.com", "my-sub")).thenReturn(List.of(member));
         var response = controller.classrooms(principal);

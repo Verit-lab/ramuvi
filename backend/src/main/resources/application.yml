@@ -2,7 +2,12 @@ server:
   port: 8080
   servlet:
     session:
+      # v0.12.4 PR D: timeout de sessões SEM papel (ex.: pedido OAuth2 em andamento, state das
+      # integrações). Professor e aluno recebem tempo explícito no login (ver app.teacher e
+      # app.student-identity.session-timeout-minutes). Também é o padrão do Spring Session.
+      timeout: 30m
       cookie:
+        # Spring Session JDBC usa o cookie "SESSION" (valor em Base64), não mais JSESSIONID.
         http-only: true
         same-site: lax
         secure: ${APP_SESSION_COOKIE_SECURE:false}
@@ -34,6 +39,17 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  # v0.12.4 PR D (R-04): sessões HTTP no PostgreSQL existente; sobrevivem a restart/deploy.
+  session:
+    jdbc:
+      # Schema é da Flyway (V74). Nunca criar/alterar pelo Spring Session (sem drift).
+      initialize-schema: never
+      table-name: SPRING_SESSION
+      # Remove sessões expiradas (DELETE por EXPIRY_TIME indexado); idempotente entre instâncias.
+      cleanup-cron: ${APP_SESSION_CLEANUP_CRON:0 */5 * * * *}
+      # Grava só atributos alterados, no fim da requisição; leitura não reescreve atributos.
+      flush-mode: on-save
+      save-mode: on-set-attribute
 
 app:
   student-identity:
@@ -43,8 +59,17 @@ app:
     auto-email-link-enabled: ${APP_STUDENT_IDENTITY_AUTO_EMAIL_LINK_ENABLED:false}
     # ADR-0074: dedicated classroom join link (token 160 bits, hash, expiry, revocation, review queue).
     classroom-join-links-enabled: ${APP_STUDENT_IDENTITY_CLASSROOM_JOIN_LINKS_ENABLED:false}
+    # v0.12.4 R-08: reexibir links NOVOS ao professor (AES-256-GCM, chave só no ambiente).
+    # ON sem key ring válido impede a subida (fail closed). Links antigos seguem só com hash.
+    join-link-recovery:
+      enabled: ${APP_JOIN_LINK_RECOVERY_ENABLED:false}
+      keys: ${APP_JOIN_LINK_RECOVERY_KEYS:}
+      active-key-id: ${APP_JOIN_LINK_RECOVERY_ACTIVE_KEY_ID:}
     study-session-enabled: ${APP_STUDENT_IDENTITY_STUDY_SESSION_ENABLED:false}
     offline-download-enabled: ${APP_STUDENT_IDENTITY_OFFLINE_DOWNLOAD_ENABLED:false}
+    # v0.12.4 PR D (R-05): inatividade máxima da sessão do aluno OIDC (30 a 10080 min).
+    # 720 = 12 h: cobre turno de aula + estudo em casa sem novo login; aplicado só no login.
+    session-timeout-minutes: ${APP_STUDENT_SESSION_TIMEOUT_MINUTES:720}
     oidc:
       enabled: ${APP_STUDENT_OIDC_ENABLED:false}
       public-base-url: ${APP_STUDENT_OIDC_PUBLIC_BASE_URL:http://localhost:3000}

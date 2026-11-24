@@ -126,7 +126,7 @@ export default function JourneysPage() {
       }} aria-expanded={redeemOpen} aria-controls="journey-redeem-form">{redeemOpen ? "Fechar formulário" : "+ Adicionar com código"}</button>}
     </div>
 
-    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. Para participar de outra turma, abra o link de ingresso da turma ou use o convite individual em <Link href="/learn?account=1">Minha conta</Link>.</p>}
+    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. Para participar de outra turma, abra o link de ingresso da turma ou use o convite individual em <Link href="/learn/conta#entrar-em-turma">Minha conta</Link>.</p>}
     {studyMode === "DEVICE" && redeemOpen && !needsAccount && <form id="journey-redeem-form" className={styles.redeemPanel} onSubmit={(event) => {
       event.preventDefault();
       void redeem();

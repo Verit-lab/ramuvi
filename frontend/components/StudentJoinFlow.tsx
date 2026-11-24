@@ -565,7 +565,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             )}
 
             {access.profileComplete === false && deviceToken && (
-              <a className="student-profile-prompt" href="/learn/profile">
+              <a className="student-profile-prompt" href="/learn/conta">
                 <strong>Complete seu cadastro</strong>
                 <span>Informe seu nome completo no perfil.</span>
               </a>
