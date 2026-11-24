@@ -34,7 +34,7 @@ Ajuste de planejamento: `refactor/v0126-arena-tools` e `refactor/v0126-score-ran
 2. **Evidência:** ver AUDIT A-01; D12-DYN-01; Notion Conduzir ("D01 só na interface").
 3. **Responsabilidades:** escolha de modalidade (UI) × domínios `quiz` e `interaction` (inalterados).
 4. **Alternativas:** (a) manter; (b) migrar Quiz para `InteractionRun` (bloqueado: sem shadow/equivalência); (c) entrada única com seletor de modalidade sobre os painéis existentes.
-5. **Mínima:** (c) — `QuizModeSwitch` (radiogroup) acima de cada painel; indica rodada ativa na outra modalidade; aviso de que a modalidade Formativo não é projetada (A-02).
+5. **Mínima:** (c) — `QuizModeSwitch` acima de cada painel, reutilizando o `Tabs` do Design System (tablist com setas/Home/End); indica rodada ativa na outra modalidade; aviso de que a modalidade Formativo não é projetada (A-02). Revisão independente: a entrada "Quiz" preserva a modalidade atual ao ser re-selecionada e abre no Formativo quando só a verificação está ativa (`quizEntryMode`).
 6. **Caracterização:** E2E críticos de Quiz e Verificação passam pela nova entrada.
 7. **Impacto:** professor chega à Verificação por "Quiz → Formativo"; atalho de "Evidências" continua abrindo direto.
 8. **Reversão:** revert; nenhum dado afetado.
@@ -49,7 +49,7 @@ Ajuste de planejamento: `refactor/v0126-arena-tools` e `refactor/v0126-score-ran
 
 1. **Problema:** tabela status→fase duplicada professor/projetor (A-03).
 2. **Alternativas:** (a) manter; (b) componente universal de ciclo (rejeitado: `DynamicHeader` já cobre o visual; props em cascata); (c) módulo puro `lib/interaction-lifecycle.ts`.
-3. **Mínima:** (c) — funções por domínio (`quizPhase`, `pollPhase`, `wordCloudPhase`, `learningCheckPhase`) retornando a fase conceitual; consumidas por painéis e projetor. A Verificação passa a usar "ENCERRADO" como as demais (correção de inconsistência visível, documentada).
+3. **Mínima:** (c) — funções por domínio (`quizPhase`, `pollPhase`, `wordCloudPhase`, `bossPhase`) retornando a fase conceitual; consumidas por painéis, `ArenaView` e projetor. **Saída idêntica** à baseline. A Verificação mantém seus rótulos granulares e o Buzzer mantém a redação própria do projetor (não são o mesmo conhecimento).
 4. **Caracterização:** testes de unidade cobrindo todos os estados de cada domínio, escritos antes da troca.
 5. **Reversão:** revert.
 
