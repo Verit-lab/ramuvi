@@ -48,3 +48,8 @@ Ajustes foram isolados em componentes de formulários e hook de pedidos; o shell
 ## Revisão independente pós-PR e correções de qualidade
 
 Uma revisão de segurança em 24/11/2026 não encontrou P0/P1. Três problemas P2 foram corrigidos antes da integração: (1) um POST de ingresso bem-sucedido não é reexecutado quando apenas a consulta de atualização falha; (2) recusa anterior com link de aprovação obrigatória impede novo POST inútil; (3) HTTP 400 de integridade/cadastro não é exibido incorretamente como link expirado. Adicionados testes unitários e E2E de regressão. A classificação de erro ainda depende de mensagem conhecida para distinguir link inválido e deve migrar para código de erro estruturado em contrato futuro; não reduz autorização nem propaga mensagem detalhada ao aluno.
+
+
+## Correção E2E de logout pós-roteamento da conta (24/11/2026)
+
+O gate Chromium crítico da CI #168 detectou uma regressão adicional: `/learn/login` redireciona a um aluno vinculado para `/learn/conta`; após o logout, se um GET tardio/servidor simulado ainda devolvia uma sessão 200, o painel reabria sem escolha explícita. O contrato correto exige barreira de conta até novo login OIDC voluntário ou seleção explícita do acesso por código. `fetchStudentOidcSession` agora rejeita sessões enquanto houver marcador de logout, mesmo diante de resposta 200; somente o clique consciente em Google/Microsoft elimina o marcador para novo fluxo OAuth. O `logoutInThisVisit` e o contador de sessão impedem também que GETs iniciados antes do logout restaurem estado. O teste `verified-journey-i3.spec.ts` é gate obrigatório e deve passar antes do merge.

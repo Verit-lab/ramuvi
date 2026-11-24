@@ -8,9 +8,21 @@ const observedAccountKey = "ramuvi:student-account-observed";
 // the verified-identity boundary that blocks implicit device-token fallback.
 const signedOutAccountKey = "ramuvi:student-account-signed-out";
 
+// In-memory revision fencing: a session lookup started before logout must not
+// mark the old identity as authenticated after the logout POST commits.
+let studentSessionEpoch = 0;
+
 export function studentAccountWasSignedOut(): boolean {
   try { return window.localStorage.getItem(signedOutAccountKey) === "1"; }
   catch { return false; }
+}
+
+/** A fresh OIDC sign-in must be an explicit user action after logout.
+ * Retain the observed-account hint until the provider proves the new session.
+ */
+export function beginStudentOidcLogin(): void {
+  try { window.localStorage.removeItem(signedOutAccountKey); }
+  catch { /* storage restricted: backend OIDC still requires authentication */ }
 }
 
 function accountWasObserved(): boolean {
@@ -72,6 +84,10 @@ export async function fetchStudentOidcProviders(): Promise<StudentOidcProvider[]
 }
 
 export async function fetchStudentOidcSession(): Promise<StudentOidcSession | null> {
+  // A stale server response must not silently reopen the account after logout.
+  // The user must click a provider again; only that action clears this hint.
+  if (studentAccountWasSignedOut()) throw new StudentAccountSessionUnavailable();
+  const requestedAtEpoch = studentSessionEpoch;
   const response = await apiFetch("/api/student-account/session");
   // 404: OIDC is disabled. A browser that has already held an account
   // must never silently switch to another student's saved device credentials.
@@ -86,6 +102,9 @@ export async function fetchStudentOidcSession(): Promise<StudentOidcSession | nu
   if (response.status === 403) throw new StudentAccountSessionUnavailable();
   if (!response.ok) throw new Error("Não foi possível consultar sua sessão.");
   const session = (await response.json()) as StudentOidcSession;
+  if (requestedAtEpoch !== studentSessionEpoch) {
+    throw new StudentAccountSessionUnavailable();
+  }
   markAccountObserved();
   return session;
 }
@@ -336,6 +355,7 @@ export function joinResultMessage(result: ClassroomJoinResult): string {
 export async function logoutStudentOidc(): Promise<void> {
   const response = await apiFetch("/api/student-account/logout", { method: "POST" });
   if (!response.ok) throw new Error("Não foi possível sair desta conta.");
+  studentSessionEpoch += 1;
   clearPendingJoinLink(); // Shared device: never leave a pending join link behind.
   // Preserve the verified identity boundary across reloads, while distinguishing a
   // deliberate sign-out from an unexpected session revocation in the UI.

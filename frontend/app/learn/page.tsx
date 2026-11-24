@@ -132,6 +132,9 @@ function LearnEntry() {
   const [showAccountAfterClaim, setShowAccountAfterClaim] = useState(false);
   const [hasPendingJoinLink, setHasPendingJoinLink] = useState(false);
   const [joinNotice, setJoinNotice] = useState("");
+  // A late response from a request started before logout must never reauthenticate
+  // this tab or silently open another student's cached study identity.
+  const logoutInThisVisit = useRef(false);
   // R-25: the session is checked once per visit. Query changes made by this page itself
   // (router.replace after OIDC or after a join) must not trigger a second lookup.
   const initialQuery = useRef(searchParams.toString());
@@ -141,7 +144,7 @@ function LearnEntry() {
     const query = new URLSearchParams(initialQuery.current);
     void fetchStudentOidcSession()
       .then((current) => {
-        if (!active) return;
+        if (!active || logoutInThisVisit.current) return;
         // A shared Library material that required login: return to it (token stays in this tab).
         if (current && consumeShareResume()) {
           window.location.replace("/learn/library/shared");
@@ -167,7 +170,7 @@ function LearnEntry() {
         setStatus(current ? "authenticated" : "guest");
       })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (!active || logoutInThisVisit.current) return;
         setSessionUnavailable(error instanceof StudentAccountSessionUnavailable);
         setSignedOut(error instanceof StudentAccountSessionUnavailable && studentAccountWasSignedOut());
         if (!(error instanceof StudentAccountSessionUnavailable)) setSessionError("Não foi possível verificar a sessão. Confira sua conexão e tente novamente.");
@@ -191,12 +194,14 @@ function LearnEntry() {
       oidcError={searchParams.get("error") === "oidc"}
       onBackToStudies={() => setShowAccountAfterClaim(false)}
       onSessionChange={(updated) => {
+        if (logoutInThisVisit.current) return;
         setSession(updated);
         setSignedOut(false);
         setStatus(updated ? "authenticated" : "guest");
         setShowAccountAfterClaim(true);
       }}
       onJoinedStudy={(updated, message) => {
+        if (logoutInThisVisit.current) return;
         // R-11: membership is effective and linked; open the dashboard on a clean /learn
         // (drops the account/connected query so the account card is not requested again).
         setSession(updated);
@@ -208,6 +213,7 @@ function LearnEntry() {
         router.replace("/learn");
       }}
       onLogout={() => {
+        logoutInThisVisit.current = true;
         setJoinNotice("");
         setSession(null);
         setSessionError("");
