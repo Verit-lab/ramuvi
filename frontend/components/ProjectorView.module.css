@@ -65,8 +65,7 @@
 }
 
 .accessCard input,
-.accessCard button,
-.headerActions button {
+.accessCard button {
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 10px;
   font: inherit;
@@ -170,51 +169,113 @@
 .headerActions {
   justify-self: end;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
-  gap: 8px 10px;
+  justify-content: flex-end;
+  gap: 14px;
   min-width: 0;
 }
 
-.headerActions button {
-  min-width: 42px;
-  height: 42px;
-  padding: 0 10px;
-  background: #0d1714;
+/* One quiet segmented toolbar instead of individually boxed buttons. */
+.toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  background: rgba(255,255,255,.04);
+}
+
+.toolGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolGroup + .toolGroup {
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255,255,255,.1);
+}
+
+.tool {
+  position: relative;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #c4d7ce;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.tool:hover:not(:disabled) {
+  background: rgba(255,255,255,.08);
   color: #f3f7f5;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 750;
 }
 
-.headerActions button > span[aria-hidden] {
-  font-size: 20px;
-}
-
-.headerActions button[aria-pressed="true"] {
-  border-color: rgba(88,243,167,.55);
+.tool[aria-pressed="true"] {
   background: rgba(88,243,167,.12);
   color: #58f3a7;
 }
 
-.headerActions button:disabled {
+.tool:disabled {
   cursor: default;
-  opacity: .45;
+  opacity: .35;
 }
 
-.headerActions button:focus-visible {
-  outline: 3px solid #58f3a7;
-  outline-offset: 2px;
-}
-
-.fontControls {
-  display: inline-flex;
-  gap: 4px;
+.tool:focus-visible {
+  outline: 2px solid #58f3a7;
+  outline-offset: 1px;
 }
 
 .fontValue {
+  min-width: 52px;
   font-variant-numeric: tabular-nums;
+  color: #f3f7f5;
+}
+
+/* Tooltips: shown on hover and keyboard focus, below the top bar. */
+.tool[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 2;
+  padding: 5px 9px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 7px;
+  background: #101b17;
+  color: #f3f7f5;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -2px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+
+.toolbar > :last-child > .tool:last-child[data-tooltip]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(-2px);
+}
+
+.tool:hover[data-tooltip]::after,
+.tool:focus-visible[data-tooltip]::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toolbar > :last-child > .tool:last-child:is(:hover, :focus-visible)[data-tooltip]::after {
+  transform: none;
 }
 
 .connection {
@@ -1155,22 +1216,42 @@
   .materialFocus { padding:.35rem; }
 }
 
-/* v0.12.5: retractable presentation chrome. Slots collapse their grid row
-   (0fr), so the stage really gains the space; opacity alone is not enough. */
+/* Presentation chrome. Pinned/waiting/failure: bars sit in the layout.
+   While a presentation may auto-hide them they become floating overlays, so
+   revealing a bar never reflows or jumps the content being read. */
 .headerSlot { grid-row: 1; }
 .stage { grid-row: 2; }
 .footerSlot { grid-row: 3; }
 .stage:focus { outline: none; }
-.chromeSlot {
-  min-width: 0;
-  display: grid;
-  grid-template-rows: 1fr;
+.chromeSlot { min-width: 0; }
+.chromeOverlay { grid-template-rows: 0 minmax(0, 1fr) 0; }
+.chromeOverlay .chromeSlot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
   opacity: 1;
-  transition: grid-template-rows .28s ease, opacity .2s ease;
+  transform: translateY(0);
+  transition: transform .26s cubic-bezier(.2,.7,.2,1), opacity .2s ease;
 }
-.chromeClip { min-width: 0; min-height: 0; overflow: hidden; }
-.chromeHidden .chromeSlot { grid-template-rows: 0fr; opacity: 0; }
-.chromeHidden { cursor: none; }
+.chromeOverlay .headerSlot { top: 0; }
+.chromeOverlay .footerSlot { bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+.chromeOverlay .header { box-shadow: 0 10px 32px rgba(0,0,0,.35); }
+.chromeOverlay .footer {
+  border-top-color: rgba(255,255,255,.08);
+  background: rgba(5,10,8,.86);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 -10px 32px rgba(0,0,0,.35);
+}
+.chromeOverlay .chromeSlot[data-state="hidden"] { opacity: 0; pointer-events: none; }
+.chromeOverlay .headerSlot[data-state="hidden"] { transform: translateY(-100%); }
+.chromeOverlay .footerSlot[data-state="hidden"] { transform: translateY(100%); }
+.chromeOverlay[data-cursor="idle"] { cursor: none; }
+/* The stage timer floats above a revealed footer instead of under it. */
+.chromeOverlay[data-footer="visible"] .materialTimer {
+  bottom: calc(var(--projector-footer-h, 96px) + .75rem);
+}
+.materialTimer { transition: bottom .26s cubic-bezier(.2,.7,.2,1); }
 .reconnectNotice {
   grid-row: 2;
   z-index: 4;
@@ -1181,6 +1262,15 @@
 }
 .footerNotice { grid-column: 1 / 3; }
 
+@media (max-width: 760px) {
+  .header { gap: 10px; padding-inline: 12px; }
+  .brand > div:last-child { display: none; }
+  .headerActions { gap: 8px; }
+  .tool { min-width: 34px; height: 34px; padding: 0 6px; }
+  .fontValue { min-width: 46px; }
+  .tool[data-tooltip]::after { display: none; }
+}
+
 /* 4:3 projectors and short landscape screens keep more height for content. */
 @media (max-height: 820px) {
   .header { min-height: 68px; padding-block: 10px; }
@@ -1189,5 +1279,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chromeSlot { transition: none; }
+  .chromeOverlay .chromeSlot,
+  .materialTimer,
+  .tool,
+  .tool[data-tooltip]::after { transition: none; }
 }

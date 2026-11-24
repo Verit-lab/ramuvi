@@ -35,11 +35,16 @@ import {
   PROJECTOR_FONT_SCALE_KEY,
   PROJECTOR_FONT_SCALES,
   PROJECTOR_PIN_KEY,
+  projectorBarVisible,
   projectorChromeCanAutoHide,
   projectorConnectionLabel,
+  projectorHotZoneBar,
   projectorJoinVisible,
+  projectorKeyRevealsHeader,
   stepProjectorFontScale,
+  type ProjectorChromeBar,
 } from "@/lib/projector-chrome";
+import { CollapseIcon, ExpandIcon, MinusIcon, PinIcon, PlusIcon, QrIcon } from "@/components/ProjectorChromeIcons";
 import { projectorCommandKey, projectorPresenceKey, PROJECTOR_HEARTBEAT_MS, type ProjectorCloseCommand, type ProjectorPresence } from "@/lib/projector-window-control";
 
 function errorMessage(error: unknown) {
@@ -115,11 +120,16 @@ export default function ProjectorView() {
   const [fontScale, setFontScale] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
-  const [chromeIdle, setChromeIdle] = useState(false);
-  const [chromeFocused, setChromeFocused] = useState(false);
+  // Each bar is revealed independently: pointer in its edge hot zone (or over
+  // it) or keyboard focus inside it. Reading never brings either one back.
+  const [chromeEngaged, setChromeEngaged] = useState<Record<ProjectorChromeBar, boolean>>({ header: true, footer: true });
+  const [chromeFocused, setChromeFocused] = useState<Record<ProjectorChromeBar, boolean>>({ header: false, footer: false });
   const headerSlotRef = useRef<HTMLDivElement>(null);
   const footerSlotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const chromeControl = useRef<{ open: (bar: ProjectorChromeBar) => void; retract: (bar: ProjectorChromeBar) => void } | null>(null);
+  const headerFocusPending = useRef<"first" | "last" | null>(null);
 
   useEffect(() => {
     try {
@@ -464,42 +474,122 @@ export default function ProjectorView() {
   const chromeAutoHide = Boolean(snapshot) && projectorChromeCanAutoHide({
     pinned: chromePinned, sessionFinished, stageActive, connection,
   });
-  const chromeHidden = chromeAutoHide && chromeIdle && !chromeFocused;
+  const headerVisible = projectorBarVisible({ autoHide: chromeAutoHide, engaged: chromeEngaged.header, focused: chromeFocused.header });
+  const footerVisible = projectorBarVisible({ autoHide: chromeAutoHide, engaged: chromeEngaged.footer, focused: chromeFocused.footer });
+  const chromeState = headerVisible && footerVisible ? "visible" : !headerVisible && !footerVisible ? "hidden" : "partial";
   const joinVisible = projectorJoinVisible(sessionFinished, joinEnabled);
 
-  // Retract header/footer after a quiet period; any pointer, touch or key
-  // input brings them back. Timers and listeners are released on every change.
+  // Overlay bars: revealed only by intent (edge hot zone, hovering the bar,
+  // a tap on the edge, Tab). Scroll, wheel, reading keys and pointer moves
+  // over the text never reveal them. Retract ~3s after the intent ends.
   useEffect(() => {
     if (!chromeAutoHide) return;
-    let timeout = 0;
-    const chromeContains = (node: Element | null) => Boolean(node && (
-      headerSlotRef.current?.contains(node) || footerSlotRef.current?.contains(node)));
-    const arm = () => {
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => {
+    const timers: Record<ProjectorChromeBar, number> = { header: 0, footer: 0 };
+    const inside: Record<ProjectorChromeBar, boolean> = { header: false, footer: false };
+    const bars = ["header", "footer"] as const;
+    const slot = (bar: ProjectorChromeBar) => (bar === "header" ? headerSlotRef : footerSlotRef).current;
+    const open = (bar: ProjectorChromeBar) => {
+      window.clearTimeout(timers[bar]);
+      setChromeEngaged((current) => (current[bar] ? current : { ...current, [bar]: true }));
+    };
+    const retract = (bar: ProjectorChromeBar) => {
+      window.clearTimeout(timers[bar]);
+      timers[bar] = window.setTimeout(() => {
+        if (inside[bar]) return;
+        const container = slot(bar);
+        const active = document.activeElement;
         // Never strand focus inside controls that become inert.
-        if (chromeContains(document.activeElement)) {
-          if (document.activeElement?.matches(":focus-visible")) return;
+        if (container && active && container.contains(active)) {
+          if (active.matches(":focus-visible")) return;
           stageRef.current?.focus({ preventScroll: true });
         }
-        setChromeIdle(true);
+        setChromeEngaged((current) => (current[bar] ? { ...current, [bar]: false } : current));
       }, PROJECTOR_CHROME_IDLE_MS);
     };
-    const wake = () => {
-      setChromeIdle(false);
-      arm();
+    chromeControl.current = { open, retract };
+
+    let cursorTimer = 0;
+    const main = mainRef.current;
+    const wakeCursor = () => {
+      window.clearTimeout(cursorTimer);
+      if (main?.dataset.cursor) delete main.dataset.cursor;
+      cursorTimer = window.setTimeout(() => { if (main) main.dataset.cursor = "idle"; }, PROJECTOR_CHROME_IDLE_MS);
     };
-    const events = ["pointermove", "pointerdown", "keydown", "wheel", "focusout"] as const;
-    for (const name of events) window.addEventListener(name, wake, { passive: true });
-    arm();
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      wakeCursor();
+      const zone = projectorHotZoneBar(event.clientY, window.innerHeight);
+      const target = event.target instanceof Node ? event.target : null;
+      for (const bar of bars) {
+        const over = zone === bar || Boolean(target && slot(bar)?.contains(target));
+        if (over && !inside[bar]) { inside[bar] = true; open(bar); }
+        else if (!over && inside[bar]) { inside[bar] = false; retract(bar); }
+      }
+    };
+    // A completed tap (scroll gestures end in pointercancel, not pointerup).
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      const target = event.target instanceof Node ? event.target : null;
+      const zone = projectorHotZoneBar(event.clientY, window.innerHeight, true);
+      for (const bar of bars) {
+        if (zone === bar || (target && slot(bar)?.contains(target))) { open(bar); retract(bar); }
+      }
+    };
+    const onLeaveWindow = () => {
+      for (const bar of bars) if (inside[bar]) { inside[bar] = false; retract(bar); }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!projectorKeyRevealsHeader(event.key) || headerSlotRef.current?.dataset.state !== "hidden") return;
+      // Hidden controls are inert: reveal the toolbar and move focus into it.
+      event.preventDefault();
+      headerFocusPending.current = event.shiftKey ? "last" : "first";
+      open("header");
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    document.documentElement.addEventListener("mouseleave", onLeaveWindow);
+    // Bars start visible when a presentation starts, then retract.
+    for (const bar of bars) retract(bar);
+    wakeCursor();
     return () => {
-      window.clearTimeout(timeout);
-      for (const name of events) window.removeEventListener(name, wake);
+      for (const bar of bars) window.clearTimeout(timers[bar]);
+      window.clearTimeout(cursorTimer);
+      if (main?.dataset.cursor) delete main.dataset.cursor;
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("keydown", onKeyDown);
+      document.documentElement.removeEventListener("mouseleave", onLeaveWindow);
+      chromeControl.current = null;
       // Bars always come back when auto-hide stops applying (pin, waiting,
       // connection failure) and start visible when it applies again.
-      setChromeIdle(false);
+      setChromeEngaged({ header: true, footer: true });
     };
   }, [chromeAutoHide]);
+
+  // Keyboard reveal: focus lands in the toolbar once it is no longer inert.
+  useEffect(() => {
+    const edge = headerFocusPending.current;
+    if (!headerVisible || !edge) return;
+    headerFocusPending.current = null;
+    const controls = headerSlotRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+    if (!controls?.length) return;
+    controls[edge === "first" ? 0 : controls.length - 1].focus();
+  }, [headerVisible]);
+
+  // The stage timer floats above the footer instead of hiding under it.
+  useEffect(() => {
+    const footer = footerSlotRef.current;
+    const main = mainRef.current;
+    if (!footer || !main) return;
+    const observer = new ResizeObserver(() => {
+      main.style.setProperty("--projector-footer-h", `${footer.getBoundingClientRect().height}px`);
+    });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [snapshot]);
 
   function updateChromePinned(next: boolean) {
     setChromePinned(next);
@@ -511,15 +601,30 @@ export default function ProjectorView() {
     try { window.localStorage.setItem(PROJECTOR_FONT_SCALE_KEY, String(next)); } catch { /* local only */ }
   }
 
-  // Keyboard focus keeps the bars open; a mouse click on a control does not.
+  // Keyboard focus keeps a bar open; a mouse click on a control does not.
+  // Focusing a footer-related control (QR toggle) also shows the footer.
+  function chromeBarsFor(target: EventTarget | null): ProjectorChromeBar[] {
+    if (!(target instanceof Element)) return [];
+    const bars: ProjectorChromeBar[] = [];
+    if (headerSlotRef.current?.contains(target)) bars.push("header");
+    if (footerSlotRef.current?.contains(target) || target.closest("[data-reveals=footer]")) bars.push("footer");
+    return bars;
+  }
+
   function onChromeFocus(event: React.FocusEvent<HTMLElement>) {
-    setChromeFocused(event.target.matches(":focus-visible"));
+    const keyboard = event.target.matches(":focus-visible");
+    const bars = chromeBarsFor(event.target);
+    setChromeFocused({ header: keyboard && bars.includes("header"), footer: keyboard && bars.includes("footer") });
+    if (keyboard && bars.includes("footer")) chromeControl.current?.open("footer");
   }
 
   function onChromeBlur(event: React.FocusEvent<HTMLElement>) {
     const next = event.relatedTarget;
-    if (!(next instanceof Node) || !(headerSlotRef.current?.contains(next) || footerSlotRef.current?.contains(next))) {
-      setChromeFocused(false);
+    const stays = next instanceof Element && next.matches(":focus-visible") ? chromeBarsFor(next) : [];
+    for (const bar of chromeBarsFor(event.target)) {
+      if (stays.includes(bar)) continue;
+      setChromeFocused((current) => ({ ...current, [bar]: false }));
+      chromeControl.current?.retract(bar);
     }
   }
 
@@ -590,14 +695,16 @@ export default function ProjectorView() {
   }
 
   return (
-    <main
-      className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""} ${chromeHidden ? styles.chromeHidden : ""}`}
+    <main ref={mainRef}
+      className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""} ${chromeAutoHide ? styles.chromeOverlay : ""}`}
       data-testid="projector-view"
-      data-chrome={chromeHidden ? "hidden" : "visible"}
+      data-chrome={chromeState}
+      data-header={headerVisible ? "visible" : "hidden"}
+      data-footer={footerVisible ? "visible" : "hidden"}
     >
       <div ref={headerSlotRef} className={`${styles.chromeSlot} ${styles.headerSlot}`}
-        inert={chromeHidden} aria-hidden={chromeHidden || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
-        <div className={styles.chromeClip}>
+        data-state={headerVisible ? "visible" : "hidden"}
+        inert={!headerVisible} aria-hidden={!headerVisible || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
           <header className={styles.header} data-testid="projector-header">
             <div className={styles.brand}>
               <div className={styles.brandMark} aria-hidden="true">R</div>
@@ -612,46 +719,52 @@ export default function ProjectorView() {
               <strong>{snapshot.sessionTitle}</strong>
             </div>
 
-            <div className={styles.headerActions} role="toolbar" aria-label="Controles do projetor">
+            <div className={styles.headerActions}>
               <span className={`${styles.connection} ${sessionFinished ? styles.ended : styles[connection]}`}
                 data-testid="projector-connection" role="status">
                 <i aria-hidden="true" />
                 {projectorConnectionLabel(connection, sessionFinished)}
               </span>
-              {showMaterial && materialReady && (
-                <div className={styles.fontControls} role="group" aria-label="Tamanho do texto do material">
-                  <button type="button" aria-label="Diminuir texto do material"
-                    disabled={fontScale <= PROJECTOR_FONT_SCALES[0]}
-                    onClick={() => updateFontScale(stepProjectorFontScale(fontScale, -1))}>A−</button>
-                  <button type="button" className={styles.fontValue}
-                    aria-label={`Restaurar tamanho padrão do texto (atual ${Math.round(fontScale * 100)}%)`}
-                    onClick={() => updateFontScale(1)}>{Math.round(fontScale * 100)}%</button>
-                  <button type="button" aria-label="Aumentar texto do material"
-                    disabled={fontScale >= PROJECTOR_FONT_SCALES[PROJECTOR_FONT_SCALES.length - 1]}
-                    onClick={() => updateFontScale(stepProjectorFontScale(fontScale, 1))}>A+</button>
+              <div className={styles.toolbar} role="toolbar" aria-label="Controles do projetor">
+                {showMaterial && materialReady && (
+                  <div className={styles.toolGroup} role="group" aria-label="Tamanho do texto do material">
+                    <button type="button" className={styles.tool} aria-label="Diminuir texto do material"
+                      data-tooltip="Diminuir texto"
+                      disabled={fontScale <= PROJECTOR_FONT_SCALES[0]}
+                      onClick={() => updateFontScale(stepProjectorFontScale(fontScale, -1))}><MinusIcon /></button>
+                    <button type="button" className={`${styles.tool} ${styles.fontValue}`}
+                      aria-label={`Restaurar tamanho padrão do texto (atual ${Math.round(fontScale * 100)}%)`}
+                      data-tooltip="Restaurar 100%"
+                      onClick={() => updateFontScale(1)}>{Math.round(fontScale * 100)}%</button>
+                    <button type="button" className={styles.tool} aria-label="Aumentar texto do material"
+                      data-tooltip="Aumentar texto"
+                      disabled={fontScale >= PROJECTOR_FONT_SCALES[PROJECTOR_FONT_SCALES.length - 1]}
+                      onClick={() => updateFontScale(stepProjectorFontScale(fontScale, 1))}><PlusIcon /></button>
+                  </div>
+                )}
+                <div className={styles.toolGroup}>
+                  {!sessionFinished && (
+                    <button type="button" className={styles.tool} aria-pressed={joinEnabled} data-reveals="footer"
+                      aria-label={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
+                      data-tooltip={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
+                      onClick={() => setJoinEnabled((value) => !value)}><QrIcon /></button>
+                  )}
+                  <button type="button" className={styles.tool} aria-pressed={chromePinned}
+                    aria-label={chromePinned ? "Liberar barras para ocultar automaticamente" : "Fixar barras visíveis"}
+                    data-tooltip={chromePinned ? "Liberar barras" : "Fixar barras"}
+                    onClick={() => updateChromePinned(!chromePinned)}><PinIcon /></button>
+                  {fullscreenSupported && (
+                    <button type="button" className={styles.tool} aria-pressed={fullscreen}
+                      aria-label={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
+                      data-tooltip={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                      onClick={() => void requestFullscreen()}>
+                      {fullscreen ? <CollapseIcon /> : <ExpandIcon />}
+                    </button>
+                  )}
                 </div>
-              )}
-              {!sessionFinished && (
-                <button type="button" aria-pressed={joinEnabled}
-                  aria-label={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
-                  title={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
-                  onClick={() => setJoinEnabled((value) => !value)}>QR</button>
-              )}
-              <button type="button" aria-pressed={chromePinned}
-                aria-label={chromePinned ? "Liberar barras para ocultar automaticamente" : "Fixar barras visíveis"}
-                title={chromePinned ? "Liberar barras" : "Fixar barras"}
-                onClick={() => updateChromePinned(!chromePinned)}>{chromePinned ? "Fixadas" : "Fixar"}</button>
-              {fullscreenSupported && (
-                <button type="button" aria-pressed={fullscreen}
-                  aria-label={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
-                  title={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
-                  onClick={() => void requestFullscreen()}>
-                  <span aria-hidden="true">⛶</span>
-                </button>
-              )}
+              </div>
             </div>
           </header>
-        </div>
       </div>
 
       {connection === "reconnecting" && !sessionFinished && (
@@ -1024,8 +1137,8 @@ export default function ProjectorView() {
       </section>
 
       <div ref={footerSlotRef} className={`${styles.chromeSlot} ${styles.footerSlot}`}
-        inert={chromeHidden} aria-hidden={chromeHidden || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
-        <div className={styles.chromeClip}>
+        data-state={footerVisible ? "visible" : "hidden"}
+        inert={!footerVisible} aria-hidden={!footerVisible || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
           <footer className={styles.footer} data-testid="projector-footer">
             {joinVisible ? (
               <>
@@ -1049,7 +1162,6 @@ export default function ProjectorView() {
             )}
             <small>Visualização pública · somente leitura</small>
           </footer>
-        </div>
       </div>
 
       {error && <div className={styles.floatingError}>{error}</div>}

@@ -1,7 +1,8 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
 /**
- * v0.12.5 — immersive projector chrome. The public projector contract
+ * v0.12.5/v0.12.6 — immersive projector chrome: overlay bars revealed only by
+ * intent (edge hot zones, Tab), never by reading/scrolling. The public projector contract
  * (snapshot, material snapshot, QR and /ws/projector) is simulated in the
  * browser so these checks need no backend, credentials or real session data.
  */
@@ -58,7 +59,7 @@ type ProjectorMock = {
   refuseReconnect: () => void;
 };
 
-async function mockProjector(page: Page, { kind = "MATERIAL" as StageKind, anchor = null as string | null, timer = false } = {}) {
+async function mockProjector(page: Page, { kind = "MATERIAL" as StageKind, anchor = null as string | null, timer = false, titleInBody = false } = {}) {
   const initialRuntime = runtime(kind, anchor, timer);
   await page.route(`**/api/projector/${CODE}`, (route) => route.fulfill({
     json: {
@@ -71,8 +72,12 @@ async function mockProjector(page: Page, { kind = "MATERIAL" as StageKind, ancho
   await page.route(`**/api/projector/${CODE}/material`, (route) => route.fulfill({
     json: {
       publicationId: PUBLICATION_ID, title: TITLE, revision: 3, format: "MARKDOWN",
-      body: SECTIONS.map((n) => `## Seção ${n}\n\nParágrafo de leitura ${n}. `.concat("Texto contínuo para exposição. ".repeat(14))).join("\n\n"),
-      outline: SECTIONS.map((n) => ({ level: 2, title: `Seção ${n}`, anchor: `secao-${n}`, sectionPath: [`Seção ${n}`], children: [] })),
+      body: (titleInBody ? `# ${TITLE}\n\n` : "")
+        + SECTIONS.map((n) => `## Seção ${n}\n\nParágrafo de leitura ${n}. `.concat("Texto contínuo para exposição. ".repeat(14))).join("\n\n"),
+      outline: [
+        ...(titleInBody ? [{ level: 1, title: TITLE, anchor: "titulo", sectionPath: [TITLE], children: [] }] : []),
+        ...SECTIONS.map((n) => ({ level: 2, title: `Seção ${n}`, anchor: `secao-${n}`, sectionPath: [`Seção ${n}`], children: [] })),
+      ],
       parserVersion: "e2e", contentHash: "e2e", stageVersion: 1,
     },
     headers: { "cache-control": "no-store" },
@@ -103,6 +108,13 @@ async function mockProjector(page: Page, { kind = "MATERIAL" as StageKind, ancho
 }
 
 const view = (page: Page) => page.getByTestId("projector-view");
+const HIDE_TIMEOUT = 6_000;
+/** Pointer positions: reading area, top edge and bottom edge of the viewport. */
+async function pointerTo(page: Page, where: "middle" | "top" | "bottom") {
+  const { width, height } = page.viewportSize()!;
+  const y = where === "top" ? 4 : where === "bottom" ? height - 4 : Math.round(height / 2);
+  await page.mouse.move(Math.round(width / 2), y, { steps: 3 });
+}
 const region = (page: Page) => page.getByRole("region", { name: "Conteúdo publicado para o projetor" });
 
 /** Distance from a heading to the top of the reading region, in CSS px. */
@@ -126,7 +138,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   });
 });
 
-test("material: título real, barras recolhem após 5s ampliando a leitura e o timer segue visível", async ({ page }) => {
+test("material: barras recolhem em ~3s como overlay, scroll não as reexibe e cada borda revela só a sua barra", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await mockProjector(page, { anchor: "secao-20", timer: true });
   await page.goto(`/projector?code=${CODE}`);
@@ -134,69 +146,133 @@ test("material: título real, barras recolhem após 5s ampliando a leitura e o t
   const reader = page.getByTestId("projector-material-stage");
   await expect(reader.getByRole("heading", { level: 1, name: TITLE })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/LEITURA GUIADA/)).toHaveCount(0);
+  // Revision is kept for assistive tech but is not a headline on the stage.
   await expect(page.getByTestId("projector-material-revision")).toHaveText("Revisão 3");
+  await expect(page.getByTestId("projector-material-revision")).not.toBeInViewport();
   await expect(view(page)).toHaveAttribute("data-chrome", "visible");
   await expect.poll(() => region(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 
   const before = await region(page).evaluate((element) => element.clientHeight);
   const offsetBefore = await headingOffset(page, "Seção 20");
-  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
-  // Collapsed rows really give the reader the space (not only opacity).
-  await expect.poll(() => region(page).evaluate((element) => element.clientHeight)).toBeGreaterThan(before + 100);
-  await expect.poll(() => headingOffset(page, "Seção 20")).toBeLessThan(offsetBefore + 4);
-  expect(Math.abs(await headingOffset(page, "Seção 20") - offsetBefore)).toBeLessThanOrEqual(4);
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+  // Overlays: hiding/revealing the bars never reflows the reader.
+  expect(await region(page).evaluate((element) => element.clientHeight)).toBe(before);
+  expect(Math.abs(await headingOffset(page, "Seção 20") - offsetBefore)).toBeLessThanOrEqual(1);
   // Hidden controls are inert: out of the accessibility tree and tab order.
   await expect(page.getByRole("button", { name: "Fixar barras visíveis" })).toHaveCount(0);
   await expect(page.getByRole("timer")).toBeVisible();
   await expect(page.getByRole("timer")).toContainText("Leitura individual · 05:00");
 
-  await page.mouse.move(400, 300);
-  await page.mouse.move(420, 320);
-  await expect(view(page)).toHaveAttribute("data-chrome", "visible");
+  // Reading: pointer moves, wheel and keyboard scrolling keep the bars away.
+  await pointerTo(page, "middle");
+  await page.mouse.move(500, 300, { steps: 4 });
+  const scrolled = await region(page).evaluate((element) => element.scrollTop);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => region(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(scrolled + 100);
+  await region(page).focus();
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(800);
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden");
+
+  // Top edge reveals only the header; it retracts ~3s after leaving.
+  await pointerTo(page, "top");
+  await expect(view(page)).toHaveAttribute("data-header", "visible");
+  await expect(view(page)).toHaveAttribute("data-footer", "hidden");
   await expect(page.getByRole("button", { name: "Fixar barras visíveis" })).toBeVisible();
-  expect(Math.abs(await headingOffset(page, "Seção 20") - offsetBefore)).toBeLessThanOrEqual(4);
+  expect(await region(page).evaluate((element) => element.clientHeight)).toBe(before);
+  await page.waitForTimeout(3_500);
+  await expect(view(page)).toHaveAttribute("data-header", "visible", { timeout: 100 });
+  await pointerTo(page, "middle");
+  await page.waitForTimeout(1_500);
+  await expect(view(page)).toHaveAttribute("data-header", "visible");
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+
+  // Bottom edge reveals only the footer, and the timer floats above it.
+  await pointerTo(page, "bottom");
+  await expect(view(page)).toHaveAttribute("data-footer", "visible");
+  await expect(view(page)).toHaveAttribute("data-header", "hidden");
+  await expect(page.getByRole("img", { name: `QR Code para entrar na sessão ${CODE}` })).toBeVisible();
+  const footerTop = await page.getByTestId("projector-footer").evaluate((element) => element.getBoundingClientRect().top);
+  await expect.poll(() => page.getByRole("timer").evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(footerTop);
+  await pointerTo(page, "middle");
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
 
   // Local font size keeps the same section at the top of the reader.
+  await pointerTo(page, "top");
+  const sectionBeforeScale = await region(page).evaluate((element) => {
+    const top = element.getBoundingClientRect().top;
+    const heading = [...element.querySelectorAll("h2")].find((node) => node.getBoundingClientRect().bottom > top + 1)!;
+    return { name: heading.textContent!, offset: heading.getBoundingClientRect().top - top };
+  });
   await page.getByRole("button", { name: "Aumentar texto do material" }).click();
   await page.getByRole("button", { name: "Aumentar texto do material" }).click();
   await expect(page.getByRole("button", { name: /Restaurar tamanho padrão do texto \(atual 130%\)/ })).toBeVisible();
-  await expect.poll(() => headingOffset(page, "Seção 20")).toBeLessThan(offsetBefore + 6);
-  expect(await headingOffset(page, "Seção 20")).toBeGreaterThan(offsetBefore - 6);
+  await expect.poll(() => headingOffset(page, sectionBeforeScale.name)).toBeLessThan(sectionBeforeScale.offset + 6);
+  expect(await headingOffset(page, sectionBeforeScale.name)).toBeGreaterThan(sectionBeforeScale.offset - 6);
   await page.reload();
+  await pointerTo(page, "top");
   await expect(page.getByRole("button", { name: /atual 130%/ })).toBeVisible({ timeout: 15_000 });
 });
 
-test("4:3 e tela estreita: leitura sem overflow horizontal e barras recolhidas devolvem altura", async ({ page }) => {
+test("título: material cujo Markdown abre com o mesmo título exibe um único título", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await mockProjector(page, { titleInBody: true, anchor: "secao-3" });
+  await page.goto(`/projector?code=${CODE}`);
+  const reader = page.getByTestId("projector-material-stage");
+  await expect(reader).toHaveAttribute("data-title-source", "body", { timeout: 15_000 });
+  await expect(reader.getByRole("heading", { name: TITLE })).toHaveCount(1);
+  await expect(reader.getByText(TITLE, { exact: true })).toHaveCount(1);
+  // Section sync still lands on the right heading (outline indexes intact).
+  await expect.poll(() => headingOffset(page, "Seção 3")).toBeLessThan(40);
+  expect(await headingOffset(page, "Seção 3")).toBeGreaterThan(-4);
+});
+
+test("4:3 e tela estreita: leitura sem overflow horizontal e barras em overlay não roubam altura", async ({ page }) => {
   await mockProjector(page);
   for (const viewport of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`/projector?code=${CODE}`);
     await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
     const visible = await region(page).evaluate((element) => element.clientHeight);
-    await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
-    await expect.poll(() => region(page).evaluate((element) => element.clientHeight)).toBeGreaterThan(visible + 60);
+    await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+    expect(await region(page).evaluate((element) => element.clientHeight)).toBe(visible);
+    expect(visible).toBeGreaterThan(viewport.height - 160);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   }
 });
 
-test("teclado: foco visível mantém as barras e fixar persiste localmente", async ({ page }) => {
+test("teclado: Tab revela os controles, foco visível os mantém e fixar persiste localmente", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await mockProjector(page);
   await page.goto(`/projector?code=${CODE}`);
   await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
-  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
 
-  // Any key brings the bars back; Tab then reaches the controls.
+  // Reading keys do not; Tab reveals the header (only) and focuses the toolbar.
   await page.keyboard.press("Shift");
-  await expect(view(page)).toHaveAttribute("data-chrome", "visible");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(500);
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden");
+  await page.keyboard.press("Tab");
+  await expect(view(page)).toHaveAttribute("data-header", "visible");
+  await expect(view(page)).toHaveAttribute("data-footer", "hidden");
+  await expect(page.getByRole("button", { name: "Diminuir texto do material" })).toBeFocused();
+
+  // Focusing the QR toggle (footer-related) also reveals the footer.
+  const qr = page.getByRole("button", { name: "Ocultar QR de ingresso" });
   const pin = page.getByRole("button", { name: "Fixar barras visíveis" });
-  for (let index = 0; index < 12 && !(await pin.evaluate((element) => element === document.activeElement)); index += 1) {
+  for (let index = 0; index < 8 && !(await qr.evaluate((element) => element === document.activeElement)); index += 1) {
     await page.keyboard.press("Tab");
   }
+  await expect(qr).toBeFocused();
+  await expect(view(page)).toHaveAttribute("data-footer", "visible");
+  await page.keyboard.press("Tab");
   await expect(pin).toBeFocused();
-  await page.waitForTimeout(6_000);
-  await expect(view(page)).toHaveAttribute("data-chrome", "visible");
+  await expect(view(page)).toHaveAttribute("data-footer", "hidden", { timeout: HIDE_TIMEOUT });
+  await page.waitForTimeout(4_000);
+  await expect(view(page)).toHaveAttribute("data-header", "visible");
   await expect(pin).toBeFocused();
 
   await page.keyboard.press("Enter");
@@ -205,14 +281,42 @@ test("teclado: foco visível mantém as barras e fixar persiste localmente", asy
   await page.reload();
   await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
   await expect(unpin).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(4_000);
   await expect(view(page)).toHaveAttribute("data-chrome", "visible");
 
   // Mouse activation does not keep focus trapped in controls that become inert.
   await unpin.click();
   await expect(page.getByRole("button", { name: "Fixar barras visíveis" })).toHaveAttribute("aria-pressed", "false");
-  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
+  await pointerTo(page, "middle");
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
   expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Palco da aula");
+});
+
+test("apresentando: QR alterna pelo cabeçalho e tela cheia continua funcionando", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await mockProjector(page);
+  await page.goto(`/projector?code=${CODE}`);
+  await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+
+  await pointerTo(page, "top");
+  await page.getByRole("button", { name: "Ocultar QR de ingresso" }).click();
+  await expect(page.getByRole("button", { name: "Mostrar QR de ingresso" })).toHaveAttribute("aria-pressed", "false");
+  await pointerTo(page, "bottom");
+  await expect(view(page)).toHaveAttribute("data-footer", "visible");
+  await expect(page.getByRole("img", { name: /QR Code/ })).toHaveCount(0);
+  await expect(page.getByText("QR de ingresso oculto neste projetor")).toBeVisible();
+  await pointerTo(page, "top");
+  await page.getByRole("button", { name: "Mostrar QR de ingresso" }).click();
+  await pointerTo(page, "bottom");
+  await expect(page.getByRole("img", { name: /QR Code/ })).toBeVisible();
+
+  await pointerTo(page, "top");
+  await page.getByRole("button", { name: "Entrar em tela cheia" }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(page.getByRole("button", { name: "Sair da tela cheia" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Sair da tela cheia" }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 });
 
 test("aguardando: barras permanecem visíveis e o QR é um controle independente", async ({ page }) => {
@@ -221,7 +325,7 @@ test("aguardando: barras permanecem visíveis e o QR é um controle independente
   await page.goto(`/projector?code=${CODE}`);
   await expect(page.getByRole("heading", { name: "Aguardando próxima dinâmica" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("img", { name: `QR Code para entrar na sessão ${CODE}` })).toBeVisible();
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(4_000);
   await expect(view(page)).toHaveAttribute("data-chrome", "visible");
 
   await page.getByRole("button", { name: "Ocultar QR de ingresso" }).click();
@@ -246,10 +350,15 @@ test("encerramento: status Encerrada, nenhum QR e barras retráteis", async ({ p
   await expect(page.getByTestId("projector-join")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /QR de ingresso/ })).toHaveCount(0);
   await expect(page.getByText(CODE, { exact: true })).toHaveCount(0);
-  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
-  await page.mouse.move(200, 200);
-  await page.mouse.move(240, 260);
-  await expect(view(page)).toHaveAttribute("data-chrome", "visible");
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+  await pointerTo(page, "middle");
+  await page.waitForTimeout(500);
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden");
+  await pointerTo(page, "top");
+  await expect(view(page)).toHaveAttribute("data-header", "visible");
+  await expect(page.getByTestId("projector-connection")).toHaveText("Encerrada");
+  await pointerTo(page, "bottom");
+  await expect(view(page)).toHaveAttribute("data-footer", "visible");
   await expect(page.getByRole("img", { name: /QR Code/ })).toHaveCount(0);
 });
 
@@ -258,7 +367,7 @@ test("desconexão real: material oculto (fail-closed), indicador e barras visív
   const mock = await mockProjector(page);
   await page.goto(`/projector?code=${CODE}`);
   await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
-  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
+  await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
 
   mock.refuseReconnect();
   await mock.socket().close();
@@ -267,20 +376,28 @@ test("desconexão real: material oculto (fail-closed), indicador e barras visív
   await expect(view(page)).toHaveAttribute("data-chrome", "visible");
   await expect(page.getByTestId("projector-connection")).toHaveText(/Reconectando|Conectando|Offline/);
   await expect(page.getByRole("status").filter({ hasText: "Conexão interrompida" })).toBeVisible();
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(4_000);
   await expect(view(page)).toHaveAttribute("data-chrome", "visible");
 });
 
-test("v0.12.5: toque: tocar no palco revela as barras em tela estreita", async ({ browser }) => {
+test("v0.12.5: toque: tocar na leitura não revela barras; tocar na borda revela só a barra dela", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   try {
     await mockProjector(page);
     await page.goto(`/projector?code=${CODE}`);
     await expect(page.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
-    await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: 8_000 });
+    await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
     await page.touchscreen.tap(195, 420);
-    await expect(view(page)).toHaveAttribute("data-chrome", "visible");
+    await page.waitForTimeout(500);
+    await expect(view(page)).toHaveAttribute("data-chrome", "hidden");
+    await page.touchscreen.tap(195, 20);
+    await expect(view(page)).toHaveAttribute("data-header", "visible");
+    await expect(view(page)).toHaveAttribute("data-footer", "hidden");
+    await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
+    await page.touchscreen.tap(195, 830);
+    await expect(view(page)).toHaveAttribute("data-footer", "visible");
+    await expect(view(page)).toHaveAttribute("data-header", "hidden");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
   } finally {

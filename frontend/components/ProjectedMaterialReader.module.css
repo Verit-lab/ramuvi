@@ -22,8 +22,6 @@
   overflow-wrap: anywhere;
 }
 .heading h1 { margin: 0; min-width: 0; font-size: clamp(1.45rem, 2.8vw, 2.9rem); line-height: 1.12; letter-spacing: -.025em; }
-/* Discreet but readable: provenance for the teacher, not a headline. */
-.revision { font-size: clamp(.75rem, .9vw, .9rem); color: #a9bfb5; white-space: nowrap; }
 .body {
   flex: 1 1 auto;
   min-width: 0;
@@ -38,6 +36,9 @@
 .body:focus-visible { outline: 3px solid #58f3a7; outline-offset: -4px; }
 .markdown { display: grid; gap: 1rem; overflow-wrap: anywhere; }
 .segment { min-width: 0; display: flow-root; }
+/* A body that opens with its title must not start with an empty gap. */
+.markdown > :first-child > :first-child,
+.markdown > :first-child > :first-child > :first-child { margin-top: 0; }
 .segment :is(pre,table) { max-width: 100%; }
 .markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.2; margin: 1.1em 0 .5em; color: #fff; }
 .markdown h1 { font-size: calc(clamp(1.8rem, 2.9vw, 3.4rem) * var(--material-scale, 1)); }
