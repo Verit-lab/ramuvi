@@ -184,26 +184,36 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     setLinkError(null);
     setClaimSuccess("");
     try {
-      const result = await acceptClassroomLink(pendingLink);
-      clearPendingJoinLink(); // used: a reload must never accept it again
-      const message = joinResultMessage(result);
-      setJoinStatus(message);
-      const [current, memberships, requests] = await Promise.all([
-        fetchStudentOidcSession(), fetchStudentClassrooms(), fetchOwnJoinRequests(),
-      ]);
-      if (current && shouldOpenStudyAfterJoin(result, current)) {
-        onJoinedStudy(current, message);
+      // The accept mutation must be handled separately from the read-only refresh.
+      // A successful POST is never retried just because the subsequent GETs fail.
+      let result;
+      try {
+        result = await acceptClassroomLink(pendingLink);
+      } catch (caught) {
+        linkFailure(caught);
+        // The pending link stays saved only when retrying the POST is safe.
+        if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
         return;
       }
-      // Switch screens only once the refreshed state is known (no intermediate step/focus jump).
+      const message = joinResultMessage(result);
+      // Commit locally at the same boundary as the successful server-side mutation.
+      // Never keep a usable token that could send another acceptance.
       discardLink();
-      setClassrooms(memberships);
-      own.replaceRequests(requests);
-      onSessionChange(current);
-    } catch (caught) {
-      // The pending link stays saved when a retry makes sense (network, throttling).
-      linkFailure(caught);
-      if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
+      setJoinStatus(message);
+      try {
+        const [current, memberships, requests] = await Promise.all([
+          fetchStudentOidcSession(), fetchStudentClassrooms(), fetchOwnJoinRequests(),
+        ]);
+        if (current && shouldOpenStudyAfterJoin(result, current)) {
+          onJoinedStudy(current, message);
+          return;
+        }
+        setClassrooms(memberships);
+        own.replaceRequests(requests);
+        onSessionChange(current);
+      } catch {
+        setError("Seu ingresso foi registrado, mas não foi possível atualizar suas turmas agora. Recarregue a página para consultar o resultado.");
+      }
     } finally {
       setLinkBusy(false);
     }

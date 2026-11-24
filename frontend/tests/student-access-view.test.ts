@@ -76,12 +76,18 @@ test("R-12: aprovação exigida pelo link é dita de forma direta", () => {
   assert.match(joinPreviewCopy(preview({ requiresApproval: true })).detail, /O professor precisará aprovar seu ingresso\./);
 });
 
-test("R-16: recusa anterior deste link é avisada antes da confirmação, sem esconder a ação", () => {
+test("R-16: recusa anterior com aprovação obrigatória impede POST que sempre falharia", () => {
   const copy = joinPreviewCopy(preview({ requiresApproval: true, previouslyRejected: true }));
   assert.equal(copy.tone, "warning");
   assert.match(copy.headline, /já recusou um pedido seu para a turma Turma A/);
   assert.match(copy.detail, /peça um novo link/);
-  assert.equal(copy.canConfirm, true); // the backend still decides (auto e-mail link may apply)
+  assert.equal(copy.canConfirm, false);
+  assert.equal(copy.confirmLabel, "");
+});
+
+test("R-16: recusa anterior sem aprovação obrigatória permite apenas a tentativa que o backend decide", () => {
+  const copy = joinPreviewCopy(preview({ requiresApproval: false, previouslyRejected: true }));
+  assert.equal(copy.canConfirm, true);
   assert.equal(copy.confirmLabel, "Tentar entrar mesmo assim");
 });
 
@@ -159,10 +165,13 @@ test("R-17: link inválido, expirado ou revogado recebe a mesma mensagem e pede 
   assert.equal(failure.retryable, false);
   assert.equal(failure.message, INVALID_JOIN_LINK_MESSAGE);
   assert.match(failure.message, /Peça um novo link ao professor/);
-  // A different backend wording never leaks into the UI for a 400.
-  const other = await previewWith(400, { message: "token xyz não existe" });
+  // A different HTTP 400 (e.g. a constraint violation) must not be falsely
+  // classified as an invalid/expired link, nor expose the backend detail.
+  const other = await previewWith(400, { message: "Violação de unicidade interna: token xyz" });
   assert.ok(other instanceof ClassroomLinkError);
-  assert.equal(other.message, INVALID_JOIN_LINK_MESSAGE);
+  assert.equal(other.kind, "refused");
+  assert.match(other.message, /Fale com o professor/);
+  assert.doesNotMatch(other.message, /xyz/);
 });
 
 test("recusa do professor (409) usa a decisão da própria conta; rede e 5xx permitem tentar de novo", async () => {

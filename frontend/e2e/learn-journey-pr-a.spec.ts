@@ -14,6 +14,7 @@ type Status = "PENDING" | "APPROVED" | "REJECTED";
 type Server = {
   linked: boolean;
   classrooms: unknown[];
+  classroomsStatus?: number;
   requests: { requestId: string; status: Status; classroomName: string }[];
   preview?: { status: number; body?: unknown };
   accept?: { status: number; body?: unknown };
@@ -33,7 +34,7 @@ async function mockApi(page: Page, server: Server) {
       case "/api/student-account/session":
         return route.fulfill(json({ accountId, studentId: server.linked ? studentId : null, role: "STUDENT",
           displayName: "Ana Google", email: "ana@example.test", emailVerified: true, provider: "google" }));
-      case "/api/student-account/classrooms": return route.fulfill(json(server.classrooms));
+      case "/api/student-account/classrooms": return route.fulfill(json(server.classrooms, server.classroomsStatus ?? 200));
       case "/api/student-account/classroom-links/requests":
         return route.fulfill(json(server.requests.map((item) => ({ ...item, createdAt: "2026-11-23T10:00:00Z", decidedAt: null }))));
       case "/api/student-account/classroom-links/preview": {
@@ -107,8 +108,31 @@ test("R-16: prévia avisa recusa anterior deste link antes de confirmar", async 
       alreadyMember: false, pendingRequest: false, previouslyRejected: true } } });
   await page.goto("/learn?account=1#ingresso=" + token);
   await expect(page.getByText("O professor já recusou um pedido seu para a turma Turma Nova por este link.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tentar entrar mesmo assim" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tentar entrar mesmo assim" })).toHaveCount(0);
+  await expect(page.getByText("Este link exige aprovação e seu pedido anterior já foi recusado.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar e entrar na turma" })).toHaveCount(0);
+});
+
+test("aceite confirmado não pode ser reenviado quando apenas a atualização da conta falha", async ({ page }) => {
+  const server: Server = { linked: false, classrooms: [], requests: [] };
+  const calls = await mockApi(page, server);
+  await page.goto("/learn?account=1#ingresso=" + token);
+  await expect(page.getByRole("heading", { name: "Confirme sua turma" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmar e entrar na turma" })).toBeVisible();
+  server.classroomsStatus = 503;
+  await page.getByRole("button", { name: "Confirmar e entrar na turma" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Seu ingresso foi registrado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tentar novamente" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar e entrar na turma" })).toHaveCount(0);
+  expect(calls["/api/student-account/classroom-links/accept"]).toBe(1);
+});
+
+test("erro de validação de cadastro não é falsamente classificado como link expirado", async ({ page }) => {
+  await mockApi(page, { linked: false, classrooms: [], requests: [],
+    preview: { status: 400, body: { message: "Violação de unicidade de cadastro." } } });
+  await page.goto("/learn?account=1#ingresso=" + token);
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível concluir o ingresso com estes dados" })).toBeVisible();
+  await expect(page.getByText("Este link de ingresso não pode ser usado")).toHaveCount(0);
 });
 
 test("pedido pendente vira tela própria, com aviso de atualização automática e teclado", async ({ page }) => {

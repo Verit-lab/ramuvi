@@ -43,3 +43,8 @@ Ajustes foram isolados em componentes de formulários e hook de pedidos; o shell
 - Antes de `main`/VPS: CI oficial no SHA da PR, revisão independente do código de identidade, E2E de regressão abrangente com fixtures corretos, login Google real em Android/iOS físico, Figma e rollback.
 
 **Status:** candidato a revisão da PR A, não v0.12.4 estável e não autorização de publicação.
+
+
+## Revisão independente pós-PR e correções de qualidade
+
+Uma revisão de segurança em 24/11/2026 não encontrou P0/P1. Três problemas P2 foram corrigidos antes da integração: (1) um POST de ingresso bem-sucedido não é reexecutado quando apenas a consulta de atualização falha; (2) recusa anterior com link de aprovação obrigatória impede novo POST inútil; (3) HTTP 400 de integridade/cadastro não é exibido incorretamente como link expirado. Adicionados testes unitários e E2E de regressão. A classificação de erro ainda depende de mensagem conhecida para distinguir link inválido e deve migrar para código de erro estruturado em contrato futuro; não reduz autorização nem propaga mensagem detalhada ao aluno.

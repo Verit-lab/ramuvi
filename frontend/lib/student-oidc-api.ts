@@ -255,8 +255,16 @@ async function linkFailure(response: Response): Promise<never> {
     throw new ClassroomLinkError("O servidor não respondeu como esperado. Tente novamente em instantes.", true, "server");
   }
   if (response.status === 400) {
-    // Same copy for unknown, expired and revoked links (no existence oracle).
-    throw new ClassroomLinkError(INVALID_JOIN_LINK_MESSAGE, false, "invalid");
+    // Invalid, expired and revoked links share the exact backend message.
+    // Other HTTP 400 errors (such as a constraint conflict) must not be
+    // misrepresented as a bad invitation or cause the student to keep retrying.
+    if (message.startsWith("Link de ingresso inválido, expirado ou revogado.")) {
+      throw new ClassroomLinkError(INVALID_JOIN_LINK_MESSAGE, false, "invalid");
+    }
+    throw new ClassroomLinkError(
+      "Não foi possível concluir o ingresso com estes dados. Fale com o professor antes de tentar novamente.",
+      false, "refused",
+    );
   }
   // 409: a decision about this account (refused request, deactivated enrollment...).
   throw new ClassroomLinkError(message || INVALID_JOIN_LINK_MESSAGE, false, message ? "refused" : "invalid");

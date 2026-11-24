@@ -71,8 +71,11 @@ export function joinPreviewCopy(preview: ClassroomLinkPreview): JoinPreviewCopy 
   }
   if (preview.previouslyRejected) {
     return { tone: "warning", headline: `O professor já recusou um pedido seu para a turma ${name} por este link.`,
-      detail: "Se for preciso aprovar de novo, o pedido não será reenviado. Fale com o professor ou peça um novo link.",
-      canConfirm: true, confirmLabel: "Tentar entrar mesmo assim" };
+      detail: preview.requiresApproval
+        ? "Este link exige aprovação e seu pedido anterior já foi recusado. Fale com o professor ou peça um novo link."
+        : "Se o seu cadastro precisar de aprovação, um novo pedido não será reenviado. Fale com o professor ou peça outro link.",
+      canConfirm: !preview.requiresApproval,
+      confirmLabel: preview.requiresApproval ? "" : "Tentar entrar mesmo assim" };
   }
   if (preview.requiresApproval) {
     return { tone: "info", headline: `Entrar na turma ${name} com esta conta?`,
