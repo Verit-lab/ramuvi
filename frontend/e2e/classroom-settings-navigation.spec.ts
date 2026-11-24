@@ -60,13 +60,14 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
     const content = page.locator("#classroom-settings-content");
     await expect(nav.getByRole("button")).toHaveCount(7);
     await expect(page.getByText("Identificador administrativo. Não serve para ingresso de alunos.")).toBeVisible();
-    await expect(page.locator("#classroom-settings-entry")).toHaveCount(0);
+    await expect(page.locator("#classroom-settings-entry")).toHaveCount(1);
     await nav.getByRole("button", { name: "Primeiro acesso" }).click();
     await expect(page.locator("#classroom-settings-entry")).toContainText("Ingresso de alunos");
     await expect(page.locator("#classroom-settings-entry")).toContainText("não está habilitado");
 
     await nav.getByRole("button", { name: "Identificação" }).click();
-    await expect(page.locator("#classroom-settings-entry")).toHaveCount(0);
+    await expect(nav.getByRole("button", { name: "Identificação" })).toHaveAttribute("aria-current", "location");
+    await expect(page.locator("#classroom-settings-entry")).toHaveCount(1);
     for (const width of [320, 390, 430, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(nav).toBeVisible();
@@ -105,11 +106,29 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
       }
     }
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator("#classroom-settings-appearance").evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(nav.getByRole("button", { name: "Aparência" })).toHaveAttribute("aria-current", "location");
+    await expect(content.locator(":scope > [id]")).toHaveCount(7);
     await page.setViewportSize({ width: 390, height: 844 });
     await nav.getByRole("button", { name: "Zona de risco" }).click();
     await expect(page.locator("#classroom-settings-danger")).toBeInViewport({ ratio: 0.1 });
+    await expect(nav.getByRole("button", { name: "Zona de risco" })).toHaveAttribute("aria-current", "location");
     await expect(page.getByText("Esta ação não pode ser desfeita.")).toHaveCount(0);
     await expect(content.locator(".classroom-settings-danger")).toHaveCount(1);
+  });
+
+  test("configurações gerais mantêm as seis seções e acompanham a rolagem", async ({ page }) => {
+    await openSettings(page);
+    await page.getByRole("button", { name: "Abrir menu do professor" }).click();
+    await page.getByRole("menuitem", { name: /Configurações/ }).click();
+    const nav = page.getByRole("navigation", { name: "Seções das configurações gerais" });
+    await expect(page.locator("#general-settings-content > section")).toHaveCount(6);
+    await nav.getByRole("button", { name: "Integrações" }).click();
+    await expect(nav.getByRole("button", { name: "Integrações" })).toHaveAttribute("aria-current", "location");
+    await page.locator("#general-settings-appearance").evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(nav.getByRole("button", { name: "Aparência" })).toHaveAttribute("aria-current", "location");
+    await expect(page.locator("#general-settings-profile")).toHaveCount(1);
   });
 
   test("edição de identificação mantém salvamento e não confunde código interno com ingresso", async ({ page }) => {

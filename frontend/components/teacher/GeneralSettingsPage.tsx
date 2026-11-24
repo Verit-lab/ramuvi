@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { type Dispatch, type SetStateAction } from "react";
 import type { Notify } from "@/components/ui";
 import type { ArenaData } from "@/lib/types";
 import type { TeacherSession } from "@/lib/auth-api";
@@ -30,7 +30,6 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
   onBack: () => void;
   onManageIntegrations: () => void;
 }) {
-  const [active, setActive] = useState<typeof SECTIONS[number]["id"]>("profile");
   return (
     <div className="settings-page stack-lg">
       <div className="settings-heading">
@@ -44,10 +43,9 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
         </button>
       </div>
 
-      <SettingsWorkspace sections={SECTIONS} active={active} onSelect={setActive}
+      <SettingsWorkspace sections={SECTIONS} initialSection="profile" sectionPrefix="general-settings-"
         label="Seções das configurações gerais" contentId="general-settings-content">
-      {active === "profile" && (
-      <section className="settings-profile-section">
+      <section id="general-settings-profile" className="settings-profile-section">
         <Panel title="Perfil do professor" subtitle="Sessão administrativa atual">
           <div className="teacher-profile-card">
             <span className="teacher-profile-avatar">
@@ -62,23 +60,8 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
         </Panel>
 
       </section>
-      )}
 
-      {active === "integrations" && (
-      <section className="settings-integrations-section">
-        <div className="settings-section-heading">
-          <span className="eyebrow accent">INTEGRAÇÕES</span>
-          <h3>Plataformas educacionais</h3>
-          <p>
-            Conecte a Ramuvi às plataformas usadas pela instituição. As turmas continuam únicas no Arena e recebem apenas um indicador quando existe vínculo externo.
-          </p>
-        </div>
-        <IntegrationSettingsSummary onManage={onManageIntegrations} />
-      </section>
-      )}
-
-      {active === "appearance" && (
-      <section className="settings-appearance-section">
+      <section id="general-settings-appearance" className="settings-appearance-section">
         <div className="settings-section-heading">
           <span className="eyebrow accent">APARÊNCIA</span>
           <h3>Tema da interface</h3>
@@ -117,10 +100,8 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           </div>
         </Panel>
       </section>
-      )}
 
-      {active === "access" && (
-      <section className="settings-session-section">
+      <section id="general-settings-access" className="settings-session-section">
         <div className="settings-section-heading">
           <span className="eyebrow accent">ACESSO</span>
           <h3>Duração do acesso</h3>
@@ -130,10 +111,19 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           <TeacherSessionSettings />
         </Panel>
       </section>
-      )}
 
-      {active === "data" && (
-      <section className="settings-backup-section">
+      <section id="general-settings-integrations" className="settings-integrations-section">
+        <div className="settings-section-heading">
+          <span className="eyebrow accent">INTEGRAÇÕES</span>
+          <h3>Plataformas educacionais</h3>
+          <p>
+            Conecte a Ramuvi às plataformas usadas pela instituição. As turmas continuam únicas no Arena e recebem apenas um indicador quando existe vínculo externo.
+          </p>
+        </div>
+        <IntegrationSettingsSummary onManage={onManageIntegrations} />
+      </section>
+
+      <section id="general-settings-data" className="settings-backup-section">
         <div className="settings-section-heading">
           <span className="eyebrow accent">SEGURANÇA E DADOS</span>
           <h3>Exportação e validação de dados</h3>
@@ -146,9 +136,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           refreshClassroomDomain={refreshClassroomDomain}
         />
       </section>
-      )}
-      {active === "system" && (
-      <section className="settings-system-section">
+      <section id="general-settings-system" className="settings-system-section">
         <Panel title="Sistema" subtitle="Estado da persistência">
           <div className="settings-system-status">
             <span className={apiError ? "status-dot error" : "status-dot"} />
@@ -171,7 +159,6 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           )}
         </Panel>
       </section>
-      )}
       </SettingsWorkspace>
     </div>
   );
