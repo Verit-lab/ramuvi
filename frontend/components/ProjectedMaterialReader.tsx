@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { splitNotionAsides } from "@/lib/notion-callout";
 import type { PublicPresentedMaterial } from "@/lib/material-presentation-api";
 import styles from "./ProjectedMaterialReader.module.css";
 import { materialHeading } from "@/lib/material-section-sync";
+import { materialBodyRepeatsTitle } from "@/lib/material-title-dedupe";
 
 /**
  * Public renderer: Markdown only. Raw HTML, embedded images, interactive form
@@ -53,6 +54,11 @@ export default function ProjectedMaterialReader({ material, anchor, stageVersion
 }) {
   const bodyRef = useRef<HTMLElement>(null);
   const readingPoint = useRef<ReadingPoint | null>(null);
+  // When the body already opens with the title, the body's heading wins: it
+  // is part of the outline, so anchors and section sync stay index-aligned.
+  const titleInBody = useMemo(
+    () => materialBodyRepeatsTitle(material.title, material.body, material.format),
+    [material.title, material.body, material.format]);
 
   useEffect(() => {
     const region = bodyRef.current;
@@ -97,14 +103,16 @@ export default function ProjectedMaterialReader({ material, anchor, stageVersion
   }, [material]);
 
   return <article className={styles.reader} data-testid="projector-material-stage"
+    data-title-source={titleInBody ? "body" : "header"}
     aria-label={`Material apresentado: ${material.title}`}
     style={{ "--material-scale": String(fontScale) } as CSSProperties}>
-    <header className={styles.heading}>
+    {!titleInBody && <header className={styles.heading}>
       <h1>{material.title}</h1>
-      <span className={styles.revision} data-testid="projector-material-revision">
-        Revisão {material.revision}
-      </span>
-    </header>
+    </header>}
+    {/* Provenance for assistive tech and support; not a headline for the room. */}
+    <span className="sr-only" data-testid="projector-material-revision">
+      Revisão {material.revision}
+    </span>
     <section ref={bodyRef} className={styles.body} tabIndex={0}
       aria-label="Conteúdo publicado para o projetor">
       <SafePresentationBody body={material.body} format={material.format} />
