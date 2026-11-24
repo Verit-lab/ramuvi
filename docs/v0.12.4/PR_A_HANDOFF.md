@@ -53,3 +53,8 @@ Uma revisão de segurança em 24/11/2026 não encontrou P0/P1. Três problemas P
 ## Correção E2E de logout pós-roteamento da conta (24/11/2026)
 
 O gate Chromium crítico da CI #168 detectou uma regressão adicional: `/learn/login` redireciona a um aluno vinculado para `/learn/conta`; após o logout, se um GET tardio/servidor simulado ainda devolvia uma sessão 200, o painel reabria sem escolha explícita. O contrato correto exige barreira de conta até novo login OIDC voluntário ou seleção explícita do acesso por código. `fetchStudentOidcSession` agora rejeita sessões enquanto houver marcador de logout, mesmo diante de resposta 200; somente o clique consciente em Google/Microsoft elimina o marcador para novo fluxo OAuth. O `logoutInThisVisit` e o contador de sessão impedem também que GETs iniciados antes do logout restaurem estado. O teste `verified-journey-i3.spec.ts` é gate obrigatório e deve passar antes do merge.
+
+
+## CI integrada: novo login voluntário após logout
+
+A execução oficial da PR #172 no commit `3b3f2e3` passou em 3/4 jobs; o único teste falho em 182 testes Chromium foi `learner-stabilization: novo login verificado elimina marcador de saída voluntária`, cuja fixture **assumia incorretamente** que uma resposta HTTP 200 bastaria para renovar uma sessão quando o navegador tinha marcador de logout explícito. Essa expectativa conflita com a barreira de identidade exigida e testada no I3: após sair, é obrigatório clicar num provedor. O E2E passou a simular a escolha do Google e o redirecionamento após OAuth. O código de autorização permaneceu inalterado, e o novo gate continua exigindo que a identidade antiga não abra a conta silenciosamente.
