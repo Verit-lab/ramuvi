@@ -70,7 +70,7 @@ class SessionSocketHandlerTimerTest {
                 tools.jackson.databind.json.JsonMapper.builder().build()
         );
 
-        WebSocketSession socket = socket(sessionId, () -> "teacher");
+        WebSocketSession socket = socket(sessionId, new org.springframework.security.authentication.TestingAuthenticationToken("teacher", null, "ROLE_TEACHER"));
         handler.afterConnectionEstablished(socket);
 
         var order = inOrder(gateway);
