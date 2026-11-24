@@ -19,6 +19,7 @@ export default function QuizModeSwitch({ mode, onChange, quizInProgress, checkIn
   return (
     <div className={styles.switch} data-testid="quiz-mode-switch">
       <Tabs
+        className={styles.tabs}
         label="Modalidade do Quiz"
         activeId={mode}
         onChange={(id) => onChange(id as QuizMode)}

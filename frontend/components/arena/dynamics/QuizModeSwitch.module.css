@@ -16,3 +16,21 @@
   color: var(--ds-accent-text, var(--accent));
   font-weight: 700;
 }
+
+/* The mode descriptions carry the contract (XP vs evidence, "em andamento"):
+   never truncate them. Two equal columns that wrap, even at 320px. */
+.tabs [role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.tabs [role="tab"] {
+  min-width: 0;
+}
+
+.tabs [role="tab"] > span:last-child {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
