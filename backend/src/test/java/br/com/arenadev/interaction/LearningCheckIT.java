@@ -110,6 +110,53 @@ class LearningCheckIT {
     }
 
     @Test
+    void projectorSeesOnlyAuthorizedAggregatesAtEachPhase() {
+        // v0.12.7 (R-1): the public projector contract for the formative check.
+        Fixture fixture = fixture();
+        UUID runId = checkService.prepare(fixture.sessionId(), command(fixture.targetId())).run().id();
+
+        var prepared = checkService.projectorState(fixture.sessionId());
+        assertThat(prepared.runId()).as("a prepared check is not public yet").isNull();
+        assertThat(prepared.prompt()).isNull();
+
+        checkService.open(fixture.sessionId(), runId);
+        responseService.submit(runId, fixture.participantId(), "{\"selectedOptionKeys\":[\"b\"]}");
+        var open = checkService.projectorState(fixture.sessionId());
+        assertThat(open.runId()).isEqualTo(runId);
+        assertThat(open.prompt()).isEqualTo("Qual JOIN preserva todas as linhas da tabela esquerda?");
+        assertThat(open.options()).extracting(LearningCheckService.OptionView::key).containsExactly("a", "b", "c");
+        assertThat(open.acceptsResponses()).isTrue();
+        assertThat(open.responseCount()).isEqualTo(1);
+        assertThat(open.choiceDistribution()).as("no live distribution before reveal").isNull();
+        assertThat(open.correctOptionKey()).as("answer key hidden before reveal").isNull();
+
+        checkService.lock(fixture.sessionId(), runId);
+        var locked = checkService.projectorState(fixture.sessionId());
+        assertThat(locked.acceptsResponses()).isFalse();
+        assertThat(locked.correctOptionKey()).isNull();
+        assertThat(locked.choiceDistribution()).isNull();
+
+        checkService.reveal(fixture.sessionId(), runId);
+        var revealed = checkService.projectorState(fixture.sessionId());
+        assertThat(revealed.resultsVisiblePublicly()).isTrue();
+        assertThat(revealed.correctOptionKey()).isEqualTo("b");
+        assertThat(revealed.choiceDistribution()).containsEntry("b", 1L);
+
+        checkService.close(fixture.sessionId(), runId);
+        var closed = checkService.projectorState(fixture.sessionId());
+        assertThat(closed.status()).isEqualTo(InteractionRunStatus.CLOSED);
+
+        // Nothing personal can reach the public payload: no participant, evidence or confidence data.
+        String json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(revealed);
+        assertThat(json)
+                .doesNotContain(fixture.participantId().toString())
+                .doesNotContainIgnoringCase("participantId")
+                .doesNotContainIgnoringCase("evidence")
+                .doesNotContainIgnoringCase("confidence")
+                .doesNotContain(fixture.targetId().toString());
+    }
+
+    @Test
     void closeAutomaticallyLocksEvaluatesAndPersistsEvidence() {
         Fixture fixture = fixture();
         LearningCheckService.StateView prepared = checkService.prepare(

@@ -254,6 +254,45 @@ public class LearningCheckService {
         return run == null ? ParticipantStateView.empty() : participantState(run, participantId);
     }
 
+    /**
+     * v0.12.7 (R-1): what the public projector may show of the formative check.
+     * Aggregates only — never participant ids, individual answers, LearningEvidence
+     * or confidence. The prompt appears once the run is opened (as for students);
+     * the distribution and the answer key only after the teacher reveals.
+     */
+    @Transactional(readOnly = true)
+    public ProjectorStateView projectorState(UUID sessionId) {
+        InteractionRun run = currentRun(sessionId);
+        return run == null || run.getStatus() == InteractionRunStatus.CREATED
+                ? ProjectorStateView.empty()
+                : projectorState(run);
+    }
+
+    private ProjectorStateView projectorState(InteractionRun run) {
+        InteractionDefinition definition = run.getDefinition();
+        InteractionResultEngine.ResultView result = resultEngine.result(run.getId());
+        boolean revealed = run.resultsVisiblePublicly();
+        return new ProjectorStateView(
+                run.getId(),
+                run.getStatus(),
+                run.getSequence(),
+                definition.getPrompt(),
+                definition.getLearningTarget().getTitle(),
+                definition.getOptions().stream()
+                        .map(option -> new OptionView(
+                                option.getOptionKey(),
+                                option.getLabel(),
+                                option.getPosition()
+                        ))
+                        .toList(),
+                run.acceptsResponses(),
+                revealed,
+                result.participation().responseCount(),
+                revealed ? Map.copyOf(result.choiceDistribution()) : null,
+                revealed ? correctOptionKey(definition) : null
+        );
+    }
+
     private StateView state(InteractionRun run) {
         InteractionDefinition definition = run.getDefinition();
         InteractionResultEngine.ResultView result = resultEngine.result(run.getId());
@@ -353,6 +392,13 @@ public class LearningCheckService {
                         run.acceptsResponses(),
                         run.resultsVisiblePublicly()
                 )
+        );
+        realtimeGateway.broadcastProjectorsAfterCommit(
+                sessionId,
+                "LEARNING_CHECK_STATE",
+                run.getStatus() == InteractionRunStatus.CREATED
+                        ? ProjectorStateView.empty()
+                        : projectorState(run)
         );
     }
 
@@ -595,4 +641,22 @@ public class LearningCheckService {
     ) {}
 
     public record OptionView(String key, String label, int position) {}
+
+    public record ProjectorStateView(
+            UUID runId,
+            InteractionRunStatus status,
+            int sequence,
+            String prompt,
+            String learningTargetTitle,
+            List<OptionView> options,
+            boolean acceptsResponses,
+            boolean resultsVisiblePublicly,
+            long responseCount,
+            Map<String, Long> choiceDistribution,
+            String correctOptionKey
+    ) {
+        public static ProjectorStateView empty() {
+            return new ProjectorStateView(null, null, 0, null, null, List.of(), false, false, 0, null, null);
+        }
+    }
 }
