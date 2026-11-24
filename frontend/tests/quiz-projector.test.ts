@@ -30,15 +30,13 @@ test("projector marks the correct option only inside the revealed result branch"
 });
 
 test("projector mirrors the Arena lifecycle vocabulary for public dynamics", () => {
-  assert.match(projector, /function quizLifecycleLabel/);
-  assert.match(projector, /function pollLifecycleLabel/);
-  assert.match(projector, /function wordCloudLifecycleLabel/);
+  // v0.12.6: same definition as the teacher panels (lib/interaction-lifecycle.ts).
+  assert.match(projector, /import \{ bossPhase, pollPhase, quizPhase, wordCloudPhase \} from "@\/lib\/interaction-lifecycle"/);
+  for (const call of ["quizPhase(quizRound.status)", "pollPhase(pollRound.status)", "wordCloudPhase(wordCloudRound.status)", "bossPhase(bossState)"]) {
+    assert.ok(projector.includes(call), call);
+  }
+  // Projector-only wording for the buzzer result stays local.
   assert.match(projector, /function buzzerLifecycleLabel/);
-  assert.match(projector, /function bossLifecycleLabel/);
-  assert.match(projector, /"PREPARAR"/);
-  assert.match(projector, /"AO VIVO"/);
-  assert.match(projector, /"RESULTADO"/);
-  assert.match(projector, /"ENCERRADO"/);
 });
 
 test("projector can retry the same session code after an initial snapshot failure", () => {
