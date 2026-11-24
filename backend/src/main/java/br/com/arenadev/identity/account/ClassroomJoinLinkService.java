@@ -45,16 +45,27 @@ public class ClassroomJoinLinkService {
     private static final char[] BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".toCharArray();
     private static final String TOKEN_PATTERN = "[A-Z2-7]{32}";
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassroomJoinLinkService.class);
+    /** Revocation/rotation also shreds the recoverable ciphertext (V75 check constraint). */
+    private static final String REVOKE_OPEN = """
+            update classroom_join_links
+               set revoked_at = now(), token_ciphertext = null, token_key_id = null
+             where classroom_id = ? and revoked_at is null
+            """;
+
     private final JdbcTemplate jdbc;
     private final SecureRandom random = new SecureRandom();
     private final boolean autoEmailLinkEnabled;
+    private final JoinLinkSecretCipher cipher;
 
     public ClassroomJoinLinkService(
             JdbcTemplate jdbc,
-            @Value("${app.student-identity.auto-email-link-enabled:false}") boolean autoEmailLinkEnabled
+            @Value("${app.student-identity.auto-email-link-enabled:false}") boolean autoEmailLinkEnabled,
+            JoinLinkSecretCipher cipher
     ) {
         this.jdbc = jdbc;
         this.autoEmailLinkEnabled = autoEmailLinkEnabled;
+        this.cipher = cipher;
     }
 
     // ------------------------------------------------------------------ teacher
@@ -69,22 +80,22 @@ public class ClassroomJoinLinkService {
         if (!classroom.active()) {
             throw new IllegalArgumentException("Reative a turma antes de gerar um link de ingresso.");
         }
-        jdbc.update("""
-                update classroom_join_links set revoked_at = now()
-                 where classroom_id = ? and revoked_at is null
-                """, classroomId);
+        jdbc.update(REVOKE_OPEN, classroomId);
         byte[] secret = new byte[TOKEN_BYTES];
         random.nextBytes(secret);
         String token = base32(secret);
         UUID linkId = UUID.randomUUID();
         Instant now = Instant.now();
         Instant expiresAt = now.plus(Duration.ofDays(validDays));
+        // R-08: only new links, and only with the feature ON, get a recoverable ciphertext.
+        var sealed = cipher.enabled() ? cipher.seal(token, linkId, classroomId) : null;
         jdbc.update("""
                 insert into classroom_join_links
-                    (id, classroom_id, token_hash, created_at, expires_at, requires_approval)
-                values (?, ?, ?, ?, ?, ?)
+                    (id, classroom_id, token_hash, created_at, expires_at, requires_approval,
+                     token_ciphertext, token_key_id)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
                 """, linkId, classroomId, digest(token), Timestamp.from(now), Timestamp.from(expiresAt),
-                requiresApproval);
+                requiresApproval, sealed == null ? null : sealed.payload(), sealed == null ? null : sealed.kid());
         return new IssuedLink(linkId, token, expiresAt, requiresApproval);
     }
 
@@ -97,7 +108,8 @@ public class ClassroomJoinLinkService {
                  where classroom_id = ? and status = 'PENDING'
                 """, classroomId);
         var open = jdbc.query("""
-                select id, created_at, expires_at, requires_approval, accepted_count, last_accepted_at
+                select id, created_at, expires_at, requires_approval, accepted_count, last_accepted_at,
+                       token_key_id
                   from classroom_join_links
                  where classroom_id = ? and revoked_at is null
                 """, (rs, row) -> new LinkStatus(true,
@@ -109,9 +121,12 @@ public class ClassroomJoinLinkService {
                 rs.getInt("accepted_count"),
                 rs.getTimestamp("last_accepted_at") == null ? null
                         : rs.getTimestamp("last_accepted_at").toInstant(),
-                pending), classroomId);
+                pending,
+                // Only a boolean: the ciphertext and kid never leave the service.
+                rs.getTimestamp("expires_at").toInstant().isAfter(Instant.now())
+                        && cipher.canOpen(rs.getString("token_key_id"))), classroomId);
         return open.isEmpty()
-                ? new LinkStatus(false, null, null, null, false, false, 0, null, pending)
+                ? new LinkStatus(false, null, null, null, false, false, 0, null, pending, false)
                 : open.getFirst();
     }
 
@@ -130,10 +145,49 @@ public class ClassroomJoinLinkService {
     @Transactional
     public void revoke(UUID classroomId) {
         lockClassroom(classroomId);
-        jdbc.update("""
-                update classroom_join_links set revoked_at = now()
+        jdbc.update(REVOKE_OPEN, classroomId);
+    }
+
+    /**
+     * R-08: shows the open link again to the (already authorized) teacher. Takes the same
+     * classroom lock as issue/revoke, so a concurrent rotation either happens before (the new
+     * token is returned) or after (the returned token was the open one when read). Read-only
+     * for the link except that an expired link's ciphertext is shredded. Legacy links (hash
+     * only), links sealed with a kid no longer in the ring, tampered rows or a token whose
+     * hash does not match are never revealed.
+     */
+    @Transactional
+    public Reveal reveal(UUID classroomId) {
+        var classroom = lockClassroom(classroomId);
+        if (!classroom.active()) return Reveal.of(RevealStatus.CLASSROOM_INACTIVE);
+        var rows = jdbc.query("""
+                select id, token_hash, expires_at, requires_approval, token_ciphertext, token_key_id
+                  from classroom_join_links
                  where classroom_id = ? and revoked_at is null
-                """, classroomId);
+                """, (rs, row) -> new SealedRow(rs.getObject("id", UUID.class), rs.getBytes("token_hash"),
+                rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("requires_approval"),
+                rs.getBytes("token_ciphertext"), rs.getString("token_key_id")), classroomId);
+        if (rows.isEmpty()) return Reveal.of(RevealStatus.NO_ACTIVE_LINK);
+        var link = rows.getFirst();
+        if (!link.expiresAt().isAfter(Instant.now())) {
+            jdbc.update("""
+                    update classroom_join_links set token_ciphertext = null, token_key_id = null
+                     where id = ? and token_ciphertext is not null
+                    """, link.id());
+            return Reveal.of(RevealStatus.EXPIRED);
+        }
+        if (link.ciphertext() == null) return Reveal.of(RevealStatus.NOT_RECOVERABLE);
+        var token = cipher.open(link.kid(), link.ciphertext(), link.id(), classroomId)
+                .filter(value -> MessageDigest.isEqual(digest(value), link.tokenHash()));
+        if (token.isEmpty()) {
+            // Identifiers only: never the token, ciphertext or key material.
+            log.warn("join-link reveal refused: link={} kid={} reason={}", link.id(), link.kid(),
+                    cipher.canOpen(link.kid()) ? "integrity" : "key-unavailable");
+            return Reveal.of(RevealStatus.NOT_RECOVERABLE);
+        }
+        log.info("join-link revealed to teacher: classroom={} link={}", classroomId, link.id());
+        return new Reveal(RevealStatus.REVEALED,
+                new IssuedLink(link.id(), token.get(), link.expiresAt(), link.requiresApproval()));
     }
 
     @Transactional(readOnly = true)
@@ -629,6 +683,8 @@ public class ClassroomJoinLinkService {
     private record UsableLink(UUID linkId, UUID classroomId, String classroomName, Instant expiresAt,
                               boolean requiresApproval, boolean studyAccessEnabled) { }
     private record PendingRow(UUID id, UUID accountId, String displayName, String verifiedEmail) { }
+    private record SealedRow(UUID id, byte[] tokenHash, Instant expiresAt, boolean requiresApproval,
+                             byte[] ciphertext, String kid) { }
 
     public enum JoinStatus { JOINED_NEW_STUDENT, LINKED_EXISTING_STUDENT, JOINED, ALREADY_MEMBER, PENDING_APPROVAL }
     public enum RequestReason { APPROVAL_REQUIRED, POSSIBLE_DUPLICATE, EMAIL_REVIEW }
@@ -638,7 +694,12 @@ public class ClassroomJoinLinkService {
     public record IssuedLink(UUID linkId, String token, Instant expiresAt, boolean requiresApproval) { }
     public record LinkStatus(boolean active, UUID linkId, Instant createdAt, Instant expiresAt, boolean expired,
                              boolean requiresApproval, int acceptedCount, Instant lastAcceptedAt,
-                             int pendingRequests) { }
+                             int pendingRequests, boolean recoverable) { }
+    public enum RevealStatus { REVEALED, NO_ACTIVE_LINK, EXPIRED, NOT_RECOVERABLE, CLASSROOM_INACTIVE }
+    /** {@code link} is non-null only for {@link RevealStatus#REVEALED}. */
+    public record Reveal(RevealStatus status, IssuedLink link) {
+        static Reveal of(RevealStatus status) { return new Reveal(status, null); }
+    }
     public record LinkPreview(String classroomName, Instant expiresAt, boolean requiresApproval,
                               boolean alreadyMember, boolean pendingRequest) { }
     /** classroomStudyAccessEnabled is the classroom toggle only; Journeys also need the I3 flag. */

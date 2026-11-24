@@ -43,6 +43,12 @@ app:
     auto-email-link-enabled: ${APP_STUDENT_IDENTITY_AUTO_EMAIL_LINK_ENABLED:false}
     # ADR-0074: dedicated classroom join link (token 160 bits, hash, expiry, revocation, review queue).
     classroom-join-links-enabled: ${APP_STUDENT_IDENTITY_CLASSROOM_JOIN_LINKS_ENABLED:false}
+    # v0.12.4 R-08: reexibir links NOVOS ao professor (AES-256-GCM, chave só no ambiente).
+    # ON sem key ring válido impede a subida (fail closed). Links antigos seguem só com hash.
+    join-link-recovery:
+      enabled: ${APP_JOIN_LINK_RECOVERY_ENABLED:false}
+      keys: ${APP_JOIN_LINK_RECOVERY_KEYS:}
+      active-key-id: ${APP_JOIN_LINK_RECOVERY_ACTIVE_KEY_ID:}
     study-session-enabled: ${APP_STUDENT_IDENTITY_STUDY_SESSION_ENABLED:false}
     offline-download-enabled: ${APP_STUDENT_IDENTITY_OFFLINE_DOWNLOAD_ENABLED:false}
     oidc:

@@ -127,8 +127,10 @@ public class ClassroomService {
         classroom.setStudentStudyAccessEnabled(studentStudyAccessEnabled);
         if (!active) {
             // ADR-0074: archiving a classroom closes its join link; enrollments are preserved.
+            // V75: the recoverable ciphertext is shredded together with the revocation.
             jdbcTemplate.update("""
-                    update classroom_join_links set revoked_at = now()
+                    update classroom_join_links
+                       set revoked_at = now(), token_ciphertext = null, token_key_id = null
                      where classroom_id = ? and revoked_at is null
                     """, id);
         }
