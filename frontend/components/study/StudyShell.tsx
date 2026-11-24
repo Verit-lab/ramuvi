@@ -20,7 +20,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
   const journeysActive = pathname.startsWith("/learn/journeys");
   const liveActive = pathname.startsWith("/learn/live");
   const achievementsActive = pathname.startsWith("/learn/achievements");
-  const profileActive = pathname.startsWith("/learn/profile");
+  const accountActive = pathname.startsWith("/learn/conta") || pathname.startsWith("/learn/profile");
   const homeActive = pathname === "/learn";
   const libraryActive = pathname.startsWith("/learn/library");
   const [personalLibrary, setPersonalLibrary] = useState(false);
@@ -65,8 +65,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
         {personalLibrary && <Link href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
       </nav>
       <nav className={`${styles.nav} ${styles.navFoot}`} aria-label="Conta">
-        <Link href="/learn?account=1"><ProfileIcon/><span>Minha conta</span></Link>
-        <Link href="/learn/profile" className={profileActive ? styles.activeNav : undefined}><ProfileIcon/><span>Configurações</span></Link>
+        <Link href="/learn/conta" className={accountActive ? styles.activeNav : undefined} aria-current={accountActive ? "page" : undefined}><ProfileIcon/><span>Minha conta</span></Link>
       </nav>
     </aside>
     <div className={styles.studyWorkspace}>
@@ -83,8 +82,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
         <Link href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Entrar ao vivo</Link>
         <Link href="/learn/achievements" aria-current={achievementsActive ? "page" : undefined}><AchievementIcon/>Conquistas</Link>
         {personalLibrary && <Link href="/learn/library" aria-current={libraryActive ? "page" : undefined}><LibraryIcon/>Minha Biblioteca</Link>}
-        <Link href="/learn?account=1"><ProfileIcon/>Minha conta</Link>
-        <Link href="/learn/profile" aria-current={profileActive ? "page" : undefined}><ProfileIcon/>Configurações</Link>
+        <Link href="/learn/conta" aria-current={accountActive ? "page" : undefined}><ProfileIcon/>Minha conta</Link>
       </nav>}
       <main className={styles.main}>{children}</main>
     </div>

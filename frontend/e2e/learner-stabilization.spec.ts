@@ -107,7 +107,7 @@ test("vínculo por convite orienta primeiro acesso e apresenta erro de limite de
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
 
   await page.goto("/learn");
-  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Entre na sua turma" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Etapas do primeiro acesso" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Link ou código de ingresso da turma" })).toBeVisible();
   await page.getByText("Tenho um convite individual do professor").click();

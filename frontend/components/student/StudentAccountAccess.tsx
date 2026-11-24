@@ -1,24 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   fetchStudentOidcProviders,
   fetchStudentOidcSession,
   fetchStudentClassrooms,
-  claimStudentEnrollment,
   acceptClassroomLink,
   captureJoinLinkFromLocation,
   clearPendingJoinLink,
   ClassroomLinkError,
   fetchOwnJoinRequests,
-  loadOwnJoinRequests,
   joinResultMessage,
-  normalizeJoinLinkToken,
   previewClassroomLink,
+  rememberPendingJoinLink,
+  type ClaimedEnrollment,
+  type ClassroomLinkErrorKind,
   type ClassroomLinkPreview,
-  type OwnJoinRequest,
   type StudentActiveClassroom,
   logoutStudentOidc,
   leaveStudentAccountMode,
@@ -29,15 +28,11 @@ import RamuviMark from "@/components/brand/RamuviMark";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./student-account.module.css";
-import PersonalLibraryLink from "@/components/library/PersonalLibraryLink";
 import { studyDeviceClaims } from "@/lib/study-api";
 import { shouldOpenStudyAfterJoin } from "@/lib/learn-home-state";
-import {
-  createJoinRequestPoller,
-  documentVisibility,
-  hasPendingJoinRequest,
-  joinRequestTransitions,
-} from "@/lib/join-request-polling";
+import { joinPreviewCopy, refusedRequests, studentAccessView, type StudentAccessView } from "@/lib/student-access-view";
+import { useOwnJoinRequests } from "./useOwnJoinRequests";
+import { IndividualInviteForm, JoinLinkEntryForm } from "./StudentJoinForms";
 
 type Props = {
   session: StudentOidcSession | null;
@@ -52,63 +47,47 @@ type Props = {
   onLogout: () => void;
 };
 
-/** Unified access and account management on /learn; never grants study access itself. */
+type LinkFailure = { message: string; retryable: boolean; kind: ClassroomLinkErrorKind };
+
+const TITLES: Record<StudentAccessView["kind"], string> = {
+  guest: "Acesse sua conta",
+  "confirm-join": "Confirme sua turma",
+  joined: "Matrícula vinculada",
+  "request-pending": "Pedido enviado ao professor",
+  "join-classroom": "Entre na sua turma",
+};
+
+/**
+ * /learn entry for students (R-10): one focused task per screen — sign in, confirm the
+ * classroom, follow a pending request, or paste a link. Account details, classrooms and
+ * preferences live in /learn/conta. This component never grants study access by itself.
+ */
 export default function StudentAccountAccess({ session, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
   const router = useRouter();
   const hasDeviceClaim = studyDeviceClaims().length > 0;
+  const accountKey = session?.accountId ?? null;
+  const accountRef = useRef<string | null>(accountKey);
+  useEffect(() => { accountRef.current = accountKey; }, [accountKey]);
+
   const [providers, setProviders] = useState<StudentOidcProvider[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [providersLoaded, setProvidersLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [classrooms, setClassrooms] = useState<StudentActiveClassroom[] | null>(null);
-  const [classroomsLoading, setClassroomsLoading] = useState(Boolean(session));
-  const [inviteCode, setInviteCode] = useState("");
-  const [claimBusy, setClaimBusy] = useState(false);
+  // Keyed by account: a different (or no) account derives "not loaded" instead of stale data.
+  const [classroomState, setClassroomState] = useState<{ owner: string; items: StudentActiveClassroom[] | null } | null>(null);
+  const classrooms = classroomState && classroomState.owner === accountKey ? classroomState.items : undefined;
+  const setClassrooms = useCallback((items: StudentActiveClassroom[] | null) => {
+    if (accountRef.current) setClassroomState({ owner: accountRef.current, items });
+  }, []);
   const [claimSuccess, setClaimSuccess] = useState("");
   // ADR-0074: a join link is shown for explicit confirmation; never accepted silently.
   const [pendingLink, setPendingLink] = useState<string | null>(null);
   const [linkPreview, setLinkPreview] = useState<ClassroomLinkPreview | null>(null);
-  const [linkError, setLinkError] = useState<{ message: string; retryable: boolean } | null>(null);
+  const [linkError, setLinkError] = useState<LinkFailure | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
-  const [manualLink, setManualLink] = useState("");
-  const [ownRequests, setOwnRequests] = useState<OwnJoinRequest[]>([]);
-  // R-06: teacher decisions observed by the automatic refresh, announced politely.
-  const [requestNotice, setRequestNotice] = useState("");
-  const ownRequestsRef = useRef<OwnJoinRequest[]>([]);
-  const accountKey = session?.accountId ?? null;
-  const accountRef = useRef<string | null>(accountKey);
-  useEffect(() => { accountRef.current = accountKey; }, [accountKey]);
-  useEffect(() => { ownRequestsRef.current = ownRequests; }, [ownRequests]);
-  const shouldRefreshRequests = Boolean(accountKey) && hasPendingJoinRequest(ownRequests);
+  const [joinStatus, setJoinStatus] = useState("");
 
-  useEffect(() => {
-    // Runs only while this verified account still has a PENDING request; stops on logout,
-    // unmount, account switch or when nothing is pending. Hidden tabs do not poll.
-    if (!shouldRefreshRequests || !accountKey) return;
-    const owner = accountKey;
-    const poller = createJoinRequestPoller({
-      load: loadOwnJoinRequests,
-      visibility: documentVisibility(),
-      // Failures keep the last known statuses: a network error is never a decision.
-      onResult: (next) => {
-        if (accountRef.current === owner) void applyRequestUpdate(owner, next);
-      },
-    });
-    poller.start();
-    return () => poller.stop();
-  }, [shouldRefreshRequests, accountKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function applyRequestUpdate(owner: string, next: OwnJoinRequest[]) {
-    const { approved, rejected } = joinRequestTransitions(ownRequestsRef.current, next);
-    ownRequestsRef.current = next;
-    setOwnRequests(next);
-    const names = (items: OwnJoinRequest[]) => [...new Set(items.map((item) => item.classroomName))].join(", ");
-    if (rejected.length) {
-      setRequestNotice(`O professor recusou seu pedido para a turma ${names(rejected)}. Nada foi vinculado; fale com o professor ou peça um novo link.`);
-    }
-    if (!approved.length) return;
-    const message = `Seu pedido para a turma ${names(approved)} foi aprovado.`;
-    setRequestNotice(message);
+  const handleApproved = useCallback(async (message: string, owner: string) => {
     try {
       const current = await fetchStudentOidcSession();
       if (accountRef.current !== owner || !current || current.accountId !== owner) return;
@@ -116,42 +95,65 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         onJoinedStudy(current, message);
         return;
       }
-      onSessionChange(current); // reloads memberships and requests for this same account
+      onSessionChange(current);
+      setClassrooms(await fetchStudentClassrooms());
     } catch {
       if (accountRef.current === owner) {
         setError("Seu pedido foi aprovado, mas não foi possível atualizar suas turmas agora. Recarregue a página.");
       }
     }
-  }
+  }, [onJoinedStudy, onSessionChange, setClassrooms]);
+  const own = useOwnJoinRequests(accountKey, (message, owner) => { void handleApproved(message, owner); });
+
+  const view = studentAccessView({ session, pendingLink, requests: own.requests, claimSucceeded: Boolean(claimSuccess) });
+  const linked = Boolean(session?.studentId);
+  const title = view.kind === "join-classroom" && linked ? "Entrar em outra turma" : TITLES[view.kind];
+
+  // Keyboard and screen-reader users land on the new step when the screen changes.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(view.kind);
+  useEffect(() => {
+    if (previousView.current === view.kind) return;
+    previousView.current = view.kind;
+    headingRef.current?.focus();
+  }, [view.kind]);
 
   useEffect(() => {
-    void fetchStudentOidcProviders()
-      .then(setProviders)
-      .catch(() => setError("Não foi possível consultar os provedores de acesso."))
-      .finally(() => setLoading(false));
     setPendingLink(captureJoinLinkFromLocation());
   }, []);
 
+  // R-25: provider list only matters before sign-in; it is not requested for a session.
+  const needsProviders = !session;
+  const providersLoading = needsProviders && !providersLoaded;
   useEffect(() => {
-    if (!session) return;
+    if (!needsProviders || providersLoaded) return;
+    let active = true;
+    void fetchStudentOidcProviders()
+      .then((items) => { if (active) setProviders(items); })
+      .catch(() => { if (active) setError("Não foi possível consultar os provedores de acesso."); })
+      .finally(() => { if (active) setProvidersLoaded(true); });
+    return () => { active = false; };
+  }, [needsProviders, providersLoaded]);
+
+  // R-25: memberships load once per verified account, not on every session object refresh.
+  useEffect(() => {
+    if (!accountKey) return;
     let active = true;
     void fetchStudentClassrooms()
-      .then((items) => { if (active) setClassrooms(items); })
-      .catch(() => { if (active) setError("Não foi possível consultar suas turmas."); })
-      .finally(() => { if (active) setClassroomsLoading(false); });
-    void fetchOwnJoinRequests().then((items) => { if (active) setOwnRequests(items); });
+      .then((items) => { if (active && accountRef.current === accountKey) setClassroomState({ owner: accountKey, items }); })
+      .catch(() => { if (active) setError("Não foi possível consultar suas turmas."); });
     return () => { active = false; };
-  }, [session]);
+  }, [accountKey]);
 
   useEffect(() => {
     if (!session || !pendingLink) return;
     void loadPreview(pendingLink);
-  }, [session, pendingLink]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accountKey, pendingLink]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function linkFailure(caught: unknown) {
     setLinkError(caught instanceof ClassroomLinkError
-      ? { message: caught.message, retryable: caught.retryable }
-      : { message: "Não foi possível usar o link de ingresso.", retryable: true });
+      ? { message: caught.message, retryable: caught.retryable, kind: caught.kind }
+      : { message: "Não foi possível usar o link de ingresso.", retryable: true, kind: "network" });
   }
 
   async function loadPreview(token: string) {
@@ -162,6 +164,8 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
       setLinkPreview(await previewClassroomLink(token));
     } catch (caught) {
       linkFailure(caught);
+      // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
+      if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
     } finally {
       setLinkBusy(false);
     }
@@ -181,9 +185,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     setClaimSuccess("");
     try {
       const result = await acceptClassroomLink(pendingLink);
-      discardLink();
+      clearPendingJoinLink(); // used: a reload must never accept it again
       const message = joinResultMessage(result);
-      setClaimSuccess(message);
+      setJoinStatus(message);
       const [current, memberships, requests] = await Promise.all([
         fetchStudentOidcSession(), fetchStudentClassrooms(), fetchOwnJoinRequests(),
       ]);
@@ -191,9 +195,11 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         onJoinedStudy(current, message);
         return;
       }
-      onSessionChange(current);
+      // Switch screens only once the refreshed state is known (no intermediate step/focus jump).
+      discardLink();
       setClassrooms(memberships);
-      setOwnRequests(requests);
+      own.replaceRequests(requests);
+      onSessionChange(current);
     } catch (caught) {
       // The pending link stays saved when a retry makes sense (network, throttling).
       linkFailure(caught);
@@ -203,39 +209,18 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     }
   }
 
-  function submitManualLink(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fromUrl = manualLink.includes("#ingresso=") ? manualLink.split("#ingresso=")[1] : manualLink;
-    const token = normalizeJoinLinkToken(fromUrl ?? "");
-    if (!token) {
-      setLinkError({ message: "Cole o link completo ou o código de ingresso de 32 caracteres enviado pelo professor.", retryable: false });
-      return;
-    }
-    setManualLink("");
+  function openPastedLink(token: string) {
+    rememberPendingJoinLink(token);
+    setJoinStatus("");
     setPendingLink(token);
   }
 
-  async function claimInvite(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (claimBusy) return;
-    setClaimBusy(true);
+  async function handleClaimed(redeemed: ClaimedEnrollment) {
     setError(null);
-    setClaimSuccess("");
-    try {
-      const redeemed = await claimStudentEnrollment(inviteCode.trim());
-      setInviteCode(""); // Do not retain the bearer invitation after redemption.
-      setClaimSuccess(`Convite confirmado para a turma ${redeemed.classroomName}.`);
-      const [current, memberships] = await Promise.all([
-        fetchStudentOidcSession(),
-        fetchStudentClassrooms(),
-      ]);
-      onSessionChange(current);
-      setClassrooms(memberships);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível vincular a matrícula.");
-    } finally {
-      setClaimBusy(false);
-    }
+    const [current, memberships] = await Promise.all([fetchStudentOidcSession(), fetchStudentClassrooms()]);
+    setClaimSuccess(`Convite confirmado para a turma ${redeemed.classroomName}.`);
+    setClassrooms(memberships);
+    onSessionChange(current);
   }
 
   async function leave() {
@@ -244,11 +229,10 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     try {
       await logoutStudentOidc();
       onLogout();
-      setClassrooms(null);
-      setInviteCode("");
       setClaimSuccess("");
-      setOwnRequests([]);
-      setRequestNotice("");
+      setJoinStatus("");
+      own.replaceRequests([]);
+      own.setNotice("");
       discardLink();
     } catch {
       setError("Não foi possível sair. Tente novamente.");
@@ -257,17 +241,29 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     }
   }
 
+  const refused = refusedRequests(own.requests);
+  const copy = linkPreview ? joinPreviewCopy(linkPreview) : null;
+  // A refused/unusable link replaces the preview: confirming again could only fail.
+  const linkBlocked = linkError?.kind === "invalid" || linkError?.kind === "refused";
+  const dismissLabel = linkError && !linkError.retryable
+    ? (linkError.kind === "session" || linkError.kind === "disabled" ? "Fechar" : "Usar outro link")
+    : linkPreview?.alreadyMember || linkPreview?.pendingRequest ? "Fechar" : "Cancelar";
+
   return (
     <main className={styles.shell}>
       {!session && <Link href={ENTRY_ROUTES.landing} prefetch={false} className={styles.back}>
         <span aria-hidden="true">←</span> Voltar para a {BRAND.name}
       </Link>}
-      <section className={styles.card} aria-labelledby="student-login-title">
+      <section className={styles.card} aria-labelledby="student-login-title" data-view={view.kind}>
         <p className={styles.brand}><RamuviMark size={28} /><span>{BRAND.learn}</span></p>
-        <h1 id="student-login-title">{session ? "Minha conta" : "Acesse sua conta"}</h1>
-        <p className={styles.description}>
-          Entre com Google e abra o link de ingresso enviado pelo professor. Você confirma a turma antes de entrar. Seu histórico só é recuperado quando o professor já tinha seu cadastro nesta turma ou aprova o vínculo.
-        </p>
+        {session && !linked && view.kind !== "joined" && <ol className={styles.steps} aria-label="Etapas do primeiro acesso">
+          <li data-state="done">Conta conectada</li>
+          <li data-state={view.kind === "request-pending" ? "waiting" : "current"} aria-current="step">
+            {view.kind === "request-pending" ? "Aprovação do professor" : "Entrar na turma"}
+          </li>
+          <li>Estudar</li>
+        </ol>}
+        <h1 id="student-login-title" ref={headingRef} tabIndex={-1}>{title}</h1>
 
         {oidcError && <p role="alert" className={styles.error}>
           O provedor não concluiu a autenticação. Confira sua conta e tente novamente.
@@ -286,149 +282,122 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
             Continuar explicitamente com acesso por código
           </button>
         )}
+        {/* R-06: decisions observed by the automatic refresh, announced politely on every step. */}
+        {session && <p role="status" aria-live="polite" className={own.notice ? styles.success : styles.liveEmpty}
+          data-testid="join-request-notice">{own.notice}</p>}
 
-        {session ? (
-          <div className={styles.status}>
-            <strong>Conta autenticada</strong>
-            <section className={styles.identity} aria-label="Identidade da conta conectada">
-              <h2 className={styles.identityHeading}>Dados da conta {session.provider === "google" ? "Google" : session.provider === "microsoft" ? "Microsoft" : "conectada"}</h2>
-              <dl className={styles.identityFields}>
-                <div><dt>Nome</dt><dd>{session.displayName || "Não informado pelo provedor"}</dd></div>
-                <div><dt>E-mail</dt><dd>{session.emailVerified && session.email ? session.email : "Não disponibilizado como verificado"}</dd></div>
-              </dl>
-              <p className={styles.identityNote}>Esses dados identificam sua conta. A matrícula e o histórico de cada turma são vinculados separadamente, mediante ingresso ou aprovação.</p>
-            </section>
-            <p>{session.studentId
-              ? "Sua identidade está vinculada a um aluno. Confira as turmas associadas abaixo."
-              : "Conta verificada. Abra o link de ingresso da turma ou use o convite individual enviado pelo professor."}</p>
-            {session.studentId && <p><Link href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link></p>}
-            <p><PersonalLibraryLink>Abrir Minha Biblioteca (materiais salvos, mesmo sem turma)</PersonalLibraryLink></p>
-            {!session.studentId && <ol className={styles.firstAccessSteps} aria-label="Etapas do primeiro acesso">
-              <li><strong>Conta conectada.</strong> Sua identidade já foi verificada.</li>
-              <li><strong>Entre na turma.</strong> Abra o link de ingresso e confirme a turma. Em alguns casos o professor precisa aprovar.</li>
-              <li><strong>Comece a estudar.</strong> As Jornadas aparecem quando o professor libera o acesso a estudos da turma.</li>
-            </ol>}
-            {claimSuccess && <p role="status" className={styles.success}>{claimSuccess} <Link href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link></p>}
-            {classroomsLoading ? <p role="status">Carregando turmas...</p> : classrooms !== null ? (
-              <>
-                <h2 className={styles.subheading}>Minhas turmas</h2>
-                {classrooms.length ? (
-                  <ul className={styles.classroomList}>
-                    {classrooms.map((classroom) => (
-                      <li key={classroom.enrollmentId}>
-                        <strong>{classroom.classroomName}</strong>
-                        <small>{classroom.studentStudyAccessEnabled
-                          ? "Acesso à Jornada habilitado pelo professor"
-                          : "Jornada ainda não liberada pelo professor"}</small>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p>Nenhuma turma ativa foi encontrada para esta conta.</p>}
-                <p role="status" aria-live="polite" className={requestNotice ? styles.success : undefined}
-                  data-testid="join-request-notice">{requestNotice}</p>
-                {ownRequests.filter((item) => item.status !== "APPROVED").length > 0 && <>
-                  <h2 className={styles.subheading}>Pedidos de ingresso</h2>
-                  {shouldRefreshRequests && <p className={styles.inviteHelp}>
-                    Esta página confere a resposta do professor automaticamente enquanto estiver aberta.
-                  </p>}
-                  <ul className={styles.classroomList}>
-                    {ownRequests.filter((item) => item.status !== "APPROVED").map((item) => (
-                      <li key={item.requestId}>
-                        <strong>{item.classroomName}</strong>
-                        <small>{item.status === "PENDING"
-                          ? "Aguardando o professor. Nada foi vinculado ainda."
-                          : "Recusado pelo professor. Fale com ele ou peça um novo link."}</small>
-                      </li>
-                    ))}
-                  </ul>
-                </>}
-                {pendingLink ? (
-                  <section className={styles.claimForm} aria-labelledby="join-link-title">
-                    <h2 id="join-link-title" className={styles.subheading}>Link de ingresso</h2>
-                    {linkBusy && !linkPreview && <p role="status">Conferindo o link...</p>}
-                    {linkPreview && (linkPreview.alreadyMember
-                      ? <p role="status">Você já participa da turma <strong>{linkPreview.classroomName}</strong>.</p>
-                      : linkPreview.pendingRequest
-                        ? <p role="status">Seu pedido para <strong>{linkPreview.classroomName}</strong> já está com o professor.</p>
-                        : <p>Entrar na turma <strong>{linkPreview.classroomName}</strong> com esta conta?
-                          {linkPreview.requiresApproval && " O professor precisará aprovar seu ingresso."}</p>)}
-                    {linkError && <p role="alert" className={styles.error}>{linkError.message}</p>}
-                    {linkPreview && !linkPreview.alreadyMember && !linkPreview.pendingRequest && (
-                      <button type="button" className={styles.primary} disabled={linkBusy} onClick={() => { void confirmJoin(); }}>
-                        {linkBusy ? "Entrando..." : "Confirmar e entrar na turma"}
-                      </button>
-                    )}
-                    {linkError?.retryable && (
-                      <button type="button" className={styles.secondary} disabled={linkBusy}
-                        onClick={() => { void (linkPreview ? confirmJoin() : loadPreview(pendingLink)); }}>
-                        Tentar novamente
-                      </button>
-                    )}
-                    <button type="button" className={styles.secondary} disabled={linkBusy} onClick={discardLink}>
-                      {linkPreview?.alreadyMember || linkPreview?.pendingRequest ? "Fechar" : "Cancelar"}
-                    </button>
-                  </section>
-                ) : (
-                  <form onSubmit={submitManualLink} className={styles.claimForm}>
-                    <label htmlFor="classroom-join-link">Link ou código de ingresso da turma</label>
-                    <input id="classroom-join-link" className={styles.inviteInput} type="text"
-                      autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                      placeholder="Cole o link enviado pelo professor"
-                      value={manualLink} onChange={(event) => setManualLink(event.target.value)}
-                      maxLength={200} required />
-                    {linkError && <p role="alert" className={styles.error}>{linkError.message}</p>}
-                    <p className={styles.inviteHelp}>O código administrativo da turma não serve para entrar. Use o link de ingresso; você confirma a turma antes de entrar.</p>
-                    <button type="submit" className={styles.primary} disabled={!manualLink.trim()}>Continuar</button>
-                  </form>
-                )}
-                <details>
-                  <summary>Tenho um convite individual do professor</summary>
-                <form onSubmit={(event) => { void claimInvite(event); }} className={styles.claimForm}>
-                  <label htmlFor="enrollment-invite-code">Código individual do convite</label>
-                  <input id="enrollment-invite-code" className={styles.inviteInput} type="text"
-                    aria-describedby="enrollment-invite-help"
-                    autoComplete="off" autoCapitalize="none" spellCheck={false}
-                    placeholder="Cole o código recebido do professor"
-                    value={inviteCode} onChange={(event) => setInviteCode(event.target.value)}
-                    maxLength={43} required disabled={claimBusy} />
-                  <p id="enrollment-invite-help" className={styles.inviteHelp}>Exceção: use somente quando o professor enviar um convite só para você. Ele é diferente do link de ingresso da turma.</p>
-                  <button type="submit" className={styles.primary}
-                    disabled={claimBusy || !/^[A-Za-z0-9_-]{43}$/.test(inviteCode.trim())}>
-                    {claimBusy ? "Confirmando..." : "Vincular matrícula"}
-                  </button>
-                </form>
-                </details>
-              </>
-            ) : <p>O vínculo de matrícula ainda não foi habilitado nesta instalação.</p>}
-            <button type="button" className={styles.secondary} onClick={leave} disabled={busy}>
-              {busy ? "Encerrando..." : "Sair desta conta"}
-            </button>
-          </div>
-        ) : loading ? (
-          <p role="status">Consultando opções de acesso...</p>
-        ) : providers.length ? (
-          <>
-          {/* R-18: the captured link stays in sessionStorage; nothing about the classroom is shown before login. */}
-          {pendingLink && <p role="status" className={styles.notice}>
-            Você recebeu um convite. Entre com sua conta para continuar.
-          </p>}
-          <nav aria-label="Provedores de identidade" className={styles.actions}>
-            {providers.map((provider) => (
-              <a className={styles.primary} href={provider.path} key={provider.id}>
-                Continuar com {provider.name}
-              </a>
-            ))}
-          </nav>
-          </>
-        ) : (
-          <p className={styles.notice} role="status">
-            O acesso por conta ainda não foi habilitado nesta instalação. Você pode participar de uma aula com o código informado pelo professor.
+        {view.kind === "guest" && <>
+          <p className={styles.description}>
+            Entre com sua conta para acessar seus estudos. Se o professor enviou um link de ingresso, você confirma a turma logo depois.
           </p>
-        )}
+          {providersLoading ? (
+            <p role="status">Consultando opções de acesso...</p>
+          ) : providers.length ? (
+            <>
+            {/* R-18: the captured link stays in sessionStorage; nothing about the classroom is shown before login. */}
+            {pendingLink && <p role="status" className={styles.notice}>
+              Você recebeu um convite. Entre com sua conta para continuar.
+            </p>}
+            <nav aria-label="Provedores de identidade" className={styles.actions}>
+              {providers.map((provider) => (
+                <a className={styles.primary} href={provider.path} key={provider.id}>
+                  Continuar com {provider.name}
+                </a>
+              ))}
+            </nav>
+            </>
+          ) : (
+            <p className={styles.notice} role="status">
+              O acesso por conta ainda não foi habilitado nesta instalação. Você pode participar de uma aula com o código informado pelo professor.
+            </p>
+          )}
+        </>}
 
+        {view.kind === "confirm-join" && <section className={styles.step} aria-labelledby="student-login-title" aria-busy={linkBusy || undefined}>
+          {linkBusy && !linkPreview && !linkError && <p role="status">Conferindo o link...</p>}
+          {copy && !linkBlocked && <div className={copy.tone === "warning" ? styles.warningBox : styles.previewBox} role="status">
+            <p className={styles.previewHeadline}>{copy.headline}</p>
+            <p>{copy.detail}</p>
+          </div>}
+          {linkError && <div role="alert" className={linkError.kind === "invalid" ? styles.warningBox : undefined}>
+            {linkError.kind === "invalid" && <p className={styles.previewHeadline}>Peça um novo link ao professor</p>}
+            <p className={styles.error}>{linkError.message}</p>
+          </div>}
+          {copy?.canConfirm && !linkBlocked && (
+            <button type="button" className={styles.primary} disabled={linkBusy} onClick={() => { void confirmJoin(); }}>
+              {linkBusy ? "Entrando..." : copy.confirmLabel}
+            </button>
+          )}
+          {linkError?.retryable && (
+            <button type="button" className={styles.secondary} disabled={linkBusy}
+              onClick={() => { if (linkPreview) void confirmJoin(); else if (pendingLink) void loadPreview(pendingLink); }}>
+              Tentar novamente
+            </button>
+          )}
+          <button type="button" className={styles.secondary} disabled={linkBusy} onClick={discardLink}>
+            {dismissLabel}
+          </button>
+        </section>}
+
+        {view.kind === "joined" && <section className={styles.step} aria-labelledby="student-login-title">
+          <p role="status" className={styles.success}>{claimSuccess}</p>
+          {classrooms && classrooms.length > 0 && <ul className={styles.classroomList} aria-label="Turmas desta conta">
+            {classrooms.map((classroom) => <li key={classroom.enrollmentId}><strong>{classroom.classroomName}</strong></li>)}
+          </ul>}
+          <Link className={styles.primary} href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link>
+        </section>}
+
+        {view.kind === "request-pending" && <section className={styles.step} aria-labelledby="student-login-title">
+          {joinStatus && <p role="status" className={styles.success}>{joinStatus}</p>}
+          <p className={styles.description}>Assim que o professor aprovar, seu espaço de estudo abre por aqui. Você pode fechar esta página e voltar depois.</p>
+          <ul className={styles.classroomList} aria-label="Pedidos aguardando o professor">
+            {view.pending.map((item) => (
+              <li key={item.requestId}>
+                <strong>{item.classroomName}</strong>
+                <small>Aguardando o professor. Nada foi vinculado ainda.</small>
+              </li>
+            ))}
+          </ul>
+          {own.autoRefreshing && <p className={styles.inviteHelp}>
+            Esta página confere a resposta do professor automaticamente enquanto estiver aberta.
+          </p>}
+          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+        </section>}
+
+        {view.kind === "join-classroom" && <section className={styles.step} aria-labelledby="student-login-title">
+          {joinStatus && <p role="status" className={styles.success}>{joinStatus}</p>}
+          <p className={styles.description}>
+            {linked
+              ? "Abra o link de ingresso da nova turma ou cole-o abaixo. Você confirma a turma antes de entrar."
+              : "Conta verificada. Abra o link de ingresso da turma enviado pelo professor ou cole-o abaixo."}
+          </p>
+          {refused.length > 0 && <ul className={styles.classroomList} aria-label="Pedidos recusados">
+            {refused.map((item) => (
+              <li key={item.requestId}>
+                <strong>{item.classroomName}</strong>
+                <small>Recusado pelo professor. Fale com ele ou peça um novo link.</small>
+              </li>
+            ))}
+          </ul>}
+          {classrooms === undefined ? <p role="status">Carregando...</p> : classrooms === null
+            ? <p className={styles.notice}>O vínculo de matrícula ainda não foi habilitado nesta instalação.</p>
+            : <>
+              <JoinLinkEntryForm onToken={openPastedLink} />
+              <IndividualInviteForm onClaimed={handleClaimed} />
+            </>}
+          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+        </section>}
+
+        {session && <p className={styles.signedInAs}>
+          Conectado{session.displayName ? <> como <strong>{session.displayName}</strong></> : " com sua conta"}.
+        </p>}
         <div className={styles.footer}>
+          {session && <Link href="/learn/conta">Gerenciar minha conta</Link>}
           <Link href={ENTRY_ROUTES.liveJoin}>Entrar em uma aula com código</Link>
-          {session?.studentId ? <Link href="/learn" onClick={onBackToStudies}>Voltar aos estudos</Link> : hasDeviceClaim && !sessionUnavailable ? <Link href="/learn/journeys">Acessar Jornadas com código</Link> : null}
+          {!session && hasDeviceClaim && !sessionUnavailable && <Link href="/learn/journeys">Acessar Jornadas com código</Link>}
+          {session && <button type="button" className={styles.linkButton} onClick={() => { void leave(); }} disabled={busy}>
+            {busy ? "Encerrando..." : "Sair desta conta"}
+          </button>}
         </div>
       </section>
       <LegalLinks className={styles.legal} />

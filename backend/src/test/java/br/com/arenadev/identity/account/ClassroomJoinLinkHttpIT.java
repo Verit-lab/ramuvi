@@ -180,6 +180,11 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
                 Integer.class, existing.id())).isEqualTo(40);
         assertThat(jdbc.queryForObject("select student_id from enrollments where id = ?", UUID.class,
                 enrollment.enrollmentId())).isEqualTo(existing.id());
+        // R-20: the account sees its own academic name apart from the Google profile name.
+        var memberships = get(student, "/api/student-account/classrooms");
+        assertThat(memberships.statusCode()).isEqualTo(200);
+        assertThat(memberships.body()).contains("\"academicName\":\"Carla Antiga\"")
+                .doesNotContain("Nome Google Diferente");
         var list = get(student, "/api/student-account/study/journeys");
         assertThat(list.body()).contains(journey.toString()).contains("\"completedContents\":1");
     }
@@ -340,10 +345,19 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
         assertThat(field(accept(stranger, gated).body(), "status")).isEqualTo("PENDING_APPROVAL");
         String strangerRequest = field(get(teacher, "/api/classrooms/" + approvalRoom + "/join-requests").body(),
                 "requestId");
+        var waiting = post(stranger, "/api/student-account/classroom-links/preview", "{\"token\":\"" + gated + "\"}");
+        assertThat(waiting.body()).contains("\"pendingRequest\":true").contains("\"previouslyRejected\":false");
         assertThat(post(teacher, "/api/classrooms/" + approvalRoom + "/join-requests/" + strangerRequest + "/reject",
                 "{}").statusCode()).isEqualTo(200);
+        // R-16: the preview tells only this account that its own request on this link was refused.
+        var refused = post(stranger, "/api/student-account/classroom-links/preview", "{\"token\":\"" + gated + "\"}");
+        assertThat(refused.statusCode()).isEqualTo(200);
+        assertThat(refused.body()).contains("\"previouslyRejected\":true").contains("\"pendingRequest\":false")
+                .doesNotContain("Kátia").doesNotContain("requestId");
         assertThat(accept(stranger, gated).statusCode()).isEqualTo(409);
         var other = student("google", sub(), mail(), true, "Lia");
+        assertThat(post(other, "/api/student-account/classroom-links/preview", "{\"token\":\"" + gated + "\"}").body())
+                .as("another account never sees someone else's refusal").contains("\"previouslyRejected\":false");
         accept(other, gated);
         String otherRequest = field(get(teacher, "/api/classrooms/" + approvalRoom + "/join-requests").body(),
                 "requestId");

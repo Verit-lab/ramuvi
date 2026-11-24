@@ -598,3 +598,26 @@
 .identityDetails div{min-width:0;display:grid;gap:2px}
 .identityDetails dt{font-size:12px;color:var(--muted,#68787c)}
 .identityDetails dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+
+/* v0.12.4 PR A (R-10/R-19/R-20): /learn/conta inside the shell. Adaptive width: a single
+   readable column on tablet/mobile, two balanced columns on wide desktops, never a thin card. */
+.accountPage{width:100%;max-width:1320px;margin:0 auto;min-width:0}
+.accountHeader .lead{max-width:70ch}
+.accountLive{margin:12px 0 0;color:var(--study-accent-ink-2);font-weight:700}
+.accountLive:empty{display:none}
+.accountGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:28px;align-items:start}
+@media(min-width:1100px){.accountGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.accountPanel{min-width:0;display:grid;gap:12px;padding:clamp(16px,2vw,24px);border:1px solid var(--study-line);border-radius:12px;background:var(--study-panel)}
+.accountPanel h2{margin:0;font-size:1.12em;line-height:1.35;color:var(--study-fg)}
+.accountPanel>p{margin:0;color:var(--study-fg-secondary);font-size:.9em;line-height:1.55;max-width:70ch}
+.accountPanel .button{justify-self:start}
+.accountSubheading{margin:8px 0 0;font-size:1em}
+.accountList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.accountList li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 14px;border:1px solid var(--study-line);border-radius:10px;background:var(--study-panel-raised);min-width:0}
+.accountList li>div{display:grid;gap:3px;min-width:0}
+.accountList strong{overflow-wrap:anywhere}
+.accountList span{color:var(--study-fg-secondary);font-size:.86em;overflow-wrap:anywhere}
+.accountList b{color:var(--study-fg)}
+.accountSignOut{justify-self:start;min-height:44px;padding:0 16px;border:1px solid var(--study-line-strong);border-radius:8px;background:transparent;color:var(--study-fg);font:inherit;font-weight:700;cursor:pointer}
+.accountSignOut:disabled{opacity:.6;cursor:wait}
+.accountPage .profileCard{width:min(720px,100%)}

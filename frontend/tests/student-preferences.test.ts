@@ -31,11 +31,12 @@ test("remoção de sessão local respeita identidade do estudante; JSON inválid
 test("controles são compartilhados entre estudo e participação e persistem em páginas distintas", () => {
   const study = readFileSync(resolve(process.cwd(), "components/study/StudyShell.tsx"), "utf8");
   const join = readFileSync(resolve(process.cwd(), "components/StudentJoinFlow.tsx"), "utf8");
-  const profile = readFileSync(resolve(process.cwd(), "app/learn/profile/page.tsx"), "utf8");
+  const profile = readFileSync(resolve(process.cwd(), "app/learn/conta/page.tsx"), "utf8")
+    + readFileSync(resolve(process.cwd(), "components/student/StudentDeviceProfileForm.tsx"), "utf8");
   const studyCss = readFileSync(resolve(process.cwd(), "components/study/study.module.css"), "utf8");
   assert.match(profile, /<StudentAccessibilityControls/);
   assert.doesNotMatch(study, /<StudentAccessibilityControls/);
-  assert.match(study, /Configurações/);
+  assert.match(study, /Minha conta/);
   assert.doesNotMatch(join, /<StudentAccessibilityControls/);
   assert.doesNotMatch(join, /student-accessibility-row/);
   assert.match(study, /--study-content-scale/);

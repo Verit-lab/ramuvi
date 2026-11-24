@@ -96,6 +96,12 @@ export type StudentActiveClassroom = {
   classroomId: string;
   classroomName: string;
   studentStudyAccessEnabled: boolean;
+  /**
+   * R-20: this account's OWN academic record in the classroom (teacher-side name), kept
+   * apart from the provider profile name. Optional: older backends do not send it.
+   */
+  academicName?: string | null;
+  preferredName?: string | null;
 };
 
 export type ClaimedEnrollment = {
@@ -163,6 +169,28 @@ export function captureJoinLinkFromLocation(): string | null {
   }
 }
 
+/**
+ * A link pasted inside the Learn shell follows the same path as one opened from a URL:
+ * tab-scoped sessionStorage only (never localStorage), confirmed on /learn before anything changes.
+ */
+export function rememberPendingJoinLink(token: string): boolean {
+  const normalized = normalizeJoinLinkToken(token);
+  if (!normalized) return false;
+  try {
+    window.sessionStorage.setItem(pendingJoinLinkKey, normalized);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Extracts the token from a pasted full link ("…#ingresso=TOKEN") or from the bare code. */
+export function joinLinkTokenFromInput(raw: string): string | null {
+  const marker = "#ingresso=";
+  const candidate = raw.includes(marker) ? raw.slice(raw.indexOf(marker) + marker.length) : raw;
+  return normalizeJoinLinkToken(candidate.split(/[&#?]/)[0] ?? "");
+}
+
 export function clearPendingJoinLink(): void {
   try { window.sessionStorage.removeItem(pendingJoinLinkKey); } catch { /* storage restricted */ }
 }
@@ -173,6 +201,11 @@ export type ClassroomLinkPreview = {
   requiresApproval: boolean;
   alreadyMember: boolean;
   pendingRequest: boolean;
+  /**
+   * R-16: this account already had a request on THIS link refused. Optional (older backends).
+   * It is not a prediction of POSSIBLE_DUPLICATE, which the backend never discloses.
+   */
+  previouslyRejected?: boolean;
 };
 export type ClassroomJoinStatus =
   | "JOINED_NEW_STUDENT" | "LINKED_EXISTING_STUDENT" | "JOINED" | "ALREADY_MEMBER" | "PENDING_APPROVAL";
@@ -185,9 +218,19 @@ export type OwnJoinRequest = {
   decidedAt: string | null;
 };
 
-/** Kind of failure, so the UI can offer a retry only when retrying makes sense. */
+/**
+ * Kind of failure, so the UI can offer a retry only when retrying makes sense.
+ * "invalid" (R-17) covers unknown, expired and revoked links alike: the backend answers
+ * the same way for all three, so the UI never reveals whether a link ever existed.
+ */
+export type ClassroomLinkErrorKind =
+  | "invalid" | "session" | "disabled" | "throttled" | "network" | "server" | "refused";
+
+export const INVALID_JOIN_LINK_MESSAGE =
+  "Este link de ingresso não pode ser usado. Ele pode ter expirado, sido substituído pelo professor ou estar incompleto. Peça um novo link ao professor.";
+
 export class ClassroomLinkError extends Error {
-  constructor(message: string, readonly retryable: boolean) {
+  constructor(message: string, readonly retryable: boolean, readonly kind: ClassroomLinkErrorKind = "refused") {
     super(message);
     this.name = "ClassroomLinkError";
   }
@@ -200,25 +243,30 @@ async function linkFailure(response: Response): Promise<never> {
     if (typeof body.message === "string") message = body.message;
   } catch { /* generic below */ }
   if (response.status === 401 || response.status === 403) {
-    throw new ClassroomLinkError("Sua sessão expirou. Entre novamente com sua conta.", false);
+    throw new ClassroomLinkError("Sua sessão expirou. Entre novamente com sua conta.", false, "session");
   }
   if (response.status === 404) {
-    throw new ClassroomLinkError("O ingresso por link não está habilitado nesta instalação. Peça um convite individual ao professor.", false);
+    throw new ClassroomLinkError("O ingresso por link não está habilitado nesta instalação. Peça um convite individual ao professor.", false, "disabled");
   }
   if (response.status === 429) {
-    throw new ClassroomLinkError("Muitas tentativas. Aguarde um minuto e tente novamente.", true);
+    throw new ClassroomLinkError("Muitas tentativas. Aguarde um minuto e tente novamente.", true, "throttled");
   }
   if (response.status >= 500) {
-    throw new ClassroomLinkError("O servidor não respondeu como esperado. Tente novamente em instantes.", true);
+    throw new ClassroomLinkError("O servidor não respondeu como esperado. Tente novamente em instantes.", true, "server");
   }
-  throw new ClassroomLinkError(message || "Link de ingresso inválido, expirado ou revogado. Peça um novo link ao professor.", false);
+  if (response.status === 400) {
+    // Same copy for unknown, expired and revoked links (no existence oracle).
+    throw new ClassroomLinkError(INVALID_JOIN_LINK_MESSAGE, false, "invalid");
+  }
+  // 409: a decision about this account (refused request, deactivated enrollment...).
+  throw new ClassroomLinkError(message || INVALID_JOIN_LINK_MESSAGE, false, message ? "refused" : "invalid");
 }
 
 async function linkPost(path: string, token: string): Promise<Response> {
   try {
     return await apiFetch(path, { method: "POST", body: JSON.stringify({ token }) });
   } catch {
-    throw new ClassroomLinkError("Sem conexão com a Ramuvi. Verifique a internet e tente novamente.", true);
+    throw new ClassroomLinkError("Sem conexão com a Ramuvi. Verifique a internet e tente novamente.", true, "network");
   }
 }
 

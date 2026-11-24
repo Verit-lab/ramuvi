@@ -247,8 +247,15 @@ public class ClassroomJoinLinkService {
                 select count(*) from classroom_join_requests
                  where classroom_id = ? and account_id = ? and status = 'PENDING'
                 """, link.classroomId(), account.accountId()) == 1;
+        // R-16: only this account's own decision on this very link. It reveals nothing about the
+        // roster or other students, and it does not predict POSSIBLE_DUPLICATE (that would leak
+        // whether unlinked or same-named records exist in the classroom).
+        boolean rejected = !pending && count("""
+                select count(*) from classroom_join_requests
+                 where link_id = ? and account_id = ? and status = 'REJECTED'
+                """, link.linkId(), account.accountId()) > 0;
         return new LinkPreview(link.classroomName(), link.expiresAt(), link.requiresApproval(),
-                member, pending);
+                member, pending, rejected);
     }
 
     @Transactional
@@ -640,7 +647,8 @@ public class ClassroomJoinLinkService {
                              boolean requiresApproval, int acceptedCount, Instant lastAcceptedAt,
                              int pendingRequests) { }
     public record LinkPreview(String classroomName, Instant expiresAt, boolean requiresApproval,
-                              boolean alreadyMember, boolean pendingRequest) { }
+                              boolean alreadyMember, boolean pendingRequest,
+                              boolean previouslyRejected) { }
     /** classroomStudyAccessEnabled is the classroom toggle only; Journeys also need the I3 flag. */
     public record JoinOutcome(JoinStatus status, UUID classroomId, String classroomName,
                               boolean classroomStudyAccessEnabled, UUID requestId) { }

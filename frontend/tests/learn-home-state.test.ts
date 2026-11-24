@@ -97,7 +97,7 @@ test("R-11: redirecionamento vai para /learn limpo, sem ?account=1, e só após 
   assert.match(handler, /router\.replace\("\/learn"\)/);
   assert.match(handler, /setShowAccountAfterClaim\(false\)/);
   assert.doesNotMatch(handler, /account=1/);
-  const confirm = student.slice(student.indexOf("async function confirmJoin"), student.indexOf("function submitManualLink"));
+  const confirm = student.slice(student.indexOf("async function confirmJoin"), student.indexOf("function openPastedLink"));
   assert.match(confirm, /shouldOpenStudyAfterJoin\(result, current\)/);
   assert.ok(confirm.indexOf("acceptClassroomLink(") < confirm.indexOf("onJoinedStudy("));
   assert.ok(confirm.indexOf("onJoinedStudy(") < confirm.indexOf("catch (caught)"), "errors never redirect");

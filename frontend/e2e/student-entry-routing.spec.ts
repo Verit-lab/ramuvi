@@ -19,7 +19,7 @@ test("anonymous learner lands on authentication at /learn without the study side
     .toHaveAttribute("href", "/join");
 });
 
-test("verified learner sees their study dashboard and manages the account at the same /learn route", async ({ page }) => {
+test("verified learner sees their study dashboard and manages the account at /learn/conta inside the shell", async ({ page }) => {
   await page.route("**/api/student-account/session", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ accountId: "11111111-1111-4111-8111-111111111111",
@@ -40,20 +40,25 @@ test("verified learner sees their study dashboard and manages the account at the
   const sidebar = page.locator("aside");
   if (await sidebar.isVisible()) {
     const accountLink = sidebar.getByRole("link", { name: "Minha conta" });
-    await expect(accountLink).toHaveAttribute("href", "/learn?account=1");
+    await expect(accountLink).toHaveAttribute("href", "/learn/conta");
     await accountLink.click();
   } else {
     // Mobile presents the account destination in its navigation drawer.
     await page.getByRole("button", { name: "Abrir navegação" }).click();
     const accountLink = page.getByRole("navigation", { name: "Navegação de estudos no celular" })
       .getByRole("link", { name: "Minha conta" });
-    await expect(accountLink).toHaveAttribute("href", "/learn?account=1");
+    await expect(accountLink).toHaveAttribute("href", "/learn/conta");
     await accountLink.click();
   }
-  await expect(page).toHaveURL(/\/learn\?account=1$/);
-  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Voltar ao meu espaço de estudo" })).toBeVisible();
-  await page.getByRole("link", { name: "Voltar ao meu espaço de estudo" }).click();
+  await expect(page).toHaveURL(/\/learn\/conta$/);
+  await expect(page.getByRole("heading", { name: "Minha conta", level: 1 })).toBeVisible();
+  // The account page lives in the study shell: going back to studies is the normal navigation.
+  if (await sidebar.isVisible()) {
+    await sidebar.getByRole("link", { name: "Início", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Abrir navegação" }).click();
+    await page.getByRole("navigation", { name: "Navegação de estudos no celular" }).getByRole("link", { name: "Início", exact: true }).click();
+  }
   await expect(page).toHaveURL(/\/learn$/);
   await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
 });
@@ -110,7 +115,7 @@ test("login Google com convite de outra turma mantém a confirmação explícita
     status: 200, json: { classroomName: "Nova turma", expiresAt: "2026-12-30T00:00:00Z", requiresApproval: true, alreadyMember: false, pendingRequest: false },
   }));
   await page.goto("/learn?connected=1");
-  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirme sua turma" })).toBeVisible();
   await expect(page.getByText("Entrar na turma Nova turma com esta conta?")).toBeVisible();
   await expect(page).toHaveURL(/\/learn\?connected=1$/);
 });
