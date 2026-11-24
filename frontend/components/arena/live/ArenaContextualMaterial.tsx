@@ -288,7 +288,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                           <>
                             <button className={styles.withdrawAction} type="button"
                               disabled={busy} onClick={() => { void withdraw(); }}>
-                              {busy ? "Processando…" : "Retirar do projetor"}
+                              {busy ? "Processando…" : "Encerrar apresentação"}
                             </button>
                             {hasNewRevision && (
                               <button type="button" className={styles.presentAction}
@@ -301,13 +301,13 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                           <button type="button" className={styles.presentAction}
                             disabled={busy || selected.format === "LINK" || !selected.body?.trim()}
                             onClick={() => { void present(); }}>
-                            {busy ? "Publicando…" : "Apresentar no projetor"}
+                            {busy ? "Publicando…" : "Apresentar na aula"}
                           </button>
                         )}
                       </div>
                       {isPresented && (
                         <div className={styles.sectionNavigator} role="group" aria-label="Navegação guiada do material">
-                          <label htmlFor={`${headingId}-section`}>Seção apresentada no projetor</label>
+                          <label htmlFor={`${headingId}-section`}>Seção apresentada na aula</label>
                           <select id={`${headingId}-section`} value={sectionAnchor ?? ""} disabled={busy}
                             onChange={(event) => { void navigateSection(event.target.value || null); }}>
                             <option value="">Início do material</option>

@@ -17,8 +17,6 @@ const SETTINGS_SECTIONS = [
   { id: "danger", label: "Zona de risco", group: "Administração" },
 ] as const;
 
-type SettingsSection = typeof SETTINGS_SECTIONS[number]["id"];
-
 export function ClassroomManagementPage({
   classroom,
   data,
@@ -53,7 +51,6 @@ export function ClassroomManagementPage({
     initialAction === "delete" ? "delete" : null,
   );
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
-  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAction === "delete" ? "danger" : "general");
 
   const hasActiveSession = Boolean(
     currentSession && currentSession.status === "ACTIVE" && !currentSession.endedAt,
@@ -86,24 +83,11 @@ export function ClassroomManagementPage({
   ]);
 
   useEffect(() => {
-    setActiveSection(initialAction === "delete" ? "danger" : "general");
-  }, [classroom.id, initialAction]);
-
-  useEffect(() => {
     if (!hasUnsavedChanges) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasUnsavedChanges]);
-
-  function selectSection(id: SettingsSection) {
-    if (busy) return;
-    if (hasUnsavedChanges && ["study", "lifecycle", "danger"].includes(id)) {
-      notify("Salve as alterações antes de acessar esta seção.", "error");
-      return;
-    }
-    setActiveSection(id);
-  }
 
   function backToClassroom() {
     if (hasUnsavedChanges && !window.confirm("Há alterações não salvas nesta turma. Deseja descartá-las?")) return;
@@ -134,6 +118,7 @@ export function ClassroomManagementPage({
 
   async function setArchived(archived: boolean) {
     if (busy || (archived && hasActiveSession)) return;
+    if (hasUnsavedChanges) { notify("Salve as alterações de identificação e aparência primeiro.", "error"); return; }
     setBusy(true);
     try {
       await updateClassroomApi({
@@ -157,6 +142,7 @@ export function ClassroomManagementPage({
 
   async function setStudyAccess(enabled: boolean) {
     if (busy || enabled === classroom.studentStudyAccessEnabled) return;
+    if (hasUnsavedChanges) { notify("Salve as alterações de identificação e aparência primeiro.", "error"); return; }
     setBusy(true);
     try {
       await updateClassroomApi({
@@ -181,6 +167,7 @@ export function ClassroomManagementPage({
 
   async function removeClassroom() {
     if (busy || hasActiveSession || !deleteConfirmed) return;
+    if (hasUnsavedChanges) { notify("Salve as alterações de identificação e aparência primeiro.", "error"); return; }
     setBusy(true);
     try {
       await deleteClassroomApi(classroom.id, deleteConfirmation);
@@ -212,9 +199,8 @@ export function ClassroomManagementPage({
         </div>
       </header>
 
-      <SettingsWorkspace sections={SETTINGS_SECTIONS} active={activeSection} onSelect={selectSection}
+      <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={initialAction === "delete" ? "danger" : "general"} sectionPrefix="classroom-settings-"
         label="Seções das configurações da turma" contentId="classroom-settings-content">
-          {activeSection === "general" && (
           <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
@@ -234,9 +220,7 @@ export function ClassroomManagementPage({
               </label>
             </div>
           </section>
-          )}
 
-          {activeSection === "appearance" && (
           <section id="classroom-settings-appearance" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">APARÊNCIA</span>
@@ -296,17 +280,13 @@ export function ClassroomManagementPage({
               </div>
             </div>
           </section>
-          )}
 
-          {activeSection === "entry" && (
           <div id="classroom-settings-entry" className="classroom-settings-join">
             <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
               notify={notify} shareUrl={shareUrl}
               onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
           </div>
-          )}
 
-          {activeSection === "study" && (
           <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
@@ -328,9 +308,7 @@ export function ClassroomManagementPage({
               <i className={classroom.studentStudyAccessEnabled ? "active" : ""} aria-hidden><b /></i>
             </button>
           </section>
-          )}
 
-          {activeSection === "status" && (
           <section id="classroom-settings-status" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">STATUS</span>
@@ -353,9 +331,7 @@ export function ClassroomManagementPage({
               </div>
             </div>
           </section>
-          )}
 
-          {activeSection === "lifecycle" && (
           <section id="classroom-settings-lifecycle" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">CICLO DE VIDA</span>
@@ -396,9 +372,7 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-          )}
 
-          {activeSection === "danger" && (
           <section id="classroom-settings-danger" className="classroom-settings-card classroom-settings-danger">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow danger-eyebrow">ZONA DE RISCO</span>
@@ -462,7 +436,6 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-          )}
       </SettingsWorkspace>
     </div>
   );

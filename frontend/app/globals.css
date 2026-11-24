@@ -1664,7 +1664,7 @@ html[data-theme="light"] .classroom-color-swatch{color:#ffffff}html[data-theme="
 .classroom-settings-main { min-width: 0; display: grid; gap: 0; }
 .classroom-settings-navigation {
   position: sticky;
-  top: 84px;
+  top: var(--settings-nav-top, 84px);
   display: grid;
   gap: 20px;
   min-width: 0;
@@ -1750,7 +1750,7 @@ html[data-theme="light"] .classroom-settings-join > .classroom-settings-card { b
   .classroom-settings-grid { grid-template-columns: 1fr; gap: 16px; }
   .classroom-settings-navigation {
     position: sticky;
-    top: 52px;
+    top: var(--settings-nav-top, 52px);
     z-index: 4;
     background: var(--bg);
     display: flex;
@@ -3043,8 +3043,7 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 .classroom-settings-fields { max-width: 68rem; }
 .settings-profile-section, .settings-system-section, .settings-session-section { max-width: 68rem; }
 .classroom-settings-heading-actions { flex-wrap: wrap; }
-.classroom-settings-main > .classroom-settings-card:not(.classroom-settings-danger),
-.classroom-settings-join > .classroom-settings-card { border-bottom: 0; }
+
 .classroom-settings-main > .classroom-settings-danger { padding: 23px; }
 .classroom-settings-appearance > .field { min-width: 0; }
 .settings-join-options { display: grid; gap: 16px; max-width: 68rem; }
@@ -3062,3 +3061,19 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
   .classroom-settings-main > .classroom-settings-danger { padding: 16px; }
   .settings-join-controls { align-items: stretch; flex-direction: column; }
 }
+
+@media (max-width: 720px) {
+  .student-join-shell:has(.student-live-view) { min-height:100dvh; display:block; padding:12px; align-content:start; }
+  .student-join-shell .student-join-card:has(.student-live-view) { width:calc(100% / var(--student-content-scale,1)); max-width:none; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+  .student-live-view { min-width:0; width:100%; }
+  .student-live-view > * { min-width:0; }
+}
+/* Continuous settings document: all sections remain mounted. */
+.classroom-settings-main > [id] { scroll-margin-top: var(--settings-scroll-offset, 100px); min-width: 0; }
+.settings-page .classroom-settings-main > section { padding: 24px 0 30px; border-bottom: 1px solid var(--border); }
+.settings-page .classroom-settings-main > section:first-child { padding-top: 4px; }
+.settings-page .classroom-settings-main > section:last-child { border-bottom: 0; }
+.classroom-settings-main > .classroom-settings-danger { margin-top: 24px; }
+
+/* Leave enough scroll range to align the final heading with the sticky menu. */
+.classroom-settings-main { padding-bottom: max(0px, calc(100dvh - var(--settings-scroll-offset, 100px) - 180px)); }

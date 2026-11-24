@@ -296,7 +296,7 @@ public class LiveStageService {
             throw new IllegalArgumentException("Transição inválida.");
         }
         StoredState stored = new StoredState(LiveStageType.MATERIAL.name(), publicationId.toString(),
-                LiveStageAudience.PROJECTOR.name(), true, Instant.now().toString(), nextVersion, null);
+                LiveStageAudience.BOTH.name(), true, Instant.now().toString(), nextVersion, null);
         save(session, stored);
         publishAfterCommit(sessionId, stored);
     }

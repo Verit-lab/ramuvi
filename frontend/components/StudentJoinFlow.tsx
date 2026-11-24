@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
 import StudentActivitiesPanel from "@/components/StudentActivitiesPanel";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
 import { recordSelfConfidence, type SelfConfidence } from "@/lib/learner-confidence-api";
@@ -573,6 +574,14 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
             <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} />
 
+            {!sessionFinished && liveStage.sessionId === access.sessionId
+              && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
+              <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
+                code={session.code} publicationId={liveStage.primary.sourceId}
+                anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
+                reducedMotion={reducedMotion} />
+            )}
+
             {!sessionFinished && liveStage.primary.type === "QUESTION" && liveStage.primary.step?.question && (
               <section className={stepStyles.card}>
                 <div className={stepStyles.heading}>
@@ -929,7 +938,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
                   <p>O professor está conduzindo o progresso do Boss na Arena.</p>
                 )}
               </div>
-            ) : liveStage.primary.type !== "WORD_CLOUD" && liveStage.primary.type !== "POLL" && liveStage.primary.type !== "QUESTION" && liveStage.primary.type !== "QUIZ" && liveStage.primary.type !== "LEARNING_CHECK" ? (
+            ) : liveStage.primary.type !== "MATERIAL" && liveStage.primary.type !== "WORD_CLOUD" && liveStage.primary.type !== "POLL" && liveStage.primary.type !== "QUESTION" && liveStage.primary.type !== "QUIZ" && liveStage.primary.type !== "LEARNING_CHECK" ? (
               <div className={wordStyles.waiting}>
                 <span>{liveStage.primary.type === "IDLE" ? "RAMUVI" : liveStage.primary.type.replaceAll("_", " ")}</span>
                 <strong>Aguardando próxima dinâmica</strong>
