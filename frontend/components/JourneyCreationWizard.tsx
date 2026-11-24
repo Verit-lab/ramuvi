@@ -174,7 +174,7 @@ export default function JourneyCreationWizard({
             <button type="button" className={styles.choice} onClick={() => setMode("ai")}>
               <span className={styles.choiceIcon}>✦</span>
               <strong>Criar com IA</strong>
-              <small>Comece mesmo sem material pronto: descreva turma, objetivo e tempo. A Arena propõe um rascunho para revisão.</small>
+              <small>Comece mesmo sem material pronto: descreva turma, objetivo e tempo. A Ramuvi propõe um rascunho para sua revisão.</small>
               {!capabilities?.aiConfigured && <em>Requer configuração do provedor de IA</em>}
             </button>
             <button type="button" className={styles.choice} onClick={() => setMode("template")}>
@@ -185,7 +185,7 @@ export default function JourneyCreationWizard({
             <button type="button" className={styles.choice} onClick={() => setMode("import")}>
               <span className={styles.choiceIcon}>↑</span>
               <strong>Importar material</strong>
-              <small>Aproveite PDF, Word, PowerPoint, texto ou link. A Arena organiza o material para você revisar.</small>
+              <small>Aproveite PDF, Word, PowerPoint, texto ou link. O conteúdo será organizado para você revisar.</small>
             </button>
             <button type="button" className={styles.choice} onClick={chooseBlank}>
               <span className={styles.choiceIcon}>＋</span>
@@ -205,7 +205,7 @@ export default function JourneyCreationWizard({
         )}
         {mode === "template" && (
           <div className={styles.formPanel}>
-            <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="A Arena pode sugerir um título inicial" /></label>
+            <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Você pode definir o título depois" /></label>
             <div className={styles.templateGrid}>
               {TEMPLATE_OPTIONS.map((template) => (
                 <button key={template.key} className={styles.template} type="button" disabled={busy} onClick={() => void preview({ source: "TEMPLATE", templateKey: template.key })}>
@@ -251,7 +251,7 @@ export default function JourneyCreationWizard({
             {importMode === "markdown" && (
               <>
                 <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Se vazio, a Arena usa o H1" /></label>
-                <div className={styles.structureHint}><strong>Importação estruturada</strong><span>H1 define o título · H2 vira módulo · H3 vira conteúdo · H4–H6 permanecem dentro do conteúdo.</span><small>A Arena preserva a estrutura explícita do Markdown. IA não é necessária para este fluxo.</small></div>
+                <div className={styles.structureHint}><strong>Importação estruturada</strong><span>H1 define o título · H2 vira módulo · H3 vira conteúdo · H4–H6 permanecem dentro do conteúdo.</span><small>A estrutura explícita do Markdown será preservada. IA não é necessária para este fluxo.</small></div>
                 <label><span>Cole o Markdown</span><textarea className={styles.largeText} value={textContent} onChange={(event) => setTextContent(event.target.value)} placeholder={"# Python\n\n## Fundamentos\n\n### Variáveis\nConteúdo..."} /></label>
               </>
             )}
@@ -264,7 +264,7 @@ export default function JourneyCreationWizard({
             {importMode === "notion" && (
               <div className={styles.notionPanel}>
                 {notionConnected ? <>
-                  <div className={styles.structureHint}><strong>Workspace conectado</strong><span>Escolha uma página autorizada. A Arena importa um snapshot e preserva sua hierarquia para revisão.</span><small>Alterações posteriores no Notion não modificam a jornada automaticamente.</small></div>
+                  <div className={styles.structureHint}><strong>Workspace conectado</strong><span>Escolha uma página autorizada. A página é importada como um snapshot que preserva a hierarquia para revisão.</span><small>Alterações posteriores no Notion não modificam a jornada automaticamente.</small></div>
                   <label><span>Buscar página</span><input value={notionQuery} onChange={(event)=>setNotionQuery(event.target.value)} placeholder="Python, Django, Banco de Dados..." /></label>
                   <button type="button" className={styles.secondary} disabled={notionLoading} onClick={()=>{setNotionLoading(true);void fetchNotionPages(notionQuery).then(setNotionPages).catch((e)=>notify(e instanceof Error?e.message:"Falha ao buscar páginas do Notion.", "error")).finally(()=>setNotionLoading(false));}}>{notionLoading?"Buscando...":"Buscar"}</button>
                   <div className={styles.notionPages}>{notionPages.map((page)=><button key={page.id} type="button" className={styles.notionPage} disabled={busy} onClick={()=>void preview({source:"NOTION",sourceUrl:page.url,sourceLabel:page.title})}><strong>{page.title}</strong><small>Importar página</small></button>)}{!notionLoading && notionPages.length===0 && <small className={styles.emptyPages}>Nenhuma página autorizada encontrada.</small>}</div>
@@ -277,7 +277,7 @@ export default function JourneyCreationWizard({
                 <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
                 <label><span>URL do material</span><input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://..." /></label>
                 <label><span>Identificação opcional</span><input value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} placeholder="Ex.: Material de referência" /></label>
-                {sourceUrl.toLowerCase().includes("notion") && <div className={styles.notice}>{notionConnected ? "Link do Notion reconhecido. A Arena importará um snapshot da página usando sua conexão autorizada." : "Link do Notion reconhecido, mas não há conexão autorizada. Use a aba Notion para conectar o workspace antes de importar o conteúdo."}</div>}
+                {sourceUrl.toLowerCase().includes("notion") && <div className={styles.notice}>{notionConnected ? "Link do Notion reconhecido. A página será importada como um snapshot usando sua conexão autorizada." : "Link do Notion reconhecido, mas não há conexão autorizada. Use a aba Notion para conectar o workspace antes de importar o conteúdo."}</div>}
                 <div className={styles.sourceHint}>Links comuns viram recursos externos. Links do Notion são reconhecidos automaticamente, sem exigir um fluxo separado.</div>
               </>
             )}

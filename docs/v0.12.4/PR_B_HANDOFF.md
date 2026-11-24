@@ -35,3 +35,10 @@ Não fazer merge direto na main nem deploy por esta PR; basear a revisão na PR 
 - `ClassroomJoinLinkPanel`: substituição de link ativo exige modal acessível “Substituir link de ingresso?” com aviso de revogação. Revogação do link também requer confirmação em modal. Sem alteração de endpoint ou armazenamento de token.
 - Playwright repetido **2/2 Chromium + 2/2 WebKit mobile** com API Spring real e PostgreSQL 17 isolado. Além do R-03, abrange geração/cópia/QR, ausência de persistência após reload e cancelamento dos dois diálogos de ação sensível.
 - Outros usos legados de `window.confirm` (ex.: encerramento de aula) seguem pendentes e não foram alterados nesta PR.
+
+
+## Complemento R-22/R-23
+
+- O menu do aluno agora abre diálogo acessível para **remover da turma**, em vez de `window.confirm`, sem tocar nos dados do aluno até confirmação.
+- As mensagens restantes `A Arena...` no fluxo de criação/importação de Jornadas foram reescritas para descrever ação e resultado, preservando nomes técnicos de APIs. O texto da sessão em `ArenaApp` usa `aula ao vivo`.
+- O restante dos `window.confirm` do código continua como débito de UX e deve ser tratado em uma PR específica após separar contratos destrutivos/rascunhos. Não declarar R-22 completamente fechado.

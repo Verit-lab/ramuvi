@@ -681,7 +681,7 @@ export default function ArenaApp() {
             ) : (
               <EmptyState
                 title="Selecione uma turma"
-                text="A Arena sempre acontece dentro de uma turma. Escolha o contexto antes de iniciar a sessão."
+                text="A aula ao vivo acontece dentro de uma turma. Escolha a turma antes de iniciar a sessão."
                 actionLabel="Ir para Turmas"
                 onAction={() => setView("dashboard")}
               />

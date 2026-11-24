@@ -37,6 +37,7 @@ export function StudentManager({
   showPageHeader?: boolean;
 }) {
   const [entryMode, setEntryMode] = useState<"add" | "import" | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   const [anonymizeTarget, setAnonymizeTarget] = useState<{ id: string; name: string } | null>(null);
   const [anonymizeConfirmation, setAnonymizeConfirmation] = useState("");
   const [emailTarget, setEmailTarget] = useState<{ id: string; name: string } | null>(null);
@@ -202,19 +203,14 @@ export function StudentManager({
     }
   }
 
-  async function removeStudent(studentId: string, studentName: string) {
-    if (busy) return;
-    if (
-      !window.confirm(
-        `Remover ${studentName} desta turma? O cadastro global do aluno será preservado.`,
-      )
-    )
-      return;
+  async function removeStudent() {
+    if (busy || !removeTarget) return;
     setBusy(true);
     try {
-      await removeEnrollment(classroomId, studentId);
+      await removeEnrollment(classroomId, removeTarget.id);
       await refreshClassroomDomain(classroomId);
-      notify("Aluno removido da turma.");
+      setRemoveTarget(null);
+      notify("Aluno removido da turma. Seu cadastro e histórico global foram preservados.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -564,7 +560,7 @@ export function StudentManager({
                               type="button"
                               role="menuitem"
                               title="Remover da turma"
-                              onClick={() => { setMenuStudentId(null); void removeStudent(student.id, student.name); }}
+                              onClick={() => { setMenuStudentId(null); setRemoveTarget({ id: student.id, name: student.name }); }}
                             >
                               Remover da turma
                             </button>
@@ -629,6 +625,28 @@ export function StudentManager({
                 </div>
               </>
             ) : <p role="status">Criando convite...</p>}
+          </div>
+        </Modal>
+      )}
+
+      {removeTarget && (
+        <Modal
+          open
+          title="Remover aluno da turma?"
+          subtitle={removeTarget.name}
+          onClose={() => { if (!busy) setRemoveTarget(null); }}
+          size="medium"
+        >
+          <div className="stack-lg">
+            <p>O aluno deixará de participar desta turma. Seu cadastro global e os dados das outras turmas serão preservados.</p>
+            <div className="confirm-actions">
+              <button type="button" className="button ghost" disabled={busy}
+                onClick={() => setRemoveTarget(null)}>Cancelar</button>
+              <button type="button" className="button danger-outline" disabled={busy}
+                onClick={() => { void removeStudent(); }}>
+                {busy ? "Removendo..." : "Confirmar remoção"}
+              </button>
+            </div>
           </div>
         </Modal>
       )}
