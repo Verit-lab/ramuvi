@@ -21,7 +21,10 @@ test("classroom management no longer duplicates students", () => {
   assert.doesNotMatch(block, /modal-tabs/);
 });
 
-test("management page has responsive two-column layout", () => {
-  assert.match(css, /\.classroom-settings-grid/);
+test("management page has a responsive settings navigation and danger section at the bottom", () => {
+  assert.match(css, /\.classroom-settings-navigation/);
+  assert.match(css, /grid-template-columns:\s*216px minmax\(0, 860px\)/);
+  assert.match(arena, /Seções das configurações da turma/);
+  assert.match(arena, /classroom-settings-danger/);
   assert.match(arena, /ZONA DE RISCO/);
 });
