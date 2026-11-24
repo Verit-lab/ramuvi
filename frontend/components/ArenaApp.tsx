@@ -19,6 +19,7 @@ import { RankingView } from "@/components/teacher/RankingView";
 import { HistoryView } from "@/components/teacher/HistoryView";
 import { BackupView } from "@/components/teacher/BackupView";
 import { ClassroomWorkspaceTabs, ClassroomHome } from "@/components/teacher/ClassroomHome";
+import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import { ArenaView } from "@/components/teacher/ArenaView";
 import { ActivitiesView } from "@/components/teacher/ActivitiesView";
 import { ClassroomManagementPage } from "@/components/teacher/ClassroomManagementPage";
@@ -542,6 +543,7 @@ export default function ArenaApp() {
                     shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
                     onShareLinkUnavailable={() => setRecentJoinShare(null)}
                     notify={notify}
+                    onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
                     hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                   />
                 )}
@@ -565,7 +567,13 @@ export default function ArenaApp() {
                   />
                 )}
                 {classroomTab === "journeys" && (
-                  <JourneyManager
+                  <div className="stack-lg">
+                    <ClassroomStudyAccessNotice
+                      classroom={activeClassroom}
+                      notify={notify}
+                      onUpdated={() => refreshClassroomDomain(activeClassroom.id)}
+                    />
+                    <JourneyManager
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
                     notify={notify}
@@ -573,7 +581,8 @@ export default function ArenaApp() {
                     creating={creatingJourney}
                     onCreate={openJourneyCreation}
                     onCloseCreation={closeJourneyCreation}
-                  />
+                    />
+                  </div>
                 )}
                 {classroomTab === "ranking" && (
                   <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />

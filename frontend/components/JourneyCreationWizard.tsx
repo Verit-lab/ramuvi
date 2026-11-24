@@ -167,7 +167,7 @@ export default function JourneyCreationWizard({
           <button type="button" className={styles.backLink} onClick={leave}>← Jornadas de {classroomName}</button>
           <span className={styles.eyebrow}>NOVA JORNADA</span>
           <h2 id="journey-creation-title" ref={headingRef} tabIndex={-1}>{mode === "choose" ? "Como você quer começar?" : mode === "preview" ? "Revise a estrutura sugerida" : "Prepare o ponto de partida"}</h2>
-          <p>A Arena adapta o fluxo ao material que você já tem, inclusive nenhum.</p>
+          <p>Escolha como começar: use seu próprio material ou crie uma Jornada em branco.</p>
         </header>
         {mode === "choose" && (
           <div className={styles.choiceGrid}>

@@ -7,6 +7,7 @@ import { type ClassroomTab } from "@/lib/teacher-location";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import { ClassroomSessionHub } from "@/components/teacher/ClassroomSessionHub";
 import { ClassroomJoinShareActions } from "@/components/teacher/ClassroomJoinShareActions";
+import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import type { Notify } from "@/components/ui";
 
 const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[] = [
@@ -55,7 +56,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
@@ -66,6 +67,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   shareLink: { url: string; expiresAt: string } | null;
   onShareLinkUnavailable: () => void;
   notify: Notify;
+  onStudyAccessUpdated: () => Promise<void>;
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -160,6 +162,12 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           </button>
         </div>}
       </section>
+
+      <ClassroomStudyAccessNotice
+        classroom={classroom}
+        notify={notify}
+        onUpdated={onStudyAccessUpdated}
+      />
 
       {/* Summary only; ingress controls and approvals live in Gerenciar turma and Alunos. */}
       {hub && (
