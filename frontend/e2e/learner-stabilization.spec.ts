@@ -187,8 +187,11 @@ test("conta OIDC com flag de ingresso desligada não recebe aulas de outros alun
   });
   await page.route("**/api/student-account/session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
-  await page.route("**/api/student-account/capabilities", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: false, personalLibrary: false }) }));
+  let capabilityCalls = 0;
+  await page.route("**/api/student-account/capabilities", (route) => {
+    capabilityCalls += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ liveMemberJoin: false, personalLibrary: false }) });
+  });
   await page.route("**/api/learn/live", (route) => {
     legacyCalls += 1;
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
@@ -198,6 +201,8 @@ test("conta OIDC com flag de ingresso desligada não recebe aulas de outros alun
   await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
   await expect(page.getByText("Turma A")).toHaveCount(0);
   expect(legacyCalls).toBe(0);
+  // v0.12.7 (I7): StudyShell and MemberLiveClasses share one in-flight request (was 2 per load).
+  expect(capabilityCalls).toBe(1);
 });
 
 test("/learn/live falha fechado quando a sessão verificada expira", async ({ page }) => {
