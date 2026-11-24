@@ -315,6 +315,19 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
+
+      // R-22: destructive link operations need an accessible dialog, never window.confirm.
+      await page.getByRole("button", { name: "Gerar novo link (desativa o atual)" }).click();
+      const replaceDialog = page.getByRole("dialog", { name: "Substituir link de ingresso?" });
+      await expect(replaceDialog).toContainText("revoga imediatamente");
+      await replaceDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(replaceDialog).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Revogar link" }).click();
+      const revokeDialog = page.getByRole("dialog", { name: "Revogar link de ingresso?" });
+      await expect(revokeDialog).toContainText("Matrículas existentes");
+      await revokeDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(revokeDialog).toHaveCount(0);
     });
   });
 

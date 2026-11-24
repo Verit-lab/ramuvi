@@ -11,6 +11,7 @@ import {
   type JoinLinkStatus,
 } from "@/lib/classroom-join-link-api";
 import { ClassroomJoinRequestQueue } from "./ClassroomJoinRequestQueue";
+import { Modal } from "./ui";
 import qrStyles from "./ClassroomJoinShareActions.module.css";
 import { errorMessage } from "./format";
 
@@ -36,6 +37,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
   const [validDays, setValidDays] = useState(7);
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<"replace" | "revoke" | null>(null);
 
   const refresh = useCallback(async () => {
     setStatus(await fetchJoinLinkStatus(classroomId));
@@ -70,8 +72,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     try { await action(); } catch (error) { notify(errorMessage(error), "error"); } finally { setBusy(false); }
   }
 
-  const generate = () => run(async () => {
-    if (status?.active && !window.confirm("Gerar um novo link desativa o link atual. Continuar?")) return;
+  const issueNew = () => run(async () => {
     const issued = await issueJoinLink(classroomId, validDays, requiresApproval);
     const url = joinLinkUrl(window.location.origin, issued);
     setFreshUrl(url);
@@ -81,6 +82,12 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     await refresh();
     notify("Link gerado. Copie ou mostre o QR Code na gestão ou no início da turma enquanto esta aba estiver aberta.");
   });
+
+  const generate = () => {
+    if (busy) return;
+    if (status?.active) { setConfirmation("replace"); return; }
+    void issueNew();
+  };
 
   const copy = async () => {
     if (!freshUrl) return;
@@ -175,9 +182,29 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
           <button type="button" className="button secondary" disabled={busy} onClick={() => { void toggleApproval(); }}>
             {status.requiresApproval ? "Dispensar aprovação neste link" : "Exigir aprovação neste link"}
           </button>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => { void revoke(); }}>Revogar link</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmation("revoke")}>Revogar link</button>
         </>}
       </div>
+
+      <Modal open={confirmation !== null} title={confirmation === "replace" ? "Substituir link de ingresso?" : "Revogar link de ingresso?"}
+        onClose={() => { if (!busy) setConfirmation(null); }}>
+        <div className="stack-sm">
+          {confirmation === "replace" ? (
+            <p>Gerar outro link revoga imediatamente o link ativo. Alunos que ainda não ingressaram precisarão receber o novo link. Matrículas existentes não serão alteradas.</p>
+          ) : (
+            <p>O link deixará de aceitar novos ingressos. Matrículas existentes e pedidos já registrados serão preservados.</p>
+          )}
+          <div className={qrStyles.actions}>
+            <button type="button" className="button ghost" disabled={busy} onClick={() => setConfirmation(null)}>Cancelar</button>
+            <button type="button" className="button primary" disabled={busy} onClick={() => {
+              const action = confirmation;
+              setConfirmation(null);
+              if (action === "replace") void issueNew();
+              if (action === "revoke") void revoke();
+            }}>{confirmation === "replace" ? "Substituir link" : "Confirmar revogação"}</button>
+          </div>
+        </div>
+      </Modal>
 
       {/* R-26: the same queue component used by the classroom Home and the Alunos tab. */}
       <ClassroomJoinRequestQueue
