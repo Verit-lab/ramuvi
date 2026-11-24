@@ -71,7 +71,21 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
     return () => { active = false; };
   }, [classroomId, refresh]);
 
-  if (!capabilities?.classroomJoinLinksEnabled) return null;
+  // A settings navigation item must never point to an empty section when the
+  // installation has not enabled classroom join links.
+  if (!capabilities?.classroomJoinLinksEnabled) {
+    return (
+      <section className="classroom-settings-card" aria-labelledby="join-link-heading">
+        <div className="classroom-settings-section-heading">
+          <span className="eyebrow accent">PRIMEIRO ACESSO</span>
+          <h3 id="join-link-heading">Ingresso de alunos</h3>
+          <p>{capabilities === null
+            ? "Verificando disponibilidade do ingresso por link…"
+            : "O ingresso por link não está habilitado nesta instalação. As matrículas existentes continuam disponíveis na seção Alunos."}</p>
+        </div>
+      </section>
+    );
+  }
 
   async function run(action: () => Promise<void>) {
     if (busy) return;

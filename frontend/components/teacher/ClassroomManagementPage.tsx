@@ -6,6 +6,18 @@ import { errorMessage } from "./format";
 import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } from "@/lib/types";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "@/lib/classroom-theme";
 
+const SETTINGS_SECTIONS = [
+  { id: "general", label: "Identificação", group: "Geral" },
+  { id: "appearance", label: "Aparência", group: "Geral" },
+  { id: "entry", label: "Primeiro acesso", group: "Geral" },
+  { id: "study", label: "Jornadas dos alunos", group: "Geral" },
+  { id: "status", label: "Status da turma", group: "Administração" },
+  { id: "lifecycle", label: "Arquivamento", group: "Administração" },
+  { id: "danger", label: "Zona de risco", group: "Administração" },
+] as const;
+
+type SettingsSection = typeof SETTINGS_SECTIONS[number]["id"];
+
 export function ClassroomManagementPage({
   classroom,
   data,
@@ -40,6 +52,7 @@ export function ClassroomManagementPage({
     initialAction === "delete" ? "delete" : null,
   );
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAction === "delete" ? "danger" : "general");
 
   const hasActiveSession = Boolean(
     currentSession && currentSession.status === "ACTIVE" && !currentSession.endedAt,
@@ -70,6 +83,41 @@ export function ClassroomManagementPage({
     classroom.themeIcon,
     initialAction,
   ]);
+
+  // The navigation reflects the visible section as well as keyboard/click navigation.
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting);
+        if (!visible.length) return;
+        const closest = visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        setActiveSection(closest.target.id.replace("classroom-settings-", "") as SettingsSection);
+      },
+      { rootMargin: "-12% 0px -65% 0px", threshold: 0 },
+    );
+    SETTINGS_SECTIONS.forEach(({ id }) => {
+      const element = document.getElementById(`classroom-settings-${id}`);
+      if (element) observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, [classroom.id]);
+
+  useEffect(() => {
+    if (initialAction !== "delete") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("classroom-settings-danger")?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [classroom.id, initialAction]);
+
+  function jumpToSection(id: SettingsSection) {
+    setActiveSection(id);
+    document.getElementById(`classroom-settings-${id}`)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   function backToClassroom() {
     if (hasUnsavedChanges && !window.confirm("Há alterações não salvas nesta turma. Deseja descartá-las?")) return;
@@ -166,7 +214,7 @@ export function ClassroomManagementPage({
         <div>
           <span className="eyebrow accent">GERENCIAR TURMA</span>
           <h2>{classroom.name}</h2>
-          <p>Identidade, aparência, status e ciclo de vida desta turma.</p>
+          <p>Gerencie identidade, acesso dos alunos e ciclo de vida em um só lugar.</p>
         </div>
         <div className="classroom-settings-heading-actions">
           <button className="button ghost" type="button" onClick={backToClassroom}>
@@ -179,8 +227,26 @@ export function ClassroomManagementPage({
       </header>
 
       <div className="classroom-settings-grid">
-        <div className="classroom-settings-main">
-          <section className="classroom-settings-card">
+        <nav className="classroom-settings-navigation" aria-label="Seções das configurações da turma">
+          <div className="classroom-settings-navigation-group">
+            <span className="classroom-settings-navigation-label">Geral</span>
+            {SETTINGS_SECTIONS.filter((section) => section.group === "Geral").map((section) => (
+              <button key={section.id} className={activeSection === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
+                type="button" aria-current={activeSection === section.id ? "location" : undefined}
+                onClick={() => jumpToSection(section.id)}>{section.label}</button>
+            ))}
+          </div>
+          <div className="classroom-settings-navigation-group">
+            <span className="classroom-settings-navigation-label">Administração</span>
+            {SETTINGS_SECTIONS.filter((section) => section.group === "Administração").map((section) => (
+              <button key={section.id} className={activeSection === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
+                type="button" aria-current={activeSection === section.id ? "location" : undefined}
+                onClick={() => jumpToSection(section.id)}>{section.label}</button>
+            ))}
+          </div>
+        </nav>
+        <div className="classroom-settings-main" id="classroom-settings-content">
+          <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
               <h3>Identificação</h3>
@@ -193,13 +259,14 @@ export function ClassroomManagementPage({
                 <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
               </label>
               <label className="field">
-                <span>Código <small>opcional</small></span>
+                <span>Código interno <small>(opcional)</small></span>
                 <input className="input" value={code} onChange={(event) => setCode(event.target.value)} />
+                <small className="classroom-settings-help">Identificador administrativo. Não serve para ingresso de alunos.</small>
               </label>
             </div>
           </section>
 
-          <section className="classroom-settings-card">
+          <section id="classroom-settings-appearance" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">APARÊNCIA</span>
               <h3>Identidade visual da turma</h3>
@@ -259,11 +326,13 @@ export function ClassroomManagementPage({
             </div>
           </section>
 
-          <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
-            notify={notify} shareUrl={shareUrl}
-            onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
+          <div id="classroom-settings-entry" className="classroom-settings-join">
+            <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
+              notify={notify} shareUrl={shareUrl}
+              onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
+          </div>
 
-          <section className="classroom-settings-card">
+          <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
@@ -284,10 +353,8 @@ export function ClassroomManagementPage({
               <i className={classroom.studentStudyAccessEnabled ? "active" : ""} aria-hidden><b /></i>
             </button>
           </section>
-        </div>
 
-        <aside className="classroom-settings-side">
-          <section className="classroom-settings-card">
+          <section id="classroom-settings-status" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">STATUS</span>
               <h3>{classroom.active === false ? "Turma arquivada" : "Turma ativa"}</h3>
@@ -310,7 +377,7 @@ export function ClassroomManagementPage({
             </div>
           </section>
 
-          <section className="classroom-settings-card">
+          <section id="classroom-settings-lifecycle" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">CICLO DE VIDA</span>
               <h3>{classroom.active === false ? "Reativar turma" : "Arquivar turma"}</h3>
@@ -351,7 +418,7 @@ export function ClassroomManagementPage({
             )}
           </section>
 
-          <section className="classroom-settings-card classroom-settings-danger">
+          <section id="classroom-settings-danger" className="classroom-settings-card classroom-settings-danger">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow danger-eyebrow">ZONA DE RISCO</span>
               <h3>Excluir esta turma</h3>
@@ -414,7 +481,7 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-        </aside>
+        </div>
       </div>
     </div>
   );
