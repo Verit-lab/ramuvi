@@ -17,6 +17,7 @@ import styles from "./QuizPanel.module.css";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
 import DynamicSection from "@/components/arena/dynamics/DynamicSection";
 import type { Notify } from "@/components/ui";
+import { quizPhase } from "@/lib/interaction-lifecycle";
 
 type Props = {
   sessionId: string;
@@ -29,13 +30,6 @@ type Props = {
   canAdvanceFlow?: boolean;
   onContinue?: () => Promise<void>;
 };
-
-function statusLabel(status: string) {
-  if (status === "READY") return "PREPARAR";
-  if (status === "OPEN") return "AO VIVO";
-  if (status === "LOCKED" || status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
 
 function typeLabel(type: ActivityQuestion["type"]) {
   return type === "TRUE_FALSE" ? "Verdadeiro ou falso" : "Múltipla escolha";
@@ -274,7 +268,7 @@ export default function QuizPanel({
       <DynamicHeader dynamic="quiz"
         title="Quiz"
         description="Acompanhe as respostas da turma e revele a correção no momento adequado."
-        status={statusLabel(round.status)}
+        status={quizPhase(round.status)}
       />
 
       <div className={styles.liveStage}>

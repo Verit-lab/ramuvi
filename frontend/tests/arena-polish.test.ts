@@ -709,15 +709,14 @@ test("Arena dynamics use a shared lifecycle vocabulary without erasing domain-sp
   const poll = read("components/PollPanel.tsx");
   const wordCloud = read("components/WordCloudPanel.tsx");
 
-  for (const source of [quiz, poll, wordCloud]) {
-    assert.match(source, /AO VIVO/);
-    assert.match(source, /RESULTADO/);
-    assert.match(source, /ENCERRADO/);
-  }
+  // v0.12.6: the phase vocabulary lives in lib/interaction-lifecycle.ts (behaviour-tested there).
+  assert.match(quiz, /status=\{quizPhase\(round\.status\)\}/);
+  assert.match(poll, /status=\{pollPhase\(round\.status\)\}/);
+  assert.match(wordCloud, /status=\{wordCloudPhase\(round\.status\)\}/);
 
   assert.match(app, /buzzerState\.status === "OPEN" \? "AO VIVO"/);
   assert.match(app, /buzzerState\.status === "CLOSED" \? "ENCERRADO" : undefined/);
-  assert.match(app, /const bossLifecycle = !currentSession\?\.boss[\s\S]*?"PREPARAR"[\s\S]*?"RESULTADO"[\s\S]*?"AO VIVO"/);
+  assert.match(app, /const bossLifecycle = bossLifecyclePhase\(currentSession\?\.boss\)/);
   assert.match(app, /<small>\{bossPhase\}<\/small>/);
   assert.match(app, /<DynamicHeader dynamic="boss"[\s\S]*?title="Boss Battle"/);
 });

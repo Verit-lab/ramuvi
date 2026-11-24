@@ -10,6 +10,7 @@ import QuestionComposer from "@/components/arena/dynamics/QuestionComposer";
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import DynamicSection from "@/components/arena/dynamics/DynamicSection";
 import type { Notify } from "@/components/ui";
+import { pollPhase } from "@/lib/interaction-lifecycle";
 
 type Props = {
   sessionId: string;
@@ -25,12 +26,6 @@ type Props = {
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
-
-function statusLabel(status: string) {
-  if (status === "OPEN") return "AO VIVO";
-  if (status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
 
 export default function PollPanel({ sessionId, state, onStateChange, notify, joinCode, publicBaseUrl, realtimeStatus, connectedCount, presentCount, showAccessCard = true }: Props) {
   const [prompt, setPrompt] = useState("");
@@ -171,7 +166,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
     <div>
       {accessCard}
       <section className={`${styles.shell} ${styles.liveShell}`}>
-        <DynamicHeader dynamic="poll" title="Enquete" description={round.prompt} status={statusLabel(round.status)} />
+        <DynamicHeader dynamic="poll" title="Enquete" description={round.prompt} status={pollPhase(round.status)} />
 
         <div className={styles.liveGrid}>
           <section className={styles.voteStage}>

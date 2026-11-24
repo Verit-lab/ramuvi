@@ -22,6 +22,7 @@ import WordCloudPanel from "@/components/WordCloudPanel";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
 import QuizModeSwitch from "@/components/arena/dynamics/QuizModeSwitch";
 import { learningCheckInProgress, quizRoundInProgress } from "@/lib/quiz-modes";
+import { bossPhase as bossLifecyclePhase } from "@/lib/interaction-lifecycle";
 import PollPanel from "@/components/PollPanel";
 import QuizPanel from "@/components/QuizPanel";
 import LearningCheckPanel from "@/components/LearningCheckPanel";
@@ -804,11 +805,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         : bossHpPercent <= 70
           ? "Enfraquecido"
           : "Inteiro";
-  const bossLifecycle = !currentSession?.boss
-    ? "PREPARAR"
-    : currentSession.boss.currentHp === 0
-      ? "RESULTADO"
-      : "AO VIVO";
+  const bossLifecycle = bossLifecyclePhase(currentSession?.boss);
   // v0.12.6 (D12-DYN-01): one "Quiz" entry; the mode picks the existing runtime.
   const quizModeSwitch = (
     <QuizModeSwitch

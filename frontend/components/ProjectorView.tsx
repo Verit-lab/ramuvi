@@ -29,6 +29,7 @@ import {
   timerStatusLabel,
 } from "@/lib/timer-clock";
 import styles from "./ProjectorView.module.css";
+import { bossPhase, pollPhase, quizPhase, wordCloudPhase } from "@/lib/interaction-lifecycle";
 import {
   normalizeProjectorFontScale,
   PROJECTOR_CHROME_IDLE_MS,
@@ -53,34 +54,11 @@ function errorMessage(error: unknown) {
     : "Não foi possível abrir o modo projetor.";
 }
 
-function quizLifecycleLabel(status: string) {
-  if (status === "READY") return "PREPARAR";
-  if (status === "OPEN") return "AO VIVO";
-  if (status === "LOCKED" || status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
-
-function pollLifecycleLabel(status: string) {
-  if (status === "OPEN") return "AO VIVO";
-  if (status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
-
-function wordCloudLifecycleLabel(status: string) {
-  if (status === "COLLECTING") return "AO VIVO";
-  if (status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
-
+// Projector-only wording: a closed buzzer round shows its official order as the result.
 function buzzerLifecycleLabel(status: string) {
   if (status === "OPEN") return "AO VIVO";
   if (status === "CLOSED") return "RESULTADO";
   return "PREPARAR";
-}
-
-function bossLifecycleLabel(boss: PublicBossState | null) {
-  if (!boss) return "PREPARAR";
-  return boss.currentHp === 0 ? "RESULTADO" : "AO VIVO";
 }
 
 function slideLines(content: string) {
@@ -914,7 +892,7 @@ export default function ProjectorView() {
               </div>
               <div className={styles.quizMeta}>
                 <strong>{quizRound.totalAnswers} resposta(s)</strong>
-                <span>{quizLifecycleLabel(quizRound.status)}</span>
+                <span>{quizPhase(quizRound.status)}</span>
               </div>
             </div>
 
@@ -979,7 +957,7 @@ export default function ProjectorView() {
           </div>
         ) : showBoss ? (
           <div className={styles.bossStage}>
-            <span className={styles.eyebrow}>BOSS BATTLE · {bossLifecycleLabel(bossState)}</span>
+            <span className={styles.eyebrow}>BOSS BATTLE · {bossPhase(bossState)}</span>
             <h1>{bossState?.name || "Desafio em andamento"}</h1>
             {bossState ? (
               <div className="public-live-boss">
@@ -1040,7 +1018,7 @@ export default function ProjectorView() {
               </div>
               <div className={styles.wordCloudTopMeta}>
                 <span className={`${styles.wordCloudStatus} ${styles[wordCloudRound.status.toLowerCase()]}`}>
-                  {wordCloudLifecycleLabel(wordCloudRound.status)}
+                  {wordCloudPhase(wordCloudRound.status)}
                 </span>
                 <small>
                   {wordCloudRound.participantCount} responderam · {wordCloudRound.submissionCount} respostas
@@ -1093,7 +1071,7 @@ export default function ProjectorView() {
           <div className={styles.pollStage}>
             <div className={styles.pollTop}>
               <div><span className={styles.eyebrow}>ENQUETE</span><h1>{pollRound.prompt}</h1></div>
-              <div className={styles.pollMeta}><strong>{pollRound.totalVotes} voto(s)</strong><span>{pollLifecycleLabel(pollRound.status)}</span></div>
+              <div className={styles.pollMeta}><strong>{pollRound.totalVotes} voto(s)</strong><span>{pollPhase(pollRound.status)}</span></div>
             </div>
             {showTimerOverlay && timer && status && <div className={styles.miniTimer}><span>{timer.title}</span><strong>{formatTimer(remaining)}</strong></div>}
             {pollRound.publicResultsVisible ? (
