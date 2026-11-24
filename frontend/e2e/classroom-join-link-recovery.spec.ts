@@ -59,6 +59,7 @@ async function openManagement(page: Page, classroomName: string) {
   // After a reload nothing is in memory: Home has no share shortcuts until an explicit recovery.
   await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
   await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
 }
 

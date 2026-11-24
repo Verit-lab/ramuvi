@@ -115,6 +115,7 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
     await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
 
     const home = page.getByTestId("classroom-join-requests-manage");
     await expect(home.getByRole("heading", { name: "Pedidos de ingresso (3)" })).toBeVisible();

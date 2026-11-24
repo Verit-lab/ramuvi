@@ -282,6 +282,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       );
       await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
       await page
         .getByRole("checkbox", { name: "Exigir minha aprovação para alunos novos" })
@@ -313,6 +314,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await page.reload();
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
+      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
 
@@ -323,6 +325,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await replaceDialog.getByRole("button", { name: "Cancelar" }).click();
       await expect(replaceDialog).toHaveCount(0);
 
+      await page.locator(".settings-join-options:not([open]) summary").count().then(async count => { if (count) await page.locator(".settings-join-options summary").click(); });
       await page.getByRole("button", { name: "Revogar link" }).click();
       const revokeDialog = page.getByRole("dialog", { name: "Revogar link de ingresso?" });
       await expect(revokeDialog).toContainText("Matrículas existentes");

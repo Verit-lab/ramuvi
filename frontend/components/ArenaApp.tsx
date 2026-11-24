@@ -2,26 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
-import TeacherSessionSettings from "@/components/TeacherSessionSettings";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import JourneyManager from "@/components/JourneyManager";
 import LibraryWorkspace from "@/components/LibraryWorkspace";
 import ClassroomContextSwitcher from "@/components/ClassroomContextSwitcher";
 import MicrosoftIntegrationConsole from "@/components/MicrosoftIntegrationConsole";
-import IntegrationSettingsSummary from "@/components/IntegrationSettingsSummary";
 import { Breadcrumb, Button, Menu, MenuItem, Toast, type BreadcrumbItem, type TabItem, type ToastMessage, type ToastTone } from "@/components/ui";
 import { xpForStudent } from "@/lib/game";
 import { reverseScoreEvent as reverseScoreEventApi } from "@/lib/score-api";
 import { EMPTY_DATA, loadData, saveData } from "@/lib/store";
 import { errorMessage } from "@/components/teacher/format";
-import { EmptyState, Panel } from "@/components/teacher/ui";
+import { EmptyState } from "@/components/teacher/ui";
 import { RankingView } from "@/components/teacher/RankingView";
 import { HistoryView } from "@/components/teacher/HistoryView";
-import { BackupView } from "@/components/teacher/BackupView";
 import { ClassroomWorkspaceTabs, ClassroomHome } from "@/components/teacher/ClassroomHome";
 import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import { ArenaView } from "@/components/teacher/ArenaView";
 import { ActivitiesView } from "@/components/teacher/ActivitiesView";
+import { GeneralSettingsPage } from "@/components/teacher/GeneralSettingsPage";
 import { ClassroomManagementPage } from "@/components/teacher/ClassroomManagementPage";
 import { StudentsView } from "@/components/teacher/StudentsView";
 import { OverviewView } from "@/components/teacher/OverviewView";
@@ -697,131 +695,10 @@ export default function ArenaApp() {
           )}
 
           {view === "settings" && (
-            <div className="settings-page stack-lg">
-              <div className="settings-heading">
-                <div>
-                  <span className="eyebrow accent">CONFIGURAÇÕES</span>
-                  <h2>Professor e sistema</h2>
-                  <p>Preferências administrativas da Ramuvi, informações do ambiente e rotinas de segurança.</p>
-                </div>
-                <button className="button ghost" onClick={() => setView("dashboard")}>
-                  ← Turmas
-                </button>
-              </div>
-
-              <div className="settings-summary-grid">
-                <Panel title="Perfil do professor" subtitle="Sessão administrativa atual">
-                  <div className="teacher-profile-card">
-                    <span className="teacher-profile-avatar">
-                      {teacherSession.username.trim().charAt(0).toUpperCase() || "P"}
-                    </span>
-                    <div>
-                      <strong>{teacherSession.username}</strong>
-                      <span>Professor</span>
-                      <small>Acesso autenticado ao painel administrativo.</small>
-                    </div>
-                  </div>
-                </Panel>
-
-                <Panel title="Sistema" subtitle="Estado da persistência">
-                  <div className="settings-system-status">
-                    <span className={apiError ? "status-dot error" : "status-dot"} />
-                    <div>
-                      <strong>{apiError ? "Backend indisponível" : "Persistência operacional"}</strong>
-                      <small>
-                        {apiError
-                          ? "Verifique Spring Boot e PostgreSQL."
-                          : "Turmas, sessões, XP, atividades e mecânicas persistidas no backend."}
-                      </small>
-                    </div>
-                  </div>
-                  {apiError && (
-                    <button
-                      className="button ghost small settings-retry"
-                      onClick={() => { void refreshClassroomDomain(); }}
-                    >
-                      Tentar novamente
-                    </button>
-                  )}
-                </Panel>
-              </div>
-
-              <section className="settings-integrations-section">
-                <div className="settings-section-heading">
-                  <span className="eyebrow accent">INTEGRAÇÕES</span>
-                  <h3>Plataformas educacionais</h3>
-                  <p>
-                    Conecte a Ramuvi às plataformas usadas pela instituição. As turmas continuam únicas no Arena e recebem apenas um indicador quando existe vínculo externo.
-                  </p>
-                </div>
-                <IntegrationSettingsSummary onManage={() => setView("integrations")} />
-              </section>
-
-              <section className="settings-appearance-section">
-                <div className="settings-section-heading">
-                  <span className="eyebrow accent">APARÊNCIA</span>
-                  <h3>Tema da interface</h3>
-                  <p>Escolha como a Ramuvi deve aparecer neste navegador.</p>
-                </div>
-
-                <Panel title="Tema" subtitle="Preferência local deste dispositivo">
-                  <div className="theme-choice-grid" role="radiogroup" aria-label="Tema da interface">
-                    {([
-                      { id: "dark", label: "Escuro", description: "Tema padrão da Ramuvi." },
-                      { id: "light", label: "Claro", description: "Superfícies claras e contraste suave." },
-                      { id: "system", label: "Sistema", description: "Segue a preferência do sistema operacional." },
-                    ] as const).map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={themePreference === option.id}
-                        className={themePreference === option.id ? "theme-choice active" : "theme-choice"}
-                        onClick={() => setThemePreference(option.id)}
-                      >
-                        <span className={`theme-choice-preview theme-choice-preview-${option.id}`} aria-hidden>
-                          <i />
-                          <b />
-                        </span>
-                        <span className="theme-choice-copy">
-                          <strong>{option.label}</strong>
-                          <small>{option.description}</small>
-                        </span>
-                        <span className="theme-choice-check" aria-hidden>{themePreference === option.id ? "✓" : ""}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="settings-theme-note">
-                    A preferência é salva localmente. “Sistema” acompanha automaticamente mudanças entre claro e escuro.
-                  </div>
-                </Panel>
-              </section>
-
-              <section className="settings-session-section">
-                <div className="settings-section-heading">
-                  <span className="eyebrow accent">ACESSO</span>
-                  <h3>Duração do acesso</h3>
-                  <p>Por quanto tempo o login do professor continua válido sem uso.</p>
-                </div>
-                <Panel title="Sessão do professor" subtitle="Vale em qualquer dispositivo">
-                  <TeacherSessionSettings />
-                </Panel>
-              </section>
-
-              <section className="settings-backup-section">
-                <div className="settings-section-heading">
-                  <span className="eyebrow accent">SEGURANÇA E DADOS</span>
-                  <h3>Backup e restauração</h3>
-                  <p>As operações de backup ficam dentro das configurações administrativas e deixam de ocupar a navegação principal.</p>
-                </div>
-                <BackupView
-                  data={data}
-                  setData={setData}
-                  notify={notify}
-                  refreshClassroomDomain={refreshClassroomDomain}
-                />
-              </section>
-            </div>
+            <GeneralSettingsPage teacherSession={teacherSession} apiError={apiError}
+              themePreference={themePreference} setThemePreference={setThemePreference}
+              data={data} setData={setData} notify={notify} refreshClassroomDomain={refreshClassroomDomain}
+              onBack={() => setView("dashboard")} onManageIntegrations={() => setView("integrations")} />
           )}
         </section>
       </main>

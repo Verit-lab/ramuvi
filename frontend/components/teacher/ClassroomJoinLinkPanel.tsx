@@ -172,11 +172,7 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
       <div className="classroom-settings-section-heading">
         <span className="eyebrow accent">PRIMEIRO ACESSO</span>
         <h3 id="join-link-heading">Link de ingresso da turma</h3>
-        <p>Os alunos abrem o link, entram com Google e confirmam a turma. O código administrativo da turma não dá acesso.
-          O link expira, pode ser revogado e não libera Jornadas sozinho: isso depende do acesso a estudos abaixo.
-          {capabilities.autoEmailLinkEnabled
-            ? " Alunos que você já cadastrou nesta turma com o mesmo e-mail Google verificado recuperam o histórico automaticamente."
-            : " Alunos já cadastrados chegam como pedido para você confirmar o vínculo."}</p>
+        <p>Compartilhe o link para os alunos entrarem com Google. O acesso às Jornadas é configurado separadamente.</p>
       </div>
 
       {status?.active ? (
@@ -214,7 +210,9 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
         </div>
       )}
 
-      <div className="stack-sm">
+      <details className="settings-join-options" open={!status?.active || status.expired || !freshUrl}>
+        <summary>Gerenciar link de ingresso</summary>
+        <div className="settings-join-controls">
         <label>Validade
           <select className="select" value={validDays} disabled={busy} onChange={(event) => setValidDays(Number(event.target.value))}>
             {[1, 3, 7, 14, 30].map((days) => <option key={days} value={days}>{days} dia(s)</option>)}
@@ -233,7 +231,8 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
           </button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmation("revoke")}>Revogar link</button>
         </>}
-      </div>
+        </div>
+      </details>
 
       <Modal open={confirmation !== null} title={confirmation === "replace" ? "Substituir link de ingresso?" : "Revogar link de ingresso?"}
         onClose={() => { if (!busy) setConfirmation(null); }}>

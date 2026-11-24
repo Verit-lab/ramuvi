@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
+import { SettingsWorkspace } from "./SettingsWorkspace";
 import { ClassroomJoinLinkPanel } from "./ClassroomJoinLinkPanel";
 import { errorMessage } from "./format";
 import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } from "@/lib/types";
@@ -84,39 +85,24 @@ export function ClassroomManagementPage({
     initialAction,
   ]);
 
-  // The navigation reflects the visible section as well as keyboard/click navigation.
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting);
-        if (!visible.length) return;
-        const closest = visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        setActiveSection(closest.target.id.replace("classroom-settings-", "") as SettingsSection);
-      },
-      { rootMargin: "-12% 0px -65% 0px", threshold: 0 },
-    );
-    SETTINGS_SECTIONS.forEach(({ id }) => {
-      const element = document.getElementById(`classroom-settings-${id}`);
-      if (element) observer.observe(element);
-    });
-    return () => observer.disconnect();
-  }, [classroom.id]);
-
-  useEffect(() => {
-    if (initialAction !== "delete") return;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById("classroom-settings-danger")?.scrollIntoView({ block: "start" });
-    });
-    return () => cancelAnimationFrame(frame);
+    setActiveSection(initialAction === "delete" ? "danger" : "general");
   }, [classroom.id, initialAction]);
 
-  function jumpToSection(id: SettingsSection) {
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges]);
+
+  function selectSection(id: SettingsSection) {
+    if (busy) return;
+    if (hasUnsavedChanges && ["study", "lifecycle", "danger"].includes(id)) {
+      notify("Salve as alterações antes de acessar esta seção.", "error");
+      return;
+    }
     setActiveSection(id);
-    document.getElementById(`classroom-settings-${id}`)?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
-    });
   }
 
   function backToClassroom() {
@@ -226,26 +212,9 @@ export function ClassroomManagementPage({
         </div>
       </header>
 
-      <div className="classroom-settings-grid">
-        <nav className="classroom-settings-navigation" aria-label="Seções das configurações da turma">
-          <div className="classroom-settings-navigation-group">
-            <span className="classroom-settings-navigation-label">Geral</span>
-            {SETTINGS_SECTIONS.filter((section) => section.group === "Geral").map((section) => (
-              <button key={section.id} className={activeSection === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
-                type="button" aria-current={activeSection === section.id ? "location" : undefined}
-                onClick={() => jumpToSection(section.id)}>{section.label}</button>
-            ))}
-          </div>
-          <div className="classroom-settings-navigation-group">
-            <span className="classroom-settings-navigation-label">Administração</span>
-            {SETTINGS_SECTIONS.filter((section) => section.group === "Administração").map((section) => (
-              <button key={section.id} className={activeSection === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
-                type="button" aria-current={activeSection === section.id ? "location" : undefined}
-                onClick={() => jumpToSection(section.id)}>{section.label}</button>
-            ))}
-          </div>
-        </nav>
-        <div className="classroom-settings-main" id="classroom-settings-content">
+      <SettingsWorkspace sections={SETTINGS_SECTIONS} active={activeSection} onSelect={selectSection}
+        label="Seções das configurações da turma" contentId="classroom-settings-content">
+          {activeSection === "general" && (
           <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
@@ -265,7 +234,9 @@ export function ClassroomManagementPage({
               </label>
             </div>
           </section>
+          )}
 
+          {activeSection === "appearance" && (
           <section id="classroom-settings-appearance" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">APARÊNCIA</span>
@@ -325,18 +296,22 @@ export function ClassroomManagementPage({
               </div>
             </div>
           </section>
+          )}
 
+          {activeSection === "entry" && (
           <div id="classroom-settings-entry" className="classroom-settings-join">
             <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
               notify={notify} shareUrl={shareUrl}
               onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
           </div>
+          )}
 
+          {activeSection === "study" && (
           <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
-              <p>Controle se as Jornadas publicadas desta turma aparecem no espaço persistente de estudo. Isso não interfere no /join nem nas experiências ao vivo.</p>
+              <p>Disponibilize as Jornadas publicadas no espaço de estudo. As aulas ao vivo não são afetadas.</p>
             </div>
             <button
               className="classroom-study-access"
@@ -353,7 +328,9 @@ export function ClassroomManagementPage({
               <i className={classroom.studentStudyAccessEnabled ? "active" : ""} aria-hidden><b /></i>
             </button>
           </section>
+          )}
 
+          {activeSection === "status" && (
           <section id="classroom-settings-status" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">STATUS</span>
@@ -376,7 +353,9 @@ export function ClassroomManagementPage({
               </div>
             </div>
           </section>
+          )}
 
+          {activeSection === "lifecycle" && (
           <section id="classroom-settings-lifecycle" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">CICLO DE VIDA</span>
@@ -417,7 +396,9 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
+          )}
 
+          {activeSection === "danger" && (
           <section id="classroom-settings-danger" className="classroom-settings-card classroom-settings-danger">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow danger-eyebrow">ZONA DE RISCO</span>
@@ -481,8 +462,8 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-        </div>
-      </div>
+          )}
+      </SettingsWorkspace>
     </div>
   );
 }
