@@ -92,7 +92,7 @@ public class StudentOidcConfiguration {
                 .build();
     }
 
-    static String requirePublicOrigin(String configured, boolean secureCookie) {
+    public static String requirePublicOrigin(String configured, boolean secureCookie) {
         try {
             URI url = URI.create(configured);
             String host = url.getHost();

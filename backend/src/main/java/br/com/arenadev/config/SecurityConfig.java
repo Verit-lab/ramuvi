@@ -1,6 +1,8 @@
 package br.com.arenadev.config;
 
 import br.com.arenadev.auth.LoginRateLimitService;
+import br.com.arenadev.identity.oidc.StudentOidcConfiguration;
+import br.com.arenadev.identity.oidc.StudentOidcLoginSuccessHandler;
 import br.com.arenadev.identity.oidc.StudentOidcUserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +23,6 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -91,6 +92,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             @Value("${app.student-identity.oidc.enabled:false}") boolean oidcEnabled,
+            @Value("${app.student-identity.oidc.public-base-url:http://localhost:3000}") String oidcPublicBaseUrl,
+            @Value("${app.student-identity.session-timeout-minutes:720}") int studentSessionTimeoutMinutes,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookie,
             ObjectProvider<ClientRegistrationRepository> clientRegistrations,
             ObjectProvider<StudentOidcUserService> studentOidcUsers
     ) throws Exception {
@@ -126,6 +130,8 @@ public class SecurityConfig {
                 );
         if (oidcEnabled) {
             ClientRegistrationRepository registrations = clientRegistrations.getObject();
+            // R-27: post-login redirects go to the validated public origin, never to the request host.
+            String publicOrigin = StudentOidcConfiguration.requirePublicOrigin(oidcPublicBaseUrl, secureCookie);
             var resolver = new DefaultOAuth2AuthorizationRequestResolver(
                     registrations, "/api/student-oidc/authorization");
             // S256 PKCE even for confidential clients, in addition to the session-bound state and OIDC nonce.
@@ -139,8 +145,9 @@ public class SecurityConfig {
                             .baseUri("/api/student-oidc/callback/*"))
                     .userInfoEndpoint(userInfo -> userInfo
                             .oidcUserService(studentOidcUsers.getObject()))
-                    .successHandler(new SimpleUrlAuthenticationSuccessHandler("/learn?connected=1"))
-                    .failureHandler(new SimpleUrlAuthenticationFailureHandler("/learn?error=oidc"))
+                    // R-05: explicit student inactivity timeout, set once at login (PR D).
+                    .successHandler(new StudentOidcLoginSuccessHandler(publicOrigin, studentSessionTimeoutMinutes))
+                    .failureHandler(new SimpleUrlAuthenticationFailureHandler(publicOrigin + "/learn?error=oidc"))
             );
         }
         return http.build();

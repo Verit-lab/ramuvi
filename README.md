@@ -284,6 +284,8 @@ Liveness: `http://localhost:8080/api/health/live`
 
 **Ambiente local:** o Compose básico publica frontend, backend e PostgreSQL somente em `127.0.0.1`. Para a rede da sala, utilize `scripts/arena.sh install` (perfil `compose.classroom.yaml`): só o frontend escuta na LAN, e `/api/*` e `/ws/*` passam pelo proxy same-origin do Next.js. `CLASSROOM_FRONTEND_BIND` controla o bind da sala, separado de `FRONTEND_BIND`; restrinja `CLASSROOM_ALLOWED_ORIGIN_PATTERNS` ao host da sala sempre que possível. Em produção use exclusivamente HTTPS, `compose.prod.yaml` e origens específicas. Senhas do `.env.example` **não devem ser utilizadas** em ambiente real; `install` as substitui por segredos gerados.
 
+**Sessões de login (v0.12.4 PR D, candidata):** as sessões de professor e aluno ficam no PostgreSQL (Spring Session JDBC, tabelas `spring_session*` da Flyway V74) e sobrevivem a restart/deploy. O cookie chama-se `SESSION`; na primeira ativação todos fazem login uma única vez. Inatividade: professor conforme Configurações (padrão `APP_TEACHER_SESSION_TIMEOUT_MINUTES=240`), aluno `APP_STUDENT_SESSION_TIMEOUT_MINUTES=720`. Detalhes, riscos e rollback em [`docs/v0.12.4/PR_D_HANDOFF.md`](docs/v0.12.4/PR_D_HANDOFF.md) e [ADR-0077](docs/adr/ADR-0077-sessao-http-persistente-spring-session-jdbc.md).
+
 ## Dados dos alunos
 
 - **O que é guardado:** nome, matrícula, apelido e nome na turma; participação, XP, respostas e evidências das aulas; aparelhos lembrados (hash do token, 180 dias); vínculos com o Teams quando a integração é usada. Não são guardados IP, navegador nem localização.
