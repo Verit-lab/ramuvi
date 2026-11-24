@@ -1291,7 +1291,8 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
       { navigation: "Buzzer", title: "Buzzer", icon: "buzzer" },
       { navigation: "Boss Battle", title: "Boss Battle", icon: "boss" },
     ];
-    for (const width of [320, 390, 430, 768, 1440]) {
+    // v0.12.6: full responsive matrix for the regrouped navigation and the Quiz mode switch.
+    for (const width of [320, 390, 430, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       for (const dynamic of dynamics) {
         const nav = page.locator('.arena-nav-scroll button').filter({ hasText: dynamic.navigation });

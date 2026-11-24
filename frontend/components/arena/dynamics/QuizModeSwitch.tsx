@@ -2,7 +2,9 @@ import { Tabs } from "@/components/ui";
 import type { QuizMode } from "@/lib/quiz-modes";
 import styles from "./QuizModeSwitch.module.css";
 
-const IN_PROGRESS = " · em andamento";
+const inProgress = (show: boolean) => show
+  ? <span className={styles.live} data-testid="quiz-mode-in-progress"> · em andamento</span>
+  : null;
 
 /**
  * Chooses which existing Quiz runtime the teacher is driving. A round still
@@ -24,12 +26,12 @@ export default function QuizModeSwitch({ mode, onChange, quizInProgress, checkIn
           {
             id: "quiz",
             label: "Competitivo",
-            description: `Questões da atividade · vale XP${quizInProgress && mode !== "quiz" ? IN_PROGRESS : ""}`,
+            description: <>Questões da atividade · vale XP{inProgress(quizInProgress && mode !== "quiz")}</>,
           },
           {
             id: "learning-check",
             label: "Formativo",
-            description: `Verificar aprendizagem · evidência, sem XP${checkInProgress && mode !== "learning-check" ? IN_PROGRESS : ""}`,
+            description: <>Verificar aprendizagem · evidência, sem XP{inProgress(checkInProgress && mode !== "learning-check")}</>,
           },
         ]}
       />

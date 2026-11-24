@@ -21,7 +21,7 @@ import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar 
 import WordCloudPanel from "@/components/WordCloudPanel";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
 import QuizModeSwitch from "@/components/arena/dynamics/QuizModeSwitch";
-import { learningCheckInProgress, quizRoundInProgress } from "@/lib/quiz-modes";
+import { learningCheckInProgress, quizEntryMode, quizRoundInProgress } from "@/lib/quiz-modes";
 import { bossPhase as bossLifecyclePhase } from "@/lib/interaction-lifecycle";
 import PollPanel from "@/components/PollPanel";
 import QuizPanel from "@/components/QuizPanel";
@@ -888,7 +888,12 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           onOpenSettings={onOpenSettings}
           onLogout={onLogout}
           onSelectDynamic={(dynamic) => {
-            selectDynamic(dynamic);
+            // The single Quiz entry keeps the current mode, or opens where a round is running.
+            selectDynamic(dynamic === "quiz" ? quizEntryMode({
+              current: activeDynamic === "quiz" || activeDynamic === "learning-check" ? activeDynamic : null,
+              quizInProgress: quizRoundInProgress(quizState.round?.status),
+              checkInProgress: learningCheckInProgress(learningCheckState.run?.status),
+            }) : dynamic);
           }}
           onSelectTool={selectTool}
         />

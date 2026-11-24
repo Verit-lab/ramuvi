@@ -26,7 +26,18 @@ test("both Quiz modes keep their own runtime and pedagogical contract", () => {
   assert.match(arena, /\{quizModeSwitch\}\s*<QuizPanel/);
   assert.match(arena, /\{quizModeSwitch\}\s*<LearningCheckPanel/);
   assert.match(modes, /Questões da atividade · vale XP/);
+  assert.match(modes, /data-testid="quiz-mode-in-progress"/);
   assert.match(modes, /Verificar aprendizagem · evidência, sem XP/);
   // A-02: honest about the projector gap instead of silently showing a waiting screen.
   assert.match(modes, /não aparece no projetor/);
+});
+
+test("the Quiz entry keeps the current mode and otherwise opens where a round runs", async () => {
+  const { quizEntryMode } = await import("../lib/quiz-modes");
+  assert.equal(quizEntryMode({ current: "learning-check", quizInProgress: true, checkInProgress: false }), "learning-check",
+    "re-selecting the highlighted entry never switches mode silently");
+  assert.equal(quizEntryMode({ current: "quiz", quizInProgress: false, checkInProgress: true }), "quiz");
+  assert.equal(quizEntryMode({ current: null, quizInProgress: false, checkInProgress: true }), "learning-check");
+  assert.equal(quizEntryMode({ current: null, quizInProgress: true, checkInProgress: true }), "quiz");
+  assert.equal(quizEntryMode({ current: null, quizInProgress: false, checkInProgress: false }), "quiz");
 });

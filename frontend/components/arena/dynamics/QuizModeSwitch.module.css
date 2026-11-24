@@ -10,3 +10,9 @@
   font-size: 13px;
   line-height: 1.45;
 }
+
+/* A round left running in the other mode must stand out, not read as plain copy. */
+.live {
+  color: var(--ds-accent-text, var(--accent));
+  font-weight: 700;
+}
