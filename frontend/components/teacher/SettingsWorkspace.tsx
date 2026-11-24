@@ -49,6 +49,8 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
     update();
     if (initialSection !== sections[0].id) {
       document.getElementById(sectionPrefix + initialSection)?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
     return () => {
       observer.disconnect();

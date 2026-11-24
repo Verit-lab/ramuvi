@@ -70,6 +70,7 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
     await expect(page.locator("#classroom-settings-entry")).toHaveCount(1);
     for (const width of [320, 390, 430, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       await expect(nav).toBeVisible();
       const geometry = await page.evaluate(() => {
         const nav = document.querySelector(".classroom-settings-navigation")!.getBoundingClientRect();

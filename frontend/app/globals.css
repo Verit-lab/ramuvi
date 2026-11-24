@@ -3074,3 +3074,6 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 .settings-page .classroom-settings-main > section:first-child { padding-top: 4px; }
 .settings-page .classroom-settings-main > section:last-child { border-bottom: 0; }
 .classroom-settings-main > .classroom-settings-danger { margin-top: 24px; }
+
+/* Leave enough scroll range to align the final heading with the sticky menu. */
+.classroom-settings-main { padding-bottom: max(0px, calc(100dvh - var(--settings-scroll-offset, 100px) - 180px)); }
