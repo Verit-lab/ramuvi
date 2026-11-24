@@ -263,19 +263,40 @@ test("consultas parciais preservam aulas de turma válida quando outra credencia
 });
 
 
-test("novo login verificado elimina marcador de saída voluntária", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("ramuvi:student-account-observed", "1");
-    localStorage.setItem("ramuvi:student-account-signed-out", "1");
-  });
+test("novo login verificado elimina marcador de saída voluntária só após escolha do Google", async ({ page }) => {
+  let completedNewOidcLogin = false;
+  // A stale 200 from a previous login must NEVER remove the signed-out barrier.
   await page.route("**/api/student-account/session", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(account) }));
+    route.fulfill(completedNewOidcLogin
+      ? { status: 200, contentType: "application/json", body: JSON.stringify(account) }
+      : { status: 401 }));
   await page.route("**/api/student-account/classrooms", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/api/student-account/providers", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(providers) }));
+  await page.route("**/api/student-oidc/authorization/google", (route) => {
+    expect(route.request().method()).toBe("GET");
+    completedNewOidcLogin = true; // simulated successful provider callback after explicit click
+    // Playwright does not support fulfilling a navigation with HTTP 302 in WebKit;
+    // a mock provider confirmation page redirects through the browser instead.
+    return route.fulfill({
+      status: 200, contentType: "text/html",
+      body: '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=/learn?account=1"></head></html>',
+    });
+  });
   await page.goto("/learn?account=1");
-  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem("ramuvi:student-account-observed", "1");
+    localStorage.setItem("ramuvi:student-account-signed-out", "1");
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Continuar explicitamente com acesso por código" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minha conta" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Continuar com Google" })).toBeVisible();
+  await page.getByRole("link", { name: "Continuar com Google" }).click();
+  await expect(page).toHaveURL(/\/learn\/conta$/);
+  await expect(page.getByRole("heading", { name: "Minha conta", level: 1 })).toBeVisible();
+  expect(completedNewOidcLogin).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem("ramuvi:student-account-observed"))).toBe("1");
   expect(await page.evaluate(() => localStorage.getItem("ramuvi:student-account-signed-out"))).toBeNull();
   await expect(page.getByText("Você saiu da sua conta com segurança.")).toHaveCount(0);
