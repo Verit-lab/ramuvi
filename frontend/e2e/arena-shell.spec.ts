@@ -1299,6 +1299,13 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         await openMobileArenaMenuIfNeeded(page);
         await nav.click();
         if (dynamic.mode) await page.getByRole("tab", { name: new RegExp(`^${dynamic.mode}`) }).click();
+        if (dynamic.mode) {
+          // The mode descriptions carry the pedagogical contract (XP vs evidence): never clipped.
+          const clipped = await page.getByTestId("quiz-mode-switch").evaluate((element) =>
+            [...element.querySelectorAll<HTMLElement>('[role="tab"] > span:last-child')]
+              .some((span) => span.scrollWidth > span.clientWidth + 1));
+          expect(clipped, `Quiz mode descriptions truncated at ${width}px`).toBe(false);
+        }
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);
         await expect(header.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
