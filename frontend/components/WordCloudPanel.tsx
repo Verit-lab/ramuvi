@@ -16,6 +16,7 @@ import QuestionComposer from "@/components/arena/dynamics/QuestionComposer";
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import DynamicSection from "@/components/arena/dynamics/DynamicSection";
 import type { Notify } from "@/components/ui";
+import { wordCloudPhase } from "@/lib/interaction-lifecycle";
 
 type Props = {
   sessionId: string;
@@ -29,12 +30,6 @@ type Props = {
   presentCount: number;
   showAccessCard?: boolean;
 };
-
-function statusLabel(status: string) {
-  if (status === "COLLECTING") return "AO VIVO";
-  if (status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
 
 export default function WordCloudPanel({
   sessionId,
@@ -142,7 +137,7 @@ export default function WordCloudPanel({
         <section className={`${styles.shell} ${styles.prepareShell}`}>
           <DynamicHeader dynamic="wordcloud"
             title="Nuvem de Palavras"
-            description="Transforme respostas curtas da turma em um painel visual coletivo."
+            description="Respostas abertas e curtas da turma, agregadas em uma nuvem visual coletiva."
             secondaryActions={(
               <div className={styles.headerRevealControl}>
                 <ToggleField
@@ -219,7 +214,7 @@ export default function WordCloudPanel({
         <DynamicHeader dynamic="wordcloud"
           title="Nuvem de Palavras"
           description={round.prompt}
-          status={statusLabel(round.status)}
+          status={wordCloudPhase(round.status)}
         />
 
         <div className={styles.liveGrid}>

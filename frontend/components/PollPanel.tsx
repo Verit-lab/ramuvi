@@ -10,6 +10,7 @@ import QuestionComposer from "@/components/arena/dynamics/QuestionComposer";
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import DynamicSection from "@/components/arena/dynamics/DynamicSection";
 import type { Notify } from "@/components/ui";
+import { pollPhase } from "@/lib/interaction-lifecycle";
 
 type Props = {
   sessionId: string;
@@ -25,12 +26,6 @@ type Props = {
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
-
-function statusLabel(status: string) {
-  if (status === "OPEN") return "AO VIVO";
-  if (status === "REVEALED") return "RESULTADO";
-  return "ENCERRADO";
-}
 
 export default function PollPanel({ sessionId, state, onStateChange, notify, joinCode, publicBaseUrl, realtimeStatus, connectedCount, presentCount, showAccessCard = true }: Props) {
   const [prompt, setPrompt] = useState("");
@@ -59,9 +54,9 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
       setCreating(false);
       setPrompt("");
       setOptions(["", ""]);
-      notify("Votação aberta para a turma.");
+      notify("Enquete aberta para a turma.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Não foi possível abrir a votação.", "error");
+      notify(error instanceof Error ? error.message : "Não foi possível abrir a enquete.", "error");
     } finally { setBusy(false); }
   }
 
@@ -80,12 +75,12 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
       if (!confirmed) return;
     }
     setBusy(true);
-    try { onStateChange(await closePoll(sessionId, round.id)); notify("Votação encerrada."); }
-    catch (error) { notify(error instanceof Error ? error.message : "Não foi possível encerrar a votação.", "error"); }
+    try { onStateChange(await closePoll(sessionId, round.id)); notify("Enquete encerrada."); }
+    catch (error) { notify(error instanceof Error ? error.message : "Não foi possível encerrar a enquete.", "error"); }
     finally { setBusy(false); }
   }
 
-  const accessCard = showAccessCard ? <SessionAccessCard sessionId={sessionId} joinCode={joinCode} publicBaseUrl={publicBaseUrl} notify={notify} realtimeStatus={realtimeStatus} connectedCount={connectedCount} compact title="Participação da Votação" subtitle="Os alunos usam o mesmo /join durante toda a aula." /> : null;
+  const accessCard = showAccessCard ? <SessionAccessCard sessionId={sessionId} joinCode={joinCode} publicBaseUrl={publicBaseUrl} notify={notify} realtimeStatus={realtimeStatus} connectedCount={connectedCount} compact title="Participação da Enquete" subtitle="Os alunos usam o mesmo /join durante toda a aula." /> : null;
 
   if (!round || creating) {
     return (
@@ -93,8 +88,8 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
         {accessCard}
         <section className={`${styles.shell} ${styles.prepareShell}`}>
           <DynamicHeader dynamic="poll"
-            title="Votação"
-            description="Crie uma decisão rápida da turma com leitura visual imediata."
+            title="Enquete"
+            description="Opinião ou decisão rápida da turma, sem resposta certa e sem XP."
             actions={round?.status === "CLOSED" ? (
               <button className={styles.secondary} onClick={() => setCreating(false)}>Ver rodada anterior</button>
             ) : undefined}
@@ -158,7 +153,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
                 disabled={busy || !prompt.trim() || validOptions.length < 2 || validOptions.length !== options.length}
                 onClick={() => void create()}
               >
-                {busy ? "Abrindo..." : "Abrir votação"}
+                {busy ? "Abrindo..." : "Abrir enquete"}
               </button>
             </aside>
           </div>
@@ -171,7 +166,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
     <div>
       {accessCard}
       <section className={`${styles.shell} ${styles.liveShell}`}>
-        <DynamicHeader dynamic="poll" title="Votação" description={round.prompt} status={statusLabel(round.status)} />
+        <DynamicHeader dynamic="poll" title="Enquete" description={round.prompt} status={pollPhase(round.status)} />
 
         <div className={styles.liveGrid}>
           <section className={styles.voteStage}>
@@ -231,8 +226,8 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
             <button className={styles.secondary} disabled={busy} onClick={() => void reveal()}>Revelar resultados</button>
           )}
           {round.status !== "CLOSED"
-            ? <button className={styles.danger} disabled={busy} onClick={() => void close()}>Encerrar votação</button>
-            : <button className={styles.primary} onClick={() => setCreating(true)}>Nova votação</button>}
+            ? <button className={styles.danger} disabled={busy} onClick={() => void close()}>Encerrar enquete</button>
+            : <button className={styles.primary} onClick={() => setCreating(true)}>Nova enquete</button>}
         </div>
       </section>
     </div>

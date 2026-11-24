@@ -70,13 +70,14 @@ test("Professor Arena cockpit replaces the old session tabs", () => {
 test("Professor Arena cockpit exposes dynamics and transversal tools together", () => {
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const registry = read("components/arena/live/arena-navigation.ts");
-  assert.match(chrome, /ARENA_DYNAMICS\.map\(renderEntry\)/);
-  assert.match(chrome, /ARENA_TOOLS\.map\(renderEntry\)/);
+  // v0.12.6: one canonical, grouped registry rendered by the single sidebar (desktop + mobile).
+  assert.match(chrome, /ARENA_NAV_GROUPS\.map\(\(group\)/);
+  assert.match(chrome, /group\.entries\.map\(renderEntry\)/);
 
   for (const label of [
     "Sorteio",
     "Quiz",
-    "Votação",
+    "Enquete",
     "Nuvem de Palavras",
     "Buzzer",
     "Boss Battle",
@@ -172,8 +173,10 @@ test("Arena separates primary dynamics from contextual tools", () => {
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const toolState = read("components/arena/live/useArenaToolState.ts");
 
-  assert.match(chrome, /export type ArenaDynamic = "runbook" \| "draw"/);
-  assert.match(chrome, /export type ArenaTool = "timer" \| "groups" \| "attendance" \| "ranking" \| "score" \| null/);
+  const types = read("components/arena/live/arena-types.ts");
+  assert.match(types, /export type ArenaDynamic = "runbook" \| "draw"/);
+  assert.match(types, /export type ArenaTool = "timer" \| "groups" \| "attendance" \| "ranking" \| "score" \| null/);
+  assert.match(chrome, /export type \{ ArenaDynamic, ArenaGlyphName, ArenaTool \} from "\.\/arena-types"/);
   assert.match(toolState, /const \[activeDynamic, setActiveDynamic\]/);
   assert.match(toolState, /const \[activeTool, setActiveTool\]/);
   assert.match(app, /useArenaToolState\(\)/);
@@ -273,7 +276,7 @@ test("Votação 2.0 preserves reveal and explicit close control", () => {
   const poll = read("components/PollPanel.tsx");
 
   assert.match(poll, /Revelar resultados/);
-  assert.match(poll, /Encerrar votação/);
+  assert.match(poll, /Encerrar enquete/);
   assert.match(poll, /window\.confirm/);
   assert.match(poll, /Resultados ao vivo/);
   assert.match(poll, /Resultados protegidos/);
@@ -706,15 +709,14 @@ test("Arena dynamics use a shared lifecycle vocabulary without erasing domain-sp
   const poll = read("components/PollPanel.tsx");
   const wordCloud = read("components/WordCloudPanel.tsx");
 
-  for (const source of [quiz, poll, wordCloud]) {
-    assert.match(source, /AO VIVO/);
-    assert.match(source, /RESULTADO/);
-    assert.match(source, /ENCERRADO/);
-  }
+  // v0.12.6: the phase vocabulary lives in lib/interaction-lifecycle.ts (behaviour-tested there).
+  assert.match(quiz, /status=\{quizPhase\(round\.status\)\}/);
+  assert.match(poll, /status=\{pollPhase\(round\.status\)\}/);
+  assert.match(wordCloud, /status=\{wordCloudPhase\(round\.status\)\}/);
 
   assert.match(app, /buzzerState\.status === "OPEN" \? "AO VIVO"/);
   assert.match(app, /buzzerState\.status === "CLOSED" \? "ENCERRADO" : undefined/);
-  assert.match(app, /const bossLifecycle = !currentSession\?\.boss[\s\S]*?"PREPARAR"[\s\S]*?"RESULTADO"[\s\S]*?"AO VIVO"/);
+  assert.match(app, /const bossLifecycle = bossLifecyclePhase\(currentSession\?\.boss\)/);
   assert.match(app, /<small>\{bossPhase\}<\/small>/);
   assert.match(app, /<DynamicHeader dynamic="boss"[\s\S]*?title="Boss Battle"/);
 });
@@ -762,7 +764,7 @@ test("Manual XP stays in the contextual tool, not duplicated below the draw", ()
   assert.match(app, /open=\{activeTool === "score"\}/);
   assert.match(app, /title="Pontuação rápida"/);
   assert.match(app, /className="score-presets arena-tool-score-presets"/);
-  assert.match(navigation, /ARENA_TOOLS\.map\(renderEntry\)/);
+  assert.match(navigation, /group\.entries\.map\(renderEntry\)/);
 });
 
 test("Live Arena stretches the cockpit to the full dynamic viewport height", () => {

@@ -9,14 +9,14 @@ export const ACTIVITY_STEP_LABEL: Record<ActivityStepType, string> = {
   SLIDE: "Slide",
   QUESTION: "Questão",
   WORD_CLOUD: "Nuvem de Palavras",
-  POLL: "Votação",
+  POLL: "Enquete",
 };
 
 export const ACTIVITY_STEP_DESCRIPTION: Record<ActivityStepType, string> = {
   SLIDE: "Conteúdo expositivo para o projetor.",
   QUESTION: "Questão avaliativa já cadastrada na atividade.",
   WORD_CLOUD: "Coleta aberta de palavras ou expressões da turma.",
-  POLL: "Votação diagnóstica ou de opinião, sem XP.",
+  POLL: "Enquete diagnóstica ou de opinião, sem XP.",
 };
 
 export function createActivityStep(
@@ -52,7 +52,7 @@ export function createActivityStep(
   return {
     position: 0,
     type: "POLL",
-    title: "Votação",
+    title: "Enquete",
     poll: {
       prompt: "",
       liveResults: false,
@@ -145,14 +145,14 @@ export function validateActivitySteps(
     if (step.type === "POLL") {
       const config = step.poll;
       if (!config?.prompt.trim()) {
-        errors.push(`${label}: informe a pergunta da votação.`);
+        errors.push(`${label}: informe a pergunta da enquete.`);
       } else if (config.prompt.trim().length > 280) {
-        errors.push(`${label}: a pergunta da votação excede 280 caracteres.`);
+        errors.push(`${label}: a pergunta da enquete excede 280 caracteres.`);
       }
 
       const options = config?.options ?? [];
       if (options.length < 2 || options.length > 6) {
-        errors.push(`${label}: a votação precisa possuir entre 2 e 6 opções.`);
+        errors.push(`${label}: a enquete precisa possuir entre 2 e 6 opções.`);
       }
 
       const ids = new Set<string>();

@@ -12,7 +12,7 @@ const STEP_LABEL = {
   SLIDE: "Slide",
   QUESTION: "Questão",
   WORD_CLOUD: "Nuvem de Palavras",
-  POLL: "Votação",
+  POLL: "Enquete",
 } as const;
 
 export default function LiveFlowConductor({
@@ -184,7 +184,7 @@ export default function LiveFlowConductor({
 
           {current.type === "POLL" && current.poll && (
             <div className={styles.interactionPreview}>
-              <span>VOTAÇÃO PREPARADA</span>
+              <span>ENQUETE PREPARADA</span>
               <h4>{current.poll.prompt}</h4>
               <div className={styles.pollOptions}>
                 {current.poll.options.map((option) => (

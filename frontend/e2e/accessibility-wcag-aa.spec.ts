@@ -145,7 +145,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "Continuar Arena" }).click();
     await expect(page.getByRole("navigation", { name: "Turma atual" })).toBeVisible();
     await check("arena-sorteio");
-    for (const option of ["Votação", "Presença e acesso"]) {
+    for (const option of ["Quiz", "Enquete", "Presença e acesso"]) {
       await page.locator(".arena-nav-scroll").getByRole("button", { name: option, exact: true }).click();
       await check(`arena-${option.toLowerCase().replace(/\s+/g, "-")}`);
       await page.keyboard.press("Escape");

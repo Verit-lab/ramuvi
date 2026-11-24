@@ -1281,21 +1281,31 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
   try {
     const fixture = await createArenaFixture(api, csrfHeaders);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
-    const dynamics = [
+    const dynamics: Array<{ navigation: string; title: string; icon: string; mode?: string }> = [
       { navigation: "Sorteio", title: "Sorteio da turma", icon: "draw" },
-      { navigation: "Quiz", title: "Quiz", icon: "quiz" },
-      { navigation: "Verificar aprendizagem", title: "Verificar aprendizagem", icon: "learning-check" },
-      { navigation: "Votação", title: "Votação", icon: "poll" },
+      { navigation: "Quiz", title: "Quiz", icon: "quiz", mode: "Competitivo" },
+      // v0.12.6: the formative mode lives inside the single Quiz entry and keeps its own glyph.
+      { navigation: "Quiz", title: "Verificar aprendizagem", icon: "learning-check", mode: "Formativo" },
+      { navigation: "Enquete", title: "Enquete", icon: "poll" },
       { navigation: "Nuvem de Palavras", title: "Nuvem de Palavras", icon: "wordcloud" },
       { navigation: "Buzzer", title: "Buzzer", icon: "buzzer" },
       { navigation: "Boss Battle", title: "Boss Battle", icon: "boss" },
     ];
-    for (const width of [320, 390, 430, 768, 1440]) {
+    // v0.12.6: full responsive matrix for the regrouped navigation and the Quiz mode switch.
+    for (const width of [320, 390, 430, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       for (const dynamic of dynamics) {
         const nav = page.locator('.arena-nav-scroll button').filter({ hasText: dynamic.navigation });
         await openMobileArenaMenuIfNeeded(page);
         await nav.click();
+        if (dynamic.mode) await page.getByRole("tab", { name: new RegExp(`^${dynamic.mode}`) }).click();
+        if (dynamic.mode) {
+          // The mode descriptions carry the pedagogical contract (XP vs evidence): never clipped.
+          const clipped = await page.getByTestId("quiz-mode-switch").evaluate((element) =>
+            [...element.querySelectorAll<HTMLElement>('[role="tab"] > span:last-child')]
+              .some((span) => span.scrollWidth > span.clientWidth + 1));
+          expect(clipped, `Quiz mode descriptions truncated at ${width}px`).toBe(false);
+        }
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);
         await expect(header.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
@@ -1315,7 +1325,9 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
             iconCentered: Math.abs(icon.top + icon.height / 2 - (copy.top + copy.height / 2)) <= 3,
           };
         }, dynamic.navigation);
-        expect(iconConsistency.matches, `${dynamic.navigation}: header glyph differs from navigation glyph`).toBe(true);
+        if (dynamic.mode !== "Formativo") {
+          expect(iconConsistency.matches, `${dynamic.navigation}: header glyph differs from navigation glyph`).toBe(true);
+        }
         expect(iconConsistency.iconCentered, `${dynamic.navigation}: icon not aligned with identity`).toBe(true);
         const geometry = await page.evaluate(() => {
           const header = document.querySelector<HTMLElement>('[data-testid="dynamic-header"]')!.getBoundingClientRect();
@@ -1340,8 +1352,8 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
           expect(cardHeight, "One student must not create an enormous empty stage").toBeLessThan(260);
         }
         if (width === 390) {
-          await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.navigation.replaceAll(" ", "-").toLowerCase()}.png` });
-          await testInfo.attach(`dynamic-${dynamic.navigation}`, { body: await page.screenshot(), contentType: "image/png" });
+          await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.title.replaceAll(" ", "-").toLowerCase()}.png` });
+          await testInfo.attach(`dynamic-${dynamic.title}`, { body: await page.screenshot(), contentType: "image/png" });
           if (dynamic.navigation === "Boss Battle" || dynamic.navigation === "Nuvem de Palavras") {
             await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
             await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.navigation.replaceAll(" ", "-").toLowerCase()}-dark.png` });
@@ -1411,7 +1423,7 @@ test("v0.10 cloud/poll composer: compact auto-growing question, binary visibilit
       });
       expect(positions.previewBelow).toBe(true);
       expect(positions.widthMatches).toBe(true);
-      await selectArenaNavigation(page, "Votação");
+      await selectArenaNavigation(page, "Enquete");
       await expect(page.getByTestId("dynamic-question-input")).toBeVisible();
       const pollToggle = page.getByRole("switch", { name: "Exibir resultados ao vivo" });
       await expect(pollToggle).not.toBeChecked();
@@ -1422,7 +1434,7 @@ test("v0.10 cloud/poll composer: compact auto-growing question, binary visibilit
 });
 
 
-test("v0.10 headers: Sorteio has one consolidated header; Votação remains compact", async ({ page }) => {
+test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compact", async ({ page }) => {
   test.setTimeout(90_000);
   const { api, csrfHeaders } = await authenticatedApi();
   try {
@@ -1442,11 +1454,11 @@ test("v0.10 headers: Sorteio has one consolidated header; Votação remains comp
       });
       expect(structure.immediatelyFollowedByGrid, "Sorteio should not introduce a second toolbar card").toBe(true);
       expect(structure.headerHeight, `Sorteio header too tall at ${width}px`).toBeLessThan(225);
-      await selectArenaNavigation(page, "Votação");
+      await selectArenaNavigation(page, "Enquete");
       const pollHeader = page.getByTestId("dynamic-header");
       const size = await pollHeader.boundingBox();
       expect(size).not.toBeNull();
-      expect(size!.height, `Votação header stretched at ${width}px`).toBeLessThan(170);
+      expect(size!.height, `Enquete header stretched at ${width}px`).toBeLessThan(170);
       await expect(page.getByRole("button", { name: "Ativar projetor" })).toHaveAttribute("aria-pressed", "false");
       await expect(page.getByRole("button", { name: /Projetar ↗/ })).toHaveCount(0);
       await selectArenaNavigation(page, "Boss Battle");

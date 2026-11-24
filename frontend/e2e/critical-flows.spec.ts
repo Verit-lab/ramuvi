@@ -875,10 +875,9 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       fixture.studentNickname,
     );
 
-    await page.getByRole("button", {
-      name: "Verificar aprendizagem",
-      exact: true,
-    }).click();
+    // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    await page.getByRole("button", { name: "Quiz", exact: true }).click();
+    await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(
       page.getByRole("heading", { name: "Verificar aprendizagem" }),
     ).toBeVisible();
@@ -1159,12 +1158,9 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
       fixture.extraParticipants[0].nickname,
     );
 
-    await page
-      .getByRole("button", {
-        name: "Verificar aprendizagem",
-        exact: true,
-      })
-      .click();
+    // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    await page.getByRole("button", { name: "Quiz", exact: true }).click();
+    await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(page.getByRole("heading", { name: "Verificar aprendizagem" })).toBeVisible();
 
     await page.getByText("Criar um novo objetivo", { exact: true }).click();
