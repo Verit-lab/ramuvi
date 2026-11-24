@@ -13,6 +13,16 @@ import type {
  */
 const base = "/api/student-account/study/journeys";
 
+export const ACCOUNT_JOURNEYS_UNAVAILABLE_MESSAGE =
+  "As Jornadas pela conta ainda não estão disponíveis. Para usar um código de Jornada neste dispositivo, saia da conta.";
+
+export class AccountJourneysUnavailable extends Error {
+  constructor() {
+    super(ACCOUNT_JOURNEYS_UNAVAILABLE_MESSAGE);
+    this.name = "AccountJourneysUnavailable";
+  }
+}
+
 export type VerifiedStudyMode = "ACCOUNT" | "DEVICE";
 export type VerifiedStudyAccess = {
   mode: VerifiedStudyMode;
@@ -39,8 +49,11 @@ export async function verifiedStudyAccess(): Promise<VerifiedStudyAccess> {
   if (!session) return { mode: "DEVICE" };
   const response = await apiFetch(base);
   if (response.status === 404) {
-    // The I3 feature flag is off: preserve the legacy classroom/code workflow.
-    return { mode: "DEVICE" };
+    // v0.12.7: account Journeys are switched off on the server. The browser may
+    // hold device claims of OTHER students (shared device), so a signed-in
+    // account never falls back to them silently — same rule as /learn/live.
+    // Signing out is the explicit choice that re-enables code (DEVICE) access.
+    throw new AccountJourneysUnavailable();
   }
   if (!response.ok) {
     throw new Error(response.status === 401 || response.status === 403
