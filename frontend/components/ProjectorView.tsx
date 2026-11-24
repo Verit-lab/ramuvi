@@ -29,6 +29,17 @@ import {
   timerStatusLabel,
 } from "@/lib/timer-clock";
 import styles from "./ProjectorView.module.css";
+import {
+  normalizeProjectorFontScale,
+  PROJECTOR_CHROME_IDLE_MS,
+  PROJECTOR_FONT_SCALE_KEY,
+  PROJECTOR_FONT_SCALES,
+  PROJECTOR_PIN_KEY,
+  projectorChromeCanAutoHide,
+  projectorConnectionLabel,
+  projectorJoinVisible,
+  stepProjectorFontScale,
+} from "@/lib/projector-chrome";
 import { projectorCommandKey, projectorPresenceKey, PROJECTOR_HEARTBEAT_MS, type ProjectorCloseCommand, type ProjectorPresence } from "@/lib/projector-window-control";
 
 function errorMessage(error: unknown) {
@@ -98,6 +109,29 @@ export default function ProjectorView() {
   const [sessionFinished, setSessionFinished] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const reconnectAttemptRef = useRef(0);
+  // Presentation chrome: local, per-device preferences only.
+  const [chromePinned, setChromePinned] = useState(false);
+  const [joinEnabled, setJoinEnabled] = useState(true);
+  const [fontScale, setFontScale] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [chromeIdle, setChromeIdle] = useState(false);
+  const [chromeFocused, setChromeFocused] = useState(false);
+  const headerSlotRef = useRef<HTMLDivElement>(null);
+  const footerSlotRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    try {
+      setChromePinned(window.localStorage.getItem(PROJECTOR_PIN_KEY) === "true");
+      setFontScale(normalizeProjectorFontScale(window.localStorage.getItem(PROJECTOR_FONT_SCALE_KEY)));
+    } catch { /* Storage blocked: defaults remain in memory for this tab. */ }
+    setFullscreenSupported(Boolean(document.fullscreenEnabled));
+    const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
+    syncFullscreen();
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
 
   useEffect(() => {
     const initial = normalizeJoinCode(
@@ -423,6 +457,71 @@ export default function ProjectorView() {
     (current, term) => Math.max(current, term.count),
     1,
   ) ?? 1;
+  // Mirrors the stage branches below: anything but the "waiting" placeholder.
+  const stageActive = showMaterial || showRanking || showDraw || showSlide || showQuestion
+    || showQuiz || showBoss || showBuzzer || showWordCloud || showPoll
+    || (showTimerPrimary && Boolean(timer));
+  const chromeAutoHide = Boolean(snapshot) && projectorChromeCanAutoHide({
+    pinned: chromePinned, sessionFinished, stageActive, connection,
+  });
+  const chromeHidden = chromeAutoHide && chromeIdle && !chromeFocused;
+  const joinVisible = projectorJoinVisible(sessionFinished, joinEnabled);
+
+  // Retract header/footer after a quiet period; any pointer, touch or key
+  // input brings them back. Timers and listeners are released on every change.
+  useEffect(() => {
+    if (!chromeAutoHide) return;
+    let timeout = 0;
+    const chromeContains = (node: Element | null) => Boolean(node && (
+      headerSlotRef.current?.contains(node) || footerSlotRef.current?.contains(node)));
+    const arm = () => {
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => {
+        // Never strand focus inside controls that become inert.
+        if (chromeContains(document.activeElement)) {
+          if (document.activeElement?.matches(":focus-visible")) return;
+          stageRef.current?.focus({ preventScroll: true });
+        }
+        setChromeIdle(true);
+      }, PROJECTOR_CHROME_IDLE_MS);
+    };
+    const wake = () => {
+      setChromeIdle(false);
+      arm();
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "wheel", "focusout"] as const;
+    for (const name of events) window.addEventListener(name, wake, { passive: true });
+    arm();
+    return () => {
+      window.clearTimeout(timeout);
+      for (const name of events) window.removeEventListener(name, wake);
+      // Bars always come back when auto-hide stops applying (pin, waiting,
+      // connection failure) and start visible when it applies again.
+      setChromeIdle(false);
+    };
+  }, [chromeAutoHide]);
+
+  function updateChromePinned(next: boolean) {
+    setChromePinned(next);
+    try { window.localStorage.setItem(PROJECTOR_PIN_KEY, String(next)); } catch { /* local only */ }
+  }
+
+  function updateFontScale(next: number) {
+    setFontScale(next);
+    try { window.localStorage.setItem(PROJECTOR_FONT_SCALE_KEY, String(next)); } catch { /* local only */ }
+  }
+
+  // Keyboard focus keeps the bars open; a mouse click on a control does not.
+  function onChromeFocus(event: React.FocusEvent<HTMLElement>) {
+    setChromeFocused(event.target.matches(":focus-visible"));
+  }
+
+  function onChromeBlur(event: React.FocusEvent<HTMLElement>) {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !(headerSlotRef.current?.contains(next) || footerSlotRef.current?.contains(next))) {
+      setChromeFocused(false);
+    }
+  }
 
   function openCode(nextCode: string) {
     const normalized = normalizeJoinCode(nextCode);
@@ -491,45 +590,78 @@ export default function ProjectorView() {
   }
 
   return (
-    <main className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""}`}>
-      <header className={styles.header}>
-        <div className={styles.brand}>
-          <div className={styles.brandMark} aria-hidden="true">R</div>
-          <div>
-            <strong>RAMUVI</strong>
-            <span>Modo Projetor</span>
-          </div>
-        </div>
+    <main
+      className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""} ${chromeHidden ? styles.chromeHidden : ""}`}
+      data-testid="projector-view"
+      data-chrome={chromeHidden ? "hidden" : "visible"}
+    >
+      <div ref={headerSlotRef} className={`${styles.chromeSlot} ${styles.headerSlot}`}
+        inert={chromeHidden} aria-hidden={chromeHidden || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
+        <div className={styles.chromeClip}>
+          <header className={styles.header} data-testid="projector-header">
+            <div className={styles.brand}>
+              <div className={styles.brandMark} aria-hidden="true">R</div>
+              <div>
+                <strong>RAMUVI</strong>
+                <span>Modo Projetor</span>
+              </div>
+            </div>
 
-        <div className={styles.sessionMeta}>
-          <span>{snapshot.classroomName}</span>
-          <strong>{snapshot.sessionTitle}</strong>
-        </div>
+            <div className={styles.sessionMeta}>
+              <span>{snapshot.classroomName}</span>
+              <strong>{snapshot.sessionTitle}</strong>
+            </div>
 
-        <div className={styles.headerActions}>
-          <span className={`${styles.connection} ${styles[connection]}`}>
-            <i />
-            {connection === "online"
-              ? "Sincronizado"
-              : connection === "connecting"
-                ? "Conectando"
-                : connection === "reconnecting"
-                  ? "Reconectando"
-                  : "Offline"}
-          </span>
-          <button onClick={() => void requestFullscreen()} title="Alternar tela cheia">
-            ⛶
-          </button>
+            <div className={styles.headerActions} role="toolbar" aria-label="Controles do projetor">
+              <span className={`${styles.connection} ${sessionFinished ? styles.ended : styles[connection]}`}
+                data-testid="projector-connection" role="status">
+                <i aria-hidden="true" />
+                {projectorConnectionLabel(connection, sessionFinished)}
+              </span>
+              {showMaterial && materialReady && (
+                <div className={styles.fontControls} role="group" aria-label="Tamanho do texto do material">
+                  <button type="button" aria-label="Diminuir texto do material"
+                    disabled={fontScale <= PROJECTOR_FONT_SCALES[0]}
+                    onClick={() => updateFontScale(stepProjectorFontScale(fontScale, -1))}>A−</button>
+                  <button type="button" className={styles.fontValue}
+                    aria-label={`Restaurar tamanho padrão do texto (atual ${Math.round(fontScale * 100)}%)`}
+                    onClick={() => updateFontScale(1)}>{Math.round(fontScale * 100)}%</button>
+                  <button type="button" aria-label="Aumentar texto do material"
+                    disabled={fontScale >= PROJECTOR_FONT_SCALES[PROJECTOR_FONT_SCALES.length - 1]}
+                    onClick={() => updateFontScale(stepProjectorFontScale(fontScale, 1))}>A+</button>
+                </div>
+              )}
+              {!sessionFinished && (
+                <button type="button" aria-pressed={joinEnabled}
+                  aria-label={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
+                  title={joinEnabled ? "Ocultar QR de ingresso" : "Mostrar QR de ingresso"}
+                  onClick={() => setJoinEnabled((value) => !value)}>QR</button>
+              )}
+              <button type="button" aria-pressed={chromePinned}
+                aria-label={chromePinned ? "Liberar barras para ocultar automaticamente" : "Fixar barras visíveis"}
+                title={chromePinned ? "Liberar barras" : "Fixar barras"}
+                onClick={() => updateChromePinned(!chromePinned)}>{chromePinned ? "Fixadas" : "Fixar"}</button>
+              {fullscreenSupported && (
+                <button type="button" aria-pressed={fullscreen}
+                  aria-label={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
+                  title={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
+                  onClick={() => void requestFullscreen()}>
+                  <span aria-hidden="true">⛶</span>
+                </button>
+              )}
+            </div>
+          </header>
         </div>
-      </header>
+      </div>
 
-      {connection === "reconnecting" && (
-        <div className="public-live-reconnect" role="status">
+      {connection === "reconnecting" && !sessionFinished && (
+        <div className={`public-live-reconnect ${styles.reconnectNotice}`} role="status">
           Conexão interrompida. Mantendo o último palco enquanto reconectamos.
         </div>
       )}
 
-      <section className={`${styles.stage} ${showMaterial ? styles.materialFocus : ""} ${showRanking && !showMaterial ? styles.rankingFocus : ""} ${showWordCloud ? styles.wordCloudFocus : ""} ${showPoll ? styles.pollFocus : ""} ${showQuiz ? styles.quizFocus : ""}`}>
+      <section ref={stageRef} tabIndex={-1} aria-label="Palco da aula"
+        className={`${styles.stage} ${showMaterial ? styles.materialFocus : ""} ${showRanking && !showMaterial ? styles.rankingFocus : ""} ${showWordCloud ? styles.wordCloudFocus : ""} ${showPoll ? styles.pollFocus : ""} ${showQuiz ? styles.quizFocus : ""}`}>
         {sessionFinished ? (
           <div className={styles.waiting}>
             <span className={styles.eyebrow}>SESSÃO ENCERRADA</span>
@@ -540,7 +672,8 @@ export default function ProjectorView() {
           materialReady && presentedMaterial ? (
             <ProjectedMaterialReader material={presentedMaterial}
               anchor={liveStage.primary.sectionAnchor ?? null}
-              stageVersion={liveStage.stageVersion ?? 0} />
+              stageVersion={liveStage.stageVersion ?? 0}
+              fontScale={fontScale} />
           ) : (
             <div className={styles.waiting} role="status" aria-live="polite"
               data-testid="projector-material-unavailable">
@@ -881,29 +1014,43 @@ export default function ProjectorView() {
             <p>Slides, questões, Sorteio, Nuvem, Poll, Buzzer e outras dinâmicas aparecerão aqui quando o professor as colocar no palco.</p>
           </div>
         )}
-      </section>
-
-      <footer className={styles.footer}>
-        <div className={styles.footerJoin}>
-          {origin && (
-            // eslint-disable-next-line @next/next/no-img-element -- PNG generated per session by the API.
-            <img className={styles.footerQr} src={projectorQrImageUrl(snapshot.code, origin)}
-              width={96} height={96} alt={`QR Code para entrar na sessão ${snapshot.code}`} />
-          )}
-          <div>
-            <span>Código da sessão</span>
-            <strong>{snapshot.code}</strong>
-          </div>
-        </div>
-        <p>Aponte a câmera para o QR ou acesse <b>{origin}/join</b></p>
-        <small>Visualização pública · somente leitura</small>
-        {showMaterial && showTimerOverlay && timer && status && (
-          <strong className={styles.materialFooterTimer} role="timer"
+        {/* Lives in the stage, not in the footer, so it stays visible when bars retract. */}
+        {!sessionFinished && showMaterial && showTimerOverlay && timer && status && (
+          <strong className={styles.materialTimer} role="timer" data-testid="projector-material-timer"
             aria-label={`Tempo restante em ${timer.title}: ${formatTimer(remaining)}`}>
             {timer.title} · {formatTimer(remaining)}
           </strong>
         )}
-      </footer>
+      </section>
+
+      <div ref={footerSlotRef} className={`${styles.chromeSlot} ${styles.footerSlot}`}
+        inert={chromeHidden} aria-hidden={chromeHidden || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
+        <div className={styles.chromeClip}>
+          <footer className={styles.footer} data-testid="projector-footer">
+            {joinVisible ? (
+              <>
+                <div className={styles.footerJoin} data-testid="projector-join">
+                  {origin && (
+                    // eslint-disable-next-line @next/next/no-img-element -- PNG generated per session by the API.
+                    <img className={styles.footerQr} src={projectorQrImageUrl(snapshot.code, origin)}
+                      width={96} height={96} alt={`QR Code para entrar na sessão ${snapshot.code}`} />
+                  )}
+                  <div>
+                    <span>Código da sessão</span>
+                    <strong>{snapshot.code}</strong>
+                  </div>
+                </div>
+                <p>Aponte a câmera para o QR ou acesse <b>{origin}/join</b></p>
+              </>
+            ) : (
+              <p className={styles.footerNotice}>
+                {sessionFinished ? "Sessão encerrada · ingresso indisponível" : "QR de ingresso oculto neste projetor"}
+              </p>
+            )}
+            <small>Visualização pública · somente leitura</small>
+          </footer>
+        </div>
+      </div>
 
       {error && <div className={styles.floatingError}>{error}</div>}
     </main>

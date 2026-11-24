@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { splitNotionAsides } from "@/lib/notion-callout";
 import type { PublicPresentedMaterial } from "@/lib/material-presentation-api";
@@ -28,30 +28,82 @@ export function SafePresentationBody({ body, format }: Pick<PublicPresentedMater
   </div>;
 }
 
-export default function ProjectedMaterialReader({ material, anchor, stageVersion }: {
+/** Block-level elements used as the reading reference while the layout reflows. */
+const READING_BLOCKS = "h1,h2,h3,h4,h5,h6,p,li,pre,table,blockquote,aside,hr";
+
+type ReadingPoint = { element: HTMLElement; offset: number };
+
+/** First block crossing the top edge of the viewport and its distance to it. */
+function captureReadingPoint(region: HTMLElement): ReadingPoint | null {
+  if (region.scrollTop <= 1) return null;
+  const top = region.getBoundingClientRect().top;
+  for (const element of region.querySelectorAll<HTMLElement>(READING_BLOCKS)) {
+    const rect = element.getBoundingClientRect();
+    if (rect.bottom > top + 1) return { element, offset: rect.top - top };
+  }
+  return null;
+}
+
+export default function ProjectedMaterialReader({ material, anchor, stageVersion, fontScale = 1 }: {
   material: PublicPresentedMaterial;
   anchor: string | null;
   stageVersion: number;
+  /** Local, per-device reading preference. Never sent to the server. */
+  fontScale?: number;
 }) {
   const bodyRef = useRef<HTMLElement>(null);
+  const readingPoint = useRef<ReadingPoint | null>(null);
 
   useEffect(() => {
     const region = bodyRef.current;
     if (!region) return;
+    readingPoint.current = null;
     if (!anchor) { region.scrollTop = 0; return; }
     const target = materialHeading(region, material.outline, anchor);
     if (!target) return;
     const regionRect = region.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     region.scrollTo({ top: region.scrollTop + targetRect.top - regionRect.top - 12, behavior: "instant" });
+    readingPoint.current = captureReadingPoint(region);
   }, [material, anchor, stageVersion]);
 
+  // Retractable bars, fullscreen, rotation and font size change the reader
+  // geometry. Keep the same block at the same distance from the top instead of
+  // preserving a pixel offset that would point to different text.
+  useEffect(() => {
+    const region = bodyRef.current;
+    const content = region?.firstElementChild;
+    if (!region) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { readingPoint.current = captureReadingPoint(region); });
+    };
+    const restore = () => {
+      const point = readingPoint.current;
+      if (!point || !point.element.isConnected) return;
+      const delta = point.element.getBoundingClientRect().top - region.getBoundingClientRect().top - point.offset;
+      if (Math.abs(delta) > 1) region.scrollTop += delta;
+    };
+    const observer = new ResizeObserver(restore);
+    observer.observe(region);
+    if (content) observer.observe(content);
+    region.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      region.removeEventListener("scroll", onScroll);
+    };
+  }, [material]);
+
   return <article className={styles.reader} data-testid="projector-material-stage"
-    aria-label={`Material apresentado: ${material.title}`}>
+    aria-label={`Material apresentado: ${material.title}`}
+    style={{ "--material-scale": String(fontScale) } as CSSProperties}>
     <header className={styles.heading}>
-      <span className={styles.eyebrow}>MATERIAL DA AULA · LEITURA GUIADA</span>
       <h1>{material.title}</h1>
-      <span className={styles.revision}>Versão apresentada · revisão {material.revision}</span>
+      <span className={styles.revision} data-testid="projector-material-revision">
+        Revisão {material.revision}
+      </span>
     </header>
     <section ref={bodyRef} className={styles.body} tabIndex={0}
       aria-label="Conteúdo publicado para o projetor">

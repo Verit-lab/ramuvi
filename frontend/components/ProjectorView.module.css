@@ -170,17 +170,51 @@
 .headerActions {
   justify-self: end;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 12px;
+  gap: 8px 10px;
+  min-width: 0;
 }
 
 .headerActions button {
-  width: 42px;
+  min-width: 42px;
   height: 42px;
+  padding: 0 10px;
   background: #0d1714;
   color: #f3f7f5;
   cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.headerActions button > span[aria-hidden] {
   font-size: 20px;
+}
+
+.headerActions button[aria-pressed="true"] {
+  border-color: rgba(88,243,167,.55);
+  background: rgba(88,243,167,.12);
+  color: #58f3a7;
+}
+
+.headerActions button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.headerActions button:focus-visible {
+  outline: 3px solid #58f3a7;
+  outline-offset: 2px;
+}
+
+.fontControls {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.fontValue {
+  font-variant-numeric: tabular-nums;
 }
 
 .connection {
@@ -209,6 +243,15 @@
 
 .offline {
   color: #ff9da3;
+}
+
+.reconnecting {
+  color: #ffd166;
+}
+
+/* An ended session is a final state, not a connection failure. */
+.ended {
+  color: #c4d7ce;
 }
 
 .stage {
@@ -375,7 +418,8 @@
     justify-self: end;
   }
 
-  .connection {
+  /* Only the healthy state is redundant on small screens. */
+  .connection.online {
     display: none;
   }
 
@@ -1080,8 +1124,24 @@
   .materialFocus { padding: .65rem; }
 }
 
-.materialFooterTimer { flex: 0 1 auto; white-space: nowrap; color: #f3f7f5; font-variant-numeric: tabular-nums; font-size: clamp(.95rem,1.4vw,1.25rem); }
-@media(max-width:48rem) { .materialFooterTimer { white-space: normal; overflow-wrap: anywhere; } }
+/* v0.12.5: the overlay timer belongs to the stage so it survives retracted bars. */
+.materialFocus { position: relative; }
+.materialTimer {
+  position: absolute;
+  right: clamp(.5rem, 1.5vw, 1.25rem);
+  bottom: clamp(.5rem, 1.5vw, 1.25rem);
+  z-index: 3;
+  max-width: calc(100% - 1rem);
+  padding: .4rem .85rem;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px;
+  background: rgba(5,10,8,.92);
+  color: #f3f7f5;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(.95rem, 1.4vw, 1.25rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
 
 /* 11.4: dynamic Safari viewport / safe-area protections when reading. */
 .materialProjector {
@@ -1093,4 +1153,41 @@
 .materialFocus { overscroll-behavior:contain; }
 @media (max-width:48rem) and (max-height:34rem) {
   .materialFocus { padding:.35rem; }
+}
+
+/* v0.12.5: retractable presentation chrome. Slots collapse their grid row
+   (0fr), so the stage really gains the space; opacity alone is not enough. */
+.headerSlot { grid-row: 1; }
+.stage { grid-row: 2; }
+.footerSlot { grid-row: 3; }
+.stage:focus { outline: none; }
+.chromeSlot {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows .28s ease, opacity .2s ease;
+}
+.chromeClip { min-width: 0; min-height: 0; overflow: hidden; }
+.chromeHidden .chromeSlot { grid-template-rows: 0fr; opacity: 0; }
+.chromeHidden { cursor: none; }
+.reconnectNotice {
+  grid-row: 2;
+  z-index: 4;
+  align-self: start;
+  justify-self: center;
+  margin: .75rem 1rem 0;
+  max-width: calc(100% - 2rem);
+}
+.footerNotice { grid-column: 1 / 3; }
+
+/* 4:3 projectors and short landscape screens keep more height for content. */
+@media (max-height: 820px) {
+  .header { min-height: 68px; padding-block: 10px; }
+  .footer { min-height: 64px; padding-block: 8px; }
+  .footerQr { width: 76px; height: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chromeSlot { transition: none; }
 }
