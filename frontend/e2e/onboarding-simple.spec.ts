@@ -215,7 +215,9 @@ test("R-06: recusa aparece como estado explícito e o polling para", async ({ pa
   await expect(notice).toHaveAttribute("aria-live", "polite");
   await expect(notice).toContainText(`O professor recusou seu pedido para a turma ${classroomName}`);
   await expect(page.getByText("Recusado pelo professor. Fale com ele ou peça um novo link.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+  // R-10: the refused request returns the student to the focused "join a classroom" step.
+  await expect(page.getByRole("heading", { name: "Entre na sua turma" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Link ou código de ingresso da turma" })).toBeVisible();
   await expect(page.getByText("confere a resposta do professor automaticamente")).toHaveCount(0);
   const afterRejection = calls.count;
   await page.clock.runFor(90_000);

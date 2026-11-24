@@ -50,7 +50,11 @@ test("Ramuvi Learn: conta autenticada mantém contraste WCAG AA nos temas escuro
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/learn?account=1");
-    await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Entre na sua turma" })).toBeVisible();
+    const entry = await audit(page, "body");
+    expect(entry.filter((issue) => issue.impact === "critical" || issue.impact === "serious"), scheme).toEqual([]);
+    await page.goto("/learn/conta");
+    await expect(page.getByRole("heading", { name: "Minha conta", level: 1 })).toBeVisible();
     await expect(page.getByText("Nenhuma turma ativa foi encontrada para esta conta.")).toBeVisible();
     const findings = await audit(page, "body");
     expect(findings.filter((issue) => issue.impact === "critical" || issue.impact === "serious"), scheme).toEqual([]);

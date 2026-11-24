@@ -169,7 +169,9 @@ public class StudentAccountService {
         if (current.studentId() == null) return java.util.List.of();
         return jdbc.query("""
                 select e.id as enrollment_id, c.id as classroom_id, c.name as classroom_name,
-                       c.student_study_access_enabled
+                       c.student_study_access_enabled,
+                       case when s.name_pending then null else s.name end as academic_name,
+                       nullif(trim(e.preferred_name), '') as preferred_name
                   from enrollments e
                   join classrooms c on c.id = e.classroom_id
                   join students s on s.id = e.student_id
@@ -184,14 +186,22 @@ public class StudentAccountService {
                 rs.getObject("enrollment_id", UUID.class),
                 rs.getObject("classroom_id", UUID.class),
                 rs.getString("classroom_name"),
-                rs.getBoolean("student_study_access_enabled")),
+                rs.getBoolean("student_study_access_enabled"),
+                rs.getString("academic_name"),
+                rs.getString("preferred_name")),
                 current.accountId(), issuer, subject);
     }
 
     public record ClaimedEnrollment(UUID studentId, UUID enrollmentId, UUID classroomId,
                                     String classroomName) { }
+    /**
+     * R-20: {@code academicName}/{@code preferredName} are the account's OWN academic record
+     * (already linked by proof or teacher approval), shown apart from the provider profile name.
+     * Never another student's data; null while the teacher-side name is still pending.
+     */
     public record ActiveClassroom(UUID enrollmentId, UUID classroomId, String classroomName,
-                                  boolean studentStudyAccessEnabled) { }
+                                  boolean studentStudyAccessEnabled, String academicName,
+                                  String preferredName) { }
 
     /** Teacher-only invitation issuance. Token bytes are never stored, only their SHA-256. */
     @Transactional

@@ -67,8 +67,8 @@ test("o link compartilhado carrega o segredo apenas no fragmento", () => {
 });
 
 test("UI: confirmação explícita, retry, convite como exceção e sem classrooms.code", () => {
-  const student = read("components/student/StudentAccountAccess.tsx");
-  assert.match(student, /Confirmar e entrar na turma/);
+  const student = read("components/student/StudentAccountAccess.tsx") + read("components/student/StudentJoinForms.tsx");
+  assert.match(read("lib/student-access-view.ts"), /Confirmar e entrar na turma/);
   assert.match(student, /Tentar novamente/);
   assert.match(student, /Tenho um convite individual do professor/);
   assert.doesNotMatch(student, /classCode|joinStudentClassroom/);
