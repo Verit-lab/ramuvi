@@ -1,0 +1,12 @@
+.switch {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--ds-text-secondary, var(--muted));
+  font-size: 13px;
+  line-height: 1.45;
+}

@@ -35,3 +35,11 @@ test("v0.12.6 a tool is current only while open; a dynamic for its own screen", 
   // Opening a tool drawer does not unmark the primary dynamic underneath it.
   assert.equal(arenaNavEntryActive(entry("draw"), "draw", "timer"), true);
 });
+
+test("v0.12.6 Quiz is one entry covering the formative Learning Check mode", () => {
+  const quiz = entry("quiz");
+  assert.equal(ARENA_NAV_ENTRIES.some((item) => item.id === "learning-check"), false, "no second entry");
+  assert.equal(arenaNavEntryActive(quiz, "quiz", null), true);
+  assert.equal(arenaNavEntryActive(quiz, "learning-check", null), true, "stays current in the formative mode");
+  assert.equal(arenaNavEntryActive(quiz, "poll", null), false);
+});
