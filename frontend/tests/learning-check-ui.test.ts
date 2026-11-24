@@ -23,8 +23,10 @@ test("teacher learning check keeps the explicit evidence lifecycle", () => {
   assert.match(panel, /A checagem gera evidência; não XP/);
 });
 
-test("Arena exposes Learning Check as a distinct primary interaction", () => {
-  assert.match(readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8"), /id: "learning-check", label: "Verificar aprendizagem"/);
+test("Arena exposes Learning Check as the formative mode of the single Quiz entry", () => {
+  // v0.12.6 (D12-DYN-01): UI convergence only; the LearningCheck runtime stays separate.
+  assert.match(readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8"), /id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz", covers: \["learning-check"\]/);
+  assert.match(readFileSync(resolve(process.cwd(), "components/arena/dynamics/QuizModeSwitch.tsx"), "utf8"), /label: "Formativo"/);
   assert.match(arena, /activeDynamic === "learning-check"/);
   assert.match(arena, /<LearningCheckPanel/);
 });

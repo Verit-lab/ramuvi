@@ -20,6 +20,8 @@ import DrawOutcomeActions from "@/components/arena/selection/DrawOutcomeActions"
 import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar } from "@/components/arena/live/ArenaLiveChrome";
 import WordCloudPanel from "@/components/WordCloudPanel";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
+import QuizModeSwitch from "@/components/arena/dynamics/QuizModeSwitch";
+import { learningCheckInProgress, quizRoundInProgress } from "@/lib/quiz-modes";
 import PollPanel from "@/components/PollPanel";
 import QuizPanel from "@/components/QuizPanel";
 import LearningCheckPanel from "@/components/LearningCheckPanel";
@@ -807,6 +809,15 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     : currentSession.boss.currentHp === 0
       ? "RESULTADO"
       : "AO VIVO";
+  // v0.12.6 (D12-DYN-01): one "Quiz" entry; the mode picks the existing runtime.
+  const quizModeSwitch = (
+    <QuizModeSwitch
+      mode={activeDynamic === "learning-check" ? "learning-check" : "quiz"}
+      onChange={selectDynamic}
+      quizInProgress={quizRoundInProgress(quizState.round?.status)}
+      checkInProgress={learningCheckInProgress(learningCheckState.run?.status)}
+    />
+  );
   if (!currentSession) {
     return (
       <div className="two-col uneven">
@@ -1159,6 +1170,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             </div>
           ) : activeDynamic === "quiz" ? (
             <div className="arena-quiz-workspace">
+              {quizModeSwitch}
               <QuizPanel
                 sessionId={currentSession.id}
                 state={quizState}
@@ -1173,6 +1185,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             </div>
           ) : activeDynamic === "learning-check" ? (
             <div className="arena-dynamic-workspace">
+              {quizModeSwitch}
               <LearningCheckPanel
                 sessionId={currentSession.id}
                 state={learningCheckState}

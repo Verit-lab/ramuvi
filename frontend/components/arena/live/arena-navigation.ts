@@ -33,8 +33,8 @@ export const ARENA_NAV_GROUPS: readonly ArenaNavGroup[] = [
     id: "interactions",
     label: "INTERAÇÕES",
     entries: [
-      { id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz" },
-      { id: "learning-check", label: "Verificar aprendizagem", icon: "learning-check", kind: "dynamic", target: "learning-check" },
+      // One entry for both Quiz modes; "Verificar aprendizagem" is the formative mode inside it.
+      { id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz", covers: ["learning-check"] },
       { id: "poll", label: "Votação", icon: "poll", kind: "dynamic", target: "poll" },
       { id: "wordcloud", label: "Nuvem de Palavras", icon: "wordcloud", kind: "dynamic", target: "wordcloud" },
       { id: "buzzer", label: "Buzzer", icon: "buzzer", kind: "dynamic", target: "buzzer" },

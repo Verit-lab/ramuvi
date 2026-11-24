@@ -1281,10 +1281,11 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
   try {
     const fixture = await createArenaFixture(api, csrfHeaders);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
-    const dynamics = [
+    const dynamics: Array<{ navigation: string; title: string; icon: string; mode?: string }> = [
       { navigation: "Sorteio", title: "Sorteio da turma", icon: "draw" },
-      { navigation: "Quiz", title: "Quiz", icon: "quiz" },
-      { navigation: "Verificar aprendizagem", title: "Verificar aprendizagem", icon: "learning-check" },
+      { navigation: "Quiz", title: "Quiz", icon: "quiz", mode: "Competitivo" },
+      // v0.12.6: the formative mode lives inside the single Quiz entry and keeps its own glyph.
+      { navigation: "Quiz", title: "Verificar aprendizagem", icon: "learning-check", mode: "Formativo" },
       { navigation: "Votação", title: "Votação", icon: "poll" },
       { navigation: "Nuvem de Palavras", title: "Nuvem de Palavras", icon: "wordcloud" },
       { navigation: "Buzzer", title: "Buzzer", icon: "buzzer" },
@@ -1296,6 +1297,7 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         const nav = page.locator('.arena-nav-scroll button').filter({ hasText: dynamic.navigation });
         await openMobileArenaMenuIfNeeded(page);
         await nav.click();
+        if (dynamic.mode) await page.getByRole("tab", { name: new RegExp(`^${dynamic.mode}`) }).click();
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);
         await expect(header.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
@@ -1315,7 +1317,9 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
             iconCentered: Math.abs(icon.top + icon.height / 2 - (copy.top + copy.height / 2)) <= 3,
           };
         }, dynamic.navigation);
-        expect(iconConsistency.matches, `${dynamic.navigation}: header glyph differs from navigation glyph`).toBe(true);
+        if (dynamic.mode !== "Formativo") {
+          expect(iconConsistency.matches, `${dynamic.navigation}: header glyph differs from navigation glyph`).toBe(true);
+        }
         expect(iconConsistency.iconCentered, `${dynamic.navigation}: icon not aligned with identity`).toBe(true);
         const geometry = await page.evaluate(() => {
           const header = document.querySelector<HTMLElement>('[data-testid="dynamic-header"]')!.getBoundingClientRect();
@@ -1340,8 +1344,8 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
           expect(cardHeight, "One student must not create an enormous empty stage").toBeLessThan(260);
         }
         if (width === 390) {
-          await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.navigation.replaceAll(" ", "-").toLowerCase()}.png` });
-          await testInfo.attach(`dynamic-${dynamic.navigation}`, { body: await page.screenshot(), contentType: "image/png" });
+          await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.title.replaceAll(" ", "-").toLowerCase()}.png` });
+          await testInfo.attach(`dynamic-${dynamic.title}`, { body: await page.screenshot(), contentType: "image/png" });
           if (dynamic.navigation === "Boss Battle" || dynamic.navigation === "Nuvem de Palavras") {
             await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
             await page.screenshot({ path: `/tmp/arena-dynamic-${dynamic.navigation.replaceAll(" ", "-").toLowerCase()}-dark.png` });
