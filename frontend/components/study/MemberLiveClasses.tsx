@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchStudentCapabilities } from "@/lib/student-capabilities-api";
+import { useShellStudentCapabilities } from "./StudentCapabilitiesContext";
 import { fetchMemberLiveClasses, joinMemberLiveClass, type MemberLiveClass } from "@/lib/member-live-api";
 import styles from "./study.module.css";
 
@@ -17,11 +18,16 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
   const [error, setError] = useState("");
   const [joining, setJoining] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const shellCapabilities = useShellStudentCapabilities();
 
   useEffect(() => {
     let active = true;
+    // Inside StudyShell, wait for the switches it already loads; ask again only on retry.
+    if (shellCapabilities === null && retry === 0) return () => { active = false; };
     void (async () => {
-      const capabilities = await fetchStudentCapabilities();
+      const capabilities = shellCapabilities && retry === 0
+        ? shellCapabilities
+        : await fetchStudentCapabilities();
       if (!active) return;
       setCapabilityChecked(true);
       if (!capabilities.liveMemberJoin) return;
@@ -34,7 +40,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
       }
     })();
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, shellCapabilities]);
 
   async function enter(sessionId: string) {
     setJoining(sessionId);
