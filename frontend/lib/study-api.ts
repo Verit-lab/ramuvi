@@ -1,5 +1,4 @@
 import { apiRequest } from "./http/client";
-import { deviceClaimStorageKey } from "./app-state";
 import { HttpApiError } from "./http/errors";
 import { verifiedStudyAccess, type VerifiedStudyMode } from "./verified-study-api";
 

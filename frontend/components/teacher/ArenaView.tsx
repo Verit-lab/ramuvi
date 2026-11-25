@@ -110,7 +110,6 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   useEffect(() => {
     setSelectedId(undefined);
   // A identidade da sessão define o contexto da seleção do professor.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSession?.id]);
 
   const {
@@ -787,9 +786,6 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   const drawCoverage = currentSession?.presentStudentIds.length
     ? Math.round((drawnStudentIds.size / currentSession.presentStudentIds.length) * 100)
     : 0;
-  const selectedDrawEvent = selectedId
-    ? recentDrawEvents.find((event) => event.payload.studentId === selectedId)
-    : undefined;
   const bossHpPercent = currentSession?.boss
     ? Math.max(0, Math.round((currentSession.boss.currentHp / currentSession.boss.maxHp) * 100))
     : 0;

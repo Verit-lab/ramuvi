@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import type { JourneyContentDetailView } from "@/lib/study-api";

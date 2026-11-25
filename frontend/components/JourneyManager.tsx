@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { materializeContentDraft, previewContentIngestion, type ContentDraft } from "@/lib/content-ingestion-api";
+import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
 import JourneyCreationWizard from "@/components/JourneyCreationWizard";
 import {

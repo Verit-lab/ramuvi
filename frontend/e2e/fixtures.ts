@@ -32,7 +32,7 @@ type BrowserErrorOptions = {
  * later assertion happens to depend on it.
  */
 export const test = base.extend<BrowserErrorOptions & { browserErrorGuard: void }>({
-  // eslint-disable-next-line no-empty-pattern -- Playwright fixtures must destructure.
+  // Playwright fixtures must destructure their (here: no) dependencies.
   allowedBrowserErrors: async ({}, provide) => { await provide([]); },
   browserErrorGuard: [async ({ browser, context, allowedBrowserErrors }, provide) => {
     const errors: string[] = [];
