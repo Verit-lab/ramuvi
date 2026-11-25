@@ -42,6 +42,28 @@ class ReleaseLineageTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Contrato v0.12.7", result.stdout)
 
+    def test_additive_migration_check_flags_destructive_sql_but_not_comments(self):
+        import tempfile
+        contract = (RELEASE / "verify-v0.12.7-contract.sh").read_text(encoding="utf-8")
+        start = contract.index("ramuvi_sql_has_destructive_statement() {")
+        function = contract[start:contract.index("\n}\n", start) + 3]
+        cases = {
+            "-- DROP TABLE spring_session;\ncreate table x (id int);\n": False,
+            "alter table t add column c int;\n": False,
+            "create table t (updated_at timestamptz);\n": False,
+            "  DROP TABLE t;\n": True,
+            "delete from t;\n": True,
+            "update t set c = 1;\n": True,
+            "alter table t drop column c;\n": True,
+            "alter table t\n    DROP CONSTRAINT ck;\n": True,
+        }
+        for sql, destructive in cases.items():
+            with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
+                handle.write(sql)
+            result = subprocess.run(["bash", "-c", function + f'\nramuvi_sql_has_destructive_statement "{handle.name}"'])
+            os.unlink(handle.name)
+            self.assertEqual(result.returncode == 0, destructive, sql)
+
     def test_every_registered_heir_has_an_executable_contract(self):
         script = f'source "{RELEASE}/release-lineage.sh"; printf "%s\\n" "${{RAMUVI_RELEASE_HEIRS[@]}}"'
         entries = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split()

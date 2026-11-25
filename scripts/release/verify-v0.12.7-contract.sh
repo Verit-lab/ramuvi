@@ -10,6 +10,18 @@ cd "$ROOT"
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 source "$SCRIPT_DIR/release-lineage.sh"
 
+# One process (no pipe: under pipefail a SIGPIPE could turn a match into a pass).
+# SQL comment lines — e.g. a documented manual rollback — are not statements.
+ramuvi_sql_has_destructive_statement() {
+  awk '
+    { line = tolower($0) }
+    line ~ /^[[:space:]]*--/ { next }
+    line ~ /^[[:space:]]*(drop|truncate|delete|update)([^a-z_]|$)/ { found = 1 }
+    line ~ /drop[[:space:]]+(column|table|constraint|index)/ { found = 1 }
+    END { exit found ? 0 : 1 }
+  ' "$1"
+}
+
 VERSION=0.12.7
 entry="$(ramuvi_heir_entry "$VERSION")" || fail "v$VERSION não está registrada em release-lineage.sh"
 schema_head="$(cut -d'|' -f2 <<<"$entry")"
@@ -29,9 +41,7 @@ MIGRATIONS=backend/src/main/resources/db/migration
 for ((n = 74; n <= schema_head; n++)); do
   found=("$MIGRATIONS"/V${n}__*.sql)
   [[ -f "${found[0]}" && ${#found[@]} -eq 1 ]] || fail "migration V${n} ausente ou duplicada"
-  # SQL comments (e.g. the documented manual rollback) are not executed statements.
-  ! grep -Ev '^\s*--' "${found[0]}" | grep -Eqi '^\s*(drop|truncate|delete|update)\b|\bdrop\s+(column|table|constraint)\b' ||
-    fail "V${n} deve ser aditiva"
+  ! ramuvi_sql_has_destructive_statement "${found[0]}" || fail "V${n} deve ser aditiva"
 done
 beyond=("$MIGRATIONS"/V$((schema_head + 1))__*.sql)
 [[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
