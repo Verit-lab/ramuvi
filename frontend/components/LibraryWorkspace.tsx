@@ -26,6 +26,8 @@ import {
 import type { Classroom } from "@/lib/types";
 import { AnchoredMarkdown, ContentMapView, ContentOutlineView } from "./LibraryContentViews";
 import { safeExternalUrl } from "@/lib/content-links";
+import { teacherAssets } from "@/lib/content-media";
+import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
 import styles from "./LibraryWorkspace.module.css";
 import LibrarySharePanel from "./LibrarySharePanel";
@@ -109,6 +111,33 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [selected, setSelected] = useState<LearningResource | null>(null);
   const [usage, setUsage] = useState<LibraryResourceUsage | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const bodyField = useRef<HTMLTextAreaElement>(null);
+  const [imageDraft, setImageDraft] = useState<ImageDraft | null>(null);
+  const [selectionIsImage, setSelectionIsImage] = useState(false);
+
+  /** Current textarea selection (managed image references can be replaced in place). */
+  function currentSelection() {
+    const field = bodyField.current;
+    return field && editor ? editor.body.slice(field.selectionStart, field.selectionEnd) : "";
+  }
+  function openImageDialog(file: File | null) {
+    const existing = selectedImage(currentSelection());
+    setImageDraft({ file, alt: existing?.alt ?? "", caption: existing?.caption ?? "", replacing: existing !== null });
+  }
+  /** Inserts a block at the cursor (or over the selection), keeping blank lines around it. */
+  function insertAtSelection(markdown: string) {
+    const field = bodyField.current;
+    setEditor((current) => {
+      if (!current) return current;
+      const start = field?.selectionStart ?? current.body.length;
+      const end = field?.selectionEnd ?? start;
+      const before = current.body.slice(0, start);
+      const after = current.body.slice(end);
+      const lead = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+      const trail = after === "" || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+      return { ...current, body: before + lead + markdown + trail + after };
+    });
+  }
   const [importOpen, setImportOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("reading");
   const [reuseOpen, setReuseOpen] = useState(false);
@@ -393,15 +422,34 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
             </div>
           ) : (
             <div className={styles.editorSplit}>
-              <label className={styles.contentField}><span>Markdown</span><textarea value={editor.body} onChange={(e) => setEditor({ ...editor, body: e.target.value })} spellCheck={false} /></label>
+              <div className={styles.contentField}>
+                <div className={styles.contentFieldHeader}>
+                  <label htmlFor="library-markdown-body">Markdown</label>
+                  <button type="button" className={styles.insertImage} onClick={() => openImageDialog(null)}>
+                    {selectionIsImage ? "Substituir imagem" : "Imagem"}
+                  </button>
+                </div>
+                <textarea id="library-markdown-body" ref={bodyField} value={editor.body}
+                  onChange={(e) => setEditor({ ...editor, body: e.target.value })}
+                  onSelect={() => setSelectionIsImage(selectedImage(currentSelection()) !== null)}
+                  onPaste={(event) => {
+                    const pasted = Array.from(event.clipboardData.files).find((item) => /^image\/(png|jpeg|webp)$/.test(item.type));
+                    if (!pasted) return;
+                    event.preventDefault();
+                    openImageDialog(pasted);
+                  }}
+                  spellCheck={false} />
+              </div>
               <section className={styles.previewPane} aria-label="Preview do material">
                 <span className={styles.previewLabel}>Preview</span>
                 <div className={styles.previewScroll}>
-                  {editor.body.trim() ? <AnchoredMarkdown>{editor.body}</AnchoredMarkdown> : <p className={styles.previewEmpty}>O conteúdo formatado aparecerá aqui.</p>}
+                  {editor.body.trim() ? <AnchoredMarkdown resolveAsset={teacherAssets}>{editor.body}</AnchoredMarkdown> : <p className={styles.previewEmpty}>O conteúdo formatado aparecerá aqui.</p>}
                 </div>
               </section>
             </div>
           )}
+          {imageDraft && <ImageInsertDialog draft={imageDraft} onClose={() => setImageDraft(null)}
+            onInsert={(markdown) => { insertAtSelection(markdown); setImageDraft(null); }} />}
           <div className={styles.editorActions}>
             <button type="button" onClick={() => setEditor(null)}>Cancelar</button>
             <button className={styles.primary} type="button" disabled={busy} onClick={() => void saveEditor()}>{busy ? "Salvando..." : "Salvar alterações"}</button>
@@ -454,7 +502,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               ? <a href={safeExternalUrl(selected.sourceUrl)!} target="_blank" rel="noopener noreferrer">Abrir fonte ↗</a>
               : <span>Endereço da fonte inválido.</span>}</div>
             : selected.body
-              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline}>{selected.body}</AnchoredMarkdown>
+              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets}>{selected.body}</AnchoredMarkdown>
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
         {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}

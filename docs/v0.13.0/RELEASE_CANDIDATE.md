@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0 e I1 concluídos; I2 implementado localmente (commit WIP, não publicado)
+Incremento:     I0–I2 concluídos; I3 concluído (Biblioteca em E2E); próximo I4
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   concluir governança da V76 antes de push: (1) release-gate.sh — ramo V76→0.13.0, pin -ge 76, faixa de schema do backup; (2) scripts/release/tests: test_release_lineage.py (cabeça 0.13.0, versão não registrada 0.13.1) + test_v0130_readiness.py; (3) mvn verify completo + E2E; (4) teste HTTP dos endpoints de mídia de Jornada/compartilhamento/Minha Biblioteca; depois I3 (upload raster + leitor de imagens).
+Próxima ação:   I4 — importação Notion com internalização de imagens (cliente HTTP anti-SSRF) + validação por assinatura no file-preview
 ```
 
 ## Baseline
@@ -52,3 +52,16 @@ V76 `content_assets`; `MediaStore` (hash, temporário + fsync + ATOMIC_MOVE, som
 | IT `ContentMediaIT` 7/7 + MaterialPublicationIT 9 + LibraryShareHttpIT 11 + LearningResourceHttpIT 5 | ✅ |
 | `verify-v0.13.0-contract.sh` | ver commit |
 | Pendente | `mvn verify` completo, testes Python de release, `release-gate.sh`, E2E |
+
+### I2 (fechamento) e I3 — imagens raster e autoria
+
+| Verificação | Resultado |
+| --- | --- |
+| Backend unit | 260/260 + `RasterImageProcessorTest` 6/6 |
+| Backend IT | 279 ✅ após atualizar `SecurityAndMigrationIT` para V76 (lista de migrations e tabela `content_assets`); `ContentMediaIT` 8/8; `LibraryShareHttpIT` 12/12 |
+| Scripts de release | 60/60 (54 + lineage v0.13.0 + readiness v0.13.0) · `verify-v0.13.0-contract.sh` ✅ |
+| Frontend unit · typecheck · lint · format · build · audit | 601/601 · ✅ · 0 erros / 91 avisos (= baseline) · ✅ · ✅ · 0 |
+| E2E Chromium (seleção CI, stack isolado com I2+I3) | 200 ✅, 2 ignorados (197 baseline + 3 novos); 1 falha do teste novo por seletor ambíguo, corrigido e reexecutado ✅ |
+| E2E WebKit (seleção CI) | 22/22 |
+| E2E `content-images.spec.ts` | Chromium 2/2, WebKit 2/2 (inclui carregamento sob demanda no celular) |
+| Volume de mídia no container | dono `arena` (não root) |

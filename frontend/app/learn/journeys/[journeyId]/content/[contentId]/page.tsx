@@ -7,6 +7,7 @@ import JourneyContentReader from "@/components/study/JourneyContentReader";
 import { completeStudyContent, fetchStudyContent, fetchStudyJourney, fetchTeacherContentPreview, fetchTeacherStudyPreview, startStudyContent, studyDeviceClaims, type JourneyContentDetailView, type JourneyStudyView } from "@/lib/study-api";
 import { completeVerifiedContent, fetchVerifiedContent, fetchVerifiedJourney, startVerifiedContent, verifiedStudyAccess } from "@/lib/verified-study-api";
 import styles from "@/components/study/study.module.css";
+import { journeyAccountAssets, journeyDeviceAssets, teacherAssets } from "@/lib/content-media";
 import { isExcerptOfBody, studyExcerpt } from "@/lib/study-excerpt";
 
 type ReaderData = { mode: "TEACHER" | "DEVICE" | "ACCOUNT"; token: string; journey: JourneyStudyView; content: JourneyContentDetailView };
@@ -19,6 +20,12 @@ export default function ContentReaderPage() {
   const [data, setData] = useState<ReaderData | null>(null);
   const [error, setError] = useState("");
   const [completing, setCompleting] = useState(false);
+  // Media follow the credential that read this chapter (ADR-0081).
+  const resolveAsset = useMemo(() => !data ? undefined
+    : data.mode === "TEACHER" ? teacherAssets
+      : data.mode === "ACCOUNT" ? journeyAccountAssets(journeyId, contentId)
+        : journeyDeviceAssets(journeyId, contentId, data.token),
+  [data, journeyId, contentId]);
   useEffect(() => { let active = true; (async () => {
     if (teacherPreview) {
       try {
@@ -121,7 +128,7 @@ export default function ContentReaderPage() {
     </header>
     <div className={styles.readerScaled}>
       <div className={styles.readerHeading}><h1>{data.content.title}</h1>{studyExcerpt(data.content.description, 220) && !isExcerptOfBody(data.content.description, data.content.body) && <p>{studyExcerpt(data.content.description, 220)}</p>}</div>
-      <JourneyContentReader content={data.content} />
+      <JourneyContentReader content={data.content} resolveAsset={resolveAsset} />
     </div>
     {error && <div className={styles.error}>{error}</div>}
     <footer className={styles.readerFooter} aria-label="Navegação entre conteúdos">

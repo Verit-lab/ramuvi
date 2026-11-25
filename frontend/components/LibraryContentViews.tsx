@@ -5,6 +5,7 @@ import { SafeMarkdown } from "@/components/SafeMarkdown";
 import type { ContentOutlineNode } from "@/lib/learning-resource-api";
 import { splitNotionAsides } from "@/lib/notion-callout";
 import { planHeadingAnchors } from "@/lib/content-anchors";
+import type { AssetResolver } from "@/lib/content-media";
 import styles from "./LibraryWorkspace.module.css";
 
 type Navigate = (anchor: string) => void;
@@ -13,7 +14,11 @@ type Navigate = (anchor: string) => void;
  * Library/Arena reader. Heading ids are the backend's canonical anchors (ADR-0080);
  * without an outline (e.g. an unsaved draft preview) headings simply have no id.
  */
-export function AnchoredMarkdown({ children, outline }: { children: string; outline?: ContentOutlineNode[] | null }) {
+export function AnchoredMarkdown({ children, outline, resolveAsset }: {
+  children: string;
+  outline?: ContentOutlineNode[] | null;
+  resolveAsset?: AssetResolver;
+}) {
   const segments = useMemo(() => splitNotionAsides(children), [children]);
   const plan = useMemo(
     () => planHeadingAnchors(segments.map((segment) => segment.content), outline),
@@ -23,7 +28,7 @@ export function AnchoredMarkdown({ children, outline }: { children: string; outl
     <div className={styles.markdown}>
       {segments.map((segment, index) => {
         const formatted = (
-          <SafeMarkdown headingIds={plan[index]}>
+          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset}>
             {segment.content}
           </SafeMarkdown>
         );

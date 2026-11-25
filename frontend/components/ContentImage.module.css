@@ -1,0 +1,113 @@
+/* v0.13.0 I3 — managed content images. Theme-aware via --ds-* tokens. */
+.figure {
+  display: block;
+  margin: 1.25em auto;
+  max-width: 100%;
+  text-align: center;
+}
+
+.frame {
+  display: block;
+  max-width: 100%;
+}
+
+.placeholder {
+  display: block;
+  width: min(100%, 32rem);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: var(--ds-surface-subtle);
+  border: 1px dashed var(--ds-border-subtle);
+}
+
+.zoomTrigger {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  border-radius: 6px;
+}
+
+.zoomTrigger:focus-visible {
+  outline: 3px solid var(--ds-accent-text);
+  outline-offset: 3px;
+}
+
+.image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+
+.fallback {
+  display: block;
+  padding: .9em 1em;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface-subtle);
+  color: var(--ds-text-secondary);
+  font-size: .95em;
+}
+
+.caption {
+  display: block;
+  margin-top: .5em;
+  color: var(--ds-text-secondary);
+  font-size: .9em;
+  line-height: 1.4;
+}
+
+.dialog {
+  max-width: min(96vw, 1600px);
+  max-height: 96vh;
+  padding: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+  background: var(--ds-surface);
+  color: var(--ds-text-primary);
+}
+
+.dialog::backdrop {
+  background: rgba(0, 0, 0, .72);
+}
+
+.dialogBody {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  justify-items: center;
+}
+
+.dialogImage {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(96vh - 8rem);
+  object-fit: contain;
+}
+
+.dialogCaption {
+  margin: 0;
+  color: var(--ds-text-secondary);
+}
+
+.close {
+  min-height: 44px;
+  padding: .5rem 1.25rem;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .image { transition: opacity .2s ease; }
+}

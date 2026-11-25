@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { sharedAssets } from "@/lib/content-media";
 import LibraryMaterialView from "@/components/library/LibraryMaterialView";
 import {
   LibraryAccessError,
@@ -34,6 +35,7 @@ export default function SharedMaterialPage() {
   const [saved, setSaved] = useState<SaveResult | null>(null);
   const [saveError, setSaveError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const resolveAsset = useMemo(() => token ? sharedAssets(token) : undefined, [token]);
 
   useEffect(() => {
     const captured = captureShareTokenFromLocation();
@@ -89,7 +91,7 @@ export default function SharedMaterialPage() {
   const { material } = state;
   return <main className={styles.main}>
     <div className={styles.readerView}>
-      <LibraryMaterialView material={material} />
+      <LibraryMaterialView material={material} resolveAsset={resolveAsset} />
       <section className={styles.readerFooter} aria-label="Ações do material">
         {material.canSave ? <div>
           {saved ? <p role="status" data-testid="shared-material-saved">{saveResultMessage(saved)} <Link href="/learn/library">Abrir Minha Biblioteca</Link></p>

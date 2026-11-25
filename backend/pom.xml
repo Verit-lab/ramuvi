@@ -101,6 +101,12 @@
             <artifactId>commonmark-ext-gfm-strikethrough</artifactId>
             <version>0.30.0</version>
         </dependency>
+        <!-- WebP decoding for media validation/re-encode (ADR-0081); same version Tika's parent declares. -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.13.1</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

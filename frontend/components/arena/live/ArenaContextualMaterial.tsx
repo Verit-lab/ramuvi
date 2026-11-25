@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnchoredMarkdown } from "@/components/LibraryContentViews";
+import { teacherAssets } from "@/lib/content-media";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { fetchLiveStageState } from "@/lib/live-stage-api";
 import { flattenMaterialOutline } from "@/lib/material-section-sync";
@@ -348,7 +349,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                             className={styles.action}>Abrir fonte externa (nova aba)</a>
                         : <p>O link não utiliza HTTPS válido. Corrija a fonte na Biblioteca.</p>
                     ) : selected.format === "MARKDOWN" ? (
-                      <AnchoredMarkdown outline={selected.outline}>{selected.body ?? ""}</AnchoredMarkdown>
+                      <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets}>{selected.body ?? ""}</AnchoredMarkdown>
                     ) : <p className={styles.plain}>{selected.body ?? ""}</p>}
                     <button type="button" className={styles.remove} disabled={busy} onClick={() => { void remove(); }}>
                       Desvincular desta aula

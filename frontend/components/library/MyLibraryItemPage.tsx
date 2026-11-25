@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { myLibraryAssets } from "@/lib/content-media";
 import LibraryMaterialView from "@/components/library/LibraryMaterialView";
 import { LibraryAccessError, fetchMyLibraryItem, type LibraryItemContent } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
 
 /** Reads the FROZEN version the account saved; later editorial edits never change it. */
 export default function MyLibraryItemPage({ itemId }: { itemId: string }) {
+  const resolveAsset = useMemo(() => myLibraryAssets(itemId), [itemId]);
   const [item, setItem] = useState<LibraryItemContent | null>(null);
   const [error, setError] = useState<LibraryAccessError | null>(null);
 
@@ -26,6 +28,6 @@ export default function MyLibraryItemPage({ itemId }: { itemId: string }) {
       <p>{error.message}</p>
     </div>}
     {!error && !item && <div className={styles.empty} role="status">Abrindo material…</div>}
-    {item && <LibraryMaterialView material={item} />}
+    {item && <LibraryMaterialView material={item} resolveAsset={resolveAsset} />}
   </div>;
 }

@@ -186,6 +186,46 @@ class ContentMediaIT {
         assertThat(send(teacher, "GET", "/api/media/assets/" + asset.id(), null).statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void teacherUploadIsValidatedReencodedAndProtectedByRoleAndCsrf() throws Exception {
+        var image = new java.awt.image.BufferedImage(12, 9, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        var png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", png);
+
+        var created = upload(teacher, csrfToken, "foto.png", "image/png", png.toByteArray());
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        assertThat(created.body()).contains("\"mimeType\":\"image/png\"", "\"width\":12", "\"height\":9",
+                "\"reference\":\"ramuvi-asset:").doesNotContain("sha256", "storage", mediaRoot);
+        String id = created.body().replaceFirst(".*\"id\":\"([^\"]+)\".*", "$1");
+        assertThat(send(teacher, "GET", "/api/media/assets/" + id, null).statusCode()).isEqualTo(200);
+
+        // Declared type and extension are ignored: an HTML file named .png is refused.
+        var disguised = upload(teacher, csrfToken, "foto.png", "image/png",
+                "<html><script>alert(1)</script></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(disguised.statusCode()).isEqualTo(400);
+        assertThat(disguised.body()).contains("Formato não suportado");
+
+        assertThat(upload(HttpClient.newHttpClient(), null, "a.png", "image/png", png.toByteArray()).statusCode())
+                .isIn(401, 403);
+        assertThat(upload(teacher, null, "a.png", "image/png", png.toByteArray()).statusCode())
+                .as("CSRF required").isEqualTo(403);
+    }
+
+    private HttpResponse<String> upload(HttpClient client, String csrf, String name, String type, byte[] content)
+            throws Exception {
+        String boundary = "ramuvi" + UUID.randomUUID();
+        var body = new java.io.ByteArrayOutputStream();
+        body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name
+                + "\"\r\nContent-Type: " + type + "\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        body.write(content);
+        body.write(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/media/assets"))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        if (csrf != null) request.header("X-XSRF-TOKEN", csrf);
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private LearningResourceService.ResourceView library(String body) {
         return resources.createLibrary(new LearningResourceService.LibraryResourceInput(
                 "Material " + UUID.randomUUID(), null, body, LearningResourceFormat.MARKDOWN,

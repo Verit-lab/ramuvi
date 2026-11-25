@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeJoinCode } from "@/lib/app-state";
 import { reconcileStageVersion, stageFromEvent } from "@/lib/material-section-sync";
 import ProjectedMaterialReader from "@/components/ProjectedMaterialReader";
+import { projectorAssets } from "@/lib/content-media";
 import {
   fetchPublicPresentedMaterial, type PublicPresentedMaterial,
 } from "@/lib/material-presentation-api";
@@ -72,6 +73,7 @@ function slideLines(content: string) {
 
 export default function ProjectorView() {
   const [code, setCode] = useState("");
+  const projectorMedia = useMemo(() => projectorAssets(code), [code]);
   const [draftCode, setDraftCode] = useState("");
   // Address the devices already reach this projector on; read after mount.
   const [origin, setOrigin] = useState("");
@@ -779,7 +781,7 @@ export default function ProjectorView() {
             <ProjectedMaterialReader material={presentedMaterial}
               anchor={liveStage.primary.sectionAnchor ?? null}
               stageVersion={liveStage.stageVersion ?? 0}
-              fontScale={fontScale} />
+              fontScale={fontScale} resolveAsset={projectorMedia} />
           ) : (
             <div className={styles.waiting} role="status" aria-live="polite"
               data-testid="projector-material-unavailable">
