@@ -14,6 +14,7 @@
     "format:check:all": "prettier --check app components lib styles tests e2e *.ts *.mjs *.json"
   },
   "dependencies": {
+    "mermaid": "^12.3.0",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.2.0",

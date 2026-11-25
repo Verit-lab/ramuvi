@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import type { AssetResolver } from "@/lib/content-media";
@@ -13,11 +13,13 @@ type State = { status: "pending" } | { status: "ready"; url: string } | { status
  * because Markdown places images inside paragraphs; the zoom dialog is portaled to <body>.
  * The image is fetched only near the viewport and only through the reader's resolver.
  */
-export function ContentImage({ assetId, alt, caption, resolve }: {
+export function ContentImage({ assetId, alt, caption, resolve, fallback }: {
   assetId: string;
   alt: string;
   caption?: string;
   resolve: AssetResolver;
+  /** Shown instead of the generic "Imagem indisponível" when the image cannot be produced. */
+  fallback?: ReactNode;
 }) {
   const frame = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -77,6 +79,8 @@ export function ContentImage({ assetId, alt, caption, resolve }: {
             aria-label={`Ampliar ${label}`}>
             <Image className={styles.image} src={state.url} alt={alt} width={0} height={0} unoptimized />
           </button>
+        ) : state.status === "error" && fallback ? (
+          fallback
         ) : state.status === "error" ? (
           <span className={styles.fallback} role="img" aria-label={decorative ? "Imagem indisponível" : `Imagem indisponível: ${alt}`}>
             Imagem indisponível{decorative ? "" : `: ${alt}`}

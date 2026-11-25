@@ -56,7 +56,7 @@ O corpo é dividido exatamente como o leitor o renderiza: os invólucros `<aside
 
 ## 3. Diagramas (I6)
 
-Bloco cercado ` ```mermaid `. O código é a fonte canônica; o SVG é projeção descartável gerada no cliente. Um diagrama é um bloco de código para o outline (não cria seção). Descrição acessível: primeira linha `%% alt: <texto>` (comentário Mermaid, ignorado pelo renderizador) ou, na ausência, o tipo do diagrama.
+Bloco cercado ` ```mermaid `. O código é a fonte canônica; o SVG é projeção descartável gerada no cliente. **Implementado no I6** com `mermaid` 12.3.0 (local, `import()` sob demanda): `securityLevel: "strict"`, `htmlLabels: false`, `maxTextSize` 20.000, `maxEdges` 500, `suppressErrorRendering`, chaves de segurança/tema em `secure`; o conteúdo perde `%%{init}%%`, front-matter `config` e `click`; tipos permitidos: flowchart/graph, classDiagram, sequenceDiagram, erDiagram, stateDiagram(-v2), architecture-beta, gantt, pie, timeline, journey. O SVG gerado é exibido como `<img src="blob:">` (sem script, sem rede) e a CSP não muda. Ação "Diagrama" no editor insere um modelo. Um diagrama é um bloco de código para o outline (não cria seção). Descrição acessível: primeira linha `%% alt: <texto>` (comentário Mermaid, ignorado pelo renderizador) ou, na ausência, o tipo do diagrama.
 
 ## 4. HTML estático (I7)
 

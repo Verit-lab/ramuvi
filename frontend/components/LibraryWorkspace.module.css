@@ -342,6 +342,12 @@
   font-weight: 600;
 }
 
+.contentFieldActions {
+  display: flex;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+
 .insertImage {
   min-height: 36px;
   padding: .3rem .8rem;

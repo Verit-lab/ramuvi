@@ -27,6 +27,7 @@ import type { Classroom } from "@/lib/types";
 import { AnchoredMarkdown, ContentMapView, ContentOutlineView } from "./LibraryContentViews";
 import { safeExternalUrl } from "@/lib/content-links";
 import { teacherAssets } from "@/lib/content-media";
+import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
 import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
 import styles from "./LibraryWorkspace.module.css";
@@ -425,9 +426,14 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               <div className={styles.contentField}>
                 <div className={styles.contentFieldHeader}>
                   <label htmlFor="library-markdown-body">Markdown</label>
-                  <button type="button" className={styles.insertImage} onClick={() => openImageDialog(null)}>
-                    {selectionIsImage ? "Substituir imagem" : "Imagem"}
-                  </button>
+                  <span className={styles.contentFieldActions}>
+                    <button type="button" className={styles.insertImage} onClick={() => openImageDialog(null)}>
+                      {selectionIsImage ? "Substituir imagem" : "Imagem"}
+                    </button>
+                    <button type="button" className={styles.insertImage} onClick={() => insertAtSelection(MERMAID_TEMPLATE)}>
+                      Diagrama
+                    </button>
+                  </span>
                 </div>
                 <textarea id="library-markdown-body" ref={bodyField} value={editor.body}
                   onChange={(e) => setEditor({ ...editor, body: e.target.value })}

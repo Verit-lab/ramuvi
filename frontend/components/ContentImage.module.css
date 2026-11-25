@@ -111,3 +111,19 @@
 @media (prefers-reduced-motion: no-preference) {
   .image { transition: opacity .2s ease; }
 }
+
+/* v0.13.0 I6 — diagrams */
+.diagram { display: block; margin: 1.25em 0; }
+.diagram .figure { margin: 0 auto; }
+.diagramSource { margin-top: .5em; font-size: .9em; }
+.diagramSource summary { cursor: pointer; color: var(--ds-text-secondary); }
+.diagramSource pre, .diagramFallback pre { overflow-x: auto; text-align: left; }
+.diagramFallback {
+  display: block;
+  margin: 1em 0;
+  padding: .75em 1em;
+  border-radius: 8px;
+  border: 1px dashed var(--ds-border-strong);
+  background: var(--ds-surface-subtle);
+  color: var(--ds-text-secondary);
+}

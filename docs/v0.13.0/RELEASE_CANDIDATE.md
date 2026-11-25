@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I5 concluídos; próximo I6 (Mermaid)
+Incremento:     I0–I6 concluídos; próximo I7 (HTML estático)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   I6 — Mermaid local, carregado sob demanda, strict, exibido como imagem blob:, sem mudar a CSP
+Próxima ação:   I7 — HTML estático: ADR própria, allowlist, capacidade explícita por conteúdo, sem reativar HTML histórico
 ```
 
 ## Baseline
@@ -92,3 +92,14 @@ Decisões: rascunhos de Jornada via Notion não internalizam mídia (marcador vi
 | Contrato v0.13.0 | invariantes de parser XML endurecido, allowlist sem elementos ativos, download com IP fixado, ausência de `httpclient5` |
 | Frontend unit | 601/601 |
 | Backend completo (`mvn verify`) | unit 282/282 · IT 281/281 — uma primeira execução teve 3 falhas por **contaminação de ambiente do próprio operador** (variáveis do stack E2E exportadas no mesmo shell: `APP_STUDY_LIVE_DEVICE_CLAIM_STUDY_ENABLED=true`, origens :13000); reexecutadas em ambiente limpo: 24/24 |
+
+### I6 — Mermaid
+
+| Verificação | Resultado |
+| --- | --- |
+| Frontend unit · lint · typecheck · build | 605/605 · 91 avisos (= baseline) · ✅ · ✅ |
+| E2E `content-diagrams` + `content-images` | Chromium 5/5 · WebKit 5/5 |
+| E2E regressão (seleção CI + v0.13) | Chromium 203 ✅ / 2 ignorados (197 baseline intactos) · WebKit 28 ✅ |
+| Bundle | Mermaid e dependências (~2,1 MB) apenas em chunks sob demanda; nenhum chunk da biblioteca baixado para material sem diagrama (verificado no E2E) |
+
+**Defeito encontrado e corrigido pelo E2E:** os overrides `img`/`pre` do `SafeMarkdown` eram funções inline e o React **remontava** imagens/diagramas a cada nova renderização do leitor (ex.: rolagem do projetor), perdendo o estado (afetava também as imagens do I3). Agora são componentes estáveis que leem o resolvedor por contexto; `markdown-hardening.test.ts` impede regressão.
