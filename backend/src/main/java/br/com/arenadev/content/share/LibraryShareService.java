@@ -153,6 +153,16 @@ public class LibraryShareService {
                 savedSnapshot != null, savedSnapshot != null && !savedSnapshot.equals(link.snapshotId().toString()));
     }
 
+    /**
+     * Body of the snapshot a share link currently grants, with the same link and account rules
+     * as {@link #preview} but without counting a view: used to authorize its media (ADR-0081).
+     */
+    public String sharedBody(String rawToken, UUID accountId) {
+        LinkRow link = usable(rawToken, false);
+        if (link.permission() == Permission.SAVE && accountId == null) throw LibraryAccessException.unavailable();
+        return snapshot(link.snapshotId()).body();
+    }
+
     /** Idempotent: one item per (account, resource). A different version replaces only on request. */
     @Transactional
     public SaveResult save(String rawToken, UUID accountId, boolean replaceVersion) {
@@ -198,14 +208,17 @@ public class LibraryShareService {
     // ------------------------------------------------------------------ internals
 
     private LinkRow lockUsable(String rawToken) {
+        return usable(rawToken, true);
+    }
+
+    private LinkRow usable(String rawToken, boolean lock) {
         String token = normalizeToken(rawToken);
         if (token == null) throw new IllegalArgumentException("Link de material inválido.");
         var rows = jdbc.query("""
                 select id, source_resource_id, snapshot_id, permission, expires_at
                   from library_share_links
                  where token_hash = ? and revoked_at is null and expires_at > now() and resource_id is not null
-                 for update
-                """, ps -> ps.setBytes(1, digest(token)), (rs, row) -> new LinkRow(
+                """ + (lock ? " for update" : ""), ps -> ps.setBytes(1, digest(token)), (rs, row) -> new LinkRow(
                 rs.getObject("id", UUID.class), rs.getObject("source_resource_id", UUID.class),
                 rs.getObject("snapshot_id", UUID.class), Permission.valueOf(rs.getString("permission")),
                 rs.getTimestamp("expires_at").toInstant()));

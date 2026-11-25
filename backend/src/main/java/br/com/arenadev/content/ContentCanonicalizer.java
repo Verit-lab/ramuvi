@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Deterministic content canonicalizer for the Library.
@@ -129,6 +130,35 @@ public class ContentCanonicalizer {
             @Override
             public void visit(Heading heading) {
                 found.add(heading);
+            }
+        };
+        for (String segment : NotionAsides.segments(markdown)) {
+            MARKDOWN.parse(segment).accept(collector);
+        }
+        return found;
+    }
+
+    public static final String ASSET_SCHEME = "ramuvi-asset:";
+
+    /**
+     * Media ids referenced as images ({@code ![alt](ramuvi-asset:<uuid>)}) in reading order.
+     * Text in code blocks/spans, links and malformed ids are not references (ADR-0081).
+     */
+    public static Set<UUID> assetReferences(String markdown) {
+        Set<UUID> found = new LinkedHashSet<>();
+        if (markdown == null || markdown.isBlank()) return found;
+        AbstractVisitor collector = new AbstractVisitor() {
+            @Override
+            public void visit(Image image) {
+                String destination = image.getDestination();
+                if (destination != null && destination.startsWith(ASSET_SCHEME)) {
+                    try {
+                        found.add(UUID.fromString(destination.substring(ASSET_SCHEME.length())));
+                    } catch (IllegalArgumentException malformed) {
+                        // Not a reference: the reader will not render it either.
+                    }
+                }
+                visitChildren(image);
             }
         };
         for (String segment : NotionAsides.segments(markdown)) {

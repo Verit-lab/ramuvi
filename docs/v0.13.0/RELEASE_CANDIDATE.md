@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0 e I1 concluídos; próximo I2
+Incremento:     I0 e I1 concluídos; I2 implementado localmente (commit WIP, não publicado)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   I2 — V76 content_assets + MediaStore + registro da herdeira 0.13.0 (contrato v0.12.7 falha com V76)
+Próxima ação:   concluir governança da V76 antes de push: (1) release-gate.sh — ramo V76→0.13.0, pin -ge 76, faixa de schema do backup; (2) scripts/release/tests: test_release_lineage.py (cabeça 0.13.0, versão não registrada 0.13.1) + test_v0130_readiness.py; (3) mvn verify completo + E2E; (4) teste HTTP dos endpoints de mídia de Jornada/compartilhamento/Minha Biblioteca; depois I3 (upload raster + leitor de imagens).
 ```
 
 ## Baseline
@@ -41,3 +41,14 @@ Próxima ação:   I2 — V76 content_assets + MediaStore + registro da herdeira
 | Outline do mock E2E = saída real do canonicalizador | conferido via jshell |
 
 Não executado: `mvn verify` completo após a correção da asserção (será executado pela CI); E2E WebKit completo (só a seleção da CI).
+
+### I2 — domínio e armazenamento de mídia (local, não publicado)
+
+V76 `content_assets`; `MediaStore` (hash, temporário + fsync + ATOMIC_MOVE, somente leitura); `ContentAssetService` (dedup por proprietário, quota com lock consultivo, piso de disco, linha só após hash verificado, validação de referências na gravação, entrega contextual com 404 uniforme e cabeçalhos seguros); endpoints: professor, projetor, Jornada (dispositivo e OIDC), compartilhamento (sem contar visualização), Minha Biblioteca; política de publicação aceita só `ramuvi-asset:`; volume `media_data` no Compose/Dockerfile; artefatos 0.13.0, herdeira registrada, contrato v0.13.0, template NO-GO (40 gates), ramo V76 na CI.
+
+| Verificação | Resultado |
+| --- | --- |
+| Unit (MediaStore, referências, política, paridade, controller) | ✅ |
+| IT `ContentMediaIT` 7/7 + MaterialPublicationIT 9 + LibraryShareHttpIT 11 + LearningResourceHttpIT 5 | ✅ |
+| `verify-v0.13.0-contract.sh` | ver commit |
+| Pendente | `mvn verify` completo, testes Python de release, `release-gate.sh`, E2E |

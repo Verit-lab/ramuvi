@@ -42,6 +42,9 @@ public final class SharedPostgres {
         registry.add("spring.datasource.password", SERVER::getPassword);
         registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
         registry.add("spring.datasource.hikari.idle-timeout", () -> "10000");
+        // Each IT class gets its own media volume under target/, never the developer's data dir.
+        registry.add("app.media.root", () -> java.nio.file.Path.of("target", "it-media",
+                testClass.getSimpleName()).toAbsolutePath().toString());
     }
 
     public static synchronized String jdbcUrl(Class<?> testClass) {

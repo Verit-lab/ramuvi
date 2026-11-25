@@ -64,8 +64,24 @@ V0127_REQUIRED = V0123_REQUIRED + (
     "v0127_independent_review_regression_and_release_ci",
 )
 
+# v0.13.0 Rich Content & Media (ADR-0080/0081): media becomes persistent data, so backup,
+# restore, contextual authorization and the new content surfaces are release evidence.
+V0130_REQUIRED = V0127_REQUIRED + (
+    "v76_database_and_media_backup_restore_with_hash_verification",
+    "media_contextual_authorization_cross_class_revocation_projector",
+    "media_upload_validation_polyglot_bomb_svg_active_content",
+    "notion_import_ssrf_controls_and_temporary_url_internalization",
+    "mermaid_and_static_html_without_csp_relaxation",
+    "offline_package_v2_media_account_isolation_quota",
+    "media_retention_lgpd_policy_human_decision",
+    "production_media_volume_persistence_permissions_and_disk_monitoring",
+    "v0130_cross_surface_pilot_and_independent_review_release_ci",
+)
+
 
 def required_for_version(version: str) -> tuple[str, ...]:
+    if version == "0.13.0":
+        return V0130_REQUIRED
     if version == "0.12.7":
         return V0127_REQUIRED
     if version == "0.12.3":
@@ -142,7 +158,7 @@ def gh_verify(repo: str, sha: str, run_id: str, expected_version: str = "0.11.1"
               if job.get("status") == "completed"
               and job.get("conclusion") == "success"}
     required_jobs = CI_JOBS + (("v0.12.2 — isolated Compose, Chromium and WebKit",)
-                               if expected_version in ("0.12.3", "0.12.7") else ())
+                               if expected_version in ("0.12.3", "0.12.7", "0.13.0") else ())
     for name in required_jobs:
         if name not in passed:
             issues.append(f"Missing green CI gate: {name}")
@@ -155,7 +171,7 @@ def main() -> int:
     parser.add_argument("--candidate", help="Full 40-character exact candidate SHA")
     parser.add_argument("--ci-run-id", help="Required to claim GO")
     parser.add_argument("--repo", default="Verit-lab/ramuvi")
-    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7"), default="0.11.1")
+    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0"), default="0.11.1")
     parser.add_argument("--check-template", action="store_true",
                         help="CI check: template must be deliberately incomplete")
     args = parser.parse_args()
@@ -169,7 +185,7 @@ def main() -> int:
         ids = [g.get("id") for g in gates if isinstance(g, dict)]
         required = required_for_version(args.expected_version)
         if (len(ids) != len(required) or set(ids) != set(required)
-                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7")
+                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0")
                     and doc.get("version") != args.expected_version)
                 or doc.get("decision") != "NO-GO"
                 or any(g.get("status") != "PENDING" for g in gates)

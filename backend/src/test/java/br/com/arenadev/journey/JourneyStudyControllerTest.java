@@ -21,7 +21,7 @@ class JourneyStudyControllerTest {
         when(resolver.resolve("study-token")).thenReturn(principal);
         when(service.list(principal)).thenReturn(List.of());
 
-        JourneyStudyController controller = new JourneyStudyController(service, resolver);
+        JourneyStudyController controller = new JourneyStudyController(service, resolver, mock(br.com.arenadev.content.media.ContentAssetService.class));
         assertThat(controller.list("study-token")).isEmpty();
 
         verify(resolver).resolve("study-token");
@@ -37,7 +37,7 @@ class JourneyStudyControllerTest {
         UUID contentId = UUID.randomUUID();
         when(resolver.resolve("study-token")).thenReturn(principal);
 
-        JourneyStudyController controller = new JourneyStudyController(service, resolver);
+        JourneyStudyController controller = new JourneyStudyController(service, resolver, mock(br.com.arenadev.content.media.ContentAssetService.class));
         controller.start(journeyId, contentId, "study-token");
         controller.complete(journeyId, contentId, "study-token");
 

@@ -10,13 +10,18 @@ import java.util.regex.Pattern;
  * HTML/JS examples inside Markdown code fences or inline code spans.
  *
  * The public reader remains the safety boundary (skipHtml, no executable
- * HTML, images or external clickable links). This check is defense in depth.
+ * HTML, no external images or clickable links). Only managed media
+ * ({@code ![alt](ramuvi-asset:<uuid>)}) may appear as an image. Defense in depth.
  */
 final class MaterialPresentationSafetyPolicy {
     private static final Pattern UNSAFE_PROSE = Pattern.compile(
             "(?is)<\\s*(script|iframe|object|embed|svg|img|video|audio)\\b"
                     + "|javascript\\s*:|data\\s*:|!\\s*\\[[^]\\r\\n]*]\\s*\\(");
     private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
+    /** Managed media (ADR-0081) is the only image form allowed in prose. */
+    private static final Pattern MANAGED_IMAGE = Pattern.compile(
+            "!\\[[^\\]\\r\\n]*]\\(\\s*ramuvi-asset:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                    + "(?:\\s+\"[^\"\\r\\n]*\")?\\s*\\)");
 
     private MaterialPresentationSafetyPolicy() {}
 
@@ -46,7 +51,8 @@ final class MaterialPresentationSafetyPolicy {
             }
             // Markdown treats four leading spaces or a tab as a code block.
             if (line.startsWith("    ") || line.startsWith("\t")) continue;
-            if (UNSAFE_PROSE.matcher(withoutInlineCodeSpans(line)).find()) return true;
+            String prose = MANAGED_IMAGE.matcher(withoutInlineCodeSpans(line)).replaceAll(" ");
+            if (UNSAFE_PROSE.matcher(prose).find()) return true;
         }
         return false;
     }

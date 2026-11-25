@@ -1,5 +1,7 @@
 package br.com.arenadev.content;
 
+import br.com.arenadev.content.media.ContentAssetService;
+
 import br.com.arenadev.content.ingestion.ContentIngestionLimits;
 
 import br.com.arenadev.classroom.Classroom;
@@ -21,6 +23,7 @@ import java.util.UUID;
 
 @Service
 public class LearningResourceService {
+    private final ContentAssetService assets;
     private final LearningResourceRepository resources;
     private final ClassroomRepository classrooms;
     private final ContentCanonicalizer canonicalizer;
@@ -32,8 +35,10 @@ public class LearningResourceService {
             ClassroomRepository classrooms,
             ContentCanonicalizer canonicalizer,
             JsonMapper objectMapper,
-            br.com.arenadev.stage.LiveStageService liveStage
+            br.com.arenadev.stage.LiveStageService liveStage,
+            ContentAssetService assets
     ) {
+        this.assets = assets;
         this.resources = resources;
         this.classrooms = classrooms;
         this.canonicalizer = canonicalizer;
@@ -298,6 +303,11 @@ public class LearningResourceService {
     }
 
     private void recordDerived(LearningResource resource, CanonicalDocument canonical) {
+        // ADR-0081: a body may only reference media that exists for its owner.
+        if (canonical.format() == LearningResourceFormat.MARKDOWN) {
+            assets.requireOwnedReferences(ContentAssetService.TEACHER_OWNER,
+                    ContentCanonicalizer.assetReferences(canonical.body()));
+        }
         try {
             resource.recordDerivedStructure(
                     canonical.contentSha256(),

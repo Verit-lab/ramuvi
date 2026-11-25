@@ -10,8 +10,11 @@ import java.util.UUID;
 public class JourneyStudyController {
     private final JourneyStudyService study;
     private final StudyPrincipalResolver principals;
+    private final br.com.arenadev.content.media.ContentAssetService assets;
 
-    public JourneyStudyController(JourneyStudyService study, StudyPrincipalResolver principals) {
+    public JourneyStudyController(JourneyStudyService study, StudyPrincipalResolver principals,
+                                  br.com.arenadev.content.media.ContentAssetService assets) {
+        this.assets = assets;
         this.study = study;
         this.principals = principals;
     }
@@ -29,6 +32,14 @@ public class JourneyStudyController {
     @GetMapping("/{journeyId}/contents/{contentId}")
     public JourneyStudyService.JourneyContentDetailView content(@PathVariable UUID journeyId, @PathVariable UUID contentId, @RequestHeader("X-Study-Token") String token) {
         return study.content(journeyId, contentId, principals.resolve(token));
+    }
+
+    /** Media of a chapter the device may read (ADR-0081); the chapter's own rules apply. */
+    @GetMapping("/{journeyId}/contents/{contentId}/assets/{assetId}")
+    public org.springframework.http.ResponseEntity<org.springframework.core.io.InputStreamResource> asset(
+            @PathVariable UUID journeyId, @PathVariable UUID contentId, @PathVariable UUID assetId,
+            @RequestHeader("X-Study-Token") String token) {
+        return assets.serveReferenced(study.content(journeyId, contentId, principals.resolve(token)).body(), assetId);
     }
 
     @PostMapping("/{journeyId}/contents/{contentId}/start")

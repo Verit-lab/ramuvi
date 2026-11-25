@@ -85,6 +85,9 @@ services:
       ARENA_AI_API_KEY: ${ARENA_AI_API_KEY:-}
       ARENA_AI_MODEL: ${ARENA_AI_MODEL:-gpt-5.6-luna}
       ARENA_AI_BASE_URL: ${ARENA_AI_BASE_URL:-https://api.openai.com/v1}
+    volumes:
+      # v0.13.0 (ADR-0081): teacher media must never live in the container filesystem.
+      - media_data:/var/lib/ramuvi/media
     ports:
       # Loopback only: browsers reach /api and /ws through the frontend proxy,
       # which forwards the real client address (trusted only from Compose).
@@ -126,3 +129,4 @@ services:
 
 volumes:
   postgres_data:
+  media_data:

@@ -53,3 +53,6 @@ patch/
 # Python release readiness checks
 __pycache__/
 *.py[cod]
+
+# Local media volume (v0.13.0)
+backend/data/
