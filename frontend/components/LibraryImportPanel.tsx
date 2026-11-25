@@ -8,6 +8,7 @@ import {
   type LibraryImportPreview,
   type LibraryIngestionSource,
 } from "@/lib/library-ingestion-api";
+import type { LibraryMediaImportItem } from "@/lib/library-ingestion-api";
 import type { LearningResource } from "@/lib/learning-resource-api";
 import { ContentOutlineView } from "./LibraryContentViews";
 import styles from "./LibraryWorkspace.module.css";
@@ -409,6 +410,10 @@ export default function LibraryImportPanel({
             />
           </label>
 
+          {(preview.media?.length ?? 0) > 0 && (
+            <MediaImportReport items={preview.media ?? []} />
+          )}
+
           {preview.format !== "LINK" && (
             <div className={styles.importReviewGrid}>
               <label className={styles.fullField}>
@@ -467,6 +472,29 @@ export default function LibraryImportPanel({
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+const MEDIA_STATUS = { IMPORTED: "Importada", REVIEW: "Revisar", SKIPPED: "Não importada" } as const;
+
+/** Per-item media report shown before confirming an import (v0.13.0 I4). */
+function MediaImportReport({ items }: { items: LibraryMediaImportItem[] }) {
+  const count = (status: LibraryMediaImportItem["status"]) => items.filter((item) => item.status === status).length;
+  return (
+    <section className={styles.mediaReport} aria-labelledby="media-import-report-title">
+      <h3 id="media-import-report-title">Mídia da origem</h3>
+      <p>
+        {count("IMPORTED")} importada(s) · {count("REVIEW")} para revisar · {count("SKIPPED")} não importada(s).
+        {count("SKIPPED") > 0 && " Os itens não importados aparecem no conteúdo como avisos; envie essas imagens pelo editor."}
+      </p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.position} data-status={item.status}>
+            <strong>{MEDIA_STATUS[item.status]}</strong> — {item.label}: {item.message}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

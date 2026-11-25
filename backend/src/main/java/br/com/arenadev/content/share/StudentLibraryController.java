@@ -40,10 +40,13 @@ public class StudentLibraryController {
     private final LibraryShareService shares;
     private final StudentAccountService accounts;
     private final LoginRateLimitService rateLimit;
+    private final br.com.arenadev.content.media.ContentAssetService assets;
 
     public StudentLibraryController(StudentLibraryService library, LibraryShareService shares,
                                     StudentAccountService accounts,
-                                    @Qualifier("joinRateLimitService") LoginRateLimitService rateLimit) {
+                                    @Qualifier("joinRateLimitService") LoginRateLimitService rateLimit,
+                                    br.com.arenadev.content.media.ContentAssetService assets) {
+        this.assets = assets;
         this.library = library;
         this.shares = shares;
         this.accounts = accounts;
@@ -72,6 +75,13 @@ public class StudentLibraryController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header("X-Robots-Tag", LibrarySharePreviewController.NOINDEX)
                 .body(library.get(requireAccount(principal), itemId));
+    }
+
+    /** Media of a saved item, scoped to the current account (ADR-0081). */
+    @GetMapping("/{itemId}/assets/{assetId}")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> asset(
+            @AuthenticationPrincipal OidcUser principal, @PathVariable UUID itemId, @PathVariable UUID assetId) {
+        return assets.serveReferenced(library.get(requireAccount(principal), itemId).body(), assetId);
     }
 
     @DeleteMapping("/{itemId}")

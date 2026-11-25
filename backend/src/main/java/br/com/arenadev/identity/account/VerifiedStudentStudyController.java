@@ -21,8 +21,11 @@ import java.util.UUID;
         name = {"oidc.enabled", "enrollment-claim-enabled", "study-session-enabled"}, havingValue = "true")
 public class VerifiedStudentStudyController {
     private final VerifiedStudentStudyService study;
+    private final br.com.arenadev.content.media.ContentAssetService assets;
 
-    public VerifiedStudentStudyController(VerifiedStudentStudyService study) {
+    public VerifiedStudentStudyController(VerifiedStudentStudyService study,
+                                          br.com.arenadev.content.media.ContentAssetService assets) {
+        this.assets = assets;
         this.study = study;
     }
 
@@ -49,6 +52,15 @@ public class VerifiedStudentStudyController {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(study.content(journeyId, contentId, id.issuer(), id.subject()));
+    }
+
+    /** Media of a chapter the verified account may read (ADR-0081). */
+    @GetMapping("/{journeyId}/contents/{contentId}/assets/{assetId}")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> asset(
+            @PathVariable UUID journeyId, @PathVariable UUID contentId, @PathVariable UUID assetId,
+            @AuthenticationPrincipal OidcUser principal) {
+        var id = StudentEnrollmentClaimController.requireOidc(principal);
+        return assets.serveReferenced(study.content(journeyId, contentId, id.issuer(), id.subject()).body(), assetId);
     }
 
     @PostMapping("/{journeyId}/contents/{contentId}/start")

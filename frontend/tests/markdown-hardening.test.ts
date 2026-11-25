@@ -21,7 +21,12 @@ test("11.4 all content preview surfaces use the same safe Markdown renderer", ()
   }
   const policy = readFileSync(resolve(process.cwd(), "components/SafeMarkdown.tsx"), "utf8");
   assert.match(policy, /skipHtml/);
-  assert.match(policy, /img:\s*\(\)\s*=>\s*null/);
+  // v0.13.0 (ADR-0081): only managed media, only through the reader's resolver; else nothing.
+  assert.match(policy, /assetId && resolveAsset\s*\?\s*<ContentImage[\s\S]*?:\s*null/);
+  // Overrides keep a stable identity: inline functions would remount images on every render.
+  assert.match(policy, /img: MarkdownImage,/);
+  assert.match(policy, /pre: MarkdownPre,/);
+  assert.match(policy, /key === "src" && url\.startsWith\(ASSET_SCHEME\) \? url : defaultUrlTransform\(url\)/);
   assert.match(policy, /input:\s*\(\)\s*=>\s*null/);
   assert.match(policy, /a:\s*\(\{/);
   assert.match(policy, /noopener noreferrer/);

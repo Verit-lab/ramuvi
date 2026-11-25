@@ -36,12 +36,24 @@ schema_head="$(cut -d'|' -f2 <<<"$entry")"
 [[ "$(cut -d'|' -f3 <<<"$entry")" == "$(basename "${BASH_SOURCE[0]}")" ]] ||
   fail "release-lineage.sh aponta v$VERSION para outro contrato"
 
-# 1. Exact artifact identity (pom, package.json, lock) — no range, no heir shortcut.
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
+# A later registered heir (v0.13.0+) runs this contract as part of ITS chain: artifacts then
+# carry the heir's version and migrations beyond V75 belong to the heir's own contract.
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+artifact_version="$(awk '/<artifactId>ramuvi-api<\/artifactId>/ { a = 1; next }
+  a && /<version>/ { sub(/^.*<version>/, ""); sub(/<\/version>.*$/, ""); print; exit }' backend/pom.xml)"
+inherited=0
+if [[ "$heir" != "$VERSION" ]]; then
+  ramuvi_inherited_version_ok "$artifact_version" ||
+    fail "v$VERSION só aceita a versão $artifact_version quando invocada pela herdeira registrada"
+  inherited=1
+fi
+
+# 1. Exact artifact identity (pom, package.json, lock) — no range: own version, or exactly the heir's.
+ARENA_RELEASE_VERSION="$( ((inherited)) && echo "$heir" || echo "$VERSION")" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
   fail "artefatos devem estar exatamente em $VERSION"
 
 # 2. Every historical guarantee, invoked as the registered heir.
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.12.3-contract.sh" >/dev/null ||
+RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.12.3-contract.sh" >/dev/null ||
   fail "contrato histórico (v0.12.3 e anteriores) violado"
 
 # 3. Schema head: V74/V75 present once, additive, nothing beyond the registered head.
@@ -52,7 +64,7 @@ for ((n = 74; n <= schema_head; n++)); do
   ! ramuvi_sql_has_destructive_statement "${found[0]}" || fail "V${n} deve ser aditiva"
 done
 beyond=("$MIGRATIONS"/V$((schema_head + 1))__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
+((inherited)) || [[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
 
 # 4. v0.12.4-v0.12.7 invariants that a refactor must not silently undo.
 grep -q 'static boolean isTeacher(Principal principal)' backend/src/main/java/br/com/arenadev/realtime/SessionSocketHandler.java &&

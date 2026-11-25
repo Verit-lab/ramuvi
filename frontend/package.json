@@ -1,6 +1,6 @@
 {
   "name": "ramuvi-web",
-  "version": "0.12.7",
+  "version": "0.13.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -14,12 +14,15 @@
     "format:check:all": "prettier --check app components lib styles tests e2e *.ts *.mjs *.json"
   },
   "dependencies": {
+    "mermaid": "^12.3.0",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

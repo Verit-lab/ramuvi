@@ -18,6 +18,9 @@ import java.util.*;
 
 @Service
 public class JourneyStudyService {
+    private final br.com.arenadev.content.media.ContentAssetService assets;
+    /** v0.13.0 I8: media ceiling of one offline package (bytes are fetched per chapter and encrypted locally). */
+    static final long MAX_OFFLINE_MEDIA_BYTES = 50L * 1024 * 1024;
     private final JourneyRepository journeys;
     private final EnrollmentRepository enrollments;
     private final JourneyStageProgressRepository progress;
@@ -37,8 +40,10 @@ public class JourneyStudyService {
             StudentJourneyStageProgressRepository redeemedProgress,
             AchievementService achievements,
             JdbcTemplate jdbc,
-            EntityManager entityManager
+            EntityManager entityManager,
+            br.com.arenadev.content.media.ContentAssetService assets
     ) {
+        this.assets = assets;
         this.journeys = journeys;
         this.enrollments = enrollments;
         this.progress = progress;
@@ -133,8 +138,9 @@ public class JourneyStudyService {
                 if (content.state() == StudyState.LOCKED) continue;
                 JourneyStage stage = requireContent(journey, content.id());
                 JourneyContentDetailView detail = detail(stage, content.state());
-                // Only text is embedded. External media, links and attachments
-                // are never fetched or cached as academic resources.
+                // Text is embedded; managed media referenced by the chapter is listed (v0.13.0 I8,
+                // package v2) and fetched by the client through the chapter's authorized endpoint.
+                // External media, links and attachments are never fetched or cached.
                 if (detail.body() == null || detail.body().isBlank()) continue;
                 if (detail.format() == null
                         || !Set.of("MARKDOWN", "TEXT", "PLAIN_TEXT").contains(detail.format())) continue;
@@ -150,8 +156,23 @@ public class JourneyStudyService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Não há conteúdo de texto liberado para baixar.");
         }
-        return new OfflineJourneySnapshot(1, view, contents,
-                journey.getUpdatedAt(), Instant.now().plus(java.time.Duration.ofDays(7)));
+        List<OfflineAsset> media = new ArrayList<>();
+        long mediaBytes = 0;
+        for (JourneyContentDetailView content : contents) {
+            if (!"MARKDOWN".equals(content.format())) continue;
+            for (UUID assetId : br.com.arenadev.content.ContentCanonicalizer.assetReferences(content.body())) {
+                var asset = assets.find(assetId).orElse(null);
+                if (asset == null) continue; // the reader shows its fallback; never fails the package
+                mediaBytes += asset.sizeBytes();
+                if (mediaBytes > MAX_OFFLINE_MEDIA_BYTES) {
+                    throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                            "As imagens desta Jornada excedem o limite do download offline (50 MB).");
+                }
+                media.add(new OfflineAsset(content.id(), assetId, asset.mimeType(), asset.sizeBytes()));
+            }
+        }
+        return new OfflineJourneySnapshot(OFFLINE_SCHEMA_VERSION, view, contents,
+                journey.getUpdatedAt(), Instant.now().plus(java.time.Duration.ofDays(7)), media);
     }
 
     @Transactional
@@ -377,9 +398,16 @@ public class JourneyStudyService {
     public record JourneyProgressSummary(int completedContents, int totalContents, int percent) {}
     public record JourneyStudySummary(UUID id, String title, String description, JourneyProgressSummary progress, UUID currentContentId, String currentContentTitle, boolean started, Instant lastStudiedAt, UUID classroomId, String classroomName, String classroomCode, boolean offlineAllowed) {}
     public record JourneyStudyView(UUID id, String title, String description, JourneyProgressSummary progress, List<JourneyModuleView> modules, List<AchievementService.AchievementView> newlyUnlockedAchievements, Integer releasedChapterCount) {}
+    /** v2 (v0.13.0 I8): adds {@code assets}. The reader keeps opening packages stored as v1. */
+    public static final int OFFLINE_SCHEMA_VERSION = 2;
+
     public record OfflineJourneySnapshot(int schemaVersion, JourneyStudyView journey,
                                          List<JourneyContentDetailView> contents,
-                                         Instant updatedAt, Instant expiresAt) {}
+                                         Instant updatedAt, Instant expiresAt,
+                                         List<OfflineAsset> assets) {}
+
+    /** Managed media of one chapter; bytes come from the chapter's authorized asset endpoint. */
+    public record OfflineAsset(UUID contentId, UUID assetId, String mimeType, long sizeBytes) {}
     public record JourneyModuleView(UUID id, String title, String description, List<JourneyContentView> contents) {}
     public record JourneyContentView(UUID id, String title, String description, StudyState state, UUID resourceId, boolean hasExternalSource) {}
     /** copyProtected: the Journey or the linked material forbids copying in the reader. */

@@ -16,6 +16,7 @@ import java.util.Locale;
 
 @Service
 public class LibraryIngestionService {
+    private final NotionMediaImporter media;
     private final ContentCanonicalizer canonicalizer;
     private final ContentFileExtractionService files;
     private final NotionPageProvider notion;
@@ -25,8 +26,10 @@ public class LibraryIngestionService {
             ContentCanonicalizer canonicalizer,
             ContentFileExtractionService files,
             NotionPageProvider notion,
-            TextSourceAdapter textAdapter
+            TextSourceAdapter textAdapter,
+            NotionMediaImporter media
     ) {
+        this.media = media;
         this.canonicalizer = canonicalizer;
         this.files = files;
         this.notion = notion;
@@ -231,7 +234,8 @@ public class LibraryIngestionService {
 
         if (notion.isConfigured() && pageId != null) {
             NotionPageProvider.NotionPageSnapshot snapshot = notion.fetch(pageId);
-            String markdown = notionSnapshotToMarkdown(snapshot);
+            NotionMarkdown converted = notionSnapshotToMarkdown(snapshot);
+            String markdown = converted.markdown();
             PreviewRequest normalized = new PreviewRequest(
                     ContentIngestionSource.MARKDOWN,
                     clean(request.title()) == null ? snapshot.title() : request.title(),
@@ -264,7 +268,8 @@ public class LibraryIngestionService {
                             0.98,
                             false,
                             "Hierarquia preservada do snapshot autorizado do Notion."
-                    )
+                    ),
+                    converted.media()
             );
         }
 
@@ -345,7 +350,8 @@ public class LibraryIngestionService {
                 canonical.contentSha256(),
                 canonical.parserVersion(),
                 canonical.sections(),
-                analysis
+                analysis,
+                List.of()
         );
     }
 
@@ -363,21 +369,31 @@ public class LibraryIngestionService {
         return result.toString().trim();
     }
 
-    private static String notionSnapshotToMarkdown(NotionPageProvider.NotionPageSnapshot snapshot) {
+    private record NotionMarkdown(String markdown, List<NotionMediaImporter.MediaImportItem> media) {}
+
+    /** Converts the snapshot and internalizes its media while the temporary URLs are valid. */
+    private NotionMarkdown notionSnapshotToMarkdown(NotionPageProvider.NotionPageSnapshot snapshot) {
         StringBuilder result = new StringBuilder();
+        List<NotionMediaImporter.MediaImportItem> report = new java.util.ArrayList<>();
+        int imported = 0;
         if (clean(snapshot.title()) != null) result.append("# ").append(snapshot.title().trim());
         for (NotionPageProvider.NotionBlock block : snapshot.blocks()) {
-            if (clean(block.text()) == null) continue;
-            if (!result.isEmpty()) result.append("\n\n");
-            if (block.headingLevel() > 0) {
-                result.append("#".repeat(Math.max(1, Math.min(6, block.headingLevel()))))
-                        .append(' ')
-                        .append(block.text().trim());
+            String text;
+            if (block.media() != null) {
+                var outcome = media.importMedia(block.media(), report.size() + 1, imported);
+                if (outcome.item().status() != NotionMediaImporter.Status.SKIPPED) imported++;
+                report.add(outcome.item());
+                text = outcome.markdown();
             } else {
-                result.append(block.text().trim());
+                if (clean(block.text()) == null) continue;
+                text = block.headingLevel() > 0
+                        ? "#".repeat(Math.max(1, Math.min(6, block.headingLevel()))) + " " + block.text().trim()
+                        : block.text().trim();
             }
+            if (!result.isEmpty()) result.append("\n\n");
+            result.append(text);
         }
-        return result.toString();
+        return new NotionMarkdown(result.toString(), List.copyOf(report));
     }
 
     private static String suggestedTitle(CanonicalDocument canonical, String sourceLabel, String fallback) {
@@ -476,13 +492,19 @@ public class LibraryIngestionService {
             String sourceContentSha256,
             String parserVersion,
             List<CanonicalDocument.Section> outline,
-            StructureAnalysis structureAnalysis
+            StructureAnalysis structureAnalysis,
+            /** v0.13.0 I4: one item per media block (imported / review / skipped); never URLs. */
+            List<NotionMediaImporter.MediaImportItem> media
     ) {
+        public PreviewView {
+            media = media == null ? List.of() : List.copyOf(media);
+        }
+
         public PreviewView withSource(String sourceUrl, String sourceLabel, String sourceReference) {
             return new PreviewView(
                     title, summary, subject, tags, language, body, format, sourceType,
                     sourceUrl, sourceLabel, sourceReference, sourceContentSha256,
-                    parserVersion, outline, structureAnalysis
+                    parserVersion, outline, structureAnalysis, media
             );
         }
     }

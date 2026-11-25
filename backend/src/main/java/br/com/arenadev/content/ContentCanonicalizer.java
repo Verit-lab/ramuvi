@@ -1,5 +1,15 @@
 package br.com.arenadev.content;
 
+import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension;
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
+import org.commonmark.node.HardLineBreak;
+import org.commonmark.node.Heading;
+import org.commonmark.node.HtmlInline;
+import org.commonmark.node.Image;
+import org.commonmark.node.SoftLineBreak;
+import org.commonmark.node.Text;
+import org.commonmark.parser.Parser;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Deterministic content canonicalizer for the Library.
@@ -24,7 +35,12 @@ import java.util.Set;
  */
 @Component
 public class ContentCanonicalizer {
-    public static final String PARSER_VERSION = "arena-outline-v1";
+    public static final String PARSER_VERSION = "arena-outline-v2";
+    /** Anchors are validated as {@code [a-z0-9]+(-[a-z0-9]+)*} up to 220 characters downstream. */
+    static final int MAX_BASE_ANCHOR = 200;
+    private static final Parser MARKDOWN = Parser.builder()
+            .extensions(List.of(StrikethroughExtension.create()))
+            .build();
 
     public CanonicalDocument canonicalize(
             String title,
@@ -80,30 +96,12 @@ public class ContentCanonicalizer {
 
         List<Node> roots = new ArrayList<>();
         ArrayDeque<Node> stack = new ArrayDeque<>();
-        Map<String, Integer> anchorCounts = new LinkedHashMap<>();
-        boolean fenced = false;
-        String fenceMarker = null;
+        AnchorAllocator anchors = new AnchorAllocator();
 
-        for (String raw : markdown.split("\n", -1)) {
-            String trimmed = raw.stripLeading();
-            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-                String marker = trimmed.substring(0, 3);
-                if (!fenced) {
-                    fenced = true;
-                    fenceMarker = marker;
-                } else if (Objects.equals(fenceMarker, marker)) {
-                    fenced = false;
-                    fenceMarker = null;
-                }
-                continue;
-            }
-            if (fenced) continue;
-
-            int level = headingLevel(trimmed);
-            if (level == 0) continue;
-            String heading = trimmed.substring(level).trim();
-            heading = heading.replaceFirst("\\s+#+\\s*$", "").trim();
-            if (heading.isBlank()) continue;
+        for (Heading found : headings(markdown)) {
+            int level = found.getLevel();
+            String heading = plainText(found);
+            if (heading.isEmpty()) continue;
 
             while (!stack.isEmpty() && stack.peekLast().level >= level) {
                 stack.removeLast();
@@ -113,11 +111,7 @@ public class ContentCanonicalizer {
             for (Node parent : stack) path.add(parent.title);
             path.add(heading);
 
-            String baseAnchor = slug(heading);
-            int occurrence = anchorCounts.merge(baseAnchor, 1, Integer::sum);
-            String anchor = occurrence == 1 ? baseAnchor : baseAnchor + "-" + occurrence;
-
-            Node node = new Node(level, heading, anchor, List.copyOf(path));
+            Node node = new Node(level, heading, anchors.next(slug(heading)), List.copyOf(path));
             if (stack.isEmpty()) roots.add(node);
             else stack.peekLast().children.add(node);
             stack.addLast(node);
@@ -126,12 +120,77 @@ public class ContentCanonicalizer {
         return roots.stream().map(Node::freeze).toList();
     }
 
-    private static int headingLevel(String value) {
-        int count = 0;
-        while (count < value.length() && count < 6 && value.charAt(count) == '#') count++;
-        return count > 0 && count < value.length() && Character.isWhitespace(value.charAt(count))
-                ? count
-                : 0;
+    /**
+     * Headings in reading order, found exactly as the reader finds them: each Notion
+     * {@code <aside>} segment is an independent CommonMark document (ADR-0080).
+     */
+    static List<Heading> headings(String markdown) {
+        List<Heading> found = new ArrayList<>();
+        AbstractVisitor collector = new AbstractVisitor() {
+            @Override
+            public void visit(Heading heading) {
+                found.add(heading);
+            }
+        };
+        for (String segment : NotionAsides.segments(markdown)) {
+            MARKDOWN.parse(segment).accept(collector);
+        }
+        return found;
+    }
+
+    public static final String ASSET_SCHEME = "ramuvi-asset:";
+    /** Canonical UUID only (UUID.fromString alone accepts forms like 1-1-1-1-1). */
+    private static final java.util.regex.Pattern STRICT_ASSET = java.util.regex.Pattern.compile(
+            "ramuvi-asset:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+    /**
+     * Media ids referenced as images ({@code ![alt](ramuvi-asset:<uuid>)}) in reading order.
+     * Text in code blocks/spans, links and malformed ids are not references (ADR-0081).
+     */
+    public static Set<UUID> assetReferences(String markdown) {
+        Set<UUID> found = new LinkedHashSet<>();
+        if (markdown == null || markdown.isBlank()) return found;
+        AbstractVisitor collector = new AbstractVisitor() {
+            @Override
+            public void visit(Image image) {
+                String destination = image.getDestination();
+                if (destination != null && STRICT_ASSET.matcher(destination).matches()) {
+                    try {
+                        found.add(UUID.fromString(destination.substring(ASSET_SCHEME.length())));
+                    } catch (IllegalArgumentException malformed) {
+                        // Not a reference: the reader will not render it either.
+                    }
+                }
+                visitChildren(image);
+            }
+
+            @Override
+            public void visit(org.commonmark.node.FencedCodeBlock block) {
+                // ADR-0082: images inside an opt-in static HTML block are references too.
+                String info = block.getInfo() == null ? "" : block.getInfo().trim().split("\\s+")[0];
+                if (HtmlStaticPolicy.FENCE_INFO.equals(info)) found.addAll(HtmlStaticPolicy.assetReferences(block.getLiteral()));
+            }
+        };
+        for (String segment : NotionAsides.segments(markdown)) {
+            MARKDOWN.parse(segment).accept(collector);
+        }
+        return found;
+    }
+
+    /** Text the reader displays: no markup, link targets, raw HTML or image alt text. */
+    static String plainText(org.commonmark.node.Node heading) {
+        StringBuilder text = new StringBuilder();
+        appendText(heading, text);
+        return text.toString().replaceAll("(?U)\\s+", " ").strip();
+    }
+
+    private static void appendText(org.commonmark.node.Node parent, StringBuilder text) {
+        for (org.commonmark.node.Node child = parent.getFirstChild(); child != null; child = child.getNext()) {
+            if (child instanceof Text value) text.append(value.getLiteral());
+            else if (child instanceof Code code) text.append(code.getLiteral());
+            else if (child instanceof SoftLineBreak || child instanceof HardLineBreak) text.append(' ');
+            else if (!(child instanceof Image) && !(child instanceof HtmlInline)) appendText(child, text);
+        }
     }
 
     private static String canonicalBody(String value) {
@@ -146,6 +205,9 @@ public class ContentCanonicalizer {
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-+|-+$", "");
+        if (normalized.length() > MAX_BASE_ANCHOR) {
+            normalized = normalized.substring(0, MAX_BASE_ANCHOR).replaceAll("-+$", "");
+        }
         return normalized.isBlank() ? "secao" : normalized;
     }
 
@@ -160,6 +222,24 @@ public class ContentCanonicalizer {
 
     private static String clean(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Repeated anchors get -2, -3, … and a suffix never collides with an emitted anchor. */
+    private static final class AnchorAllocator {
+        private final Set<String> used = new LinkedHashSet<>();
+        private final Map<String, Integer> next = new LinkedHashMap<>();
+
+        String next(String base) {
+            String anchor = base;
+            int occurrence = next.getOrDefault(base, 1);
+            while (used.contains(anchor)) {
+                occurrence++;
+                anchor = base + "-" + occurrence;
+            }
+            next.put(base, occurrence);
+            used.add(anchor);
+            return anchor;
+        }
     }
 
     private static final class Node {

@@ -39,8 +39,14 @@ public class ContentFileExtractionService {
             throw new IllegalArgumentException("Formato não suportado. Use PDF, DOC, DOCX, PPT, PPTX, Markdown ou TXT.");
         }
 
+        requireSignatureMatches(file, extension);
+
         try {
-            String text = tika.parseToString(file.getInputStream());
+            // The (already validated) name lets Tika pick the text parser and detect the charset
+            // (UTF-8, Windows-1252, Latin-1, UTF-16) instead of treating legacy text as binary.
+            org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
+            metadata.set(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY, filename);
+            String text = tika.parseToString(file.getInputStream(), metadata);
             if (text.length() > ContentIngestionLimits.MAX_ANALYSIS_CHARACTERS) {
                 throw new IllegalArgumentException("O arquivo tem mais de 1 milhão de caracteres de texto, o limite por análise. "
                         + "Divida o material em partes e importe cada uma separadamente.");
@@ -59,6 +65,46 @@ public class ContentFileExtractionService {
             throw new IllegalArgumentException("Não foi possível extrair o conteúdo deste arquivo.", error);
         }
     }
+
+    /**
+     * v0.13.0 I4 (audit C-08): the extension alone is not trusted. The first bytes must match
+     * the declared family; "text" files must not look binary (NUL bytes outside a UTF-16 BOM).
+     * The charset itself (UTF-8, Windows-1252, Latin-1, UTF-16) is left to Tika's detection.
+     */
+    static void requireSignatureMatches(MultipartFile file, String extension) {
+        byte[] head;
+        try (var in = file.getInputStream()) {
+            head = in.readNBytes(8192);
+        } catch (IOException error) {
+            throw new IllegalArgumentException("Não foi possível ler o arquivo.", error);
+        }
+        boolean matches = switch (extension) {
+            case ".pdf" -> startsWith(head, new byte[] {'%', 'P', 'D', 'F', '-'});
+            case ".docx", ".pptx" -> startsWith(head, new byte[] {'P', 'K', 3, 4});
+            case ".doc", ".ppt" -> startsWith(head, new byte[] {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
+                    (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1});
+            default -> looksLikeText(head);
+        };
+        if (!matches) {
+            throw new IllegalArgumentException("O conteúdo do arquivo não corresponde à extensão "
+                    + extension.substring(1).toUpperCase(Locale.ROOT) + ".");
+        }
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] prefix) {
+        if (bytes.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) if (bytes[i] != prefix[i]) return false;
+        return true;
+    }
+
+    private static boolean looksLikeText(byte[] head) {
+        boolean utf16 = head.length >= 2 && ((head[0] == (byte) 0xFF && head[1] == (byte) 0xFE)
+                || (head[0] == (byte) 0xFE && head[1] == (byte) 0xFF));
+        if (utf16) return true;
+        for (byte value : head) if (value == 0) return false;
+        return true;
+    }
+
 
     public List<String> supportedExtensions() {
         return SUPPORTED_EXTENSIONS.stream().map(value -> value.substring(1).toUpperCase(Locale.ROOT)).toList();

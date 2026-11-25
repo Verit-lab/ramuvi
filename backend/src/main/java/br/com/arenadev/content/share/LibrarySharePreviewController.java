@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,9 +35,12 @@ public class LibrarySharePreviewController {
     private final LibraryShareService shares;
     private final StudentAccountService accounts;
     private final LoginRateLimitService rateLimit;
+    private final br.com.arenadev.content.media.ContentAssetService assets;
 
     public LibrarySharePreviewController(LibraryShareService shares, StudentAccountService accounts,
-                                         @Qualifier("joinRateLimitService") LoginRateLimitService rateLimit) {
+                                         @Qualifier("joinRateLimitService") LoginRateLimitService rateLimit,
+                                         br.com.arenadev.content.media.ContentAssetService assets) {
+        this.assets = assets;
         this.shares = shares;
         this.accounts = accounts;
         this.rateLimit = rateLimit;
@@ -49,6 +53,16 @@ public class LibrarySharePreviewController {
         UUID accountId = verifiedAccountId(accounts, principal);
         var content = throttled(rateLimit, servletRequest, () -> shares.preview(request.token(), accountId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Robots-Tag", NOINDEX).body(content);
+    }
+
+    /** Media of the shared snapshot (ADR-0081). Token in the body, never in the URL; no view is counted. */
+    @PostMapping("/api/library/shares/preview/assets/{assetId}")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> asset(
+            @PathVariable UUID assetId, @Valid @RequestBody TokenRequest request,
+            @AuthenticationPrincipal OidcUser principal, HttpServletRequest servletRequest) {
+        UUID accountId = verifiedAccountId(accounts, principal);
+        String body = throttled(rateLimit, servletRequest, () -> shares.sharedBody(request.token(), accountId));
+        return assets.serveReferenced(body, assetId);
     }
 
     /** Account of the CURRENT verified OIDC identity, re-checked in the DB; null when absent. */

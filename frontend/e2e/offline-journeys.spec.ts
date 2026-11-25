@@ -81,9 +81,8 @@ test("download autorizado, leitura offline criptografada e sincronização expl�
     const cacheKeys = await caches.keys();
     for (const key of cacheKeys) {
       const cache = await caches.open(key);
-      if (await cache.match("/offline-journeys.html")
-        && await cache.match("/offline-journeys.js")
-        && await cache.match("/offline-journeys.css")) return true;
+      // v0.13.0 I8: the reader is the prerendered /learn/offline page; the old URL redirects to it.
+      if (await cache.match("/offline-journeys.html") && await cache.match("/learn/offline")) return true;
     }
     return false;
   });
@@ -178,7 +177,8 @@ test("WebKit: página e conteúdo criptografado são legíveis no modo avião e 
     const payload = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv },
       key, encoder.encode(JSON.stringify(packet))));
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("ramuvi-offline-v1", 1);
+      // Current version (the v0.13 reader upgrades the database to add the media store).
+      const req = indexedDB.open("ramuvi-offline-v1");
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains("journeys"))
           req.result.createObjectStore("journeys", { keyPath: "id" });
@@ -204,9 +204,8 @@ test("WebKit: página e conteúdo criptografado são legíveis no modo avião e 
     let cached = false;
     for (const name of names) {
       const store = await caches.open(name);
-      if (await store.match("/offline-journeys.html")
-        && await store.match("/offline-journeys.js")
-        && await store.match("/offline-journeys.css")) cached = true;
+      // v0.13.0 I8: prerendered reader route + legacy redirect.
+      if (await store.match("/offline-journeys.html") && await store.match("/learn/offline")) cached = true;
     }
     return { controlled, cached };
   });
@@ -220,9 +219,7 @@ test("WebKit: página e conteúdo criptografado são legíveis no modo avião e 
     const keys = await caches.keys();
     for (const key of keys) {
       const cache = await caches.open(key);
-      if (await cache.match("/offline-journeys.html")
-        && await cache.match("/offline-journeys.js")
-        && await cache.match("/offline-journeys.css")) return true;
+      if (await cache.match("/offline-journeys.html") && await cache.match("/learn/offline")) return true;
     }
     return false;
   });
@@ -282,14 +279,98 @@ test("duas contas guardam separadamente a mesma Jornada no dispositivo", async (
   await page.locator("#download-secret").fill("senha-distinta-segura-2026");
   await page.locator("#download-confirm").fill("senha-distinta-segura-2026");
   await page.getByRole("button", { name: "Baixar conteúdo permitido" }).click();
-  await expect(page.locator("#saved-list .stored")).toHaveCount(2);
-  await page.locator("#saved-list .stored").first().getByRole("button", { name: "Desbloquear" }).click();
-  await page.locator("#unlock-secret").fill(secret);
-  await page.getByRole("button", { name: "Abrir minha Jornada" }).click();
-  await expect(page.getByRole("heading", { name: "Jornada SQL privada" })).toBeVisible();
-  await page.getByRole("button", { name: "Bloquear", exact: true }).click();
-  await page.locator("#saved-list .stored").last().getByRole("button", { name: "Desbloquear" }).click();
+  // v0.13.0 I8 (F-10): with the second account signed in, only its own package is listed.
+  await expect(page.getByText(/Jornada baixada e criptografada/)).toBeVisible();
+  await expect(page.locator("#saved-list .stored")).toHaveCount(1);
+  await expect(page.getByText("Mostrando apenas os pacotes da conta conectada.")).toBeVisible();
+  await page.locator("#saved-list .stored").getByRole("button", { name: "Desbloquear" }).click();
   await page.locator("#unlock-secret").fill("senha-distinta-segura-2026");
   await page.getByRole("button", { name: "Abrir minha Jornada" }).click();
   await expect(page.getByRole("heading", { name: "Jornada SQL privada" })).toBeVisible();
+  await page.getByRole("button", { name: "Bloquear", exact: true }).click();
+  // Back to the first account: its package is still there, separate, and opens with its own password.
+  userId = accountId;
+  await page.getByRole("button", { name: "Atualizar lista" }).click();
+  await expect(page.locator("#saved-list .stored")).toHaveCount(1);
+  await page.locator("#saved-list .stored").getByRole("button", { name: "Desbloquear" }).click();
+  await page.locator("#unlock-secret").fill(secret);
+  await page.getByRole("button", { name: "Abrir minha Jornada" }).click();
+  await expect(page.getByRole("heading", { name: "Jornada SQL privada" })).toBeVisible();
+});
+
+// v0.13.0 I8 (ADR-0083): package v2 with media; the offline reader is the shared renderer.
+test("v0.13 / I8: pacote v2 com imagem, tabela, link, H5, diagrama e HTML estático legíveis sem rede", async ({ page, context, browserName }) => {
+  test.skip(browserName === "webkit", "API mocks under a controlling WebKit SW are not intercepted in this test runner.");
+  const assetId = "66666666-6666-4666-8666-666666666666";
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+  const body = [
+    "# Aula rica",
+    "| Coluna A | Coluna B |", "| --- | --- |", "| 1 | 2 |", "",
+    "Veja [a documentação](https://example.com/docs).", "",
+    "##### Detalhe H5", "",
+    `![Esquema offline](ramuvi-asset:${assetId} "Figura offline")`, "",
+    "```mermaid\n%% alt: Fluxo offline\nflowchart TD\n  A[Início] --> B[Fim]\n```", "",
+    "```html-static\n<details><summary>Ver resposta</summary><p>Resposta offline</p></details>\n```",
+  ].join("\n");
+  const rich = { ...snapshot(false), schemaVersion: 2,
+    contents: [{ ...snapshot(false).contents[0], body, copyProtected: false }],
+    assets: [{ contentId, assetId, mimeType: "image/png", sizeBytes: png.length }] };
+  const state = { completed: false, downloads: 0, writes: 0, enabled: true };
+  await mockAccount(page, state);
+  await page.route("**/api/student-account/study/offline/journeys/" + journeyId, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rich) }));
+  let mediaRequests = 0;
+  await page.route(`**/api/student-account/study/journeys/${journeyId}/contents/${contentId}/assets/${assetId}`, (route) => {
+    mediaRequests += 1;
+    return route.fulfill({ status: 200, contentType: "image/png", body: png });
+  });
+
+  await page.goto("/learn/offline?journey=" + journeyId);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.locator("#download-secret").fill(secret);
+  await page.locator("#download-confirm").fill(secret);
+  await page.getByRole("button", { name: "Baixar conteúdo permitido" }).click();
+  await expect(page.getByText(/Jornada baixada e criptografada/)).toBeVisible({ timeout: 20_000 });
+  expect(mediaRequests).toBe(1);
+
+  // Media is stored encrypted: no PNG signature in IndexedDB.
+  const clearMedia = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("ramuvi-offline-v1");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<{ payload: ArrayBuffer }[]>((resolve, reject) => {
+      const result = db.transaction("media", "readonly").objectStore("media").getAll();
+      result.onsuccess = () => resolve(result.result as { payload: ArrayBuffer }[]);
+      result.onerror = () => reject(result.error);
+    });
+    db.close();
+    return { count: rows.length, plainPng: rows.some((row) => new Uint8Array(row.payload)[1] === 0x50
+      && new Uint8Array(row.payload)[2] === 0x4e && new Uint8Array(row.payload)[3] === 0x47) };
+  });
+  expect(clearMedia).toEqual({ count: 1, plainPng: false });
+
+  await context.setOffline(true);
+  await page.goto("/offline-journeys.html");
+  await expect(page).toHaveURL(/\/learn\/offline/);
+  await page.getByRole("button", { name: "Desbloquear" }).click();
+  await page.locator("#unlock-secret").fill(secret);
+  await page.getByRole("button", { name: "Abrir minha Jornada" }).click();
+  const reader = page.locator("#reader");
+  await expect(reader.getByRole("table")).toContainText("Coluna B");
+  await expect(reader.getByRole("link", { name: "a documentação" })).toHaveAttribute("href", "https://example.com/docs");
+  await expect(reader.getByRole("heading", { level: 5, name: "Detalhe H5" })).toBeVisible();
+  const image = reader.getByRole("img", { name: "Esquema offline" });
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(1);
+  await expect(reader.getByRole("figure", { name: "Figura offline" })).toBeVisible();
+  const diagram = reader.getByRole("img", { name: "Fluxo offline" });
+  await diagram.scrollIntoViewIfNeeded();
+  await expect.poll(() => diagram.evaluate((element) => (element as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  await reader.getByText("Ver resposta").click();
+  await expect(reader.getByText("Resposta offline")).toBeVisible();
+  expect(mediaRequests).toBe(1); // nothing fetched while offline
+  await context.setOffline(false);
 });

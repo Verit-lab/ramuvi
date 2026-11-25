@@ -47,7 +47,17 @@ grep -q 'verifiedAccount()' backend/src/main/java/br/com/arenadev/study/JourneyS
   fail 'Política de identidade verificada ausente'
 grep -q 'OFFLINE_READER' frontend/public/sw.js ||
   fail 'Service Worker offline não versionado'
-test -s frontend/public/offline-journeys.js || fail 'Leitor offline ausente'
+if ! test -s frontend/public/offline-journeys.js; then
+  # v0.13.0 (ADR-0083) replaced the static reader by the /learn/offline page on the shared
+  # renderer. Only the registered heir (ADR-0079) may present that reader instead.
+  source "$SCRIPT_DIR/release-lineage.sh"
+  artifact_version="$(awk '/<artifactId>ramuvi-api<\/artifactId>/ { a = 1; next }
+    a && /<version>/ { sub(/^.*<version>/, ""); sub(/<\/version>.*$/, ""); print; exit }' backend/pom.xml)"
+  ramuvi_inherited_version_ok "$artifact_version" &&
+    test -s frontend/components/offline/OfflineJourneys.tsx &&
+    grep -q 'const OFFLINE_READER = "/learn/offline";' frontend/public/sw.js ||
+    fail 'Leitor offline ausente'
+fi
 test -s frontend/public/offline-journeys.html || fail 'Página offline ausente'
 python3 scripts/release/v011-readiness.py \
   --attestation docs/v0.12.1/RELEASE_ACCEPTANCE_TEMPLATE.json \

@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.12\.7$/);
+  assert.match(version, /^0\.13\.0$/);
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -66,6 +66,15 @@ test("release manifests and version derivation stay aligned", () => {
   assert.match(metadata, /EXPECTED_VERSION="\$\{EXPECTED_VERSION:-\$backend_version\}"/);
   assert.match(gate, /RELEASE_VERSION="\$\{ARENA_RELEASE_VERSION:-\}"/);
   assert.match(gate, /artifactId>ramuvi-api/);
+});
+
+test("release gate maps V76 to the v0.13.0 heir contract before V75", () => {
+  // v0.13.0 (ADR-0081): media metadata; the v0.12.7 branch stays for its own candidates.
+  assert.match(gate, /V76__content_assets\.sql/);
+  assert.match(gate, /verify-v0\.13\.0-contract\.sh/);
+  assert.match(gate, /expected_schema_version=76/);
+  assert.match(gate, /RELEASE_VERSION" == "0\.13\.0"/);
+  assert.ok(gate.indexOf("V76__") < gate.indexOf("V75__classroom"), "V76 must be checked before V75");
 });
 
 test("release gate maps V75 to the v0.12.7 heir contract and its exact schema head", () => {

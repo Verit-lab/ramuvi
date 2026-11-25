@@ -54,6 +54,7 @@ class JourneyCoreIT {
     @Autowired private br.com.arenadev.identity.account.StudentAccountService verifiedAccounts;
     @Autowired private br.com.arenadev.identity.account.VerifiedStudentStudyService verifiedStudy;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private br.com.arenadev.content.media.ContentAssetService contentAssets;
     @Autowired private org.springframework.context.ApplicationContext applicationContext;
 
 
@@ -690,12 +691,15 @@ class JourneyCoreIT {
     @Test
     void offlineSnapshotRequiresVerifiedEnrollmentTeacherPermissionAndReleasedText() {
         Fixture f = fixture("Jornada offline protegida", "JRNY-OFFLINE");
+        var owner = br.com.arenadev.content.media.ContentAssetService.TEACHER_OWNER;
+        var released = contentAssets.store(owner, ("offline-released-" + UUID.randomUUID()).getBytes(), "image/png", 2, 2);
+        var locked = contentAssets.store(owner, ("offline-locked-" + UUID.randomUUID()).getBytes(), "image/png", 2, 2);
         LearningResource firstResource = new LearningResource(f.classroom(), "Aula 1");
-        firstResource.update("Aula 1", null, "# Aula 1\\nConteúdo de texto offline.",
+        firstResource.update("Aula 1", null, "# Aula 1\\nConteúdo de texto offline.\\n\\n![Mapa](" + released.reference() + ")",
                 LearningResourceFormat.MARKDOWN, LearningResourceSourceType.MANUAL, null, null);
         firstResource = learningResourceRepository.save(firstResource);
         LearningResource secondResource = new LearningResource(f.classroom(), "Aula 2");
-        secondResource.update("Aula 2", null, "# Aula 2\\nNão liberar antes da conclusão.",
+        secondResource.update("Aula 2", null, "# Aula 2\\nNão liberar antes da conclusão.\\n\\n![Oculta](" + locked.reference() + ")",
                 LearningResourceFormat.MARKDOWN, LearningResourceSourceType.MANUAL, null, null);
         secondResource = learningResourceRepository.save(secondResource);
         var published = createPublishedJourney(f, List.of(
@@ -711,7 +715,11 @@ class JourneyCoreIT {
 
         StudyPrincipal verified = StudyPrincipal.verifiedAccount(f.enrollment().getStudent().getId());
         var snapshot = journeyStudyService.offlineSnapshot(published.id(), verified);
-        assertThat(snapshot.schemaVersion()).isEqualTo(1);
+        assertThat(snapshot.schemaVersion()).isEqualTo(2); // v0.13.0 I8: package v2 lists chapter media
+        // Only media of released chapters; never the locked chapter's image.
+        assertThat(snapshot.assets()).extracting(JourneyStudyService.OfflineAsset::assetId).containsExactly(released.id());
+        assertThat(snapshot.assets().getFirst().contentId()).isEqualTo(first);
+        assertThat(snapshot.assets().getFirst().mimeType()).isEqualTo("image/png");
         assertThat(snapshot.expiresAt()).isAfter(java.time.Instant.now());
         assertThat(snapshot.contents()).extracting(JourneyStudyService.JourneyContentDetailView::id)
                 .containsExactly(first);

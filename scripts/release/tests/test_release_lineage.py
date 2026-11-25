@@ -30,17 +30,26 @@ class ReleaseLineageTests(unittest.TestCase):
         self.assertFalse(inherited_ok("0.12.6", "0.12.7"), "artifact must equal the heir")
         self.assertFalse(inherited_ok("0.12.8", "0.12.8"), "unregistered version")
         self.assertFalse(inherited_ok("0.12.7", "0.12.8"), "heir mismatch")
+        self.assertTrue(inherited_ok("0.13.0", "0.13.0"))
+        self.assertFalse(inherited_ok("0.13.1", "0.13.1"), "unregistered version")
+        self.assertFalse(inherited_ok("0.13.0", "0.12.7"), "heir mismatch")
 
     def test_historical_pins_still_fail_closed_without_the_heir(self):
         result = run("verify-v0.10-contract.sh")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("artefatos incompatíveis", result.stderr)
-        self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.12.8").returncode, 0)
+        self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.13.1").returncode, 0)
 
     def test_head_contract_runs_the_full_chain_and_passes(self):
-        result = run("verify-v0.12.7-contract.sh")
+        result = run("verify-v0.13.0-contract.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Contrato v0.12.7", result.stdout)
+        self.assertIn("Contrato v0.13.0", result.stdout)
+
+    def test_previous_head_fails_closed_alone_and_passes_only_for_its_heir(self):
+        alone = run("verify-v0.12.7-contract.sh")
+        self.assertNotEqual(alone.returncode, 0, alone.stdout)
+        self.assertEqual(run("verify-v0.12.7-contract.sh", heir="0.13.0").returncode, 0)
+        self.assertNotEqual(run("verify-v0.12.7-contract.sh", heir="0.13.1").returncode, 0)
 
     def test_additive_migration_check_flags_destructive_sql_but_not_comments(self):
         import tempfile

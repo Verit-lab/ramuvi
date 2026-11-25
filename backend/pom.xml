@@ -13,7 +13,7 @@
 
     <groupId>br.com.arenadev</groupId>
     <artifactId>ramuvi-api</artifactId>
-    <version>0.12.7</version>
+    <version>0.13.0</version>
     <name>Ramuvi API</name>
     <description>Backend da Ramuvi</description>
 
@@ -89,6 +89,37 @@
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-parsers-standard-package</artifactId>
             <version>3.3.2</version>
+        </dependency>
+        <!-- CommonMark parser for the canonical outline (ADR-0080): same spec as the reader's remark/micromark. -->
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>0.30.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-gfm-strikethrough</artifactId>
+            <version>0.30.0</version>
+        </dependency>
+        <!-- WebP decoding for media validation/re-encode (ADR-0081); same version Tika's parent declares. -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.13.1</version>
+        </dependency>
+        <!-- Static HTML allowlist validation (v0.13.0 I7, ADR-0082). Same version already on the
+             classpath through Tika; declared because the content policy uses it directly. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.22.2</version>
+        </dependency>
+        <!-- SSRF-safe media import (v0.13.0 I4). Already on the classpath via azure-identity and the
+             current RestClient default; declared because SafeMediaFetcher uses its resolver hook.
+             Version managed by Spring Boot (no new artifact, no change to existing HTTP clients). -->
+        <dependency>
+            <groupId>io.projectreactor.netty</groupId>
+            <artifactId>reactor-netty-http</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

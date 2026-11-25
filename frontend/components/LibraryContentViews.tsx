@@ -1,54 +1,34 @@
 "use client";
 
-import { useState, type JSX, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import type { ContentOutlineNode } from "@/lib/learning-resource-api";
 import { splitNotionAsides } from "@/lib/notion-callout";
+import { planHeadingAnchors } from "@/lib/content-anchors";
+import type { AssetResolver } from "@/lib/content-media";
 import styles from "./LibraryWorkspace.module.css";
 
 type Navigate = (anchor: string) => void;
 
-function textFromNode(value: ReactNode): string {
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(textFromNode).join("");
-  if (value && typeof value === "object" && "props" in value) {
-    return textFromNode((value as { props?: { children?: ReactNode } }).props?.children);
-  }
-  return "";
-}
-
-function baseSlug(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "secao";
-}
-
-function headingId(value: string, counts: Map<string, number>) {
-  const base = baseSlug(value);
-  const count = (counts.get(base) ?? 0) + 1;
-  counts.set(base, count);
-  return count === 1 ? base : `${base}-${count}`;
-}
-
-export function AnchoredMarkdown({ children }: { children: string }) {
-  const counts = new Map<string, number>();
-  const heading = (level: 1 | 2 | 3 | 4 | 5 | 6) =>
-    function Heading({ children: headingChildren }: { children?: ReactNode }) {
-      const id = headingId(textFromNode(headingChildren), counts);
-      const Tag = `h${level}` as keyof JSX.IntrinsicElements;
-      return <Tag id={id}>{headingChildren}</Tag>;
-    };
-
-  const segments = splitNotionAsides(children);
-  const markdownComponents = {
-    h1: heading(1), h2: heading(2), h3: heading(3),
-    h4: heading(4), h5: heading(5), h6: heading(6),
-  };
+/**
+ * Library/Arena reader. Heading ids are the backend's canonical anchors (ADR-0080);
+ * without an outline (e.g. an unsaved draft preview) headings simply have no id.
+ */
+export function AnchoredMarkdown({ children, outline, resolveAsset }: {
+  children: string;
+  outline?: ContentOutlineNode[] | null;
+  resolveAsset?: AssetResolver;
+}) {
+  const segments = useMemo(() => splitNotionAsides(children), [children]);
+  const plan = useMemo(
+    () => planHeadingAnchors(segments.map((segment) => segment.content), outline),
+    [segments, outline],
+  );
   return (
     <div className={styles.markdown}>
       {segments.map((segment, index) => {
         const formatted = (
-          <SafeMarkdown components={markdownComponents}>
+          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset}>
             {segment.content}
           </SafeMarkdown>
         );

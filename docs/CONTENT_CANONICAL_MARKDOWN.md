@@ -1,7 +1,7 @@
 # Arena Canonical Markdown
 
 **Status:** contrato ativo da Biblioteca v0.8  
-**Parser inicial:** `arena-outline-v1`
+**Parser vigente:** `arena-outline-v2` (v0.13.0, ADR-0080; regras em `docs/v0.13.0/CONTENT_SPEC.md` §1). `arena-outline-v1` permanece válido em outlines já congelados.
 
 ## Papel
 
@@ -22,7 +22,9 @@ Fonte
 - `H1`–`H6` representam hierarquia real do documento.
 - Headings dentro de code fences não participam da estrutura.
 - A hierarquia é convertida em `sectionPath` e em um outline derivado/reconstruível.
-- Headings repetidos recebem anchors determinísticos com sufixo incremental.
+- Headings repetidos recebem anchors determinísticos com sufixo incremental que nunca colide.
+- O backend é a autoridade das âncoras; o leitor não gera slugs, consome `outline[].anchor`.
+- Imagens, figuras e diagramas nunca criam seções.
 - Listas, tabelas GFM, blockquotes, links e code fences permanecem no body.
 - O parser não usa LLM quando a estrutura explícita já é suficiente.
 - O mapa do conteúdo é apenas outra projeção do mesmo outline.

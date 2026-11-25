@@ -78,4 +78,19 @@ class MaterialPresentationSafetyPolicyTest {
         assertThat(MaterialPresentationSafetyPolicy.containsUnsafeContent(
                 "<script>alert('demonstração')</script>", LearningResourceFormat.PLAIN_TEXT)).isFalse();
     }
+
+    @Test
+    void managedMediaIsTheOnlyImageAllowedInProse() {
+        String managed = "# Aula\n\n![Diagrama](ramuvi-asset:8f0c1f6e-0b6a-4a55-9d4c-2c9f5c3d1e77 \"Legenda\")\n";
+        assertThat(MaterialPresentationSafetyPolicy.containsUnsafeContent(
+                managed, br.com.arenadev.content.LearningResourceFormat.MARKDOWN)).isFalse();
+        for (String unsafe : new String[] {
+                "![x](https://example.com/a.png)",
+                "![x](ramuvi-asset:nao-e-uuid)",
+                "![x](ramuvi-asset:8f0c1f6e-0b6a-4a55-9d4c-2c9f5c3d1e77) ![y](data:image/png;base64,AA)",
+                "![x](ramuvi-asset:8f0c1f6e-0b6a-4a55-9d4c-2c9f5c3d1e77) <img src=x>"}) {
+            assertThat(MaterialPresentationSafetyPolicy.containsUnsafeContent(
+                    unsafe, br.com.arenadev.content.LearningResourceFormat.MARKDOWN)).as(unsafe).isTrue();
+        }
+    }
 }

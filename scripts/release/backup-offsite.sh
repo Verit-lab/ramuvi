@@ -10,6 +10,8 @@ OUTPUT_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
 REMOTE="${BACKUP_OFFSITE_REMOTE:-}"
 RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
 KEEP_LOCAL="${BACKUP_KEEP_LOCAL:-14}"
+# v0.13.0 (ADR-0081): once the schema holds media, the dump alone is not a backup.
+MEDIA_DIR="${BACKUP_MEDIA_DIR:-}"   # tests only; production reads the backend volume
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 
@@ -50,9 +52,36 @@ printf '%s\n%s\n' "$name" "$name.sha256" > "$check_file"
 rclone check --one-way --download --files-from "$check_file" "$OUTPUT_DIR" "$remote_root" >&2 ||
   fail "verificação externa falhou: backup local preservado, sem rotação"
 
+media_name=""
+if compgen -G "$PROJECT_ROOT/backend/src/main/resources/db/migration/V76__*.sql" >/dev/null; then
+  # Media AFTER the verified dump (immutable, never-deleted objects): every row of that dump
+  # has its object here. Encrypted like the dump; no plaintext archive is kept.
+  media_args=(--output-dir "$OUTPUT_DIR" --paired-dump "$backup_file")
+  [[ -n "$MEDIA_DIR" ]] && media_args+=(--media-dir "$MEDIA_DIR")
+  media_tar="$("$SCRIPT_DIR/backup-media.sh" "${media_args[@]}")" || fail "backup de mídia falhou"
+  "$SCRIPT_DIR/verify-media-backup.sh" "$media_tar" >&2 || fail "backup de mídia inválido"
+  age --recipient "$RECIPIENT" --output "$media_tar.age.partial" < "$media_tar" ||
+    { rm -f -- "$media_tar.age.partial"; fail "cifragem da mídia falhou"; }
+  mv -- "$media_tar.age.partial" "$media_tar.age"
+  rm -f -- "$media_tar" "$media_tar.sha256"
+  (cd "$OUTPUT_DIR" && sha256sum "$(basename "$media_tar.age")" > "$(basename "$media_tar.age").sha256")
+  media_name="$(basename "$media_tar.age")"
+  manifest_name="$(basename "${media_tar%.tar}.manifest")"
+  for file in "$media_name" "$media_name.sha256" "$manifest_name"; do
+    rclone copyto "$OUTPUT_DIR/$file" "$remote_root/$file" >&2
+  done
+  printf '%s\n%s\n%s\n' "$media_name" "$media_name.sha256" "$manifest_name" > "$check_file"
+  rclone check --one-way --download --files-from "$check_file" "$OUTPUT_DIR" "$remote_root" >&2 ||
+    fail "verificação externa da mídia falhou: backup local preservado, sem rotação"
+fi
+
 if (( KEEP_LOCAL > 0 )); then
   shopt -s nullglob
-  archives=("$OUTPUT_DIR"/ramuvi-*.dump.age)
+  # Media archives rotate under the same rule (only after the remote copy is proven).
+  for pattern in "ramuvi-*.dump.age" "ramuvi-media-*.tar.age"; do
+  archives=("$OUTPUT_DIR"/$pattern)
+  [[ "$pattern" == "ramuvi-*.dump.age" ]] && archives=("${archives[@]/*ramuvi-media-*/}")
+  mapfile -t archives < <(printf '%s\n' "${archives[@]}" | grep -v '^$' || true)
   if (("${#archives[@]}" > KEEP_LOCAL)); then
     # Newest-first; daily backups use timestamped names. Only delete an older
     # backup after rechecking both remote ciphertext and its checksum.
@@ -63,10 +92,11 @@ if (( KEEP_LOCAL > 0 )); then
       printf '%s\n%s\n' "$(basename "$old")" "$(basename "$old").sha256" > "$check_file"
       rclone check --one-way --download --files-from "$check_file" "$OUTPUT_DIR" "$remote_root" >&2 ||
         fail "cópia antiga não comprovada no destino: rotação local suspensa"
-      rm -f -- "$old" "${old}.sha256"
+      rm -f -- "$old" "${old}.sha256" "${old%.tar.age}.manifest"
     done
   fi
+  done
 fi
 
-printf 'Backup cifrado, SHA-256 e cópia externa verificada: %s\n' "$name" >&2
+printf 'Backup cifrado, SHA-256 e cópia externa verificada: %s%s\n' "$name" "${media_name:+ + $media_name}" >&2
 printf '%s\n' "$backup_file"

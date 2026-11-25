@@ -36,6 +36,15 @@ export type LibraryImportPreview = {
   parserVersion: string;
   outline: ContentOutlineNode[];
   structureAnalysis: LibraryStructureAnalysis;
+  /** v0.13.0 I4: one item per media block of the source (never URLs). */
+  media?: LibraryMediaImportItem[];
+};
+
+export type LibraryMediaImportItem = {
+  position: number;
+  status: "IMPORTED" | "REVIEW" | "SKIPPED";
+  label: string;
+  message: string;
 };
 
 export type LibraryImportRequest = {

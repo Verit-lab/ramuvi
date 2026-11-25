@@ -232,7 +232,7 @@ class LearningResourceHttpIT {
         assertThat(create.body())
                 .contains("\"subject\":\"Banco de Dados\"", "\"language\":\"pt-BR\"", "\"revision\":1")
                 .contains("\"tags\":[\"SQL\",\"SELECT\"]")
-                .contains("\"outlineParserVersion\":\"arena-outline-v1\"");
+                .contains("\"outlineParserVersion\":\"arena-outline-v2\"");
         String resourceId = create.body().replaceFirst(".*\\\"id\\\":\\\"([^\\\"]+)\\\".*", "$1");
 
         HttpResponse<String> metadataOnly = send(

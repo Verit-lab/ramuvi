@@ -4,9 +4,14 @@ import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import { safeExternalUrl } from "@/lib/content-links";
 import type { JourneyContentDetailView } from "@/lib/study-api";
+import type { AssetResolver } from "@/lib/content-media";
 import styles from "./study.module.css";
 
-export default function JourneyContentReader({ content }: { content: JourneyContentDetailView }) {
+export default function JourneyContentReader({ content, resolveAsset }: {
+  content: JourneyContentDetailView;
+  /** Media resolver of the credential that read this chapter (ADR-0081). */
+  resolveAsset?: AssetResolver;
+}) {
   const externalUrl = safeExternalUrl(content.sourceUrl);
   const isPlainText = content.format === "TEXT" || content.format === "PLAIN_TEXT";
   const protection = content.copyProtected ? {
@@ -27,7 +32,7 @@ export default function JourneyContentReader({ content }: { content: JourneyCont
             <table>{children}</table>
           </div>
         </div>,
-      }}>{content.body}</SafeMarkdown></div>)
+      }} resolveAsset={resolveAsset}>{content.body}</SafeMarkdown></div>)
       : <div className={styles.readerEmpty}>Este conteúdo não possui texto incorporado.</div>}
 
     {externalUrl && <aside className={styles.readerSource}>

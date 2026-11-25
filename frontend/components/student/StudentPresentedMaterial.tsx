@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SafePresentationBody } from "@/components/ProjectedMaterialReader";
+import { projectorAssets } from "@/lib/content-media";
 import { fetchPublicPresentedMaterial, type PublicPresentedMaterial } from "@/lib/material-presentation-api";
 import { flattenMaterialOutline, materialHeading } from "@/lib/material-section-sync";
 import styles from "./student-presented-material.module.css";
@@ -13,6 +14,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
   connected: boolean;
   reducedMotion: boolean;
 }) {
+  const resolveAsset = useMemo(() => projectorAssets(code), [code]);
   const [material, setMaterial] = useState<PublicPresentedMaterial | null>(null);
   const [following, setFollowing] = useState(true);
   const [localAnchor, setLocalAnchor] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
     </div>
     <section ref={body} className={styles.content} aria-label="Conteúdo apresentado na aula"
       tabIndex={0}>
-      <SafePresentationBody body={material.body} format={material.format} />
+      <SafePresentationBody body={material.body} format={material.format} outline={material.outline} resolveAsset={resolveAsset} />
     </section>
   </article>;
 }

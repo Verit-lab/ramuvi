@@ -8,6 +8,7 @@ RELEASE_VERSION="${ARENA_RELEASE_VERSION:-}"
 MODE="${1:-}"
 CI_RUN_URL=""
 BACKUP_FILE=""
+MEDIA_BACKUP_FILE=""
 ATTESTATION_FILE=""
 
 fail() {
@@ -19,7 +20,7 @@ usage() {
   cat <<'EOF'
 Uso:
   scripts/release/release-gate.sh local
-  scripts/release/release-gate.sh final --ci-run-url URL --backup ARQUIVO [--attestation ACEITE.json]
+  scripts/release/release-gate.sh final --ci-run-url URL --backup ARQUIVO [--media-backup ARQUIVO.tar] [--attestation ACEITE.json]
 
 local  Executa todos os gates técnicos locais e gera evidência ignorada pelo Git.
 final  Exige main limpa/sincronizada, licença, CI verde no mesmo SHA e backup
@@ -53,6 +54,11 @@ while (($#)); do
     --backup)
       (($# >= 2)) || fail "--backup exige um arquivo"
       BACKUP_FILE="$2"
+      shift
+      ;;
+    --media-backup)
+      (($# >= 2)) || fail "--media-backup exige um arquivo"
+      MEDIA_BACKUP_FILE="$2"
       shift
       ;;
     --attestation)
@@ -111,7 +117,13 @@ node_line="$(node --version)"
 # v0.12.7 (ADR-0079): V74/V75 used to fall into the V73 branch below, so a V75
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.
-if [[ -f backend/src/main/resources/db/migration/V75__classroom_join_link_recoverable_secret.sql ]]; then
+if [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql ]]; then
+  # v0.13.0 (ADR-0081): media metadata; the contract runs the full chain as heir.
+  [[ "$RELEASE_VERSION" == "0.13.0" ]] ||
+    fail "schema V76 exige artefatos 0.13.0 (contrato registrado em release-lineage.sh)"
+  "$SCRIPT_DIR/verify-v0.13.0-contract.sh"
+  expected_schema_version=76
+elif [[ -f backend/src/main/resources/db/migration/V75__classroom_join_link_recoverable_secret.sql ]]; then
   [[ "$RELEASE_VERSION" == "0.12.7" ]] ||
     fail "schema V75 exige artefatos 0.12.7 (contrato registrado em release-lineage.sh)"
   "$SCRIPT_DIR/verify-v0.12.7-contract.sh"
@@ -179,7 +191,10 @@ printf 'Java: %s\n' "$java_line"
 printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
-  if [[ "$expected_schema_version" -ge 75 ]]; then
+  if [[ "$expected_schema_version" -ge 76 ]]; then
+    [[ "$RELEASE_VERSION" == "0.13.0" ]] ||
+      fail "o gate final V76 exige versão estável 0.13.0; candidata $RELEASE_VERSION não pode ser publicada"
+  elif [[ "$expected_schema_version" -ge 75 ]]; then
     [[ "$RELEASE_VERSION" == "0.12.7" ]] ||
       fail "o gate final V75 exige versão estável 0.12.7; candidata $RELEASE_VERSION não pode ser publicada"
   elif [[ "$expected_schema_version" -ge 73 ]]; then
@@ -264,7 +279,11 @@ if [[ "$MODE" == "final" ]]; then
   # The pre-upgrade production backup can be at V66/V67; the new release
   # migrates its restored copy to V68 only after a separately evidenced rehearsal.
   source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-$expected_schema_version}"
-  if [[ "$expected_schema_version" -ge 75 ]]; then
+  if [[ "$expected_schema_version" -ge 76 ]]; then
+    # Production may still be at V73 (last deployed) up to V76.
+    [[ "$source_schema_version" =~ ^(73|74|75|76)$ ]] ||
+      fail "backup da v0.13.0 deve ter schema entre V73 e V76"
+  elif [[ "$expected_schema_version" -ge 75 ]]; then
     [[ "$source_schema_version" =~ ^(73|74|75)$ ]] ||
       fail "backup da v0.12.7 deve ter schema entre V73 e V75"
   elif [[ "$expected_schema_version" -ge 73 ]]; then
@@ -289,6 +308,11 @@ if [[ "$MODE" == "final" ]]; then
   printf 'Verificando backup pré-implantação no schema V%s.\n' "$source_schema_version"
   BACKUP_REQUIRE_CHECKSUM=1 ARENA_SCHEMA_VERSION="$source_schema_version" \
     "$SCRIPT_DIR/verify-backup.sh" "$BACKUP_FILE"
+  # v0.13.0 (ADR-0081): once the source holds media (V76+), a database dump alone is not a backup.
+  if [[ "$source_schema_version" -ge 76 ]]; then
+    [[ -n "$MEDIA_BACKUP_FILE" ]] || fail "schema V76+ exige --media-backup (scripts/release/backup-media.sh após o dump)"
+    "$SCRIPT_DIR/verify-media-backup.sh" "$MEDIA_BACKUP_FILE" --dump "$BACKUP_FILE"
+  fi
 fi
 
 printf 'Executando gate backend...\n'

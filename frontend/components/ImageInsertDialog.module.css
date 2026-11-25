@@ -1,0 +1,54 @@
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+  background: var(--ds-surface);
+  color: var(--ds-text-primary);
+}
+
+.dialog::backdrop { background: rgba(0, 0, 0, .6); }
+
+.form { display: grid; gap: .85rem; padding: 1.25rem; }
+.form h2 { margin: 0; font-size: 1.15rem; }
+
+.field { display: grid; gap: .35rem; }
+.field span { font-weight: 600; font-size: .92rem; }
+.field input:not([type="file"]) {
+  min-height: 44px;
+  padding: .5rem .65rem;
+  border: 1px solid var(--ds-border-control);
+  border-radius: 8px;
+  background: var(--ds-surface-control);
+  color: inherit;
+  font: inherit;
+}
+
+.check { display: flex; gap: .5rem; align-items: center; }
+
+.preview {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 12rem;
+  justify-self: center;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--ds-border-subtle);
+}
+
+.status { margin: 0; color: var(--ds-text-secondary); }
+.error { margin: 0; color: var(--ds-danger-text); }
+
+.actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; }
+.actions button {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.actions .primary { background: var(--ds-accent-text); color: var(--ds-accent-text-contrast); border-color: transparent; }
