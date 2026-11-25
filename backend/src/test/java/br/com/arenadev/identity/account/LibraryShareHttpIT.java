@@ -60,6 +60,7 @@ class LibraryShareHttpIT extends OidcHttpSupport {
     @Autowired private StudentService students;
     @Autowired private StudentAnonymizationService anonymization;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private br.com.arenadev.content.media.ContentAssetService assets;
 
     @Override int port() { return port; }
 
@@ -366,6 +367,42 @@ class LibraryShareHttpIT extends OidcHttpSupport {
     }
 
     // ------------------------------------------------------------- helpers
+
+    @Test
+    void sharedAndSavedMediaFollowTheSnapshotWithoutCountingViews() throws Exception {
+        var teacher = teacher();
+        var owner = br.com.arenadev.content.media.ContentAssetService.TEACHER_OWNER;
+        var shown = assets.store(owner, ("share-shown-" + UUID.randomUUID()).getBytes(), "image/png", 1, 1);
+        var other = assets.store(owner, ("share-other-" + UUID.randomUUID()).getBytes(), "image/png", 1, 1);
+        UUID resource = libraryResource("Com imagem", "# T\n\n![Figura](" + shown.reference() + ")",
+                LearningResourceFormat.MARKDOWN, null);
+        var issued = post(teacher, "/api/library/resources/" + resource + "/shares", "{\"permission\":\"SAVE\",\"validDays\":7}");
+        String token = field(issued.body(), "token");
+        String shareId = field(issued.body(), "id");
+        String body = "{\"token\":\"" + token + "\"}";
+        var student = student("google", sub(), null, null, "Com mídia");
+        var anonymous = new Browser(client(), null);
+
+        // SAVE links need a verified account for the body, and therefore for its media.
+        assertThat(send(anonymous.client(), "POST", PREVIEW + "/assets/" + shown.id(), body, null).statusCode()).isEqualTo(404);
+        int views = jdbc.queryForObject("select view_count from library_share_links where id = ?::uuid", Integer.class, shareId);
+        var media = post(student, PREVIEW + "/assets/" + shown.id(), body);
+        assertThat(media.statusCode()).isEqualTo(200);
+        assertThat(media.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(post(student, PREVIEW + "/assets/" + other.id(), body).statusCode()).as("not in snapshot").isEqualTo(404);
+        assertThat(jdbc.queryForObject("select view_count from library_share_links where id = ?::uuid", Integer.class, shareId))
+                .as("media requests are not views").isEqualTo(views);
+
+        String itemId = field(post(student, ITEMS, body).body(), "itemId");
+        assertThat(get(student, ITEMS + "/" + itemId + "/assets/" + shown.id()).statusCode()).isEqualTo(200);
+        assertThat(get(student, ITEMS + "/" + itemId + "/assets/" + other.id()).statusCode()).isEqualTo(404);
+        var stranger = student("google", sub(), null, null, "Sem item");
+        assertThat(get(stranger, ITEMS + "/" + itemId + "/assets/" + shown.id()).statusCode()).isIn(403, 404);
+
+        assertThat(post(teacher, "/api/library/shares/" + shareId + "/revoke", "{}").statusCode()).isEqualTo(204);
+        assertThat(post(student, PREVIEW + "/assets/" + shown.id(), body).statusCode()).as("revoked link").isEqualTo(404);
+        assertThat(get(student, ITEMS + "/" + itemId + "/assets/" + shown.id()).statusCode()).as("saved copy kept").isEqualTo(200);
+    }
 
     private UUID libraryResource(String title, String body, LearningResourceFormat format, String url) {
         return resources.createLibrary(input(title, body, format, url)).id();

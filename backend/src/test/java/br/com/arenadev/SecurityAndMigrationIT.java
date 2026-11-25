@@ -148,7 +148,8 @@ class SecurityAndMigrationIT {
                     'library_share_links',
                     'student_library_items',
                     'spring_session',
-                    'spring_session_attributes'
+                    'spring_session_attributes',
+                    'content_assets'
                   )
                 """, Integer.class);
 
@@ -156,7 +157,7 @@ class SecurityAndMigrationIT {
                 "1", "2", "3", "4", "5", "6", "7", "8", "9",
                 "10", "11", "12", "13", "14", "15", "16", "17",
                 "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32",
-                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75"
+                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76"
         );
         // V75: recoverable ciphertext columns are nullable (legacy links) and paired with the kid.
         assertThat(jdbcTemplate.queryForList("""
@@ -166,7 +167,18 @@ class SecurityAndMigrationIT {
                  order by column_name
                 """, String.class)).containsExactly("token_ciphertext:YES", "token_key_id:YES");
 
-        assertThat(expectedTables).isEqualTo(83);
+        // V76 (ADR-0081): media metadata, unique per owner+hash, hash format enforced by the database.
+        assertThat(jdbcTemplate.queryForList("""
+                select column_name || ':' || is_nullable from information_schema.columns
+                 where table_name = 'content_assets'
+                 order by column_name
+                """, String.class)).containsExactly("created_at:NO", "height:YES", "id:NO", "mime_type:NO",
+                "owner_ref:NO", "sha256:NO", "size_bytes:NO", "width:YES");
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from pg_constraint where conname = 'uq_content_assets_owner_sha'
+                """, Integer.class)).isEqualTo(1);
+
+        assertThat(expectedTables).isEqualTo(84);
 
     }
 
