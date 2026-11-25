@@ -104,7 +104,11 @@ jobs:
         run: |
           bash -n scripts/release/*.sh scripts/arena.sh
           scripts/release/check-metadata.sh --require-license
-          if [[ -f backend/src/main/resources/db/migration/V56__manual_score_create_idempotency.sql || -f backend/src/main/resources/db/migration/V55__learner_confidence_opt_in.sql ]]; then
+          # v0.12.7 (ADR-0079): the head contract runs the complete historical chain
+          # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
+          if [[ -f backend/src/main/resources/db/migration/V75__classroom_join_link_recoverable_secret.sql ]]; then
+            scripts/release/verify-v0.12.7-contract.sh
+          elif [[ -f backend/src/main/resources/db/migration/V56__manual_score_create_idempotency.sql || -f backend/src/main/resources/db/migration/V55__learner_confidence_opt_in.sql ]]; then
             scripts/release/verify-v0.10-contract.sh
           else
             scripts/release/verify-v0.9-contract.sh
@@ -115,6 +119,7 @@ jobs:
           python3 -m unittest discover -s scripts/release/tests -p 'test_*.py' -v
           python3 scripts/release/v011-readiness.py --attestation docs/v0.11/11.6_ACCEPTANCE_TEMPLATE.json --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.12/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.12.0 --check-template
+          python3 scripts/release/v011-readiness.py --attestation docs/v0.12.7/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.12.7 --check-template
 
       - name: Install locked frontend dependencies
         working-directory: frontend

@@ -1,0 +1,227 @@
+{
+  "version": "0.12.7",
+  "candidateSha": "",
+  "decision": "NO-GO",
+  "approvedBy": "",
+  "approvedAt": "",
+  "notes": "Template v0.12.7 NO-GO (ADR-0079): herda todos os gates até v0.12.3 e exige restauração representativa V74/V75 com rollback binário, identidade do build implantado (frontend, backend e schema) igual à candidata, piloto do Quiz Formativo no projetor (dois projetores e reconexão), isolamento do canal docente e de contas em navegador compartilhado, e revisão independente com CI. Nenhum gate pode ser PASS por teste simulado isoladamente.",
+  "gates": [
+    {
+      "id": "ios_safari_physical",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "android_pwa_upgrade",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "voiceover_keyboard_zoom",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "network_degraded_two_projectors",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_pedagogical_pilot",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "backup_restore_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "security_privacy_authorization",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "release_owner_go_nogo",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "student_oidc_disabled_or_verified_providers",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v68_representative_restore",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "public_https_routing_and_secure_session",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "offline_journey_safari_android_cold_start_sync_revocation",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "onboarding_verified_google_scoped_join_link_xp_continuity",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v71_v72_representative_backup_restore",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "legacy_device_claim_revocation_rollout_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "join_link_google_oidc_https_csrf_and_teacher_approval",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_classroom_authorization_scope_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v73_representative_backup_restore_and_binary_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "classroom_hub_session_lifecycle_pilot_teacher",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "live_member_join_real_oidc_https_two_devices",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "library_share_token_privacy_copyright_review",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "personal_library_cross_device_lgpd_retention_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0122_flags_off_until_cohort_acceptance",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "verified_account_live_session_isolation_shared_browser",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "no_implicit_device_fallback_revocation_and_guest_choice",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0123_architectural_audit_regression_and_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v74_v75_representative_backup_restore_and_binary_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "deployed_build_identity_frontend_backend_schema_matches_candidate",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "formative_check_projector_pilot_two_projectors_reconnect",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_socket_role_and_account_device_isolation_shared_browser",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0127_independent_review_regression_and_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    }
+  ]
+}

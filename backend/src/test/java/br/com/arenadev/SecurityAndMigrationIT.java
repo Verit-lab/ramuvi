@@ -180,6 +180,9 @@ class SecurityAndMigrationIT {
         assertThat(live.body()).contains("\"status\":\"UP\"");
         assertThat(live.body()).contains("\"check\":\"liveness\"");
         assertThat(live.body()).contains("\"buildSha\":");
+        // v0.12.7 (ADR-0079): the deployed artifact version is observable, from build-info.
+        assertThat(live.body()).containsPattern("\"version\":\"\\d+\\.\\d+\\.\\d+\"");
+        assertThat(ready.body()).containsPattern("\"version\":\"\\d+\\.\\d+\\.\\d+\"");
         assertThat(live.headers().firstValue("X-Request-Id")).isPresent();
         assertThat(live.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(live.headers().firstValue("Referrer-Policy")).contains("no-referrer");

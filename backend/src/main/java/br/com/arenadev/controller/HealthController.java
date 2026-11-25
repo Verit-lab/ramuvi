@@ -1,6 +1,8 @@
 package br.com.arenadev.controller;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,8 +20,13 @@ public class HealthController {
     @Value("${APP_BUILD_SHA:unknown}")
     private String buildSha;
 
-    public HealthController(JdbcTemplate jdbcTemplate) {
+    /** Artifact version from build-info (Maven); "unknown" when run without it (IDE). */
+    private final String version;
+
+    public HealthController(JdbcTemplate jdbcTemplate, ObjectProvider<BuildProperties> buildProperties) {
         this.jdbcTemplate = jdbcTemplate;
+        BuildProperties build = buildProperties.getIfAvailable();
+        this.version = build == null ? "unknown" : build.getVersion();
     }
 
     @GetMapping({"", "/ready"})
@@ -31,6 +38,7 @@ public class HealthController {
                 "check", "readiness",
                 "database", database != null && database == 1 ? "UP" : "DOWN",
                 "buildSha", buildSha,
+                "version", version,
                 "timestamp", OffsetDateTime.now().toString()
         );
     }
@@ -42,6 +50,7 @@ public class HealthController {
                 "application", "ramuvi-api",
                 "check", "liveness",
                 "buildSha", buildSha,
+                "version", version,
                 "timestamp", OffsetDateTime.now().toString()
         );
     }
