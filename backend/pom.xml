@@ -107,6 +107,13 @@
             <artifactId>imageio-webp</artifactId>
             <version>3.13.1</version>
         </dependency>
+        <!-- Static HTML allowlist validation (v0.13.0 I7, ADR-0082). Same version already on the
+             classpath through Tika; declared because the content policy uses it directly. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.22.2</version>
+        </dependency>
         <!-- SSRF-safe media import (v0.13.0 I4). Already on the classpath via azure-identity and the
              current RestClient default; declared because SafeMediaFetcher uses its resolver hook.
              Version managed by Spring Boot (no new artifact, no change to existing HTTP clients). -->

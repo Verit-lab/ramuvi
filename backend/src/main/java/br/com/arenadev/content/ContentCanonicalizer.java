@@ -160,6 +160,13 @@ public class ContentCanonicalizer {
                 }
                 visitChildren(image);
             }
+
+            @Override
+            public void visit(org.commonmark.node.FencedCodeBlock block) {
+                // ADR-0082: images inside an opt-in static HTML block are references too.
+                String info = block.getInfo() == null ? "" : block.getInfo().trim().split("\\s+")[0];
+                if (HtmlStaticPolicy.FENCE_INFO.equals(info)) found.addAll(HtmlStaticPolicy.assetReferences(block.getLiteral()));
+            }
         };
         for (String segment : NotionAsides.segments(markdown)) {
             MARKDOWN.parse(segment).accept(collector);

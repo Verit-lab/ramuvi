@@ -6,6 +6,8 @@ import { remarkHeadingIds, type HeadingIds } from "@/lib/content-anchors";
 import { ASSET_SCHEME, assetIdFromSrc, type AssetResolver } from "@/lib/content-media";
 import { ContentImage } from "@/components/ContentImage";
 import { MermaidFigure } from "@/components/MermaidFigure";
+import { StaticHtml } from "@/components/StaticHtml";
+import { HTML_STATIC_FENCE } from "@/lib/html-static-policy";
 
 type HastNode = { type: string; tagName?: string; value?: string; properties?: { className?: unknown }; children?: HastNode[] };
 
@@ -15,11 +17,14 @@ function hastText(node: HastNode | undefined): string {
   return (node.children ?? []).map(hastText).join("");
 }
 
-/** The fenced block's code element when it is ```mermaid, else null. */
-function mermaidCode(pre: HastNode | undefined): HastNode | null {
-  const code = pre?.children?.find((child) => child.type === "element" && child.tagName === "code");
-  const classes = code?.properties?.className;
-  return Array.isArray(classes) && classes.includes("language-mermaid") ? code ?? null : null;
+function fencedCode(pre: HastNode | undefined): HastNode | null {
+  return pre?.children?.find((child) => child.type === "element" && child.tagName === "code") ?? null;
+}
+
+function blockLanguage(code: HastNode): string | null {
+  const classes = code.properties?.className;
+  const language = Array.isArray(classes) ? classes.find((name) => String(name).startsWith("language-")) : null;
+  return language ? String(language).slice("language-".length) : null;
 }
 
 /** Keep managed image references for the img override; everything else uses the default policy. */
@@ -38,10 +43,17 @@ function MarkdownImage({ src, alt, title }: { src?: string | Blob; alt?: string;
     : null;
 }
 
-/** ```mermaid becomes a local, sandboxed diagram image; other code blocks are untouched. */
+/**
+ * Fenced blocks with a content role: ```mermaid becomes a sandboxed diagram image (I6) and
+ * ```html-static is rebuilt from the allowlist (I7, ADR-0082). Other code is untouched.
+ */
 function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
-  const code = mermaidCode(node as HastNode | undefined);
-  return code ? <MermaidFigure source={hastText(code).replace(/\n$/, "")} /> : <pre>{children}</pre>;
+  const resolveAsset = useContext(AssetResolverContext);
+  const code = fencedCode(node as HastNode | undefined);
+  const language = code ? blockLanguage(code) : null;
+  if (code && language === "mermaid") return <MermaidFigure source={hastText(code).replace(/\n$/, "")} />;
+  if (code && language === HTML_STATIC_FENCE) return <StaticHtml html={hastText(code)} resolveAsset={resolveAsset} />;
+  return <pre>{children}</pre>;
 }
 
 /**

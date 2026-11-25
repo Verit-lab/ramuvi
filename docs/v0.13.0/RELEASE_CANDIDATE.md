@@ -6,15 +6,15 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I6 concluídos; próximo I7 (HTML estático)
+Incremento:     I0–I7 concluídos; próximo I8 (offline com conteúdo rico)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
 Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
-Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   I7 — HTML estático: ADR própria, allowlist, capacidade explícita por conteúdo, sem reativar HTML histórico
+Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081/0082
+Próxima ação:   I8 — pacote offline v2 (assets cifrados, v1 legível), leitor offline com paridade (tabelas, links, H5/H6, imagens, Mermaid/HTML estático), isolamento por conta (F-10)
 ```
 
 ## Baseline
@@ -103,3 +103,23 @@ Decisões: rascunhos de Jornada via Notion não internalizam mídia (marcador vi
 | Bundle | Mermaid e dependências (~2,1 MB) apenas em chunks sob demanda; nenhum chunk da biblioteca baixado para material sem diagrama (verificado no E2E) |
 
 **Defeito encontrado e corrigido pelo E2E:** os overrides `img`/`pre` do `SafeMarkdown` eram funções inline e o React **remontava** imagens/diagramas a cada nova renderização do leitor (ex.: rolagem do projetor), perdendo o estado (afetava também as imagens do I3). Agora são componentes estáveis que leem o resolvedor por contexto; `markdown-hardening.test.ts` impede regressão.
+
+### I7 — HTML estático (ADR-0082)
+
+| Verificação | Resultado |
+| --- | --- |
+| `HtmlStaticPolicyTest` · `html-static-policy.test.ts` | 4/4 · 4/4 |
+| Frontend unit · lint | 609/609 · 91 avisos (= baseline) |
+| E2E conteúdo (HTML estático + imagens + diagramas) | Chromium 7/7 · WebKit 7/7 |
+| Regressão E2E local | Chromium 206 ✅ / 2 ignorados (197 baseline + 9 v0.13) · WebKit 31/31 |
+| Backend completo (ambiente limpo) | unit 286/286 · IT 281/281 |
+
+Decisão: opt-in por bloco ` ```html-static ` em vez de novo `format` (evita migration destrutiva de constraints) e sem reescrever o corpo (recusa com motivo).
+
+### CI — instabilidades registradas (não suprimidas)
+
+| Run | Job | Causa | Tratamento |
+| --- | --- | --- | --- |
+| `45535353040` | Backend | HTTP 429 do Maven Central (POM pai) | infraestrutura; runs seguintes ✅ |
+| `45669982238` (1ª) | v0.12.2 isolado | HTTP 429 do Maven Central no build Docker | infraestrutura; reexecutado |
+| `45669982238` (2ª) | v0.12.2 isolado — WebKit `I1 — central da turma` | console "WebSocket is closed before the connection is established" na 1ª tentativa; **passou no retry** (flaky; `failOnFlakyTests` reprova) | **preexistente e sem relação com v0.13** (WebSocket/central da turma não alterados). Não adicionado ao ruído permitido do guard. Pendência: investigar fechamento de socket em CONNECTING no desmontar (P3) |

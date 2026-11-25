@@ -305,6 +305,8 @@ public class LearningResourceService {
     private void recordDerived(LearningResource resource, CanonicalDocument canonical) {
         // ADR-0081: a body may only reference media that exists for its owner.
         if (canonical.format() == LearningResourceFormat.MARKDOWN) {
+            // ADR-0082: opt-in static HTML blocks must match the allowlist before they are stored.
+            HtmlStaticPolicy.requireValid(canonical.body());
             assets.requireOwnedReferences(ContentAssetService.TEACHER_OWNER,
                     ContentCanonicalizer.assetReferences(canonical.body()));
         }

@@ -60,7 +60,7 @@ Bloco cercado ` ```mermaid `. O código é a fonte canônica; o SVG é projeçã
 
 ## 4. HTML estático (I7)
 
-Proposta sujeita à ADR do I7: HTML só passa a ser interpretado em conteúdo marcado com a nova capacidade (`html-static-v1`) no momento da autoria/ingestão, sanitizado por allowlist na fronteira e re-sanitizado no leitor. Conteúdo histórico com HTML continua com o HTML ignorado (`skipHtml`), sem reativação silenciosa.
+**Implementado no I7 (ADR-0082):** HTML só é interpretado dentro de um bloco cercado ` ```html-static `. A gravação recusa blocos fora da allowlist (com o motivo, sem reescrever o texto) e o leitor reconstrói elementos React por uma allowlist independente (`DOMParser` inerte; nunca `dangerouslySetInnerHTML`). HTML em qualquer outro lugar continua ignorado (`skipHtml`), então conteúdo histórico não muda. Elementos: `p div span strong em b i u s br hr small mark code pre sup sub blockquote ul ol li dl dt dd table caption thead tbody tfoot tr th td figure figcaption details summary abbr img`; atributos `colspan/rowspan` (1–100), `scope`, `open`, `start`, `abbr[title]`, `img[alt]`, `img[src]` só `ramuvi-asset:`. O bloco nunca cria seções.
 
 ## 5. Contratos para o Mind Map Explorer (v0.13.1)
 
