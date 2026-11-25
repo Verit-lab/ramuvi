@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I2 concluídos; I3 concluído (Biblioteca em E2E); próximo I4
+Incremento:     I0–I3 concluídos; I4 implementado (ver evidências); próximo I5
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   I4 — importação Notion com internalização de imagens (cliente HTTP anti-SSRF) + validação por assinatura no file-preview
+Próxima ação:   I5 — SVG por allowlist (parser XML endurecido) ou desabilitado; risco residual P3 da I4: imagens externas em Markdown importado continuam não exibidas (comportamento anterior à v0.13; a Arena já as recusa)
 ```
 
 ## Baseline
@@ -65,3 +65,19 @@ V76 `content_assets`; `MediaStore` (hash, temporário + fsync + ATOMIC_MOVE, som
 | E2E WebKit (seleção CI) | 22/22 |
 | E2E `content-images.spec.ts` | Chromium 2/2, WebKit 2/2 (inclui carregamento sob demanda no celular) |
 | Volume de mídia no container | dono `arena` (não root) |
+
+### I4 — importação com mídia e SSRF
+
+| Verificação | Resultado |
+| --- | --- |
+| `SafeMediaFetcherTest` | 5/5 — nenhum endereço interno alcançado; DNS consultado uma vez por tentativa |
+| `NotionMediaImporterTest` · `LibraryIngestionServiceTest` · `NotionSourceAdapterTest` | ✅ |
+| `ContentFileExtractionServiceTest` (assinatura) | ✅ (PDF/DOCX/PPTX reais continuam aceitos) |
+| Frontend (relatório na prévia) | 601/601 · lint 91 avisos (= baseline) · typecheck ✅ |
+| Backend completo (`mvn verify`) | unit 276/276 · IT 280/280 |
+
+CI oficial da PR #181 no `fd1ec5c` (I0–I3): **4/4 ✅**. A execução anterior (`45535353040`) falhou por HTTP 429 do Maven Central ao baixar o POM pai — infraestrutura, não código.
+
+Cliente HTTP: a primeira versão usou `httpclient5`, mas o Spring 7 (`DefaultRestClientBuilder`) passaria a escolher HttpComponents para **todos** os `RestClient` e para o cliente OIDC do Spring Security. Revertido: o importador usa Reactor Netty, que já era a fábrica padrão (via `azure-identity`), com `AddressResolverGroup` próprio. Nenhum cliente existente mudou.
+
+Decisões: rascunhos de Jornada via Notion não internalizam mídia (marcador visível orienta a importar pela Biblioteca). Imagens sem legenda são importadas como **REVIEW** (alt provisório a revisar). URLs nunca entram no corpo nem no relatório.

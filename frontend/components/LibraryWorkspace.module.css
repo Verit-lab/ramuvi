@@ -1151,3 +1151,19 @@ button.mindRoot:hover {
 
 /* rc.7: explains why there is nothing to pick instead of an empty group. */
 .reuseEmpty { margin: 0; padding: .8rem 1rem; border: 1px dashed var(--border); border-radius: .6rem; color: var(--muted); line-height: 1.45; }
+
+/* v0.13.0 I4 — media import report */
+.mediaReport {
+  display: grid;
+  gap: .5rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+  background: var(--ds-surface-subtle);
+}
+
+.mediaReport h3 { margin: 0; font-size: 1rem; }
+.mediaReport p { margin: 0; color: var(--ds-text-secondary); }
+.mediaReport ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
+.mediaReport li[data-status="SKIPPED"] strong { color: var(--ds-danger-text); }
+.mediaReport li[data-status="REVIEW"] strong { color: var(--ds-warning-text); }

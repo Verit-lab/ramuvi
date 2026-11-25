@@ -61,6 +61,12 @@ public class NotionSourceAdapter implements ContentSourceAdapter {
     private NormalizedDocument fromApiSnapshot(ContentIngestionService.PreviewRequest request, String url, String label, NotionPageProvider.NotionPageSnapshot snapshot) {
         List<NormalizedDocument.Block> blocks = new java.util.ArrayList<>();
         for (NotionPageProvider.NotionBlock block : snapshot.blocks()) {
+            if (block.media() != null) {
+                // Journey drafts do not internalize media (v0.13.0 I4); the gap stays visible for review.
+                blocks.add(new NormalizedDocument.Content("> Mídia do Notion não importada neste fluxo. "
+                        + "Importe a página pela Biblioteca para trazer as imagens."));
+                continue;
+            }
             if (block.headingLevel() > 0) blocks.add(new NormalizedDocument.Heading(block.headingLevel(), block.text()));
             else blocks.add(new NormalizedDocument.Content(block.text()));
         }

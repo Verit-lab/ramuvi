@@ -39,6 +39,8 @@ public class ContentFileExtractionService {
             throw new IllegalArgumentException("Formato não suportado. Use PDF, DOC, DOCX, PPT, PPTX, Markdown ou TXT.");
         }
 
+        requireSignatureMatches(file, extension);
+
         try {
             String text = tika.parseToString(file.getInputStream());
             if (text.length() > ContentIngestionLimits.MAX_ANALYSIS_CHARACTERS) {
@@ -58,6 +60,53 @@ public class ContentFileExtractionService {
         } catch (IOException | TikaException error) {
             throw new IllegalArgumentException("Não foi possível extrair o conteúdo deste arquivo.", error);
         }
+    }
+
+    /**
+     * v0.13.0 I4 (audit C-08): the extension alone is not trusted. The first bytes must match
+     * the declared family, and "text" files must be strict UTF-8 without NUL bytes.
+     */
+    static void requireSignatureMatches(MultipartFile file, String extension) {
+        byte[] head;
+        try (var in = file.getInputStream()) {
+            head = in.readNBytes(8192);
+        } catch (IOException error) {
+            throw new IllegalArgumentException("Não foi possível ler o arquivo.", error);
+        }
+        boolean matches = switch (extension) {
+            case ".pdf" -> startsWith(head, new byte[] {'%', 'P', 'D', 'F', '-'});
+            case ".docx", ".pptx" -> startsWith(head, new byte[] {'P', 'K', 3, 4});
+            case ".doc", ".ppt" -> startsWith(head, new byte[] {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
+                    (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1});
+            default -> isStrictUtf8Text(head);
+        };
+        if (!matches) {
+            throw new IllegalArgumentException("O conteúdo do arquivo não corresponde à extensão "
+                    + extension.substring(1).toUpperCase(Locale.ROOT) + ".");
+        }
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] prefix) {
+        if (bytes.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) if (bytes[i] != prefix[i]) return false;
+        return true;
+    }
+
+    private static boolean isStrictUtf8Text(byte[] head) {
+        for (byte value : head) if (value == 0) return false;
+        // A multi-byte character may be cut at the 8 KiB boundary: ignore up to 3 trailing bytes.
+        for (int cut = 0; cut <= Math.min(3, head.length); cut++) {
+            try {
+                java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                        .decode(java.nio.ByteBuffer.wrap(head, 0, head.length - cut));
+                return true;
+            } catch (java.nio.charset.CharacterCodingException malformed) {
+                // try a shorter prefix
+            }
+        }
+        return false;
     }
 
     public List<String> supportedExtensions() {

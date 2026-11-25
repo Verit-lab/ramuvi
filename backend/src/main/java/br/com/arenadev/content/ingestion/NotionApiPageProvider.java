@@ -85,8 +85,10 @@ public class NotionApiPageProvider implements NotionPageProvider {
                     int headingLevel = switch (type == null ? "" : type) {
                         case "heading_1" -> 1; case "heading_2" -> 2; case "heading_3" -> 3; default -> 0;
                     };
-                    String value = blockText(block, type);
-                    if (value != null && !value.isBlank()) out.add(new NotionBlock(id, type, headingLevel, value));
+                    NotionPageProvider.NotionMedia media = blockMedia(block, type);
+                    String value = media == null ? blockText(block, type) : null;
+                    if (media != null) out.add(new NotionBlock(id, type, 0, null, media));
+                    else if (value != null && !value.isBlank()) out.add(new NotionBlock(id, type, headingLevel, value));
                     if (block.path("has_children").asBoolean(false) && id != null) collectChildren(id, out, depth + 1);
                 }
             }
@@ -129,6 +131,24 @@ public class NotionApiPageProvider implements NotionPageProvider {
             case "code" -> "```" + textOrEmpty(payload, "language") + "\n" + rich + "\n```";
             default -> rich;
         };
+    }
+
+    /** Media blocks are reported, never silently dropped (v0.13.0 I4). */
+    private NotionPageProvider.NotionMedia blockMedia(JsonNode block, String type) {
+        if (type == null) return null;
+        boolean image = type.equals("image");
+        if (!image && !java.util.Set.of("file", "pdf", "video", "audio", "embed").contains(type)) return null;
+        JsonNode payload = block.path(type);
+        String caption = richText(payload.get("caption"));
+        if (!image) {
+            return new NotionPageProvider.NotionMedia(NotionPageProvider.NotionMedia.Kind.UNSUPPORTED, null,
+                    caption.isBlank() ? type : caption);
+        }
+        String hosting = textOrEmpty(payload, "type");
+        String url = text(payload.path(hosting), "url");
+        var kind = "file".equals(hosting) ? NotionPageProvider.NotionMedia.Kind.NOTION_FILE
+                : NotionPageProvider.NotionMedia.Kind.EXTERNAL;
+        return new NotionPageProvider.NotionMedia(kind, url, caption);
     }
 
     private String richText(JsonNode array) {

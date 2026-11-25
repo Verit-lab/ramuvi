@@ -140,4 +140,20 @@ class ContentFileExtractionServiceTest {
         assertThat(extracted.content().length()).isGreaterThan(120_000);
         assertThat(extracted.content()).endsWith("FIM DO MATERIAL");
     }
+
+    @Test
+    void contentMustMatchTheDeclaredExtension() {
+        var service = new br.com.arenadev.content.ingestion.ContentFileExtractionService();
+        byte[] html = "<html><script>alert(1)</script></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] binary = {0x00, 0x01, 0x02, (byte) 0xFF, 0x00};
+        Object[][] disguised = {
+                {"aula.pdf", html}, {"aula.docx", html}, {"aula.ppt", html},
+                {"notas.md", binary}, {"notas.txt", new byte[] {(byte) 0xC3, 0x28, 'a', 'b'}},
+        };
+        for (Object[] item : disguised) {
+            var file = new MockMultipartFile("file", (String) item[0], "application/octet-stream", (byte[]) item[1]);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.extract(file)).as((String) item[0])
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("não corresponde à extensão");
+        }
+    }
 }
