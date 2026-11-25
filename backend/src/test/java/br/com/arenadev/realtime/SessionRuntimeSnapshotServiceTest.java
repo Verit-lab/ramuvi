@@ -116,5 +116,7 @@ class SessionRuntimeSnapshotServiceTest {
         verify(rankingService).hiddenPublicState(sessionId);
         verify(rankingService, never()).publicState(sessionId);
         verify(buzzerService, never()).state(sessionId);
+        // v0.12.7: the projector view of the formative check is never computed for students.
+        verify(learningCheckService, never()).projectorState(sessionId);
     }
 }

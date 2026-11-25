@@ -7,7 +7,7 @@ import JourneyManager from "@/components/JourneyManager";
 import LibraryWorkspace from "@/components/LibraryWorkspace";
 import ClassroomContextSwitcher from "@/components/ClassroomContextSwitcher";
 import MicrosoftIntegrationConsole from "@/components/MicrosoftIntegrationConsole";
-import { Breadcrumb, Button, Menu, MenuItem, Toast, type BreadcrumbItem, type TabItem, type ToastMessage, type ToastTone } from "@/components/ui";
+import { Breadcrumb, Menu, MenuItem, Toast, type BreadcrumbItem, type ToastMessage, type ToastTone } from "@/components/ui";
 import { xpForStudent } from "@/lib/game";
 import { reverseScoreEvent as reverseScoreEventApi } from "@/lib/score-api";
 import { EMPTY_DATA, loadData, saveData } from "@/lib/store";
@@ -34,16 +34,6 @@ import { applyThemePreference, loadThemePreference, saveThemePreference, type Th
 import { parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
 
 type View = TeacherView;
-
-const VIEW_LABEL: Record<View, string> = {
-  dashboard: "Turmas",
-  library: "Biblioteca",
-  classroom: "Turma",
-  "classroom-settings": "Gerenciar turma",
-  arena: "Arena",
-  integrations: "Integrações",
-  settings: "Configurações",
-};
 
 export default function ArenaApp() {
   const [data, setData] = useState<ArenaData>(EMPTY_DATA);

@@ -10,10 +10,12 @@ import {
 } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 import { apiFetch } from "@/lib/auth-api";
+import { AccountJourneysUnavailable } from "@/lib/verified-study-api";
 
 export default function JourneysPage() {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState("");
   const [studyMode, setStudyMode] = useState<"ACCOUNT" | "DEVICE">("DEVICE");
   const [offlineFeatureEnabled, setOfflineFeatureEnabled] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,7 +40,8 @@ export default function JourneysPage() {
       setJourneys(catalog.journeys);
       setState("ready");
       return catalog.mode;
-    } catch {
+    } catch (caught) {
+      setLoadError(caught instanceof AccountJourneysUnavailable ? caught.message : "");
       setState("error");
       return null;
     }
@@ -192,8 +195,8 @@ export default function JourneysPage() {
     </div>}
 
     {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
-    {state === "error" && <div className={styles.error}>
-      Não foi possível carregar suas Jornadas. Verifique sua conta ou <Link href="/learn">entre novamente</Link>.
+    {state === "error" && <div className={styles.error} role="status">
+      {loadError || <>Não foi possível carregar suas Jornadas. Verifique sua conta ou <Link href="/learn">entre novamente</Link>.</>}
     </div>}
     {state === "ready" && groups.map((group) => <section className={styles.journeyGroup} key={group.items[0].classroomId}>
       <div className={styles.sectionHead}><div><span className={styles.groupLabel}>TURMA</span><h2>{group.name}</h2></div></div>

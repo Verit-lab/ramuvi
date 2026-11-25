@@ -1305,6 +1305,15 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
             [...element.querySelectorAll<HTMLElement>('[role="tab"] > span:last-child')]
               .some((span) => span.scrollWidth > span.clientWidth + 1));
           expect(clipped, `Quiz mode descriptions truncated at ${width}px`).toBe(false);
+          // v0.12.7 (R-4): the selected tab controls the panel that names it back.
+          const selected = page.getByRole("tab", { selected: true });
+          const panelId = await selected.getAttribute("aria-controls");
+          expect(panelId, "selected tab must control a panel").toBeTruthy();
+          const panel = page.locator(`[id="${panelId}"]`);
+          await expect(panel).toHaveAttribute("role", "tabpanel");
+          await expect(panel).toHaveAttribute("aria-labelledby", (await selected.getAttribute("id"))!);
+          await expect(panel.getByTestId("dynamic-header")).toHaveCount(1);
+          await expect(page.getByRole("tab", { selected: false })).not.toHaveAttribute("aria-controls", /.+/);
         }
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);

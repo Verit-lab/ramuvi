@@ -99,11 +99,30 @@ test("I3: conta verificada lista a matrícula sem ler token de dispositivo", asy
   expect(state.legacy).toBe(0);
 });
 
-test("I3: com feature desligada, o ingresso legado por código continua funcional", async ({ page }) => {
+test("I3: com feature desligada, a conta não usa tokens locais de outro aluno (v0.12.7)", async ({ page }) => {
+  // Shared browser: the device claim may belong to another student. A signed-in
+  // account must fail closed and explain the explicit way back (sign out).
+  let legacy = 0;
   await page.route("**/api/student-account/session", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) }));
   await page.route("**/api/student-account/study/journeys", (route) =>
     route.fulfill({ status: 404 }));
+  await page.route("**/api/learn/journeys**", async (route) => {
+    legacy += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([summary(false)]) });
+  });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "legacy-token");
+  });
+  await page.goto("/learn/journeys");
+  await expect(page.getByRole("status").filter({ hasText: "As Jornadas pela conta ainda não estão disponíveis" })).toBeVisible();
+  await page.goto(`/learn/journeys/${journeyId}`);
+  await expect(page.getByText("As Jornadas pela conta ainda não estão disponíveis")).toBeVisible();
+  expect(legacy).toBe(0);
+});
+
+test("I3: sem conta, o ingresso legado por código continua funcional", async ({ page }) => {
+  await page.route("**/api/student-account/session", (route) => route.fulfill({ status: 401 }));
   await page.route("**/api/learn/journeys", async (route) => {
     expect(route.request().headers()["x-study-token"]).toBe("legacy-token");
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([summary(false)]) });

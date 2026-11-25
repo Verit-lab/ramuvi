@@ -13,7 +13,7 @@
 
     <groupId>br.com.arenadev</groupId>
     <artifactId>ramuvi-api</artifactId>
-    <version>0.12.3</version>
+    <version>0.12.7</version>
     <name>Ramuvi API</name>
     <description>Backend da Ramuvi</description>
 
@@ -112,6 +112,15 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <!-- v0.12.7 (ADR-0079): META-INF/build-info.properties carries the
+                             artifact version, so /api/health reports it without env drift. -->
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

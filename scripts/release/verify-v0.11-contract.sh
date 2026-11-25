@@ -8,6 +8,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
+source "$SCRIPT_DIR/release-lineage.sh"
 "$SCRIPT_DIR/verify-v0.10-contract.sh"
 
 # The v0.11 schema line: V57-V58 (material presentation) plus the additive
@@ -22,6 +23,7 @@ done
 extra=(backend/src/main/resources/db/migration/V$((V011_LAST_MIGRATION + 1))__*.sql)
 if [[ -e "${extra[0]}" ]]; then
   [[ "$(node -p 'require("./frontend/package.json").version')" =~ ^0\.12\.[0123](-dev\.[1234])?$ ]] ||
+    ramuvi_inherited_version_ok "$(node -p 'require("./frontend/package.json").version')" ||
     fail "V68 somente pode existir na linha pré-release v0.12"
 fi
 
@@ -61,7 +63,8 @@ python3 scripts/release/v011-readiness.py \
   --attestation docs/v0.11/11.6_ACCEPTANCE_TEMPLATE.json --check-template >/dev/null || \
   fail "template de aceite 11.6 deixou de iniciar NO-GO"
 
-node -e 'const v=require("./frontend/package.json").version; if(!/^(?:0\.11\.[01](?:-(?:rc|beta)\.[0-9]+)?|0\.12\.[0123](-dev\.[1234])?)$/.test(v)) process.exit(1)' || \
+node -e 'const v=require("./frontend/package.json").version; if(!/^(?:0\.11\.[01](?:-(?:rc|beta)\.[0-9]+)?|0\.12\.[0123](-dev\.[1234])?)$/.test(v)) process.exit(1)' ||
+  ramuvi_inherited_version_ok "$(node -p 'require("./frontend/package.json").version')" || \
   fail "artefatos incompatíveis com v0.11 ou as versões herdeiras 0.12.0–0.12.3"
 
 printf 'Contrato mínimo v0.11 verificado: baseline v0.10 + Flyway V57–V%s, %s.\n' \

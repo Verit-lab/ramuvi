@@ -838,6 +838,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
   const { api, csrfHeaders } = await authenticatedApi();
   const participantContext = await browser.newContext();
   const participantPage = await participantContext.newPage();
+  let projectorContext: Awaited<ReturnType<typeof openProjector>>["context"] | undefined;
 
   try {
     const fixture = await createSessionFixture(api, csrfHeaders, "LEARNING-CHECK");
@@ -909,9 +910,19 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       page.getByRole("button", { name: "Abrir respostas", exact: true }),
     ).toBeVisible();
 
+    // v0.12.7 (R-1): the projector follows the formative check, aggregates only.
+    const projector = await openProjector(browser, fixture.joinCode.code, fixture.classroomName);
+    projectorContext = projector.context;
+    const projected = projector.page.getByTestId("projector-learning-check");
+    await expect(projected).toHaveCount(0);
+
     await page
       .getByRole("button", { name: "Abrir respostas", exact: true })
       .click();
+    await expect(projected.getByRole("heading", { name: questionText })).toBeVisible();
+    await expect(projected).toContainText("AO VIVO");
+    await expect(projected).toContainText(correctText);
+    await expect(projected).not.toContainText("resposta correta");
 
     await expect(
       participantPage.getByRole("heading", { name: questionText }),
@@ -950,9 +961,14 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
         .getByText("1/1", { exact: true }),
     ).toBeVisible();
 
+    await expect(projected).toContainText("1 resposta(s)");
+    await expect(projected).not.toContainText(fixture.studentNickname);
+
     await page
       .getByRole("button", { name: "Bloquear respostas", exact: true })
       .click();
+    await expect(projected).toContainText("RESPOSTAS BLOQUEADAS");
+    await expect(projected.locator("[data-correct]")).toHaveCount(0);
     // For one student the teacher must not see an individual confidence level.
     await expect(page.getByText("Distribuição indisponível com menos de três declarações.")).toBeVisible();
     await expect(
@@ -976,6 +992,13 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     await expect(
       page.getByText("100%", { exact: true }).first(),
     ).toBeVisible();
+    await expect(projected).toContainText("CORREÇÃO REVELADA");
+    await expect(projected.locator("[data-correct]")).toContainText(correctText);
+    await expect(projected.locator("[data-correct]")).toContainText("1 · 100%");
+    // Reconnect: a fresh projector rebuilds the same public state from the snapshot.
+    await projector.page.reload();
+    await expect(projected.locator("[data-correct]")).toContainText(correctText);
+    await expect(projected).not.toContainText(fixture.studentNickname);
     await expect(
       page.getByText(/1 evidência\(s\) de aprendizagem persistida\(s\)/),
     ).toBeVisible();
@@ -1100,6 +1123,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     const cycles = (await comparisonResponse.json()) as Array<{ status: string }>;
     expect(cycles).toContainEqual(expect.objectContaining({ status: "VERIFIED" }));
   } finally {
+    await projectorContext?.close().catch(() => {});
     await participantContext.close().catch(() => {});
     await api.dispose();
   }

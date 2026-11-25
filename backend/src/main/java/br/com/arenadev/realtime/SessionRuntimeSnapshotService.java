@@ -57,7 +57,8 @@ public class SessionRuntimeSnapshotService {
                 pollService.publicState(sessionId),
                 quizService.publicState(sessionId),
                 mechanicsService.getRuntime(sessionId).boss(),
-                rankingService.publicState(sessionId)
+                rankingService.publicState(sessionId),
+                learningCheckService.projectorState(sessionId)
         );
     }
 
@@ -71,7 +72,9 @@ public class SessionRuntimeSnapshotService {
                 pollService.publicState(sessionId),
                 quizService.publicState(sessionId),
                 mechanicsService.getRuntime(sessionId).boss(),
-                rankingService.hiddenPublicState(sessionId)
+                rankingService.hiddenPublicState(sessionId),
+                // Students read the check through their own participant view.
+                LearningCheckService.ProjectorStateView.empty()
         );
         return new ParticipantRuntimeSnapshot(
                 publicSnapshot.stage(),
@@ -98,7 +101,9 @@ public class SessionRuntimeSnapshotService {
             PollService.StateView poll,
             QuizService.StateView quiz,
             MechanicsService.BossState boss,
-            SessionRankingService.PublicRankingStateView ranking
+            SessionRankingService.PublicRankingStateView ranking,
+            // v0.12.7 (R-1), additive: formative check as the projector may show it.
+            LearningCheckService.ProjectorStateView learningCheck
     ) {
     }
 

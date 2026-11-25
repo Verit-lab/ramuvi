@@ -25,6 +25,7 @@ export const metadata: Metadata = {
     title: BRAND.name,
     statusBarStyle: "black-translucent",
   },
+  other: { "ramuvi-build": process.env.RAMUVI_BUILD_IDENTITY ?? "unknown+unknown" },
 };
 
 export const viewport: Viewport = {

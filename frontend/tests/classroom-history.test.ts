@@ -29,6 +29,8 @@ test("XP and actions filters operate on the same data, with one search", () => {
   assert.equal(filterClassroomHistory(rows, "all", "").length, 3);
   assert.deepEqual(filterClassroomHistory(rows, "xp", "").map((row) => row.key), ["xp:x2", "xp:x1"]);
   assert.deepEqual(filterClassroomHistory(rows, "actions", "votação").map((row) => row.key), ["action:y1"]);
+  // v0.12.7: a legacy "Votação aberta" record is found by the current name too.
+  assert.deepEqual(filterClassroomHistory(rows, "actions", "Enquete").map((row) => row.key), ["action:y1"]);
   assert.deepEqual(filterClassroomHistory(rows, "all", "ANA").map((row) => row.key), ["xp:x2", "xp:x1"]);
 });
 

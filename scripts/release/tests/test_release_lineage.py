@@ -1,0 +1,84 @@
+"""ADR-0079: historical contracts accept a foreign artifact version only for the registered heir."""
+import os
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+RELEASE = ROOT / "scripts/release"
+
+
+def run(script, heir=None):
+    env = {k: v for k, v in os.environ.items() if k != "RAMUVI_CONTRACT_HEIR"}
+    if heir is not None:
+        env["RAMUVI_CONTRACT_HEIR"] = heir
+    return subprocess.run([str(RELEASE / script)], cwd=ROOT, env=env, capture_output=True, text=True)
+
+
+def inherited_ok(version, heir):
+    script = f'source "{RELEASE}/release-lineage.sh"; ramuvi_inherited_version_ok "{version}"'
+    env = {k: v for k, v in os.environ.items() if k != "RAMUVI_CONTRACT_HEIR"}
+    if heir is not None:
+        env["RAMUVI_CONTRACT_HEIR"] = heir
+    return subprocess.run(["bash", "-c", script], env=env).returncode == 0
+
+
+class ReleaseLineageTests(unittest.TestCase):
+    def test_only_the_exact_registered_heir_is_accepted(self):
+        self.assertTrue(inherited_ok("0.12.7", "0.12.7"))
+        self.assertFalse(inherited_ok("0.12.7", None), "no heir context")
+        self.assertFalse(inherited_ok("0.12.6", "0.12.7"), "artifact must equal the heir")
+        self.assertFalse(inherited_ok("0.12.8", "0.12.8"), "unregistered version")
+        self.assertFalse(inherited_ok("0.12.7", "0.12.8"), "heir mismatch")
+
+    def test_historical_pins_still_fail_closed_without_the_heir(self):
+        result = run("verify-v0.10-contract.sh")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("artefatos incompatíveis", result.stderr)
+        self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.12.8").returncode, 0)
+
+    def test_head_contract_runs_the_full_chain_and_passes(self):
+        result = run("verify-v0.12.7-contract.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Contrato v0.12.7", result.stdout)
+
+    def test_additive_migration_check_flags_destructive_sql_but_not_comments(self):
+        import tempfile
+        contract = (RELEASE / "verify-v0.12.7-contract.sh").read_text(encoding="utf-8")
+        start = contract.index("ramuvi_sql_has_destructive_statement() {")
+        function = contract[start:contract.index("\n}\n", start) + 3]
+        cases = {
+            "-- DROP TABLE spring_session;\ncreate table x (id int);\n": False,
+            "alter table t add column c int;\n": False,
+            "create table t (updated_at timestamptz);\n": False,
+            "  DROP TABLE t;\n": True,
+            "delete from t;\n": True,
+            "update t set c = 1;\n": True,
+            "alter table t drop column c;\n": True,
+            "alter table t\n    DROP CONSTRAINT ck;\n": True,
+            "create table a (id int); DELETE FROM x;\n": True,
+            "alter table t drop\n  column c;\n": True,
+            "alter table t rename column a to b;\n": True,
+            "alter table t alter column c type bigint;\n": True,
+            "alter table t add column c int not null default 0;\n": False,
+        }
+        for sql, destructive in cases.items():
+            with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
+                handle.write(sql)
+            result = subprocess.run(["bash", "-c", function + f'\nramuvi_sql_has_destructive_statement "{handle.name}"'])
+            os.unlink(handle.name)
+            self.assertEqual(result.returncode == 0, destructive, sql)
+
+    def test_every_registered_heir_has_an_executable_contract(self):
+        script = f'source "{RELEASE}/release-lineage.sh"; printf "%s\\n" "${{RAMUVI_RELEASE_HEIRS[@]}}"'
+        entries = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split()
+        self.assertTrue(entries)
+        for entry in entries:
+            version, head, contract = entry.split("|")
+            self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+            self.assertTrue(head.isdigit())
+            self.assertTrue(os.access(RELEASE / contract, os.X_OK), contract)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -140,15 +140,15 @@ public class ActivityStepService {
 
     private void validatePoll(PollConfigInput config, int position) {
         if (config == null || config.prompt() == null || config.prompt().isBlank()) {
-            throw new IllegalArgumentException("Bloco " + position + ": Votação precisa possuir pergunta.");
+            throw new IllegalArgumentException("Bloco " + position + ": Enquete precisa possuir pergunta.");
         }
         if (config.prompt().trim().length() > 280) {
-            throw new IllegalArgumentException("Bloco " + position + ": pergunta da Votação excede 280 caracteres.");
+            throw new IllegalArgumentException("Bloco " + position + ": pergunta da Enquete excede 280 caracteres.");
         }
 
         List<PollOptionInput> options = config.options() == null ? List.of() : config.options();
         if (options.size() < 2 || options.size() > 6) {
-            throw new IllegalArgumentException("Bloco " + position + ": Votação deve possuir entre 2 e 6 opções.");
+            throw new IllegalArgumentException("Bloco " + position + ": Enquete deve possuir entre 2 e 6 opções.");
         }
 
         Set<String> ids = new HashSet<>();
@@ -158,15 +158,15 @@ public class ActivityStepService {
                     || option.id().isBlank()
                     || option.text() == null
                     || option.text().isBlank()) {
-                throw new IllegalArgumentException("Bloco " + position + ": opção de votação inválida.");
+                throw new IllegalArgumentException("Bloco " + position + ": opção de enquete inválida.");
             }
 
             String id = option.id().trim();
             if (!ids.add(id)) {
-                throw new IllegalArgumentException("Bloco " + position + ": IDs das opções de votação devem ser únicos.");
+                throw new IllegalArgumentException("Bloco " + position + ": IDs das opções de enquete devem ser únicos.");
             }
             if (option.text().trim().length() > 160) {
-                throw new IllegalArgumentException("Bloco " + position + ": opção de votação excede 160 caracteres.");
+                throw new IllegalArgumentException("Bloco " + position + ": opção de enquete excede 160 caracteres.");
             }
         }
     }

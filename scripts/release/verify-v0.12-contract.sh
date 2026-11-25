@@ -7,6 +7,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
+source "$SCRIPT_DIR/release-lineage.sh"
 "$SCRIPT_DIR/verify-v0.11-contract.sh"
 [[ -f backend/src/main/resources/db/migration/V68__student_account_foundation.sql ]] || \
   fail "a fundação de identidade requer V68"
@@ -17,6 +18,7 @@ if [[ "${RAMUVI_V0121_CONTRACT:-0}" == 1 ]]; then
   expected_v012="${RAMUVI_V012_EXPECTED_VERSION:-0.12.1}"
   [[ "$expected_v012" =~ ^0\.12\.[123]$ ]] || fail "versão esperada inválida: $expected_v012"
   EXPECTED_V012="$expected_v012" node -e 'if(require("./frontend/package.json").version!==process.env.EXPECTED_V012) process.exit(1)' ||
+    ramuvi_inherited_version_ok "$(node -p 'require("./frontend/package.json").version')" ||
     fail "v$expected_v012 exige artefatos $expected_v012 alinhados"
 else
   next=(backend/src/main/resources/db/migration/V69__*.sql)

@@ -27,7 +27,8 @@ class RealtimeEventAudienceTest {
     private static final Map<String, Set<Audience>> EXPECTED = Map.ofEntries(
             Map.entry("BOSS_STATE", EnumSet.allOf(Audience.class)),
             Map.entry("BUZZER_STATE", EnumSet.allOf(Audience.class)),
-            Map.entry("LEARNING_CHECK_STATE", EnumSet.of(Audience.TEACHER, Audience.STUDENT)),
+            // v0.12.7 (R-1): projectors receive LearningCheckService.ProjectorStateView (aggregates only).
+            Map.entry("LEARNING_CHECK_STATE", EnumSet.of(Audience.TEACHER, Audience.STUDENT, Audience.PROJECTOR)),
             Map.entry("LIVE_STAGE_STATE", EnumSet.allOf(Audience.class)),
             Map.entry("PARTICIPANT_CONNECTED", EnumSet.of(Audience.TEACHER)),
             Map.entry("PARTICIPANT_DISCONNECTED", EnumSet.of(Audience.TEACHER)),

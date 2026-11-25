@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import styles from "./study.module.css";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
-import { fetchStudentCapabilities } from "@/lib/student-capabilities-api";
+import { fetchStudentCapabilities, type StudentCapabilities } from "@/lib/student-capabilities-api";
+import { StudentCapabilitiesContext } from "./StudentCapabilitiesContext";
 
 function HomeIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3l8.5 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-5v-6h-4v6H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>; }
 function JourneyIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v4H5zM5 10h14v4H5zM5 15.5h14v4H5z" /></svg>; }
@@ -23,10 +24,11 @@ export default function StudyShell({ children }: { children: ReactNode }) {
   const accountActive = pathname.startsWith("/learn/conta") || pathname.startsWith("/learn/profile");
   const homeActive = pathname === "/learn";
   const libraryActive = pathname.startsWith("/learn/library");
-  const [personalLibrary, setPersonalLibrary] = useState(false);
+  const [capabilities, setCapabilities] = useState<StudentCapabilities | null>(null);
+  const personalLibrary = capabilities?.personalLibrary === true;
   useEffect(() => {
     let active = true;
-    void fetchStudentCapabilities().then((capabilities) => { if (active) setPersonalLibrary(capabilities.personalLibrary); });
+    void fetchStudentCapabilities().then((loaded) => { if (active) setCapabilities(loaded); });
     return () => { active = false; };
   }, []);
   const { scale: textScale, reducedMotion } = useStudentPreferences();
@@ -84,7 +86,9 @@ export default function StudyShell({ children }: { children: ReactNode }) {
         {personalLibrary && <Link href="/learn/library" aria-current={libraryActive ? "page" : undefined}><LibraryIcon/>Minha Biblioteca</Link>}
         <Link href="/learn/conta" aria-current={accountActive ? "page" : undefined}><ProfileIcon/>Minha conta</Link>
       </nav>}
-      <main className={styles.main}>{children}</main>
+      <main className={styles.main}>
+        <StudentCapabilitiesContext.Provider value={capabilities}>{children}</StudentCapabilitiesContext.Provider>
+      </main>
     </div>
     {achievementToast && <div className={styles.achievementToast} role="status" aria-live="polite"><span><AchievementIcon /></span><div><small>Nova conquista</small><strong>{achievementToast.title}</strong><p>{achievementToast.description}</p></div></div>}
   </div>;

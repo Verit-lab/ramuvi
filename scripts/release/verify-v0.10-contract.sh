@@ -7,6 +7,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$PROJECT_ROOT"
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
+source "$SCRIPT_DIR/release-lineage.sh"
 "$SCRIPT_DIR/verify-v0.9-contract.sh"
 
 for n in {49..56}; do
@@ -49,7 +50,8 @@ grep -q 'createPortal' frontend/components/learning/TeacherLearningOverview.tsx 
 # Prevent accidental 0.9.0 artifacts. The v0.11 line reuses this baseline and
 # enforces its own exact version in verify-v0.11-contract.sh; the final release
 # gate still approves main/CI/backup independently.
-node -e 'const v=require("./frontend/package.json").version; if(!/^(?:0\.1(?:0\.0|1\.[01])(?:-(?:rc|beta)\.[0-9]+)?|0\.12\.[0123](-dev\.[1234])?)$/.test(v)) process.exit(1)' || \
+node -e 'const v=require("./frontend/package.json").version; if(!/^(?:0\.1(?:0\.0|1\.[01])(?:-(?:rc|beta)\.[0-9]+)?|0\.12\.[0123](-dev\.[1234])?)$/.test(v)) process.exit(1)' ||
+  ramuvi_inherited_version_ok "$(node -p 'require("./frontend/package.json").version')" || \
   fail "artefatos incompatíveis: permitido 0.10.0/0.11.x ou 0.12.0–0.12.3 no contrato herdado"
 
 printf 'Contrato mínimo v0.10 verificado: baseline v0.9 + Flyway V49–V56, %s.\n' \

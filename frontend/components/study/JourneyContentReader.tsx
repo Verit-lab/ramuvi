@@ -1,18 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
+import { safeExternalUrl } from "@/lib/content-links";
 import type { JourneyContentDetailView } from "@/lib/study-api";
 import styles from "./study.module.css";
-
-function safeExternalUrl(value: string | null) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
-  } catch { return null; }
-}
 
 export default function JourneyContentReader({ content }: { content: JourneyContentDetailView }) {
   const externalUrl = safeExternalUrl(content.sourceUrl);

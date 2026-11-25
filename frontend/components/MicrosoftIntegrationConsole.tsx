@@ -5,7 +5,6 @@ import { Badge, Button, Card } from "@/components/ui";
 import type { Classroom, Student } from "@/lib/types";
 import {
   applyStudentMatch,
-  connectMicrosoft,
   discoverMicrosoftClasses,
   startMicrosoftOAuth,
   fetchClassroomLinks,
@@ -107,8 +106,6 @@ export default function MicrosoftIntegrationConsole({
   const [readiness, setReadiness] = useState<MicrosoftReadiness | null>(null);
   const [connections, setConnections] = useState<IntegrationConnection[]>([]);
   const [connectionId, setConnectionId] = useState("");
-  const [displayName, setDisplayName] = useState("Microsoft Teams");
-  const [tenantId, setTenantId] = useState("");
   const [discovery, setDiscovery] = useState<MicrosoftClassDiscovery | null>(null);
   const [links, setLinks] = useState<ClassroomLink[]>([]);
   const [localSelection, setLocalSelection] = useState<Record<string, string>>({});
@@ -250,25 +247,6 @@ export default function MicrosoftIntegrationConsole({
       setObservability(await fetchIntegrationObservability(connectionId));
     } catch {
       // Observabilidade é auxiliar e nunca deve bloquear a operação principal.
-    }
-  }
-
-  async function handleConnect(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy("connect");
-    setError("");
-    setNotice("");
-    try {
-      const connection = await connectMicrosoft({
-        displayName: displayName.trim(),
-        tenantId: tenantId.trim(),
-      });
-      await refreshConnections(connection.id);
-      setNotice("Conexão Microsoft validada e ativada.");
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy("");
     }
   }
 

@@ -21,6 +21,33 @@ export type LearningCheckOption = {
   position: number;
 };
 
+/**
+ * v0.12.7 (R-1): the formative check as the public projector may show it.
+ * Aggregates only; `choiceDistribution` and `correctOptionKey` are null until
+ * the teacher reveals. Absent (`runId` null) while merely prepared.
+ */
+export type LearningCheckProjectorState = {
+  runId: string | null;
+  status: InteractionRunStatus | null;
+  sequence: number;
+  prompt: string | null;
+  learningTargetTitle: string | null;
+  options: LearningCheckOption[];
+  acceptsResponses: boolean;
+  resultsVisiblePublicly: boolean;
+  responseCount: number;
+  choiceDistribution: Record<string, number> | null;
+  correctOptionKey: string | null;
+};
+
+export function emptyLearningCheckProjectorState(): LearningCheckProjectorState {
+  return {
+    runId: null, status: null, sequence: 0, prompt: null, learningTargetTitle: null, options: [],
+    acceptsResponses: false, resultsVisiblePublicly: false, responseCount: 0,
+    choiceDistribution: null, correctOptionKey: null,
+  };
+}
+
 export type LearningCheckRun = {
   id: string;
   status: InteractionRunStatus;

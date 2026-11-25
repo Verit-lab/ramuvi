@@ -15,7 +15,10 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.json.JsonMapper;
 
+import org.springframework.security.core.Authentication;
+
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +84,9 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         }
 
         // O professor chega autenticado pela sessão HTTP; o aluno autentica no primeiro frame.
-        if (socket.getPrincipal() != null) {
+        // v0.12.7: a sessão HTTP precisa ter ROLE_TEACHER — uma conta de aluno (OIDC, ROLE_STUDENT)
+        // também tem principal e não pode receber o canal docente (gabarito antes do reveal, nomes).
+        if (isTeacher(socket.getPrincipal())) {
             gateway.registerTeacher(sessionId, socket);
             log.info("realtime connect role=TEACHER session={}", sessionId);
             sendTeacherState(socket, sessionId);
@@ -262,7 +267,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         try {
             optionId = UUID.fromString(String.valueOf(rawOptionId));
         } catch (IllegalArgumentException error) {
-            throw new IllegalArgumentException("Opção de votação inválida.");
+            throw new IllegalArgumentException("Opção de enquete inválida.");
         }
         PollService.ParticipantStateView participantState = pollService.vote(
                 sessionId,
@@ -298,7 +303,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
 
         gateway.unregister(sessionId, socket);
         UUID participantId = (UUID) socket.getAttributes().get(ATTR_PARTICIPANT_ID);
-        if (participantId == null && socket.getPrincipal() != null) {
+        if (participantId == null && isTeacher(socket.getPrincipal())) {
             gateway.unregisterTeacher(sessionId, socket);
         }
         String token = (String) socket.getAttributes().get(ATTR_TOKEN);
@@ -313,6 +318,13 @@ public class SessionSocketHandler extends TextWebSocketHandler {
                 }
             }
         }
+    }
+
+    static boolean isTeacher(Principal principal) {
+        return principal instanceof Authentication authentication
+                && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_TEACHER".equals(authority.getAuthority()));
     }
 
     @Override

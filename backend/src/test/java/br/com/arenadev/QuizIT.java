@@ -40,6 +40,9 @@ class QuizIT {
         assertThat(prepared.round().status()).isEqualTo(QuizStatus.READY);
         assertThat(prepared.round().correctAnswer()).isEqualTo("a");
         assertThat(quizService.publicState(scenario.sessionId()).round().question()).isNull();
+        assertThat(quizService.publicState(scenario.sessionId()).round().distribution())
+                .as("alternatives stay private while the round is only prepared").isEmpty();
+        assertThat(prepared.round().distribution()).as("the teacher still sees them").isNotEmpty();
 
         QuizService.StateView opened = quizService.open(scenario.sessionId(), prepared.round().id());
         assertThat(opened.round().status()).isEqualTo(QuizStatus.OPEN);

@@ -29,7 +29,9 @@ import {
   timerStatusLabel,
 } from "@/lib/timer-clock";
 import styles from "./ProjectorView.module.css";
-import { bossPhase, pollPhase, quizPhase, wordCloudPhase } from "@/lib/interaction-lifecycle";
+import { bossPhase, learningCheckPhase, pollPhase, quizPhase, wordCloudPhase } from "@/lib/interaction-lifecycle";
+import { emptyLearningCheckProjectorState, type LearningCheckProjectorState } from "@/lib/learning-check-api";
+import { learningCheckIsProjectable, projectedCheckOptions } from "@/lib/learning-check-projection";
 import {
   normalizeProjectorFontScale,
   PROJECTOR_CHROME_IDLE_MS,
@@ -78,6 +80,7 @@ export default function ProjectorView() {
   const [wordCloudState, setWordCloudState] = useState<WordCloudState>({ round: null });
   const [pollState, setPollState] = useState<PollState>({ round: null });
   const [quizState, setQuizState] = useState<QuizState>({ round: null });
+  const [learningCheckState, setLearningCheckState] = useState<LearningCheckProjectorState>(emptyLearningCheckProjectorState);
   const [liveStage, setLiveStage] = useState<LiveStageState>(() => emptyLiveStageState());
   const [buzzerState, setBuzzerState] = useState<PublicBuzzerState>({ status: "IDLE", presses: [] });
   const [bossState, setBossState] = useState<PublicBossState | null>(null);
@@ -186,6 +189,7 @@ export default function ProjectorView() {
       setWordCloudState({ round: null });
       setPollState({ round: null });
       setQuizState({ round: null });
+      setLearningCheckState(emptyLearningCheckProjectorState());
       setLiveStage(emptyLiveStageState());
       setBuzzerState({ status: "IDLE", presses: [] });
       setBossState(null);
@@ -214,6 +218,7 @@ export default function ProjectorView() {
         setWordCloudState(next.runtime.wordCloud ?? { round: null });
         setPollState(next.runtime.poll ?? { round: null });
         setQuizState(next.runtime.quiz ?? { round: null });
+        setLearningCheckState(next.runtime.learningCheck ?? emptyLearningCheckProjectorState());
         setBossState(next.runtime.boss ?? null);
         setRankingState(next.runtime.ranking ?? emptyPublicRankingState(next.sessionId));
       })
@@ -265,6 +270,7 @@ export default function ProjectorView() {
           setWordCloudState(runtime.wordCloud);
           setPollState(runtime.poll);
           setQuizState(runtime.quiz);
+          setLearningCheckState(runtime.learningCheck ?? emptyLearningCheckProjectorState());
           setBossState(runtime.boss ?? null);
           setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshot.sessionId));
           return;
@@ -301,6 +307,11 @@ export default function ProjectorView() {
 
         if (event.type === "QUIZ_STATE") {
           setQuizState(event.payload as QuizState);
+          return;
+        }
+
+        if (event.type === "LEARNING_CHECK_STATE") {
+          setLearningCheckState(event.payload as LearningCheckProjectorState);
           return;
         }
 
@@ -429,6 +440,10 @@ export default function ProjectorView() {
   const showWordCloud = primaryType === "WORD_CLOUD" && Boolean(wordCloudRound);
   const pollRound = pollState.round;
   const showPoll = primaryType === "POLL" && Boolean(pollRound);
+  // v0.12.7 (R-1): the formative check, only for the run the stage points at.
+  const showLearningCheck = primaryType === "LEARNING_CHECK"
+    && learningCheckIsProjectable(learningCheckState)
+    && liveStage.primary.sourceId === learningCheckState.runId;
   const quizRound = quizState.round;
   const showQuiz = primaryType === "QUIZ" && Boolean(quizRound?.question);
   const preparedStep = liveStage.primary.step;
@@ -447,7 +462,7 @@ export default function ProjectorView() {
   ) ?? 1;
   // Mirrors the stage branches below: anything but the "waiting" placeholder.
   const stageActive = showMaterial || showRanking || showDraw || showSlide || showQuestion
-    || showQuiz || showBoss || showBuzzer || showWordCloud || showPoll
+    || showQuiz || showBoss || showBuzzer || showWordCloud || showPoll || showLearningCheck
     || (showTimerPrimary && Boolean(timer));
   const chromeAutoHide = Boolean(snapshot) && projectorChromeCanAutoHide({
     pinned: chromePinned, sessionFinished, stageActive, connection,
@@ -1066,6 +1081,42 @@ export default function ProjectorView() {
               <span>Quanto maior a repetição, maior o destaque da palavra.</span>
               {wordCloudRound.status === "CLOSED" && <strong>Rodada encerrada</strong>}
             </div>
+          </div>
+        ) : showLearningCheck ? (
+          <div className={styles.pollStage} data-testid="projector-learning-check">
+            <div className={styles.pollTop}>
+              <div>
+                <span className={styles.eyebrow}>VERIFICAR APRENDIZAGEM</span>
+                <h1>{learningCheckState.prompt}</h1>
+                {learningCheckState.learningTargetTitle && <p className={styles.checkTarget}>Objetivo: {learningCheckState.learningTargetTitle}</p>}
+              </div>
+              <div className={styles.pollMeta}>
+                <strong>{learningCheckState.responseCount} resposta(s)</strong>
+                <span>{learningCheckPhase(learningCheckState.status ? {
+                  status: learningCheckState.status,
+                  acceptsResponses: learningCheckState.acceptsResponses,
+                  resultsVisiblePublicly: learningCheckState.resultsVisiblePublicly,
+                } : null)}</span>
+              </div>
+            </div>
+            {showTimerOverlay && timer && status && <div className={styles.miniTimer}><span>{timer.title}</span><strong>{formatTimer(remaining)}</strong></div>}
+            <div className={styles.pollResults}>
+              {projectedCheckOptions(learningCheckState).map((option) => (
+                <div className={`${styles.pollOption} ${option.correct ? styles.checkCorrect : ""}`} key={option.key} data-correct={option.correct || undefined}>
+                  <div>
+                    <span>{option.letter}. {option.label}{option.correct && <span className={styles.checkCorrectMark}> · resposta correta</span>}</span>
+                    {option.count !== null && <strong>{option.count} · {option.percent}%</strong>}
+                  </div>
+                  {option.percent !== null && <div className={styles.pollBar}><span style={{ width: `${option.percent}%` }}/></div>}
+                </div>
+              ))}
+            </div>
+            {!learningCheckState.resultsVisiblePublicly && (
+              <div className={`${styles.pollProtected} ${styles.checkNote}`}>
+                <strong>{learningCheckState.acceptsResponses ? "Responda pelo seu dispositivo" : "Respostas encerradas"}</strong>
+                <p>Verificação formativa: não vale XP. A correção será revelada pelo professor.</p>
+              </div>
+            )}
           </div>
         ) : showPoll && pollRound ? (
           <div className={styles.pollStage}>

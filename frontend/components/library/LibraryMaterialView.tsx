@@ -2,6 +2,7 @@
 
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
+import { safeExternalUrl } from "@/lib/content-links";
 import { formatLabel, type LibraryFormat } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
 
@@ -17,23 +18,13 @@ type Material = {
   externalReference: boolean;
 };
 
-function safeExternal(href: string | null): string | null {
-  if (!href) return null;
-  try {
-    const url = new URL(href);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Renders a delivered snapshot (ADR-0076 D9). Markdown goes through SafeMarkdown (raw HTML,
  * images and unsafe links never become DOM); plain text stays text; LINK is a reference whose
  * destination may change. Copy restriction is a UI deterrent, not DRM.
  */
 export default function LibraryMaterialView({ material }: { material: Material }) {
-  const external = safeExternal(material.sourceUrl);
+  const external = safeExternalUrl(material.sourceUrl);
   const protection = material.copyProtected ? {
     onCopy: blockOutsideEditable,
     onCut: blockOutsideEditable,
