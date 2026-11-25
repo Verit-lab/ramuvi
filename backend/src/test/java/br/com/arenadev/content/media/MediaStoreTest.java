@@ -64,5 +64,6 @@ class MediaStoreTest {
                 """.formatted(a, b, c, c, b);
         assertThat(ContentCanonicalizer.assetReferences(body)).containsExactly(a, b);
         assertThat(ContentCanonicalizer.assetReferences(null)).isEmpty();
+        assertThat(ContentCanonicalizer.assetReferences("![x](ramuvi-asset:1-1-1-1-1)")).as("non-canonical UUID").isEmpty();
     }
 }

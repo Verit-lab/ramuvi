@@ -42,7 +42,11 @@ public class ContentFileExtractionService {
         requireSignatureMatches(file, extension);
 
         try {
-            String text = tika.parseToString(file.getInputStream());
+            // The (already validated) name lets Tika pick the text parser and detect the charset
+            // (UTF-8, Windows-1252, Latin-1, UTF-16) instead of treating legacy text as binary.
+            org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
+            metadata.set(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY, filename);
+            String text = tika.parseToString(file.getInputStream(), metadata);
             if (text.length() > ContentIngestionLimits.MAX_ANALYSIS_CHARACTERS) {
                 throw new IllegalArgumentException("O arquivo tem mais de 1 milhão de caracteres de texto, o limite por análise. "
                         + "Divida o material em partes e importe cada uma separadamente.");
@@ -64,7 +68,8 @@ public class ContentFileExtractionService {
 
     /**
      * v0.13.0 I4 (audit C-08): the extension alone is not trusted. The first bytes must match
-     * the declared family, and "text" files must be strict UTF-8 without NUL bytes.
+     * the declared family; "text" files must not look binary (NUL bytes outside a UTF-16 BOM).
+     * The charset itself (UTF-8, Windows-1252, Latin-1, UTF-16) is left to Tika's detection.
      */
     static void requireSignatureMatches(MultipartFile file, String extension) {
         byte[] head;
@@ -78,7 +83,7 @@ public class ContentFileExtractionService {
             case ".docx", ".pptx" -> startsWith(head, new byte[] {'P', 'K', 3, 4});
             case ".doc", ".ppt" -> startsWith(head, new byte[] {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
                     (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1});
-            default -> isStrictUtf8Text(head);
+            default -> looksLikeText(head);
         };
         if (!matches) {
             throw new IllegalArgumentException("O conteúdo do arquivo não corresponde à extensão "
@@ -92,22 +97,14 @@ public class ContentFileExtractionService {
         return true;
     }
 
-    private static boolean isStrictUtf8Text(byte[] head) {
+    private static boolean looksLikeText(byte[] head) {
+        boolean utf16 = head.length >= 2 && ((head[0] == (byte) 0xFF && head[1] == (byte) 0xFE)
+                || (head[0] == (byte) 0xFE && head[1] == (byte) 0xFF));
+        if (utf16) return true;
         for (byte value : head) if (value == 0) return false;
-        // A multi-byte character may be cut at the 8 KiB boundary: ignore up to 3 trailing bytes.
-        for (int cut = 0; cut <= Math.min(3, head.length); cut++) {
-            try {
-                java.nio.charset.StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                        .decode(java.nio.ByteBuffer.wrap(head, 0, head.length - cut));
-                return true;
-            } catch (java.nio.charset.CharacterCodingException malformed) {
-                // try a shorter prefix
-            }
-        }
-        return false;
+        return true;
     }
+
 
     public List<String> supportedExtensions() {
         return SUPPORTED_EXTENSIONS.stream().map(value -> value.substring(1).toUpperCase(Locale.ROOT)).toList();

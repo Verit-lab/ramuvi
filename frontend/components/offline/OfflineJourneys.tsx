@@ -153,6 +153,8 @@ export default function OfflineJourneys() {
       const packet: OfflinePacket = { schemaVersion: snapshot.schemaVersion, localKey, ownerAccountId: session.accountId, snapshot, pending: [] };
       const salt = randomBytes(16);
       const key = await keyFor(secret, salt);
+      // Media rows left by an interrupted download were sealed with another key: drop them first.
+      await deleteMediaOf(localKey);
       await storeMedia(snapshot, localKey, key);
       // The package row is written last: an interrupted download never shows a partial package.
       await putPackage(await encryptPacket(packet, key, salt));

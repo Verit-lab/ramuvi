@@ -1,12 +1,12 @@
 # v0.13.0 — Estado da candidata e checkpoint
 
-**Parecer atual:** NO_GO (release em construção). Merge, tag, deploy e volumes de produção: **não autorizados** (A4).
+**Parecer técnico:** GO_CONDITIONAL (ver §Parecer final). Merge, tag `v0.13.0-rc.1`, deploy e volumes de produção: **não autorizados** (A4).
 
 ## Checkpoint
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I10 concluídos; próximo I11 (revisão independente)
+Incremento:     I0–I11 concluídos (fechamento técnico); pendências humanas abaixo
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081/0082/0083
-Próxima ação:   I11 — revisão independente (subagente em contexto separado), correção de P0/P1, relatório final
+Próxima ação:   aceite humano (ADR-0079..0083, retenção/LGPD, volume de produção), homologação em dispositivos físicos, CI verde no SHA final, autorização A4 para merge/tag/deploy
 ```
 
 ## Baseline
@@ -162,3 +162,41 @@ O commit `ce792f8` (`ci(build)`) contém, por engano de staging, a remoção de 
 | Contrato v0.13.0 | ✅ (mídia/offline/backup); contrato v0.12.1 aceita o leitor novo **somente** para a herdeira registrada (ADR-0079) |
 | **Ensaio real em stack isolado** | dump + backup de mídia → `VERIFY_DB_OK`, `MEDIA_BACKUP_OK objects=1 referenced=1`, inventário limpo → volume e banco apagados → restauração → asset HTTP 200 com **bytes idênticos**, inventário limpo |
 | CI `bb256c2` | ❌ falhou no contrato histórico v0.12.1 (leitor offline movido no I8). **Falha de processo minha:** o contrato não foi executado antes do push do I8. Corrigido neste incremento |
+
+### I11 — revisão independente (subagente em contexto separado, somente leitura)
+
+Veredito do revisor: **GO_CONDITIONAL**, sem P0 e sem falha de segurança explorável. Respostas às 19 questões registradas no relatório do revisor (resumo: conteúdo canônico; âncoras históricas preservadas; assets imutáveis; autorização contextual por corpo autorizado; sem acesso entre turmas/capítulos; URLs temporárias internalizadas; SSRF bloqueado com IP fixado; SVG e HTML sem conteúdo ativo; Mermaid sem relaxar CSP; offline isolado e cifrado; projetor só com a publicação ativa; imagens não alteram a sincronização; abstrações mínimas; gates coerentes; sem antecipação relevante).
+
+| ID | Sev. | Achado | Tratamento |
+| --- | --- | --- | --- |
+| P1-1 | P1 | Rotina agendada `backup-offsite.sh` não incluía mídia; tar de mídia sem cifragem | **Corrigido:** mídia (após o dump) cifrada com `age`, enviada e verificada lendo os bytes remotos; sem `.tar` em claro; rotação cobre mídia; teste `test_offsite_also_ships_encrypted_media_and_keeps_no_plaintext_tar` |
+| P2-1 | P2 | Download offline interrompido deixava mídia cifrada com outra chave, reaproveitada depois | **Corrigido:** `deleteMediaOf(localKey)` antes de gravar a mídia |
+| P2-2 | P2 | Rollback deixa o leitor v0.12.7 sem acesso aos pacotes (IndexedDB v2) | **Documentado** em `OPERATIONS.md` §5.6 (sem perda; orientação antes de rollback) |
+| P2-3 | P2 | Texto Windows-1252/UTF-16 recusado | **Corrigido:** sem exigência de UTF-8 estrito (só recusa NUL fora de BOM UTF-16) e nome do arquivo passado ao Tika — Windows-1252 também falhava **na baseline** (Tika sem nome); testes novos |
+| P3-1 | P3 | `UUID.fromString` leniente nas referências | **Corrigido:** regex de UUID canônico |
+| P3-2 | P3 | Legenda do Notion podia injetar estrutura no título | **Corrigido:** `inert()` no alt e no título |
+| P3-3..P3-9 | P3 | Timeout/worker do Mermaid; placeholder sem dimensões reais; lacunas IPv6 (64:ff9b:1::/48, Teredo) e host S3 genérico na allowlist; memória de PNG 16 bits; hash não reverificado ao servir; mídia offline sem AAD e órfãos de prévia do Notion; leitores de corpo inteiro não segmentam `<aside>` | **Backlog** (riscos residuais, abaixo) |
+
+## Parecer final
+
+**Fechamento técnico: GO_CONDITIONAL.** Condição técnica restante: CI oficial 4/4 no SHA final (o SHA anterior `a1cb520`, com I0–I10, passou 4/4 — run `45714303811`).
+
+Evidência após as correções da I11: backend unit 288/288 · IT 281/281 (ambiente limpo) · frontend 614/614 · lint 91 avisos (= baseline) · testes de release 65/65 · contrato v0.13.0 ✅ · E2E (offline, entre superfícies, imagens, HTML estático, diagramas) Chromium 14 ✅ / 1 ignorado · WebKit 11 ✅ / 4 ignorados (Chromium-only conhecidos).
+
+| Dimensão | Estado |
+| --- | --- |
+| Fechamento técnico | GO_CONDITIONAL |
+| Aceite humano | **pendente** — ADR-0079/0080/0081/0082/0083; política de retenção/LGPD de mídia; homologação física (iPhone/Android offline, dois projetores, WCAG manual, zoom 200%) |
+| Autorização de merge | **não concedida** (A4) — recomendação: merge por squash (anomalia `ce792f8`) |
+| Autorização de deploy | **não concedida** (A4) — exige criação do volume `media_data` em produção e backup com mídia |
+| Publicação formal (tag `v0.13.0-rc.1` / estável) | **não executada** — template de aceite v0.13.0 permanece NO-GO |
+
+### Riscos residuais
+
+- P3 da revisão (acima); monitoramento de disco do volume não implementado; `rehearse-recovery.sh` não automatiza mídia (ensaio manual registrado); flaky WebKit preexistente (`I1 — central da turma`, WebSocket); `pwa-upgrade-recovery` falha no WebKit desde a baseline; E2E v2 offline só em Chromium (limitação do runner com SW no WebKit); quiz e retomada no mesmo cenário rico e offline real com OIDC dependem de homologação humana.
+
+### Preparação das próximas releases
+
+- **v0.13.1 Mind Map Explorer:** reutilizar `outline_json` congelado + âncoras v2 (`CONTENT_SPEC.md` §5); snapshots da Biblioteca não guardam outline — derivar do corpo congelado com o parser registrado.
+- **v0.13.2 Interactive Learning:** HTML/JS interativo exige origem isolada + iframe `sandbox`; a CSP atual (`frame-src 'none'`) e o bloco `html-static` não devem ser relaxados para isso.
+- **v0.14 Redesign:** placeholder com dimensões reais, tema dos diagramas, editor com barra de ações consolidada.

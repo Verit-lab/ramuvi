@@ -91,7 +91,14 @@ class BackupSafetyTests(unittest.TestCase):
             "MOCK_REMOTE_DIR": str(self.remote),
             "BACKUP_KEEP": "0",
             "BACKUP_REQUIRE_ENCRYPTION": "0",
+            # v0.13.0: synthetic media volume (production reads the backend's volume).
+            "BACKUP_MEDIA_DIR": str(self.root / "media"),
         }
+        media_object = b"midia-sintetica"
+        digest = hashlib.sha256(media_object).hexdigest()
+        target = self.root / "media" / "objects" / digest[:2] / digest[2:4] / digest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(media_object)
         for key in ("MOCK_PGDUMP_FAIL", "MOCK_AGE_FAIL", "MOCK_RCLONE_FAIL",
                     "BACKUP_AGE_RECIPIENT", "BACKUP_OFFSITE_REMOTE",
                     "BACKUP_ALLOW_UNVERIFIED", "BACKUP_REQUIRE_CHECKSUM",
@@ -202,6 +209,19 @@ class BackupSafetyTests(unittest.TestCase):
         self.assertEqual((remote / (archive.name + ".sha256")).read_bytes(),
                          pathlib.Path(str(archive) + ".sha256").read_bytes())
         self.assertNotIn("decrypt", self.log.read_text())
+
+    def test_offsite_also_ships_encrypted_media_and_keeps_no_plaintext_tar(self):
+        env = {**self.env, "BACKUP_AGE_RECIPIENT": "age1publiconly",
+               "BACKUP_OFFSITE_REMOTE": "test:ramuvi/production"}
+        result = self.run_script("backup-offsite.sh", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        remote = self.remote / "ramuvi/production"
+        media = sorted(remote.glob("ramuvi-media-*.tar.age"))
+        self.assertEqual(len(media), 1)
+        self.assertTrue(media[0].read_bytes().startswith(b"AGE-FAKE-TEST-ONLY:"))
+        self.assertTrue((remote / (media[0].name + ".sha256")).exists())
+        self.assertEqual(len(list(remote.glob("ramuvi-media-*.manifest"))), 1)
+        self.assertEqual(list(self.backups.glob("ramuvi-media-*.tar")), [], "no plaintext media archive kept")
 
     def test_offsite_rotates_only_after_remote_verified(self):
         env = {**self.env, "BACKUP_AGE_RECIPIENT": "age1publiconly",

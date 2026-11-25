@@ -148,12 +148,31 @@ class ContentFileExtractionServiceTest {
         byte[] binary = {0x00, 0x01, 0x02, (byte) 0xFF, 0x00};
         Object[][] disguised = {
                 {"aula.pdf", html}, {"aula.docx", html}, {"aula.ppt", html},
-                {"notas.md", binary}, {"notas.txt", new byte[] {(byte) 0xC3, 0x28, 'a', 'b'}},
+                {"notas.md", binary}, {"notas.txt", new byte[] {'a', 0x00, 'b'}},
         };
         for (Object[] item : disguised) {
             var file = new MockMultipartFile("file", (String) item[0], "application/octet-stream", (byte[]) item[1]);
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.extract(file)).as((String) item[0])
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("não corresponde à extensão");
         }
+    }
+
+    @Test
+    void legacyTextEncodingsCommonAmongTeachersStillImport() {
+        var service = new br.com.arenadev.content.ingestion.ContentFileExtractionService();
+        var cp1252 = new MockMultipartFile("file", "aula.txt", "text/plain",
+                ("# Introdução à programação\n\nEsta aula apresenta variáveis, condições e repetições. "
+                        + "Também discutimos funções, parâmetros e a organização do código em módulos, "
+                        + "com exercícios de revisão ao final de cada seção.").getBytes(java.nio.charset.Charset.forName("windows-1252")));
+        org.assertj.core.api.Assertions.assertThat(service.extract(cp1252).content()).as("Windows-1252").contains("programa");
+    }
+
+    @Test
+    void utf16TextWithBomStillImports() {
+        var service = new br.com.arenadev.content.ingestion.ContentFileExtractionService();
+        var utf16 = new MockMultipartFile("file", "aula.md", "text/markdown",
+                ("\uFEFF# Aula de banco de dados\n\nConteúdo salvo em UTF-16 por um editor de texto comum, "
+                        + "com acentuação e várias frases para análise.").getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
+        org.assertj.core.api.Assertions.assertThat(service.extract(utf16).content()).as("UTF-16").contains("banco de dados");
     }
 }

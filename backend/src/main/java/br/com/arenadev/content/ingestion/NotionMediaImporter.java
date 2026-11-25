@@ -62,9 +62,9 @@ public class NotionMediaImporter {
             var processed = raster.process(fetched.bytes());
             var asset = assets.store(ContentAssetService.TEACHER_OWNER, processed.bytes(), processed.mimeType(),
                     processed.width(), processed.height());
-            String alt = caption == null ? "Imagem importada do Notion" : caption;
+            String alt = caption == null ? "Imagem importada do Notion" : inert(caption);
             String markdown = "![" + inert(alt) + "](" + asset.reference()
-                    + (caption == null ? "" : " \"" + caption.replace("\"", "'") + "\"") + ")";
+                    + (caption == null ? "" : " \"" + inert(caption).replace("\"", "'") + "\"") + ")";
             return caption == null
                     ? new Imported(markdown, new MediaImportItem(position, Status.REVIEW, label,
                     "Importada. Descreva a imagem (texto alternativo) antes de publicar."))

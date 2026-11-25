@@ -139,6 +139,9 @@ public class ContentCanonicalizer {
     }
 
     public static final String ASSET_SCHEME = "ramuvi-asset:";
+    /** Canonical UUID only (UUID.fromString alone accepts forms like 1-1-1-1-1). */
+    private static final java.util.regex.Pattern STRICT_ASSET = java.util.regex.Pattern.compile(
+            "ramuvi-asset:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     /**
      * Media ids referenced as images ({@code ![alt](ramuvi-asset:<uuid>)}) in reading order.
@@ -151,7 +154,7 @@ public class ContentCanonicalizer {
             @Override
             public void visit(Image image) {
                 String destination = image.getDestination();
-                if (destination != null && destination.startsWith(ASSET_SCHEME)) {
+                if (destination != null && STRICT_ASSET.matcher(destination).matches()) {
                     try {
                         found.add(UUID.fromString(destination.substring(ASSET_SCHEME.length())));
                     } catch (IllegalArgumentException malformed) {
