@@ -8,6 +8,7 @@ RELEASE_VERSION="${ARENA_RELEASE_VERSION:-}"
 MODE="${1:-}"
 CI_RUN_URL=""
 BACKUP_FILE=""
+MEDIA_BACKUP_FILE=""
 ATTESTATION_FILE=""
 
 fail() {
@@ -19,7 +20,7 @@ usage() {
   cat <<'EOF'
 Uso:
   scripts/release/release-gate.sh local
-  scripts/release/release-gate.sh final --ci-run-url URL --backup ARQUIVO [--attestation ACEITE.json]
+  scripts/release/release-gate.sh final --ci-run-url URL --backup ARQUIVO [--media-backup ARQUIVO.tar] [--attestation ACEITE.json]
 
 local  Executa todos os gates técnicos locais e gera evidência ignorada pelo Git.
 final  Exige main limpa/sincronizada, licença, CI verde no mesmo SHA e backup
@@ -53,6 +54,11 @@ while (($#)); do
     --backup)
       (($# >= 2)) || fail "--backup exige um arquivo"
       BACKUP_FILE="$2"
+      shift
+      ;;
+    --media-backup)
+      (($# >= 2)) || fail "--media-backup exige um arquivo"
+      MEDIA_BACKUP_FILE="$2"
       shift
       ;;
     --attestation)
@@ -302,6 +308,11 @@ if [[ "$MODE" == "final" ]]; then
   printf 'Verificando backup pré-implantação no schema V%s.\n' "$source_schema_version"
   BACKUP_REQUIRE_CHECKSUM=1 ARENA_SCHEMA_VERSION="$source_schema_version" \
     "$SCRIPT_DIR/verify-backup.sh" "$BACKUP_FILE"
+  # v0.13.0 (ADR-0081): once the source holds media (V76+), a database dump alone is not a backup.
+  if [[ "$source_schema_version" -ge 76 ]]; then
+    [[ -n "$MEDIA_BACKUP_FILE" ]] || fail "schema V76+ exige --media-backup (scripts/release/backup-media.sh após o dump)"
+    "$SCRIPT_DIR/verify-media-backup.sh" "$MEDIA_BACKUP_FILE" --dump "$BACKUP_FILE"
+  fi
 fi
 
 printf 'Executando gate backend...\n'

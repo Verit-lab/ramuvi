@@ -62,6 +62,15 @@ grep -q 'resolver(new PublicOnlyResolverGroup' backend/src/main/java/br/com/aren
 ! grep -q 'httpclient5' backend/pom.xml || fail 'httpclient5 trocaria o cliente HTTP de todos os RestClient (OAuth/OIDC)'
 grep -q 'media_data:/var/lib/ramuvi/media' compose.yaml || fail 'backend deve montar o volume persistente de mídia'
 grep -q 'chown arena:arena /var/lib/ramuvi/media' backend/Dockerfile || fail 'volume de mídia deve pertencer ao usuário não root'
+OFFLINE=frontend/components/offline/OfflineJourneys.tsx
+grep -q '<SafeMarkdown' "$OFFLINE" && grep -q 'decryptPacket' "$OFFLINE" &&
+  grep -q 'const OFFLINE_READER = "/learn/offline";' frontend/public/sw.js ||
+  fail 'leitor offline deve usar o renderizador compartilhado e pacotes cifrados (ADR-0083)'
+grep -q 'if (isDomainRequest(url)) return;' frontend/public/sw.js || fail 'SW não pode interceptar /api nem /ws'
+for script in backup-media.sh verify-media-backup.sh media-inventory.sh; do
+  test -x "$SCRIPT_DIR/$script" || fail "$script ausente ou não executável"
+done
+grep -q 'exige --media-backup' "$SCRIPT_DIR/release-gate.sh" || fail 'gate final deve exigir backup de mídia a partir de V76'
 grep -q "img-src 'self' data: blob:" frontend/lib/security-headers.ts || fail 'CSP de imagens não pode ser ampliada'
 
 # 5. Documentation and fail-closed operational acceptance.

@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I8 concluídos; próximo I9 (integração entre ambientes)
+Incremento:     I0–I10 concluídos; próximo I11 (revisão independente)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081/0082/0083
-Próxima ação:   I9 — material sintético completo e E2E entre superfícies (Biblioteca, Jornada, Teach, Learn, Arena, Projetor, offline); testes HTTP dos endpoints de mídia de Jornada
+Próxima ação:   I11 — revisão independente (subagente em contexto separado), correção de P0/P1, relatório final
 ```
 
 ## Baseline
@@ -143,3 +143,22 @@ Decisão: o leitor offline passou a ser a página estática `/learn/offline` com
 ### Anomalia de histórico (registrada, não reescrita)
 
 O commit `ce792f8` (`ci(build)`) contém, por engano de staging, a remoção de `frontend/public/offline-journeys.js` e `.css`, que pertencem ao I8 (`ec88ea5`). O estado final está correto, mas `ce792f8` isolado não é autocontido (o SW daquele ponto ainda referencia os arquivos). Corrigir exigiria reescrever histórico publicado (force push, não autorizado). **Recomendação:** merge por squash da PR #181, ou aceitar a anomalia registrada.
+
+### I9 — integração entre ambientes
+
+| Verificação | Resultado |
+| --- | --- |
+| E2E `content-cross-surface` | Chromium ✅ · WebKit ✅ (Biblioteca → Jornada → Learn por dispositivo → Arena → Projetor; seção sincronizada; mídia fora de contexto 404; nova revisão vs. publicação congelada) |
+| Defeito encontrado e corrigido | SVG com apenas `viewBox` rendia caixa 0×0 (imagem invisível). `SvgSanitizer` agora grava `width/height` do `viewBox`; `content-images` passou a verificar a caixa visível |
+| Regressão E2E (seleção CI + v0.13 + WebKit:) | Chromium 208 ✅ / 2 ignorados · WebKit 33 ✅ / 1 ignorado |
+| Backend (ambiente limpo) | unit 286/286 · IT 281/281 |
+| Não coberto em E2E | offline real com OIDC, Quiz e retomada no mesmo cenário (homologação humana) |
+
+### I10 — operação de mídia e governança
+
+| Verificação | Resultado |
+| --- | --- |
+| `test_media_backup.py` + testes de release | 64/64 |
+| Contrato v0.13.0 | ✅ (mídia/offline/backup); contrato v0.12.1 aceita o leitor novo **somente** para a herdeira registrada (ADR-0079) |
+| **Ensaio real em stack isolado** | dump + backup de mídia → `VERIFY_DB_OK`, `MEDIA_BACKUP_OK objects=1 referenced=1`, inventário limpo → volume e banco apagados → restauração → asset HTTP 200 com **bytes idênticos**, inventário limpo |
+| CI `bb256c2` | ❌ falhou no contrato histórico v0.12.1 (leitor offline movido no I8). **Falha de processo minha:** o contrato não foi executado antes do push do I8. Corrigido neste incremento |
