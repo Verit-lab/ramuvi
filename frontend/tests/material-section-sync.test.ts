@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  reconcileStageVersion, flattenMaterialOutline, sectionNumber, renderedHeadingMatches,
+  reconcileStageVersion, flattenMaterialOutline, sectionNumber,
 } from "../lib/material-section-sync";
 import { emptyLiveStageState } from "../lib/live-stage-api";
+import { comparableTitle } from "../lib/content-anchors";
 import type { ContentOutlineNode } from "../lib/learning-resource-api";
 
 const outline: ContentOutlineNode[] = [
@@ -30,8 +31,8 @@ test("ignore old stage events across websocket and runtime snapshot reconciliati
   assert.equal(reconcileStageVersion(stage,{...base,sessionId:"new-session",stageVersion:0}).sessionId,"new-session");
 });
 
-test("text safety check avoids targeting unrelated DOM headings", () => {
-  assert.equal(renderedHeadingMatches("Seleção", "Seleção"),true);
-  assert.equal(renderedHeadingMatches("**SELECT**", "SELECT"),true);
-  assert.equal(renderedHeadingMatches("WHERE", "SELECT"),false);
+test("title safety check accepts frozen v1 titles and rejects unrelated headings", () => {
+  assert.equal(comparableTitle("Seleção"), comparableTitle("Seleção"));
+  assert.equal(comparableTitle("**SELECT**"), comparableTitle("SELECT"));
+  assert.notEqual(comparableTitle("WHERE"), comparableTitle("SELECT"));
 });

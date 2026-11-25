@@ -1,0 +1,329 @@
+{
+  "parserVersion": "arena-outline-v2",
+  "fixtures": [
+    {
+      "name": "repetidos e colisão de sufixo",
+      "markdown": "# A\n## a 2\n## a\n## a",
+      "headings": [
+        {
+          "level": 1,
+          "title": "A",
+          "anchor": "a"
+        },
+        {
+          "level": 2,
+          "title": "a 2",
+          "anchor": "a-2"
+        },
+        {
+          "level": 2,
+          "title": "a",
+          "anchor": "a-3"
+        },
+        {
+          "level": 2,
+          "title": "a",
+          "anchor": "a-4"
+        }
+      ]
+    },
+    {
+      "name": "acentuação",
+      "markdown": "# Programação Orientada a Objetos\n## Ação & Reação!",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Programação Orientada a Objetos",
+          "anchor": "programacao-orientada-a-objetos"
+        },
+        {
+          "level": 2,
+          "title": "Ação & Reação!",
+          "anchor": "acao-reacao"
+        }
+      ]
+    },
+    {
+      "name": "unicode não latino e emoji",
+      "markdown": "## 数据库\n## Ελληνικά\n## 🚀 Deploy",
+      "headings": [
+        {
+          "level": 2,
+          "title": "数据库",
+          "anchor": "secao"
+        },
+        {
+          "level": 2,
+          "title": "Ελληνικά",
+          "anchor": "secao-2"
+        },
+        {
+          "level": 2,
+          "title": "🚀 Deploy",
+          "anchor": "deploy"
+        }
+      ]
+    },
+    {
+      "name": "pontuação",
+      "markdown": "## O que é SQL?\n## C++ / C#\n## --- traços ---",
+      "headings": [
+        {
+          "level": 2,
+          "title": "O que é SQL?",
+          "anchor": "o-que-e-sql"
+        },
+        {
+          "level": 2,
+          "title": "C++ / C#",
+          "anchor": "c-c"
+        },
+        {
+          "level": 2,
+          "title": "--- traços ---",
+          "anchor": "tracos"
+        }
+      ]
+    },
+    {
+      "name": "título com link",
+      "markdown": "## Veja [a documentação](https://example.com/docs) agora",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Veja a documentação agora",
+          "anchor": "veja-a-documentacao-agora"
+        }
+      ]
+    },
+    {
+      "name": "título com código inline",
+      "markdown": "## Função `print()` em Python",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Função print() em Python",
+          "anchor": "funcao-print-em-python"
+        }
+      ]
+    },
+    {
+      "name": "título com ênfase e riscado",
+      "markdown": "## **Negrito**, _itálico_ e ~~riscado~~",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Negrito, itálico e riscado",
+          "anchor": "negrito-italico-e-riscado"
+        }
+      ]
+    },
+    {
+      "name": "títulos setext",
+      "markdown": "Título Setext\n=============\n\nSubtítulo setext\n----------------\n\nTexto.",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Título Setext",
+          "anchor": "titulo-setext"
+        },
+        {
+          "level": 2,
+          "title": "Subtítulo setext",
+          "anchor": "subtitulo-setext"
+        }
+      ]
+    },
+    {
+      "name": "H1 a H6 e sete cerquilhas",
+      "markdown": "# Um\n## Dois\n### Três\n#### Quatro\n##### Cinco\n###### Seis\n####### Sete não é título",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Um",
+          "anchor": "um"
+        },
+        {
+          "level": 2,
+          "title": "Dois",
+          "anchor": "dois"
+        },
+        {
+          "level": 3,
+          "title": "Três",
+          "anchor": "tres"
+        },
+        {
+          "level": 4,
+          "title": "Quatro",
+          "anchor": "quatro"
+        },
+        {
+          "level": 5,
+          "title": "Cinco",
+          "anchor": "cinco"
+        },
+        {
+          "level": 6,
+          "title": "Seis",
+          "anchor": "seis"
+        }
+      ]
+    },
+    {
+      "name": "conteúdo sem títulos",
+      "markdown": "Só texto.\n\n- item\n- outro\n\n| a | b |\n| - | - |\n| 1 | 2 |",
+      "headings": []
+    },
+    {
+      "name": "markdown inválido",
+      "markdown": "# Título **sem fechar\n\n[link sem fim](\n\n## Ok",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Título **sem fechar",
+          "anchor": "titulo-sem-fechar"
+        },
+        {
+          "level": 2,
+          "title": "Ok",
+          "anchor": "ok"
+        }
+      ]
+    },
+    {
+      "name": "blocos de código com símbolos de título",
+      "markdown": "```\n# não\n```\n\n````md\n```\n# ainda código\n````\n\n~~~\n## não\n~~~\n\nTexto.\n\n    # indentado é código\n\n# Fim",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Fim",
+          "anchor": "fim"
+        }
+      ]
+    },
+    {
+      "name": "imagens e diagramas entre títulos",
+      "markdown": "# A\n\n![Figura](ramuvi-asset:8f0c1f6e-0b6a-4a55-9d4c-2c9f5c3d1e77 \"Legenda\")\n\n```mermaid\nflowchart TD\n# x\n```\n\n## B ![ícone](ramuvi-asset:00000000-0000-4000-8000-000000000000) fim",
+      "headings": [
+        {
+          "level": 1,
+          "title": "A",
+          "anchor": "a"
+        },
+        {
+          "level": 2,
+          "title": "B fim",
+          "anchor": "b-fim"
+        }
+      ]
+    },
+    {
+      "name": "títulos em lista e citação",
+      "markdown": "- # Em lista\n\n> ## Em citação",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Em lista",
+          "anchor": "em-lista"
+        },
+        {
+          "level": 2,
+          "title": "Em citação",
+          "anchor": "em-citacao"
+        }
+      ]
+    },
+    {
+      "name": "aside do Notion",
+      "markdown": "# Antes\n<aside>\n💡 Dica\n\n## Dentro\n</aside>\n\n<aside>## Linha</aside>\n\n## Depois",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Antes",
+          "anchor": "antes"
+        },
+        {
+          "level": 2,
+          "title": "Dentro",
+          "anchor": "dentro"
+        },
+        {
+          "level": 2,
+          "title": "Linha",
+          "anchor": "linha"
+        },
+        {
+          "level": 2,
+          "title": "Depois",
+          "anchor": "depois"
+        }
+      ]
+    },
+    {
+      "name": "bloco HTML não cria título",
+      "markdown": "<div>\n# não\n</div>\n\n# Sim",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Sim",
+          "anchor": "sim"
+        }
+      ]
+    },
+    {
+      "name": "cerquilhas de fechamento, escapes e HTML inline",
+      "markdown": "## Título ##\n## 1\\. Item \\#\n## Texto <b>forte</b>",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Título",
+          "anchor": "titulo"
+        },
+        {
+          "level": 2,
+          "title": "1. Item #",
+          "anchor": "1-item"
+        },
+        {
+          "level": 2,
+          "title": "Texto forte",
+          "anchor": "texto-forte"
+        }
+      ]
+    },
+    {
+      "name": "quebra de linha em setext",
+      "markdown": "Linha um  \nlinha dois\n---",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Linha um linha dois",
+          "anchor": "linha-um-linha-dois"
+        }
+      ]
+    },
+    {
+      "name": "título vazio é ignorado",
+      "markdown": "#\n\n## Real",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Real",
+          "anchor": "real"
+        }
+      ]
+    },
+    {
+      "name": "âncora longa é truncada",
+      "markdown": "## Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra Palavra",
+          "anchor": "palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra-palavra"
+        }
+      ]
+    }
+  ]
+}

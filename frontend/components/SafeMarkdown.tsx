@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { safeContentHref } from "@/lib/content-links";
+import { remarkHeadingIds, type HeadingIds } from "@/lib/content-anchors";
 
 /**
  * Shared content policy for untrusted Library, Notion, Journey, draft and
@@ -10,15 +11,16 @@ import { safeContentHref } from "@/lib/content-links";
  * Safe HTTP(S)/internal links need explicit interaction and open securely.
  *
  * Canonical external source links are rendered separately after URL validation.
- * Custom headings are allowed for the Library outline but cannot relax the
- * security overrides.
+ * Heading ids come only from the canonical outline (`headingIds`, planned by
+ * lib/content-anchors.ts); custom components cannot relax the security overrides.
  */
 export function SafeMarkdown({
-  children, components, linkMode = "safe",
+  children, components, linkMode = "safe", headingIds,
 }: {
   children: string;
   components?: Components;
   linkMode?: "safe" | "disabled";
+  headingIds?: HeadingIds;
 }) {
   const secureComponents: Components = {
     ...components,
@@ -32,7 +34,8 @@ export function SafeMarkdown({
     input: () => null,
   };
   return (
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={secureComponents}>
+    <ReactMarkdown skipHtml components={secureComponents}
+      remarkPlugins={headingIds ? [remarkGfm, remarkHeadingIds(headingIds)] : [remarkGfm]}>
       {children}
     </ReactMarkdown>
   );

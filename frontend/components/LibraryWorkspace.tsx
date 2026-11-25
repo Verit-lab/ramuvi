@@ -25,6 +25,7 @@ import {
 } from "@/lib/journey-api";
 import type { Classroom } from "@/lib/types";
 import { AnchoredMarkdown, ContentMapView, ContentOutlineView } from "./LibraryContentViews";
+import { safeExternalUrl } from "@/lib/content-links";
 import LibraryImportPanel from "./LibraryImportPanel";
 import styles from "./LibraryWorkspace.module.css";
 import LibrarySharePanel from "./LibrarySharePanel";
@@ -449,9 +450,11 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
 
         {viewMode === "reading" && <article className={styles.reader}>
           {selected.format === "LINK" && selected.sourceUrl
-            ? <div className={styles.externalResource}><strong>Recurso externo</strong><p>O conteúdo permanece na fonte original.</p><a href={selected.sourceUrl} target="_blank" rel="noreferrer">Abrir fonte ↗</a></div>
+            ? <div className={styles.externalResource}><strong>Recurso externo</strong><p>O conteúdo permanece na fonte original.</p>{safeExternalUrl(selected.sourceUrl)
+              ? <a href={safeExternalUrl(selected.sourceUrl)!} target="_blank" rel="noopener noreferrer">Abrir fonte ↗</a>
+              : <span>Endereço da fonte inválido.</span>}</div>
             : selected.body
-              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown>{selected.body}</AnchoredMarkdown>
+              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline}>{selected.body}</AnchoredMarkdown>
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
         {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}

@@ -30,16 +30,15 @@ export function sectionNumber(nodes: ContentOutlineNode[], anchor: string | null
   return flattenMaterialOutline(nodes).findIndex((node) => node.anchor === anchor);
 }
 
-/** Reconcile to rendered DOM without guessing slugs from translated/edited headings. */
-export function renderedHeadingMatches(canonicalTitle: string, renderedText: string): boolean {
-  return canonicalTitle.replace(/[*_`~]/g, "").trim().replace(/\s+/g, " ")
-    === renderedText.trim().replace(/\s+/g, " ");
-}
-
-/** Find the exact heading in the immutable outline; never guess a different anchor. */
+/**
+ * Find the exact heading of a canonical anchor inside one reader region. Ids are assigned
+ * only when the rendered heading matches the immutable outline (lib/content-anchors.ts),
+ * so a missing id means "do not scroll"; a different anchor is never guessed.
+ */
 export function materialHeading(region: HTMLElement, outline: ContentOutlineNode[], anchor: string): HTMLElement | null {
-  const index = sectionNumber(outline, anchor);
-  if (index < 0) return null;
-  const target = region.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6").item(index);
-  return target && renderedHeadingMatches(flattenMaterialOutline(outline)[index].title, target.textContent ?? "") ? target : null;
+  if (sectionNumber(outline, anchor) < 0) return null;
+  for (const heading of region.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6")) {
+    if (heading.id === anchor) return heading;
+  }
+  return null;
 }

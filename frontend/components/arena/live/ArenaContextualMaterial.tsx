@@ -348,7 +348,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                             className={styles.action}>Abrir fonte externa (nova aba)</a>
                         : <p>O link não utiliza HTTPS válido. Corrija a fonte na Biblioteca.</p>
                     ) : selected.format === "MARKDOWN" ? (
-                      <AnchoredMarkdown>{selected.body ?? ""}</AnchoredMarkdown>
+                      <AnchoredMarkdown outline={selected.outline}>{selected.body ?? ""}</AnchoredMarkdown>
                     ) : <p className={styles.plain}>{selected.body ?? ""}</p>}
                     <button type="button" className={styles.remove} disabled={busy} onClick={() => { void remove(); }}>
                       Desvincular desta aula

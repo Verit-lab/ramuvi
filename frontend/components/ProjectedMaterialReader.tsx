@@ -6,6 +6,7 @@ import { splitNotionAsides } from "@/lib/notion-callout";
 import type { PublicPresentedMaterial } from "@/lib/material-presentation-api";
 import styles from "./ProjectedMaterialReader.module.css";
 import { materialHeading } from "@/lib/material-section-sync";
+import { planHeadingAnchors } from "@/lib/content-anchors";
 import { materialBodyRepeatsTitle } from "@/lib/material-title-dedupe";
 
 /**
@@ -13,13 +14,18 @@ import { materialBodyRepeatsTitle } from "@/lib/material-title-dedupe";
  * controls and navigable external links are intentionally disallowed.
  * The Notion <aside> wrapper is structural, not executable HTML.
  */
-export function SafePresentationBody({ body, format }: Pick<PublicPresentedMaterial, "body" | "format">) {
+export function SafePresentationBody({ body, format, outline }:
+  Pick<PublicPresentedMaterial, "body" | "format"> & { outline?: PublicPresentedMaterial["outline"] }) {
+  const segments = useMemo(() => format === "PLAIN_TEXT" ? [] : splitNotionAsides(body), [body, format]);
+  const plan = useMemo(
+    () => planHeadingAnchors(segments.map((segment) => segment.content), outline),
+    [segments, outline],
+  );
   if (format === "PLAIN_TEXT") return <pre className={styles.plain}>{body}</pre>;
 
-  const segments = splitNotionAsides(body);
   return <div className={styles.markdown}>
     {segments.map((segment, index) => {
-      const content = <SafeMarkdown linkMode="disabled">
+      const content = <SafeMarkdown linkMode="disabled" headingIds={plan[index]}>
         {segment.content}
       </SafeMarkdown>;
       return segment.kind === "aside"
@@ -115,7 +121,7 @@ export default function ProjectedMaterialReader({ material, anchor, stageVersion
     </span>
     <section ref={bodyRef} className={styles.body} tabIndex={0}
       aria-label="Conteúdo publicado para o projetor">
-      <SafePresentationBody body={material.body} format={material.format} />
+      <SafePresentationBody body={material.body} format={material.format} outline={material.outline} />
     </section>
   </article>;
 }

@@ -81,7 +81,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
     </div>
     <section ref={body} className={styles.content} aria-label="Conteúdo apresentado na aula"
       tabIndex={0}>
-      <SafePresentationBody body={material.body} format={material.format} />
+      <SafePresentationBody body={material.body} format={material.format} outline={material.outline} />
     </section>
   </article>;
 }
