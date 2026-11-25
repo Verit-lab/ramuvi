@@ -179,7 +179,7 @@ Veredito do revisor: **GO_CONDITIONAL**, sem P0 e sem falha de segurança explor
 
 ## Parecer final
 
-**Fechamento técnico: GO_CONDITIONAL.** Condição técnica restante: CI oficial 4/4 no SHA final (o SHA anterior `a1cb520`, com I0–I10, passou 4/4 — run `45714303811`).
+**Fechamento técnico: GO_CONDITIONAL.** CI oficial **4/4 ✅ no SHA `7de154f`** (run `45716412065`); o SHA anterior `a1cb520` (I0–I10) também passou 4/4 (run `45714303811`).
 
 Evidência após as correções da I11: backend unit 288/288 · IT 281/281 (ambiente limpo) · frontend 614/614 · lint 91 avisos (= baseline) · testes de release 65/65 · contrato v0.13.0 ✅ · E2E (offline, entre superfícies, imagens, HTML estático, diagramas) Chromium 14 ✅ / 1 ignorado · WebKit 11 ✅ / 4 ignorados (Chromium-only conhecidos).
 
