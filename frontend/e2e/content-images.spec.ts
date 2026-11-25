@@ -114,6 +114,8 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
     await svg.scrollIntoViewIfNeeded();
     await expect.poll(() => svg.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     expect(await svg.getAttribute("src")).toMatch(/^blob:/);
+    // Rendered with a visible box (a viewBox-only SVG used to collapse to 0×0).
+    expect((await svg.boundingBox())?.width ?? 0).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as unknown as { __svgPwned?: number }).__svgPwned)).toBeUndefined();
     expect(await reader.locator("svg script, iframe, foreignObject").count()).toBe(0);
   });
@@ -146,7 +148,7 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
 
     // Images load only near the viewport: on phones the preview is stacked below the editor.
     const preview = page.getByRole("region", { name: "Preview do material" });
-    await preview.scrollIntoViewIfNeeded();
+    await preview.getByRole("figure", { name: "Figura 2" }).scrollIntoViewIfNeeded();
     await expect(preview.getByRole("img", { name: "Diagrama PNG sintético" })).toBeVisible();
 
     await page.getByRole("button", { name: "Salvar alterações" }).click();

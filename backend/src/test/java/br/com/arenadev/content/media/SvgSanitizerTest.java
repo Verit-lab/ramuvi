@@ -29,6 +29,8 @@ class SvgSanitizerTest {
                 "xmlns=\"http://www.w3.org/2000/svg\"");
         assertThat(result.width()).isEqualTo(120);
         assertThat(result.height()).isEqualTo(80);
+        // Only a viewBox in the source: the output carries an intrinsic size for <img>.
+        assertThat(out).contains("width=\"120\"", "height=\"80\"");
     }
 
     @Test

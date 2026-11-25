@@ -91,7 +91,15 @@ public class SvgSanitizer {
             Element cleanRoot = copy(root, clean, 0, count);
             cleanRoot.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns", SVG_NS);
             clean.appendChild(cleanRoot);
-            return new Sanitized(serialize(clean), dimension(cleanRoot, "width", 0), dimension(cleanRoot, "height", 1));
+            Integer width = dimension(cleanRoot, "width", 0);
+            Integer height = dimension(cleanRoot, "height", 1);
+            // An SVG with only a viewBox has no intrinsic size and renders as a 0×0 <img>:
+            // give it the viewBox size so every reader shows it.
+            if (width != null && height != null) {
+                cleanRoot.setAttribute("width", String.valueOf(width));
+                cleanRoot.setAttribute("height", String.valueOf(height));
+            }
+            return new Sanitized(serialize(clean), width, height);
         } catch (IllegalArgumentException rejected) {
             throw rejected;
         } catch (Exception failure) {
