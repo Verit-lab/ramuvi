@@ -346,7 +346,9 @@ public class QuizService {
         boolean exposeResults = projection == Projection.TEACHER || publicResultsVisible;
         boolean exposeQuestion = projection == Projection.TEACHER || round.getStatus() != QuizStatus.READY;
 
-        List<DistributionView> distribution = options.stream()
+        // v0.12.7: a prepared (READY) round hides its question publicly, so it must not
+        // publish the alternatives either — they would reveal the question early.
+        List<DistributionView> distribution = !exposeQuestion ? List.of() : options.stream()
                 .map(option -> {
                     int count = counts.getOrDefault(
                             canonicalOptionAnswer(question.getType(), option.id()), 0
