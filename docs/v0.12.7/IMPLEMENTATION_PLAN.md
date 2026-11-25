@@ -9,11 +9,11 @@ Incrementos consolidados quando compartilhavam arquivos/contratos. Cada fatia: h
 | I1 R-1 | Contrato público aditivo do Formativo + broadcast ao projetor | `f548e44`, `4d87e37` | revert; campo é aditivo, clientes antigos o ignoram |
 | I1 R-1/R-4, I6 | Projetor renderiza o Formativo; `Tabs` com `tabpanel` | `945d6a9` | revert (só frontend) |
 | I1 R-3 | Mensagens Enquete; busca de histórico com os dois termos | `e74864b` | revert |
-| I7 | Requisição de capacidades compartilhada em voo | `47f7a18` | revert |
+| I7 | Capacidades: requisição em voo compartilhada + StudyShell fornece via contexto | `47f7a18`, `fd35ab2` | revert |
 | I8 | Código morto apontado pelo lint (102 → 91) | `6bbe5d0` | revert |
 | I3 | Política de URL única dos leitores | `d2379a8` | revert |
 | I5 | Quiz `READY` sem alternativas públicas | `ea16fae` | revert |
-| I9 | Linhagem, contrato v0.12.7, gate V75, CI, metadados 0.12.7, identidade do build, ADR-0079 | ver `RELEASE_CANDIDATE.md` | revert; nenhuma tag/release criada |
+| I9 | Linhagem, contrato v0.12.7, gate V75, CI, metadados 0.12.7, identidade do build, ADR-0079 | `9fe08c2`, `8e49d4d`, `981ec85` | revert; nenhuma tag/release criada |
 | I0/I10/I11 | Documentação, readiness v0.13, revisão independente | idem | — |
 
 ## I8 — classificação dos 91 avisos restantes
