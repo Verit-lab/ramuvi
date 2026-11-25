@@ -6,7 +6,14 @@ COPY src ./src
 # CI/release-gate already runs Maven verify and Testcontainers before image build.
 # BuildKit caches Maven artifacts across version bumps, avoiding go-offline
 # downloads of unused site/deploy plugins on every fresh Docker build.
-RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.test.skip=true package
+# Maven Central answers shared CI runners with HTTP 429 at times: retry 429/503 with a longer
+# back-off instead of failing the image build (resolver defaults: 3 tries, 5 s).
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.test.skip=true \
+    -Daether.connector.http.retryHandler.count=8 \
+    -Daether.connector.http.retryHandler.interval=10000 \
+    -Daether.connector.http.retryHandler.intervalMax=60000 \
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503 \
+    package
 
 FROM eclipse-temurin:21-jre-alpine
 ARG RAMUVI_BUILD_SHA=unknown
