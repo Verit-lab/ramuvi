@@ -212,7 +212,7 @@ export default function JourneysPage() {
           </Link>
           {studyMode === "ACCOUNT" && offlineFeatureEnabled && journey.offlineAllowed && (
             <a className={styles.offlineDownloadLink}
-              href={"/offline-journeys.html?journey=" + encodeURIComponent(journey.id)}>
+              href={"/learn/offline?journey=" + encodeURIComponent(journey.id)}>
               Disponibilizar offline
             </a>
           )}

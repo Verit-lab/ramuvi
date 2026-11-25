@@ -14,5 +14,8 @@ export default function LearnLayoutShell({ children }: { children: ReactNode }) 
   const pathname = usePathname();
   if (pathname === "/learn") return <>{children}</>;
   if (pathname === "/learn/library/shared") return <div className={`${styles.shell} ${styles.publicShell}`}>{children}</div>;
+  // v0.13.0 I8: the offline reader must boot without a network, so it never mounts the study
+  // shell (which loads capabilities and live sessions from the API).
+  if (pathname === "/learn/offline") return <>{children}</>;
   return <StudyShell>{children}</StudyShell>;
 }

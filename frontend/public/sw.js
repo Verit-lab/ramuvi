@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
 // v0.12: Ramuvi identity; a new version and prefix invalidate the cached
 // pre-rebranding icons and offline page.
-const VERSION = "v0.12.2-library-1";
+const VERSION = "v0.13.0-offline-1";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.
@@ -9,12 +9,14 @@ const LEGACY_CACHE_PREFIXES = ["arena-dev-"];
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const STATIC_CACHE = `${CACHE_PREFIX}static-${VERSION}`;
 const OFFLINE_PAGE = "/offline.html";
-const OFFLINE_READER = "/offline-journeys.html";
-const OFFLINE_READER_ASSETS = ["/offline-journeys.js", "/offline-journeys.css"];
+// v0.13.0 I8 (ADR-0083): the offline reader is a prerendered Next page sharing the online
+// renderer. The legacy URL is a tiny redirect kept for links and installed apps.
+const OFFLINE_READER = "/learn/offline";
+const LEGACY_READER = "/offline-journeys.html";
+const OFFLINE_READERS = [OFFLINE_READER, LEGACY_READER];
 const SHELL_URLS = [
   OFFLINE_PAGE,
-  OFFLINE_READER,
-  ...OFFLINE_READER_ASSETS,
+  ...OFFLINE_READERS,
   "/manifest.webmanifest",
   "/icons/ramuvi-192.png",
   "/icons/ramuvi-512.png",
@@ -29,20 +31,34 @@ self.addEventListener("install", (event) => {
     const offlineResponse = await fetch(OFFLINE_PAGE, { cache: "reload" });
     if (!offlineResponse.ok) throw new Error("Offline shell unavailable");
     await cache.put(OFFLINE_PAGE, offlineResponse);
-    // The opt-in academic reader must be complete before this SW takes control.
-    await Promise.all([OFFLINE_READER, ...OFFLINE_READER_ASSETS].map(async (url) => {
+    // The opt-in academic reader (page + every static chunk it references) must be complete
+    // before this SW takes control. The page carries no academic data: packages stay in IndexedDB.
+    await Promise.all(OFFLINE_READERS.map(async (url) => {
       const response = await fetch(url, { cache: "reload" });
       if (!response.ok) throw new Error("Offline reader unavailable");
+      if (url === OFFLINE_READER) await precacheChunks(await response.clone().text());
       await cache.put(url, response);
     }));
     await Promise.allSettled(SHELL_URLS.filter((url) => url !== OFFLINE_PAGE
-      && url !== OFFLINE_READER && !OFFLINE_READER_ASSETS.includes(url)).map(async (url) => {
+      && !OFFLINE_READERS.includes(url)).map(async (url) => {
       const response = await fetch(url, { cache: "reload" });
       if (response.ok) await cache.put(url, response);
     }));
     await self.skipWaiting();
   })());
 });
+
+/** Static chunks referenced by the reader HTML, stored cache-first like any /_next/static asset. */
+async function precacheChunks(html) {
+  const chunks = new Set(html.match(/\/_next\/static\/[^"'\s)<>]+/g) || []);
+  const cache = await caches.open(STATIC_CACHE);
+  await Promise.all([...chunks].map(async (url) => {
+    if (await cache.match(url)) return;
+    const response = await fetch(url, { cache: "reload" });
+    if (!response.ok) throw new Error("Offline reader asset unavailable");
+    await cache.put(url, response);
+  }));
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
@@ -84,11 +100,20 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         // Always fetch HTML, never store /join or SSR payloads across releases.
-        return await fetch(request);
+        const response = await fetch(request);
+        if (url.pathname === OFFLINE_READER && response.ok) {
+          // Keep the offline copy of the (static, data-free) reader on the current build.
+          const copy = response.clone();
+          event.waitUntil((async () => {
+            await precacheChunks(await copy.clone().text()).catch(() => undefined);
+            await (await caches.open(SHELL_CACHE)).put(OFFLINE_READER, copy);
+          })());
+        }
+        return response;
       } catch {
         const cache = await caches.open(SHELL_CACHE);
-        if (url.pathname === OFFLINE_READER) {
-          return (await cache.match(OFFLINE_READER)) || Response.error();
+        if (OFFLINE_READERS.includes(url.pathname)) {
+          return (await cache.match(url.pathname)) || Response.error();
         }
         return (await cache.match(OFFLINE_PAGE)) || Response.error();
       }
@@ -96,13 +121,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (OFFLINE_READER_ASSETS.includes(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      return (await cache.match(url.pathname)) || fetch(request);
-    })());
-    return;
-  }
 
   if (isStaticAsset(url)) {
     event.respondWith((async () => {

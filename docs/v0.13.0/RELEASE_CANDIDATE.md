@@ -6,15 +6,15 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I7 concluídos; próximo I8 (offline com conteúdo rico)
+Incremento:     I0–I8 concluídos; próximo I9 (integração entre ambientes)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
 Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
-Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081/0082
-Próxima ação:   I8 — pacote offline v2 (assets cifrados, v1 legível), leitor offline com paridade (tabelas, links, H5/H6, imagens, Mermaid/HTML estático), isolamento por conta (F-10)
+Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081/0082/0083
+Próxima ação:   I9 — material sintético completo e E2E entre superfícies (Biblioteca, Jornada, Teach, Learn, Arena, Projetor, offline); testes HTTP dos endpoints de mídia de Jornada
 ```
 
 ## Baseline
@@ -123,3 +123,19 @@ Decisão: opt-in por bloco ` ```html-static ` em vez de novo `format` (evita mig
 | `45535353040` | Backend | HTTP 429 do Maven Central (POM pai) | infraestrutura; runs seguintes ✅ |
 | `45669982238` (1ª) | v0.12.2 isolado | HTTP 429 do Maven Central no build Docker | infraestrutura; reexecutado |
 | `45669982238` (2ª) | v0.12.2 isolado — WebKit `I1 — central da turma` | console "WebSocket is closed before the connection is established" na 1ª tentativa; **passou no retry** (flaky; `failOnFlakyTests` reprova) | **preexistente e sem relação com v0.13** (WebSocket/central da turma não alterados). Não adicionado ao ruído permitido do guard. Pendência: investigar fechamento de socket em CONNECTING no desmontar (P3) |
+
+### I8 — offline com conteúdo rico (ADR-0083)
+
+Decisão: o leitor offline passou a ser a página estática `/learn/offline` com o **mesmo** `SafeMarkdown` (fim do segundo renderizador, F-09); `lib/offline-store.ts` mantém banco, PBKDF2/AES-GCM e pacotes v1; pacote v2 lista mídia de capítulos liberados (teto 50 MB), baixada pelo endpoint autorizado e cifrada com a mesma chave; linha do pacote gravada por último; Service Worker pré-armazena a página e seus chunks; diagramas são renderizados uma vez online para cachear os chunks por tipo; lista filtrada pela conta conectada (F-10).
+
+| Verificação | Resultado |
+| --- | --- |
+| `offline-store.test.ts` · `pwa*.test.ts` | ✅ · ✅ (asserções atualizadas para a nova rota e versão do SW) |
+| `JourneyCoreIT` | 28/28 (pacote v2) |
+| Frontend unit · lint · build | 614/614 · 91 avisos · `/learn/offline` estática (○) |
+| E2E `offline-journeys` | Chromium 6 ✅ / 1 ignorado · WebKit 3 ✅ / 4 ignorados (Chromium-only preexistentes + v2: mocks sob SW no WebKit) |
+| E2E regressão (seleção CI + v0.13 + WebKit:) | Chromium 207 ✅ / 2 ignorados · WebKit 31 ✅ (antes da última correção de asserção; spec offline reexecutado à parte) |
+| Backend completo (ambiente limpo) | unit 286/286 · IT 281/281 |
+| CI `a945ee5` (I7) | 4/4 ✅ após reexecução (falha anterior: HTTP 429 Maven Central) |
+
+**Preexistente (verificado na baseline `fe5728c`):** `pwa-upgrade-recovery.spec.ts` — "PWA instala shell seguro…" e "PWA atualiza controlador…" falham no WebKit com "WebKit encountered an internal error" ao navegar offline; por isso não fazem parte da seleção WebKit da CI. Não é regressão da v0.13.

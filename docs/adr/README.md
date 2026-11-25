@@ -112,3 +112,4 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0080 — Outline canônico v2 e âncoras consumidas pelo leitor](ADR-0080-canonical-outline-v2-and-reader-anchors.md) — **Proposto; v0.13.0 I1**.
 - [ADR-0081 — Assets de mídia: armazenamento, referência e autorização contextual](ADR-0081-content-media-assets-storage-and-authorization.md) — **Proposto; retenção e volume de produção pendentes de decisão humana**.
 - [ADR-0082 — HTML estático por bloco explícito (`html-static`)](ADR-0082-static-html-opt-in-blocks.md) — **Proposto; v0.13.0 I7**.
+- [ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia](ADR-0083-offline-reader-shared-renderer-and-media-package.md) — **Proposto; v0.13.0 I8**.
