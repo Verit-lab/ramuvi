@@ -139,3 +139,7 @@ Decisão: o leitor offline passou a ser a página estática `/learn/offline` com
 | CI `a945ee5` (I7) | 4/4 ✅ após reexecução (falha anterior: HTTP 429 Maven Central) |
 
 **Preexistente (verificado na baseline `fe5728c`):** `pwa-upgrade-recovery.spec.ts` — "PWA instala shell seguro…" e "PWA atualiza controlador…" falham no WebKit com "WebKit encountered an internal error" ao navegar offline; por isso não fazem parte da seleção WebKit da CI. Não é regressão da v0.13.
+
+### Anomalia de histórico (registrada, não reescrita)
+
+O commit `ce792f8` (`ci(build)`) contém, por engano de staging, a remoção de `frontend/public/offline-journeys.js` e `.css`, que pertencem ao I8 (`ec88ea5`). O estado final está correto, mas `ce792f8` isolado não é autocontido (o SW daquele ponto ainda referencia os arquivos). Corrigir exigiria reescrever histórico publicado (force push, não autorizado). **Recomendação:** merge por squash da PR #181, ou aceitar a anomalia registrada.
