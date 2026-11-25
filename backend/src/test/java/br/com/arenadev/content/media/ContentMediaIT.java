@@ -211,6 +211,28 @@ class ContentMediaIT {
                 .as("CSRF required").isEqualTo(403);
     }
 
+    @Test
+    void svgUploadIsRebuiltFromTheAllowlistAndServedSandboxed() throws Exception {
+        String hostile = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 20\" onload=\"alert(1)\">"
+                + "<script>alert(2)</script><rect width=\"40\" height=\"20\" fill=\"#075F60\"/></svg>";
+        var created = upload(teacher, csrfToken, "diagrama.png", "image/png",
+                hostile.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        assertThat(created.body()).contains("\"mimeType\":\"image/svg+xml\"", "\"width\":40", "\"height\":20");
+        String id = created.body().replaceFirst(".*\"id\":\"([^\"]+)\".*", "$1");
+        var served = send(teacher, "GET", "/api/media/assets/" + id, null);
+        assertThat(served.statusCode()).isEqualTo(200);
+        assertThat(served.headers().firstValue("Content-Type")).hasValue("image/svg+xml");
+        assertThat(served.headers().firstValue("Content-Security-Policy").orElse("")).contains("sandbox");
+        assertThat(served.body()).contains("<rect").doesNotContain("script", "onload", "alert");
+
+        var xxe = upload(teacher, csrfToken, "x.svg", "image/svg+xml", ("<?xml version=\"1.0\"?><!DOCTYPE svg [<!ENTITY x "
+                + "SYSTEM \"file:///etc/passwd\">]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&x;</text></svg>")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(xxe.statusCode()).isEqualTo(400);
+        assertThat(xxe.body()).doesNotContain("root:");
+    }
+
     private HttpResponse<String> upload(HttpClient client, String csrf, String name, String type, byte[] content)
             throws Exception {
         String boundary = "ramuvi" + UUID.randomUUID();

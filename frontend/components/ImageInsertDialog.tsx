@@ -78,7 +78,7 @@ export function ImageInsertDialog({ draft, onInsert, onClose }: {
       <form method="dialog" className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <h2 id={`${id}-title`}>{draft.replacing ? "Substituir imagem" : "Inserir imagem"}</h2>
         <label className={styles.field}>
-          <span>Arquivo (PNG, JPEG ou WebP)</span>
+          <span>Arquivo (PNG, JPEG, WebP ou SVG)</span>
           <input type="file" accept={ACCEPTED_IMAGE_TYPES} disabled={busy}
             onChange={(event) => choose(event.target.files?.[0] ?? null)} />
         </label>

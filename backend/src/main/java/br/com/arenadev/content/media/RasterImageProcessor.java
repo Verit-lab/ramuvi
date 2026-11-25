@@ -81,7 +81,7 @@ public class RasterImageProcessor {
         }
     }
 
-    static String detect(byte[] bytes) {
+    public static String detect(byte[] bytes) {
         if (startsWith(bytes, PNG, 0)) return "png";
         if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) return "jpeg";
         if (bytes.length >= 12 && startsWith(bytes, "RIFF".getBytes(), 0) && startsWith(bytes, "WEBP".getBytes(), 8)) return "webp";

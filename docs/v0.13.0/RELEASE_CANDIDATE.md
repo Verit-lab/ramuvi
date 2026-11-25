@@ -6,7 +6,7 @@
 
 ```text
 Release:        v0.13.0 Rich Content & Media
-Incremento:     I0–I3 concluídos; I4 implementado (ver evidências); próximo I5
+Incremento:     I0–I5 concluídos; próximo I6 (Mermaid)
 Branch:         integration/v0130-rich-content-media (base origin/main fe5728c)
 Último commit:  ver git log
 Implementações: I0 (docs + ADR-0080/0081); I1 (outline v2, âncoras canônicas nos leitores)
@@ -14,7 +14,7 @@ Testes:         ver "Evidências por incremento"
 Bloqueios:      nenhum técnico
 Riscos:         ver MEDIA_SECURITY.md §2
 Decisões pendentes (humanas): retenção/LGPD de mídia; volume de produção; aceite ADR-0079/0080/0081
-Próxima ação:   I5 — SVG por allowlist (parser XML endurecido) ou desabilitado; risco residual P3 da I4: imagens externas em Markdown importado continuam não exibidas (comportamento anterior à v0.13; a Arena já as recusa)
+Próxima ação:   I6 — Mermaid local, carregado sob demanda, strict, exibido como imagem blob:, sem mudar a CSP
 ```
 
 ## Baseline
@@ -81,3 +81,14 @@ CI oficial da PR #181 no `fd1ec5c` (I0–I3): **4/4 ✅**. A execução anterior
 Cliente HTTP: a primeira versão usou `httpclient5`, mas o Spring 7 (`DefaultRestClientBuilder`) passaria a escolher HttpComponents para **todos** os `RestClient` e para o cliente OIDC do Spring Security. Revertido: o importador usa Reactor Netty, que já era a fábrica padrão (via `azure-identity`), com `AddressResolverGroup` próprio. Nenhum cliente existente mudou.
 
 Decisões: rascunhos de Jornada via Notion não internalizam mídia (marcador visível orienta a importar pela Biblioteca). Imagens sem legenda são importadas como **REVIEW** (alt provisório a revisar). URLs nunca entram no corpo nem no relatório.
+
+### I5 — SVG seguro
+
+| Verificação | Resultado |
+| --- | --- |
+| `SvgSanitizerTest` | 6/6 |
+| `ContentMediaIT` | 9/9 (inclui upload SVG hostil re-montado, CSP `sandbox`, XXE recusado) |
+| E2E `content-images` + `content-anchors` | Chromium 5/5 · WebKit 5/5 |
+| Contrato v0.13.0 | invariantes de parser XML endurecido, allowlist sem elementos ativos, download com IP fixado, ausência de `httpclient5` |
+| Frontend unit | 601/601 |
+| Backend completo (`mvn verify`) | unit 282/282 · IT 281/281 — uma primeira execução teve 3 falhas por **contaminação de ambiente do próprio operador** (variáveis do stack E2E exportadas no mesmo shell: `APP_STUDY_LIVE_DEVICE_CLAIM_STUDY_ENABLED=true`, origens :13000); reexecutadas em ambiente limpo: 24/24 |

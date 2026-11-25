@@ -52,6 +52,14 @@ grep -q "sandbox" backend/src/main/java/br/com/arenadev/content/media/ContentAss
   fail 'respostas de mídia devem carregar CSP sandbox'
 grep -q 'ATOMIC_MOVE' backend/src/main/java/br/com/arenadev/content/media/MediaStore.java ||
   fail 'mídia deve ser finalizada por movimento atômico'
+SVG=backend/src/main/java/br/com/arenadev/content/media/SvgSanitizer.java
+grep -q 'disallow-doctype-decl", true' "$SVG" && grep -q 'external-general-entities", false' "$SVG" &&
+  ! grep -qE '"(script|foreignObject|style|use|image)"' "$SVG" ||
+  fail 'SVG deve usar parser sem DTD/entidades externas e allowlist sem elementos ativos'
+grep -q 'resolver(new PublicOnlyResolverGroup' backend/src/main/java/br/com/arenadev/content/media/SafeMediaFetcher.java &&
+  grep -q 'followRedirect(false)' backend/src/main/java/br/com/arenadev/content/media/SafeMediaFetcher.java ||
+  fail 'download de mídia deve fixar a conexão em IPs públicos validados e revalidar redirecionamentos'
+! grep -q 'httpclient5' backend/pom.xml || fail 'httpclient5 trocaria o cliente HTTP de todos os RestClient (OAuth/OIDC)'
 grep -q 'media_data:/var/lib/ramuvi/media' compose.yaml || fail 'backend deve montar o volume persistente de mídia'
 grep -q 'chown arena:arena /var/lib/ramuvi/media' backend/Dockerfile || fail 'volume de mídia deve pertencer ao usuário não root'
 grep -q "img-src 'self' data: blob:" frontend/lib/security-headers.ts || fail 'CSP de imagens não pode ser ampliada'

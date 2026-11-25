@@ -55,6 +55,8 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
     ({ api, headers } = await teacherApi());
     const jpeg = await uploadViaApi(api, headers, "sintetica.jpg", "image/jpeg");
     const webp = await uploadViaApi(api, headers, "sintetica.webp", "image/webp");
+    const svg = await uploadViaApi(api, headers, "hostil.svg", "image/svg+xml");
+    expect(svg.mimeType).toBe("image/svg+xml"); // rebuilt from the allowlist (v0.13 I5)
     expect(jpeg.mimeType).toBe("image/jpeg");
     expect(webp.mimeType).toBe("image/png"); // WebP is decoded and stored re-encoded.
     title = `Imagens E2E ${Date.now().toString(36)}`;
@@ -66,6 +68,7 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
           "# Galeria", "", "Texto inicial.", "",
           `![Foto JPEG sintética](${jpeg.reference} "Figura JPEG")`, "",
           `![Imagem WebP sintética](${webp.reference})`, "",
+          `![Diagrama SVG sintético](${svg.reference})`, "",
           "## Depois", "", "Fim.",
         ].join("\n"),
       },
@@ -104,6 +107,17 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
     await expect(dialog).toBeHidden();
   });
 
+  test("v0.13 / I5: sanitized SVG renders as an image and never runs script", async ({ page }) => {
+    await openResource(page, title);
+    const reader = page.locator("article").filter({ has: page.getByRole("heading", { name: "Galeria" }) });
+    const svg = reader.getByRole("img", { name: "Diagrama SVG sintético" });
+    await svg.scrollIntoViewIfNeeded();
+    await expect.poll(() => svg.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    expect(await svg.getAttribute("src")).toMatch(/^blob:/);
+    expect(await page.evaluate(() => (window as unknown as { __svgPwned?: number }).__svgPwned)).toBeUndefined();
+    expect(await reader.locator("svg script, iframe, foreignObject").count()).toBe(0);
+  });
+
   test("teacher inserts an image from the editor without typing asset ids", async ({ page }) => {
     await openResource(page, title);
     await page.getByRole("button", { name: "Editar", exact: true }).click();
@@ -118,7 +132,7 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
     await page.getByRole("button", { name: "Imagem", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Inserir imagem" });
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Arquivo (PNG, JPEG ou WebP)").setInputFiles(resolve(__dirname, "media", "sintetica.png"));
+    await dialog.getByLabel("Arquivo (PNG, JPEG, WebP ou SVG)").setInputFiles(resolve(__dirname, "media", "sintetica.png"));
     await dialog.getByRole("button", { name: "Inserir" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Descreva a imagem");
 

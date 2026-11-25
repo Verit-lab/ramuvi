@@ -433,7 +433,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
                   onChange={(e) => setEditor({ ...editor, body: e.target.value })}
                   onSelect={() => setSelectionIsImage(selectedImage(currentSelection()) !== null)}
                   onPaste={(event) => {
-                    const pasted = Array.from(event.clipboardData.files).find((item) => /^image\/(png|jpeg|webp)$/.test(item.type));
+                    const pasted = Array.from(event.clipboardData.files).find((item) => /^image\/(png|jpeg|webp|svg\+xml)$/.test(item.type));
                     if (!pasted) return;
                     event.preventDefault();
                     openImageDialog(pasted);

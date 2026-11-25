@@ -91,7 +91,7 @@ export type UploadedAsset = {
   reference: string;
 };
 
-export const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
+export const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/svg+xml";
 
 /** Teacher upload; the server validates the real format, limits and re-encodes. */
 export function uploadContentAsset(file: Blob, signal?: AbortSignal): Promise<UploadedAsset> {
