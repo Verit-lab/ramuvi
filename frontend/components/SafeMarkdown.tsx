@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { safeContentHref } from "@/lib/content-links";
 
 /**
  * Shared content policy for untrusted Library, Notion, Journey, draft and
@@ -12,17 +13,6 @@ import remarkGfm from "remark-gfm";
  * Custom headings are allowed for the Library outline but cannot relax the
  * security overrides.
  */
-function safeLink(href?: string) {
-  if (!href) return null;
-  if (/^#[a-z0-9_-]+$/i.test(href) || /^\/(?!\/)/.test(href)) return href;
-  try {
-    const url = new URL(href);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 export function SafeMarkdown({
   children, components, linkMode = "safe",
 }: {
@@ -33,7 +23,7 @@ export function SafeMarkdown({
   const secureComponents: Components = {
     ...components,
     a: ({ href, children: label }: { href?: string; children?: ReactNode }) => {
-      const destination = linkMode === "safe" ? safeLink(href) : null;
+      const destination = linkMode === "safe" ? safeContentHref(href) : null;
       return destination
         ? <a href={destination} target="_blank" rel="noopener noreferrer">{label}</a>
         : <span>{label}</span>;
