@@ -443,7 +443,7 @@ export default function ProjectorView() {
   // v0.12.7 (R-1): the formative check, only for the run the stage points at.
   const showLearningCheck = primaryType === "LEARNING_CHECK"
     && learningCheckIsProjectable(learningCheckState)
-    && (!liveStage.primary.sourceId || liveStage.primary.sourceId === learningCheckState.runId);
+    && liveStage.primary.sourceId === learningCheckState.runId;
   const quizRound = quizState.round;
   const showQuiz = primaryType === "QUIZ" && Boolean(quizRound?.question);
   const preparedStep = liveStage.primary.step;

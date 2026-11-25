@@ -20,7 +20,7 @@
    - exige artefatos **exatamente** na sua versão (`check-metadata.sh`);
    - executa a cadeia histórica completa com `RAMUVI_CONTRACT_HEIR=<versão>`;
    - exige a cabeça de schema registrada, migrations aditivas e nenhuma migration além dela.
-   Um verificador histórico aceita uma versão diferente da sua **somente** quando ela é a herdeira registrada que o invocou e seu contrato existe. Os pins originais não foram ampliados nem removidos.
+   Um verificador histórico aceita uma versão diferente da sua **somente** quando `RAMUVI_CONTRACT_HEIR` é igual à versão do artefato, essa versão está registrada e o contrato dela existe. A variável é definida pelo contrato da herdeira; quem a define manualmente ao rodar um verificador antigo isolado contorna só o pin de versão daquele verificador — por isso a CI e o gate executam sempre o contrato da herdeira, que exige versão exata e schema. Os pins originais não foram ampliados nem removidos.
 3. **CI executa o contrato-cabeça** (`verify-v0.12.7-contract.sh` quando V75 existe), que cobre toda a cadeia.
 4. **Gate de release** mapeia V75 → contrato v0.12.7, schema 75, versão estável `0.12.7`, backup de origem V73–V75 e aceite `--expected-version 0.12.7`.
 5. **Aceite operacional fail-closed:** `docs/v0.12.7/RELEASE_ACCEPTANCE_TEMPLATE.json` herda todos os gates da v0.12.3 e acrescenta cinco (restore V74/V75, identidade do build implantado, piloto do Formativo no projetor, isolamento de canal docente/contas, revisão independente + CI).
@@ -31,7 +31,7 @@
 
 ### Positivas
 
-- Uma nova release adiciona **uma linha** na linhagem e **um** contrato, sem editar verificadores antigos.
+- Uma nova release adiciona uma linha na linhagem e um contrato próprio, sem tocar nos **pins** dos verificadores antigos. Ainda é preciso: ajustar o contrato da herdeira anterior se a nova schema head a ultrapassar, um ramo no `release-gate.sh` e a lista de gates em `v011-readiness.py`.
 - A CI passa a exercitar todos os contratos históricos.
 - O SHA e a versão implantados são verificáveis publicamente sem segredos.
 

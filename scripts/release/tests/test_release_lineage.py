@@ -56,6 +56,11 @@ class ReleaseLineageTests(unittest.TestCase):
             "update t set c = 1;\n": True,
             "alter table t drop column c;\n": True,
             "alter table t\n    DROP CONSTRAINT ck;\n": True,
+            "create table a (id int); DELETE FROM x;\n": True,
+            "alter table t drop\n  column c;\n": True,
+            "alter table t rename column a to b;\n": True,
+            "alter table t alter column c type bigint;\n": True,
+            "alter table t add column c int not null default 0;\n": False,
         }
         for sql, destructive in cases.items():
             with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
