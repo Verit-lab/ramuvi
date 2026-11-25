@@ -109,3 +109,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0075 — Remoção do bootstrap legado de Jornada e escopo dos device claims](ADR-0075-legacy-journey-bootstrap-removal-and-device-claim-scope.md) — **Proposto; implementado em branch, não integrado** (P0 de segurança).
 - [ADR-0077 — Sessão HTTP persistente com Spring Session JDBC](ADR-0077-sessao-http-persistente-spring-session-jdbc.md) — **Proposto; implementado em branch, não integrado** (R-04/R-05/R-27, V74).
 - [ADR-0079 — Linhagem de contratos de release e identidade do build implantado](ADR-0079-release-lineage-and-build-identity.md) — **Proposto; implementado na branch v0.12.7**.
+- [ADR-0080 — Outline canônico v2 e âncoras consumidas pelo leitor](ADR-0080-canonical-outline-v2-and-reader-anchors.md) — **Proposto; v0.13.0 I1**.
+- [ADR-0081 — Assets de mídia: armazenamento, referência e autorização contextual](ADR-0081-content-media-assets-storage-and-authorization.md) — **Proposto; retenção e volume de produção pendentes de decisão humana**.

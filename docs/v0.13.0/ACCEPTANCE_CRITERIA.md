@@ -1,0 +1,23 @@
+# v0.13.0 — Critérios de aceite
+
+Estado: ⬜ pendente · 🟡 parcial · ✅ verificado (com evidência) · ⛔ não autorizado nesta execução. Compilar não conclui incremento.
+
+| ID | Critério | Verificação | Estado |
+| --- | --- | --- | --- |
+| AC-I0 | Baseline, fontes, contratos, 12 decisões e modelo de ameaça documentados; ADRs propostas | `AUDIT.md`, `CONTENT_SPEC.md`, `MEDIA_SECURITY.md`, ADR-0080/0081 | ✅ |
+| AC-I1.1 | Backend e leitor produzem a mesma sequência título→âncora para todas as fixtures de paridade | `ContentOutlineParityTest` (Java) + `content-anchors.test.ts` lendo o **mesmo** JSON | ⬜ |
+| AC-I1.2 | Outlines v1 já congelados continuam navegáveis (títulos com ênfase/código) e nenhum é recalculado | teste com outline v1; nenhuma migration/UPDATE | ⬜ |
+| AC-I1.3 | Frontend não calcula slug; ids atribuídos sem efeito colateral de render | remoção de `baseSlug`; teste do plugin | ⬜ |
+| AC-I1.4 | Imagens/diagramas entre títulos não criam âncoras | fixture | ⬜ |
+| AC-I1.5 | Regressões de projetor, follow e Biblioteca aprovadas | `npm test`, `mvn verify`, E2E `projector-immersive`, `library-semantic`, `critical-flows` | ⬜ |
+| AC-I2 | Volume persistente; escrita atômica; hash verificado; quota; referência só após integridade; autorização contextual com 404 uniforme; nenhuma exclusão automática | IT com PostgreSQL real | ⬜ |
+| AC-I3 | PNG/JPEG/WebP renderizados em todos os leitores com alt, legenda, ampliação acessível, placeholder; polyglot/bomba recusados | unit + IT + E2E | ⬜ |
+| AC-I4 | Importação Notion internaliza imagens, relata falhas por item, não persiste URL temporária; SSRF bloqueado (IPv4/IPv6/rebinding/redirect) | unit + IT | ⬜ |
+| AC-I5 | SVG ativo neutralizado em Chromium e WebKit **ou** recurso desabilitado | fixtures + E2E | ⬜ |
+| AC-I6 | Mermaid local, sem CDN, `strict`, limites, fallback legível, sem mudança de CSP, carregado só quando há diagrama | unit + E2E + análise de bundle | ⬜ |
+| AC-I7 | HTML estático por allowlist validada; conteúdo histórico não reativado | fixtures | ⬜ |
+| AC-I8 | Pacote v2 com assets cifrados; v1 legível; isolamento por conta; paridade de renderização | E2E `offline-journeys` | ⬜ |
+| AC-I9 | Ciclo pedagógico completo (12 passos) nas 7 superfícies | E2E Chromium + WebKit | ⬜ |
+| AC-I10 | Backup + restauração de banco **e** mídia ensaiados; linhagem 0.13.0; contrato; template NO-GO | `rehearse-recovery.sh`, `test_*` | ⬜ |
+| AC-I11 | Revisão independente sem P0/P1 abertos; CI 4/4 | relatório + Actions | ⬜ |
+| AC-A4 | Aceite humano, merge, deploy, tag | — | ⛔ |
