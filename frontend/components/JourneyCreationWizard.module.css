@@ -570,3 +570,5 @@
 .organizationChoice label > span { display: grid; gap: .2rem; }
 .organizationChoice small { color: var(--ds-text-secondary, var(--muted)); font-weight: 400; line-height: 1.45; }
 .notionPage[aria-pressed="true"] { border-color: var(--ds-accent, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ds-accent, var(--accent)) 35%, transparent); }
+.notionPageRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: stretch; }
+@media (max-width: 640px) { .notionPageRow { grid-template-columns: 1fr; } }

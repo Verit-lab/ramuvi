@@ -77,3 +77,15 @@ test("both entry points share one flow and one materialization endpoint", () => 
   assert.match(review, /Agrupar com o próximo/);
   assert.match(review, /isLibraryLinked\(selectedItem\)/);
 });
+
+test("v0.13.1 I7 Notion import with images reuses the Library ingestion and the LIBRARY flow", async () => {
+  const { mediaImportSummary } = await import("../lib/library-journey");
+  assert.equal(mediaImportSummary(undefined), "Nenhuma imagem na página.");
+  assert.equal(mediaImportSummary([{ status: "IMPORTED" }, { status: "IMPORTED" }, { status: "REVIEW" }, { status: "SKIPPED" }]),
+    "2 imagens importadas · 1 para revisar a descrição · 1 não importada (envie pelo editor da Biblioteca).");
+  assert.match(wizard, /previewLibraryImport\(\{ source: "NOTION"/);
+  assert.match(wizard, /materializeLibraryImport\(imported\)/);
+  assert.match(wizard, /source: "LIBRARY", libraryResourceId: material\.id/);
+  assert.match(wizard, /window\.confirm\(/);
+  assert.match(wizard, /Importar só o texto/);
+});

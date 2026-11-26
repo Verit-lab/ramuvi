@@ -65,3 +65,15 @@ export function mergeWithNext(draft: ContentDraft, sectionIndex: number, itemInd
   items.splice(itemIndex, 2, merged);
   return { ...draft, sections: draft.sections.map((current, index) => (index === sectionIndex ? { ...section, items } : current)) };
 }
+
+/** Teacher-readable summary of a Library import media report (never URLs). */
+export function mediaImportSummary(media: readonly { status: "IMPORTED" | "REVIEW" | "SKIPPED" }[] | undefined): string {
+  if (!media?.length) return "Nenhuma imagem na página.";
+  const count = (status: string) => media.filter((item) => item.status === status).length;
+  const parts = [
+    `${count("IMPORTED")} ${count("IMPORTED") === 1 ? "imagem importada" : "imagens importadas"}`,
+    count("REVIEW") ? `${count("REVIEW")} para revisar a descrição` : null,
+    count("SKIPPED") ? `${count("SKIPPED")} não ${count("SKIPPED") === 1 ? "importada" : "importadas"} (envie pelo editor da Biblioteca)` : null,
+  ].filter(Boolean);
+  return parts.join(" · ") + ".";
+}
