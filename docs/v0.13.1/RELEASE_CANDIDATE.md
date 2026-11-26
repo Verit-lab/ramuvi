@@ -81,6 +81,8 @@ Respostas às 20 questões (resumo do revisor, verificadas): mapa visível (desk
 
 Evidência após a revisão pontual (código final): backend unit **295/295** · IT **298/298** (ambiente limpo; +12 `LibraryJourneyConcurrencyIT`) · frontend **627/627**, typecheck, lint 0/91, format ✅ · scripts **74/74** · contrato v0.13.1 ✅ (agora exige lock compartilhado e hash de origem). CI oficial: ver §Pendências.
 
+**Falha de CI registrada (não suprimida):** run `45843781067` no `2db62d4` — `LibraryJourneyConcurrencyIT` com 8 erros por *timeout* de barreira. Causa no **teste**: `CompletableFuture.supplyAsync` sem executor usa o `ForkJoinPool` comum, com paralelismo 1 no runner de 2 vCPUs, serializando as tarefas "concorrentes" (e tornando os testes de bloqueio vazios). Corrigido com executor dedicado; reproduzido localmente com `taskset -c 0,1` (16/16).
+
 ## Riscos residuais
 
 - Sem acesso à VPS: volume `media_data`, backup com mídia e schema real de produção (V75 inferido pela versão pública) **não verificados**.

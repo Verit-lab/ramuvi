@@ -10,6 +10,7 @@ import br.com.arenadev.journey.JourneyService;
 import br.com.arenadev.journey.JourneyStatus;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import br.com.arenadev.support.SharedPostgres;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -54,9 +57,20 @@ class LibraryJourneyConcurrencyIT {
     @Autowired private PlatformTransactionManager transactions;
 
     private Classroom classroom;
+    /**
+     * Dedicated threads: the common ForkJoinPool has parallelism 1 on a 2-vCPU CI runner, which
+     * would serialize the "concurrent" tasks (barriers never fill, lock tests become vacuous).
+     */
+    private ExecutorService threads;
+
+    @AfterEach
+    void stopThreads() {
+        threads.shutdownNow();
+    }
 
     @BeforeEach
     void clean() {
+        threads = Executors.newFixedThreadPool(6);
         journeys.deleteAll();
         resources.deleteAll();
         classrooms.deleteAll();
@@ -110,12 +124,12 @@ class LibraryJourneyConcurrencyIT {
             });
             materializationCommittedAt.set(System.nanoTime());
             return view;
-        });
+        }, threads);
         assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
         CompletableFuture<Long> edited = CompletableFuture.supplyAsync(() -> {
             edit(material.id());
             return System.nanoTime();
-        });
+        }, threads);
 
         JourneyService.JourneyView view = created.get(20, TimeUnit.SECONDS);
         long editCommittedAt = edited.get(20, TimeUnit.SECONDS);
@@ -136,7 +150,7 @@ class LibraryJourneyConcurrencyIT {
             resources.flush();
             editing.countDown();
             sleep(HOLD_MS);
-        }));
+        }), threads);
         assertThat(editing.await(10, TimeUnit.SECONDS)).isTrue();
         CompletableFuture<Throwable> attempt = CompletableFuture.supplyAsync(() -> {
             try {
@@ -145,7 +159,7 @@ class LibraryJourneyConcurrencyIT {
             } catch (RuntimeException refused) {
                 return refused;
             }
-        });
+        }, threads);
 
         edit.get(20, TimeUnit.SECONDS);
         assertThat(attempt.get(20, TimeUnit.SECONDS)).isInstanceOf(IllegalStateException.class)
@@ -165,7 +179,7 @@ class LibraryJourneyConcurrencyIT {
             resources.flush();
             archiving.countDown();
             sleep(HOLD_MS);
-        }));
+        }), threads);
         assertThat(archiving.await(10, TimeUnit.SECONDS)).isTrue();
         CompletableFuture<Throwable> attempt = CompletableFuture.supplyAsync(() -> {
             try {
@@ -174,7 +188,7 @@ class LibraryJourneyConcurrencyIT {
             } catch (RuntimeException refused) {
                 return refused;
             }
-        });
+        }, threads);
 
         archive.get(20, TimeUnit.SECONDS);
         assertThat(attempt.get(20, TimeUnit.SECONDS)).isInstanceOf(ResourceNotFoundException.class);
@@ -197,7 +211,7 @@ class LibraryJourneyConcurrencyIT {
                 } catch (IllegalStateException | ResourceNotFoundException refused) {
                     return refused;
                 }
-            }));
+            }, threads));
         }
         outcomes.add(CompletableFuture.supplyAsync(() -> {
             await(start);
@@ -207,7 +221,7 @@ class LibraryJourneyConcurrencyIT {
             } catch (ResourceNotFoundException archivedFirst) {
                 return archivedFirst; // the archive won the race: editing an archived material is refused
             }
-        }));
+        }, threads));
         outcomes.add(CompletableFuture.supplyAsync(() -> {
             await(start);
             try {
@@ -216,7 +230,7 @@ class LibraryJourneyConcurrencyIT {
             } catch (RuntimeException alreadyGone) {
                 return alreadyGone;
             }
-        }));
+        }, threads));
 
         for (CompletableFuture<Object> outcome : outcomes) {
             Object result = outcome.get(30, TimeUnit.SECONDS);
@@ -244,8 +258,8 @@ class LibraryJourneyConcurrencyIT {
         var whole = draft(material.id(), ContentIngestionService.LibraryOrganization.WHOLE);
         CyclicBarrier start = new CyclicBarrier(2);
         List<CompletableFuture<JourneyService.JourneyView>> requests = List.of(
-                CompletableFuture.supplyAsync(() -> { await(start); return materialize(whole); }),
-                CompletableFuture.supplyAsync(() -> { await(start); return materialize(whole); }));
+                CompletableFuture.supplyAsync(() -> { await(start); return materialize(whole); }, threads),
+                CompletableFuture.supplyAsync(() -> { await(start); return materialize(whole); }, threads));
 
         List<UUID> created = new ArrayList<>();
         for (var request : requests) created.add(request.get(20, TimeUnit.SECONDS).id());
