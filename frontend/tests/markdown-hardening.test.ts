@@ -20,9 +20,10 @@ test("11.4 all content preview surfaces use the same safe Markdown renderer", ()
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|rehypeRaw|srcDoc=/, path);
   }
   // v0.13.1: Learn and offline segment Notion callouts exactly like the Library and projector.
-  for (const path of ["components/study/JourneyContentReader.tsx", "components/offline/OfflineJourneys.tsx"]) {
-    assert.match(readFileSync(resolve(process.cwd(), path), "utf8"), /<SegmentedMarkdown\b/, path);
-  }
+  assert.match(readFileSync(resolve(process.cwd(), "components/study/JourneyContentReader.tsx"), "utf8"), /<SegmentedMarkdown\b/);
+  const offline = readFileSync(resolve(process.cwd(), "components/offline/OfflineJourneys.tsx"), "utf8");
+  assert.match(offline, /splitNotionAsides\(content\.body/);
+  assert.match(offline, /<SafeMarkdown\b/);
   const policy = readFileSync(resolve(process.cwd(), "components/SafeMarkdown.tsx"), "utf8");
   assert.match(policy, /skipHtml/);
   // v0.13.0 (ADR-0081): only managed media, only through the reader's resolver.
