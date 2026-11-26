@@ -5,14 +5,14 @@
 ## Checkpoint
 
 ```text
-Release:        v0.13.1 Content Explorer & Reuse
-Incremento:     fechamento (A4)
-Branch:         integration/v0131-content-explorer-reuse → main (PR #182)
-Candidata:      af4f555 — CI 45845125454 4/4 ✅ (código); commits seguintes só de documentação
-Working tree:   frontend/AGENTS.md não rastreado (preservado)
+Release:        v0.13.1 Content Explorer & Reuse — integrada na main e publicada como prerelease
+Main:           2f4fe6e (merge commit da PR #182; conteúdo idêntico à candidata 469f2cc)
+CI:             candidata 469f2cc run 45847911539 4/4 ✅ · pós-merge 2f4fe6e run 45850539407 4/4 ✅
+Tag/Release:    v0.13.1-rc.1 (anotada, em 2f4fe6e) · GitHub prerelease
 Decisões:       ADR-0079..0084 aceitas; retenção aprovada sem exclusão automática; A4 autorizado
 Bloqueio:       deploy — sem acesso à VPS (chave protegida por senha; chave de host de ramuvi.io não verificada)
-Próxima ação:   desbloquear a chave SSH e confirmar a impressão digital do host → executar OPERATIONS.md §4
+Produção:       0.12.7 / fe5728c (inalterada)
+Próxima ação:   desbloquear a chave SSH, confirmar a impressão digital do host e o usuário → OPERATIONS.md §4
 ```
 
 ## Baseline × final
@@ -91,6 +91,11 @@ Evidência após a revisão pontual (código final): backend unit **295/295** ·
 | Ensaio de recuperação banco + mídia (isolado) | ✅ | `RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=76 MEDIA_SYNTHETIC_RESTORED=1` |
 | Acesso à VPS | ❌ **bloqueado** | chave `vps_kvm2_ed25519` protegida por senha (sem agente desbloqueado); `ramuvi.io` resolve para `187.41.124.247`, cuja chave de host ED25519 (`SHA256:0yPTZoxEHI91gAJ+KKyhd11b2w9+usz7PbnEG87vf5M`) não está em `known_hosts`; hosts conhecidos (`31.97.175.41`, `100.82.186.83`) sem resposta na porta 22. Não contornado |
 | Backup pré-deploy, restauração do backup real, volume `media_data`, deploy, V76 em produção, backup pós-deploy | **não executados** (dependem do acesso) | produção segue `0.12.7` / `fe5728c` (readiness pública) |
+| Merge da PR #182 | ✅ merge commit | `2f4fe6e`; `git diff 469f2cc origin/main` vazio |
+| CI pós-merge | ✅ 4/4 | run `45850539407` |
+| Tag / GitHub Release | ✅ `v0.13.1-rc.1` (prerelease, "não implantada") | https://github.com/Verit-lab/ramuvi/releases/tag/v0.13.1-rc.1 |
+| Branches removidas | ✅ | locais: `feat/v0125-projector-immersive`, `feat/v0126-arena-navigation`, `feat/v0126-poll-responses`, `feat/v0126-quiz-consolidation`, `fix/live-material-follow`, `fix/settings-scrollspy`, `fix/settings-workspace-layout`, `fix/v0126-quiz-switch-mobile`, `fix/v0126-review-findings`, `integration/v0127-architecture-quality`, `refactor/v0126-interaction-flow`, `integration/v0130-rich-content-media` (squash #181, árvore idêntica a `a9a44a0`), `integration/v0131-content-explorer-reuse`; remotas: `integration/v0130-rich-content-media`, `integration/v0131-content-explorer-reuse` (apagada no merge) |
+| Branches preservadas | ✅ | `main`; `fix/recovery-encrypted-backup-gates` (PR #151 aberta); `feat/v0.12.6-rich-content-media` (documento exclusivo não integrado); `fix/v0124-live-join-identity` (worktree com alterações não commitadas); `integration/v0126-arena-consolidation` (integrada, presa à worktree `arena-dev-v0126` — remoção manual opcional); 6 branches dependabot (PRs abertas); worktrees `arena-dev-vps-staging`, `ramuvi-recovery`, `ramuvi-v0126-rich-content` |
 
 ## Riscos residuais
 
