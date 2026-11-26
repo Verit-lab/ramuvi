@@ -23,3 +23,7 @@ A referência não copia o documento JSON: uma revisão serve várias Jornadas. 
 ## Evidência e limites
 
 I5 backend: testes CommonMark, PostgreSQL, CAS, FK/triggers, revisão arquivada, rollback transacional e corrida vínculo/publicação. Ainda sem seletor, renderização inline, autorização aluno, ensaio de upgrade/restauração V78, CI oficial ou produção. GO para próxima fatia, NO-GO para publicação. ADR-0087 permanece válida; sua proposta de um único vínculo por etapa é refinada por esta ADR.
+
+## Política aprovada de reutilização e atualização
+
+A ADR-0089 refina a política dos simuladores: importação equivalente a recurso ativo reutiliza o original; edição equivalente não cria revisão; alterações geram alerta e atualização explícita das referências em rascunhos. Markdown não muda. Descarte de revisões continua condicionado a inventário e retenção aprovados.

@@ -72,3 +72,7 @@ Evidências I3/I4: ver RELEASE_CANDIDATE.md. Testes locais específicos, E2E nos
 ## I5 — composição de recursos (fatia backend)
 
 ADR-0088 aprovada quanto à composição. V78 aditiva, preserva V77: vínculos por posição local e revisão fixa; modalidades independente e híbrida, API docente sob flag OFF, CAS e locks, proteção contra publicação prematura e alteração de snapshots vinculados. Limites iniciais oito posições por etapa e 64 por Jornada. 16 testes unitários focados, 44 de integração (incluindo JourneyCoreIT e os testes novos), 82 operacionais, contrato de release V78 aprovados. A interface do seletor, preview contextual e renderização inline, autorização aluno, recuperação V78 e contratos offline/exportação ainda pendentes. Sem mudanças em produção. Otimização de armazenamento/alertas de revisão proposta, sem alteração de política de retenção.
+
+## I5.4 — reutilização e atualização explícita
+
+ADR-0089: reutilizar importação JSON equivalente ativa, no-op em edição equivalente, alertas e gestão de referências na Biblioteca. Atualização seletiva/agrupada com CAS de Jornada e recurso, locks e transação. Sem novas migrações; V78 preservada. Sem atualização de Jornadas publicadas, GC, CAS global entre revisões ou refatoração Markdown. Próximos gates: seletor/preview de composição I5.2, entrega contextual I6 e política de retenção independente.

@@ -126,3 +126,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0087 — Persistência e autorização dos recursos interativos](ADR-0087-interactive-resource-revisions.md) — **Proposto**; I3/I4 em implementação; entrega aluno condicionada a I5/I6.
 
 - [ADR-0088 — Composição de recursos educacionais](ADR-0088-educational-content-composition.md) — composição aprovada, backend I5 inicial implementado, ativação pendente.
+
+- [ADR-0089 — Reutilização e atualização explícita de simuladores](ADR-0089-interactive-reuse-and-explicit-updates.md) — decisão de escopo aprovada, ativação pendente.

@@ -89,6 +89,73 @@ public class JourneyInteractiveCompositionService {
         return view(journey, stage);
     }
 
+    public record Usage(UUID journeyId, String journeyTitle, UUID stageId, String stageTitle,
+                        String slot, int revision, Instant updatedAt, String status) {}
+    public record UsagePage(int latestRevision, boolean archived, List<Usage> usages, boolean hasMore) {}
+    public record UpgradeTarget(UUID journeyId, UUID stageId, String slot, int expectedRevision, Instant expectedUpdatedAt) {}
+    public record UpgradeInput(int targetRevision, List<UpgradeTarget> targets) {}
+
+    /** Teacher-only, bounded list. A reference is not a copy of the JSON. */
+    @Transactional(readOnly = true)
+    public UsagePage usage(UUID resourceId, int offset) {
+        if (offset < 0 || offset > 100000) throw new IllegalArgumentException("Página inválida.");
+        var latest = resources.latest(resourceId);
+        var rows = jdbc.query("""
+                select j.id as journey_id,j.title as journey_title,j.updated_at,j.status,
+                       s.id as stage_id,s.title as stage_title,b.slot,b.revision
+                from journey_interactive_bindings b
+                join journey_stages s on s.id=b.stage_id join journeys j on j.id=s.journey_id
+                where b.resource_id=? order by j.id,s.id,b.position limit 101 offset ?
+                """,(rs,n) -> new Usage(rs.getObject("journey_id",UUID.class),rs.getString("journey_title"),
+                rs.getObject("stage_id",UUID.class),rs.getString("stage_title"),rs.getString("slot"),
+                rs.getInt("revision"),rs.getTimestamp("updated_at").toInstant(),rs.getString("status")),resourceId,offset);
+        return new UsagePage(latest.revision(),latest.archived(),List.copyOf(rows.subList(0,Math.min(100,rows.size()))),rows.size()>100);
+    }
+
+    /** Explicit, atomic compare-and-set across selected draft placements. No silent upgrades. */
+    @Transactional
+    public int upgrade(UUID resourceId, UpgradeInput input) {
+        if (input == null || input.targetRevision()<1 || input.targetRevision()>128 || input.targets()==null
+                || input.targets().isEmpty() || input.targets().size()>64)
+            throw new IllegalArgumentException("Selecione de um a 64 vínculos.");
+        var groups = new TreeMap<UUID,List<UpgradeTarget>>();
+        var keys = new HashSet<String>();
+        for (var target : input.targets()) {
+            if (target==null || target.journeyId()==null || target.stageId()==null || target.expectedUpdatedAt()==null
+                    || !InteractiveSlots.validSlot(target.slot()) || target.expectedRevision()<1
+                    || target.expectedRevision()>=input.targetRevision()
+                    || !keys.add(target.stageId()+":"+target.slot()))
+                throw new IllegalArgumentException("Seleção de atualização inválida.");
+            groups.computeIfAbsent(target.journeyId(),k -> new ArrayList<>()).add(target);
+        }
+        // Same lock order as replace: Journey first, resource second.
+        var locked = new ArrayList<Journey>();
+        for (var group : groups.entrySet()) {
+            Journey journey = journeys.lockForOverwrite(group.getKey()).orElseThrow(JourneyInteractiveCompositionService::notFound);
+            if (journey.getStatus()!=JourneyStatus.DRAFT)
+                throw new IllegalStateException("Somente rascunhos podem receber atualizações nesta etapa.");
+            for (var target : group.getValue()) {
+                stage(journey,target.stageId());
+                if (!target.expectedUpdatedAt().equals(journey.getUpdatedAt()))
+                    throw new IllegalStateException("Uma Jornada mudou. Consulte os vínculos novamente.");
+            }
+            locked.add(journey);
+        }
+        resources.requireActiveLatest(resourceId,input.targetRevision());
+        for (var target : input.targets()) {
+            int changed=jdbc.update("""
+                    update journey_interactive_bindings set revision=?
+                    where stage_id=? and slot=? and resource_id=? and revision=?
+                    """,input.targetRevision(),target.stageId(),target.slot(),resourceId,target.expectedRevision());
+            if (changed!=1) throw new IllegalStateException("Um vínculo mudou. Nenhuma atualização foi aplicada.");
+        }
+        for (Journey journey : locked) {
+            journey.update(journey.getTitle(),journey.getDescription());
+            journeys.saveAndFlush(journey);
+        }
+        return input.targets().size();
+    }
+
     public boolean hasBindings(UUID journeyId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(select 1 from journey_interactive_bindings b

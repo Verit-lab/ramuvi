@@ -29,3 +29,7 @@ V77 somente aditiva; rollback de aplicação sem remoção da migration ou resta
 ## Refinamento
 
 ADR-0088 evolui o vínculo único para posições ordenadas por etapa, sem duplicar payloads. A atualização automática e a eliminação de revisões continuam não autorizadas. A proposta de deduplicação de texto e política de atualização será avaliada separadamente.
+
+## Política aprovada de reutilização e atualização
+
+A ADR-0089 refina a política dos simuladores: importação equivalente a recurso ativo reutiliza o original; edição equivalente não cria revisão; alterações geram alerta e atualização explícita das referências em rascunhos. Markdown não muda. Descarte de revisões continua condicionado a inventário e retenção aprovados.

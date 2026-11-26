@@ -50,6 +50,34 @@ test("v0.13.4 I4: import, literal rendering, local transitions, revision isolati
   await editor.fill(JSON.stringify(data));
   await page.getByRole("button", { name: "Validar e importar" }).click();
   await expect(page.getByRole("heading", { name: "Revisão 1" })).toBeVisible();
+  // Fixture uses the teacher API to pin the same original in two draft stages.
+  const freshToken = (await (await page.request.get(api + "/api/auth/csrf")).json()).token;
+  const headers = { "X-XSRF-TOKEN": freshToken };
+  const duplicate = await page.request.post(api + "/api/library/interactive", { headers, data });
+  expect(duplicate.status()).toBe(200);
+  const resourceId = (await duplicate.json()).resourceId as string;
+  const classroomResponse = await page.request.post(api + "/api/classrooms", { headers, data: { name: title + " turma", code: null } });
+  expect(classroomResponse.ok()).toBe(true);
+  const classroomId = (await classroomResponse.json()).id;
+  const placements: { journeyId: string; stageId: string; name: string }[] = [];
+  for (const suffix of ["A", "B"]) {
+    const name = title + " Jornada " + suffix;
+    const response = await page.request.post(api + "/api/journeys", {
+      headers, data: { classroomId, title: name, stages: [{ title: "Etapa", itemType: "CONTENT", unlockRule: "IMMEDIATE", completionRule: "MANUAL" }] },
+    });
+    expect(response.ok()).toBe(true);
+    const journey = await response.json();
+    const stageId = journey.stages[0].id;
+    const path = api + "/api/journeys/" + journey.id + "/stages/" + stageId + "/interactive";
+    const initial = await page.request.get(path);
+    expect(initial.ok()).toBe(true);
+    const bound = await page.request.put(path, { headers, data: {
+      expectedUpdatedAt: (await initial.json()).updatedAt,
+      bindings: [{ slot: "main", resourceId, revision: 1 }],
+    } });
+    expect(bound.ok()).toBe(true);
+    placements.push({ journeyId: journey.id, stageId, name });
+  }
   let canaryRequests = 0;
   page.on("request", req => { if (req.url().includes("/api/interactive-canary")) canaryRequests++; });
   await page.getByRole("button", { name: "Abrir prévia" }).click();
@@ -76,6 +104,24 @@ test("v0.13.4 I4: import, literal rendering, local transitions, revision isolati
   await page.getByRole("button", { name: "Abrir prévia" }).click();
   await expect(page.getByRole("region", { name: revised.title })).toBeVisible();
   await expect(page.getByRole("region", { name: revised.title }).getByRole("slider")).toHaveValue("50");
+  const usage = page.getByRole("region", { name: "Uso nas Jornadas" });
+  await expect(usage.getByText("Atualização disponível", { exact: true })).toHaveCount(2);
+  const first = usage.getByRole("checkbox", { name: new RegExp(placements[0].name) });
+  await first.check();
+  page.once("dialog", dialog => dialog.accept());
+  await usage.getByRole("button", { name: "Atualizar selecionados (1)" }).click();
+  await expect(usage.getByText("1 vínculo(s) atualizado(s).")).toBeVisible();
+  await expect(usage.getByText("Atualização disponível", { exact: true })).toHaveCount(1);
+  const remaining = usage.getByRole("checkbox", { name: new RegExp(placements[1].name) });
+  await remaining.check();
+  page.once("dialog", dialog => dialog.accept());
+  await usage.getByRole("button", { name: "Atualizar selecionados (1)" }).click();
+  await expect(usage.getByText("Atualizado", { exact: true })).toHaveCount(2);
+  for (const placement of placements) {
+    const response = await page.request.get(api + "/api/journeys/" + placement.journeyId + "/stages/" + placement.stageId + "/interactive");
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).bindings[0].revision).toBe(2);
+  }
   await page.getByRole("button", { name: "Arquivar", exact: true }).click();
   await page.getByRole("button", { name: "Arquivados", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(revised.title) }).click();

@@ -14,3 +14,11 @@ V77 aditiva em branch de desenvolvimento; v0.13.3 em produção. Perfil declarat
 ## I5 — composição
 
 Head local V78; V77 anterior inalterada. API de vínculos por slot e revisão fixa; bloqueio de publicação até I6. Testes 16 unitários focados + 44 integrações e 82 operacionais passaram. Ainda não existe UI de composição nem entrega aluno. Restore/upgrade V78 e CI oficial pendentes. Ver ADR-0088.
+
+## I5.4 — reutilização e atualização explícita (26/11/2026)
+
+- ADR-0089: importação semanticamente equivalente à revisão atual de recurso ativo reutiliza original (200; criação 201), edição equivalente é no-op. Sem fusão de identidades, reativação automática, GC ou refatoração Markdown. V78 inalterada.
+- API docente paginada de uso, atualização individual/em lote de até 64 vínculos de rascunhos, CAS da revisão original/atual e updatedAt da Jornada, rollback integral em conflitos; CSRF, no-store, flag OFF. Gestão pela Biblioteca.
+- 13 testes unitários backend focados, 49 integrações PostgreSQL/HTTP (incluindo importações concorrentes, atualização seletiva, conflito e atomicidade), 641 unitários frontend, TypeScript, lint 0 erros/91 avisos preexistentes. Pequeno ajuste posterior no mapeamento JDBC validado pelo build Docker e E2E de importação equivalente. Contrato histórico V78 aprovado.
+- Stack sintético V78 saudável, build Docker concluído. E2E final 2/2 (Chromium/WebKit mobile): importação idêntica, duas Jornadas com mesmo simulador, atualização na Biblioteca e alerta, atualização seletiva confirmada, consulta dos vínculos e preservação do renderer/arquivamento.
+- Sem deduplicação física global entre revisões, descarte automático, entrega contextual ao aluno, UI de composição na Jornada ou CI oficial. V78 e flag OFF preservadas; produção permanece v0.13.3. NO-GO para publicação.

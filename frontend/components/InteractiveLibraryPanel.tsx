@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import DeclarativeInteractiveRenderer from "./DeclarativeInteractiveRenderer";
+import InteractiveUsagePanel from "./InteractiveUsagePanel";
 import { archiveInteractiveResource, createInteractiveResource, listInteractiveResources, readInteractiveResource, reviseInteractiveResource, type InteractiveRevision, type InteractiveSummary } from "../lib/interactive-resource-api";
 import styles from "./LibraryWorkspace.module.css";
 
@@ -64,7 +65,7 @@ export default function InteractiveLibraryPanel({ onBack }: { onBack: () => void
       <label className={styles.fullField}><span>Documento JSON</span>
         <textarea value={raw} maxLength={65536} rows={12} disabled={busy || selected?.archived === true} onChange={event => { setRaw(event.target.value); setPreview(false); }} spellCheck={false} />
       </label>
-      <p>O servidor valida o documento integralmente antes de salvar. A prévia usa apenas uma revisão já validada.</p>
+      <p>O servidor valida o documento antes de salvar. Importações iguais a um recurso ativo reutilizam o original. A prévia usa apenas uma revisão validada.</p>
       <div className={styles.headingActions}>
         <button type="button" disabled={busy || selected?.archived === true || !changed || !raw.trim()} onClick={() => void run(async () => {
           edit(selected ? await reviseInteractiveResource(selected.resourceId, selected.revision, raw) : await createInteractiveResource(raw)); reload();
@@ -73,6 +74,7 @@ export default function InteractiveLibraryPanel({ onBack }: { onBack: () => void
           <button type="button" disabled={busy} onClick={() => { if (mayDiscard()) void run(async () => { await archiveInteractiveResource(selected.resourceId, !selected.archived); edit(null); reload(); }); }}>{selected.archived ? "Restaurar" : "Arquivar"}</button></>}
       </div>
     </div>
+    {selected && <InteractiveUsagePanel key={selected.resourceId + ":" + selected.revision + ":" + selected.archived} resourceId={selected.resourceId} />}
     {preview && selected && !changed && <DeclarativeInteractiveRenderer instanceKey={selected.resourceId + ":" + selected.revision} documentJson={selected.documentJson} />}
   </section>;
 }

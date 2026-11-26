@@ -130,6 +130,49 @@ class JourneyInteractiveCompositionIT {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    private static JourneyInteractiveCompositionService.UpgradeTarget target(JourneyInteractiveCompositionService.Usage usage) {
+        return new JourneyInteractiveCompositionService.UpgradeTarget(usage.journeyId(),usage.stageId(),usage.slot(),usage.revision(),usage.updatedAt());
+    }
+
+    @Test
+    void reportsUpdatesWithoutCopyAndAppliesOnlyExplicitlySelectedDrafts() {
+        var resource=resources.create(doc("Uso compartilhado"));
+        var a=draft(null);var b=draft(null);
+        replace(a,List.of(pin("main",resource)));replace(b,List.of(pin("main",resource)));
+        assertThat(composition.usage(resource.resourceId(),0).usages()).hasSize(2);
+        resources.revise(resource.resourceId(),1,doc("Uso atualizado"));
+        var usage=composition.usage(resource.resourceId(),0);
+        assertThat(usage.latestRevision()).isEqualTo(2);
+        assertThat(usage.usages()).allMatch(row -> row.revision()==1);
+        var chosen=usage.usages().stream().filter(row -> row.journeyId().equals(a.id())).findFirst().orElseThrow();
+        assertThat(composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(2,List.of(target(chosen))))).isEqualTo(1);
+        assertThat(composition.get(a.id(),stage(a)).bindings().getFirst().revision()).isEqualTo(2);
+        assertThat(composition.get(b.id(),stage(b)).bindings().getFirst().revision()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from interactive_resource_revisions where resource_id=?",Integer.class,resource.resourceId())).isEqualTo(2);
+        assertThatThrownBy(() -> composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(2,List.of(target(chosen))))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void batchUpdateIsAtomicOnStaleBindingOrLatestAndRejectsArchived() {
+        var resource=resources.create(doc("Lote"));
+        var a=draft(null);var b=draft(null);
+        replace(a,List.of(pin("main",resource)));replace(b,List.of(pin("main",resource)));
+        resources.revise(resource.resourceId(),1,doc("Lote novo"));
+        var usage=composition.usage(resource.resourceId(),0);
+        var targets=usage.usages().stream().map(JourneyInteractiveCompositionIT::target).toList();
+        var good=targets.getFirst();var other=targets.getLast();
+        var bad=new JourneyInteractiveCompositionService.UpgradeTarget(other.journeyId(),other.stageId(),"missing",1,other.expectedUpdatedAt());
+        assertThatThrownBy(() -> composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(2,List.of(good,bad)))).isInstanceOf(IllegalStateException.class);
+        assertThat(composition.usage(resource.resourceId(),0).usages()).allMatch(row -> row.revision()==1);
+        resources.revise(resource.resourceId(),2,doc("Lote mais novo"));
+        assertThatThrownBy(() -> composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(2,targets))).isInstanceOf(IllegalStateException.class);
+        resources.archive(resource.resourceId(),true);
+        assertThatThrownBy(() -> composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(3,targets))).isInstanceOf(ResourceNotFoundException.class);
+        resources.archive(resource.resourceId(),false);
+        assertThat(composition.upgrade(resource.resourceId(),new JourneyInteractiveCompositionService.UpgradeInput(3,targets))).isEqualTo(2);
+        assertThat(composition.usage(resource.resourceId(),0).usages()).allMatch(row -> row.revision()==3);
+    }
+
     @Test
     void bindingAndPublicationAreSerialized() throws Exception {
         var resource = resources.create(doc("Corrida"));

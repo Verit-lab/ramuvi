@@ -32,19 +32,38 @@ public class InteractiveResourceService {
                                String sha256, int sizeBytes, Instant createdAt, boolean archived) {}
     public record ResourceSummary(UUID id, int revision, String title, boolean archived, Instant createdAt) {}
     private record Resource(UUID id, boolean archived) {}
+    private record RevisionPointer(UUID id, int revision) {}
     private record Payload(String json, byte[] bytes, String sha256) {}
 
+    public record ImportResult(RevisionView revision, boolean reused) {}
+
     @Transactional
-    public RevisionView create(byte[] input) {
+    public RevisionView create(byte[] input) { return importOrReuse(input).revision(); }
+
+    @Transactional
+    public ImportResult importOrReuse(byte[] input) {
         Payload payload = validated(input);
         lockOwner();
+        // Equality of validated JSON: object key order/formatting do not change the resource.
+        // Arrays remain ordered. Search only current revisions of active resources.
+        var existing = jdbc.query("""
+                select r.id, v.revision from interactive_resources r
+                join lateral (select revision,document_json from interactive_resource_revisions
+                    where resource_id=r.id order by revision desc limit 1) v on true
+                where r.owner_ref=? and r.archived_at is null and v.document_json::jsonb=cast(? as jsonb)
+                order by r.created_at,r.id limit 1
+                """, (rs,n) -> new RevisionPointer(rs.getObject("id", UUID.class), rs.getInt("revision")), OWNER, payload.json());
+        if (!existing.isEmpty()) {
+            var match = existing.getFirst();
+            return new ImportResult(read(match.id(), match.revision()), true);
+        }
         Integer count = jdbc.queryForObject("select count(*) from interactive_resources where owner_ref = ?", Integer.class, OWNER);
         if (count == null || count >= MAX_RESOURCES) throw new IllegalStateException("Limite de recursos interativos atingido.");
         requireQuota(payload.bytes().length);
         UUID id = UUID.randomUUID();
         jdbc.update("insert into interactive_resources(id, owner_ref) values (?, ?)", id, OWNER);
         insert(id, 1, payload);
-        return read(id, 1);
+        return new ImportResult(read(id, 1), false);
     }
 
     @Transactional
@@ -55,7 +74,8 @@ public class InteractiveResourceService {
         if (resource.archived()) throw new IllegalStateException("Restaure o recurso antes de editar.");
         RevisionView current = latest(id);
         if (current.revision() != expectedRevision) throw new IllegalStateException("Revisão desatualizada. Reabra o recurso.");
-        if (current.documentJson().equals(payload.json())) return current;
+        if (Boolean.TRUE.equals(jdbc.queryForObject("select cast(? as jsonb)=cast(? as jsonb)",
+                Boolean.class, current.documentJson(), payload.json()))) return current;
         if (current.revision() >= MAX_REVISIONS) throw new IllegalStateException("Limite de revisões atingido.");
         requireQuota(payload.bytes().length);
         insert(id, current.revision() + 1, payload);
@@ -83,6 +103,17 @@ public class InteractiveResourceService {
         RevisionView view = read(id, revision);
         if (view.archived()) throw notFound();
         return view;
+    }
+
+    /** Locks the resource before checking the expected current revision. */
+    @Transactional
+    public RevisionView requireActiveLatest(UUID id, int expectedRevision) {
+        Resource resource = requireResource(id, true);
+        if (resource.archived()) throw notFound();
+        RevisionView latest = latest(id);
+        if (latest.revision() != expectedRevision)
+            throw new IllegalStateException("A Biblioteca mudou. Consulte novamente a revisão disponível.");
+        return latest;
     }
 
     @Transactional(readOnly = true)

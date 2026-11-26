@@ -39,6 +39,8 @@ class InteractiveResourceIT {
 
     @Autowired InteractiveResourceService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired br.com.arenadev.journey.JourneyService journeys;
+    @Autowired br.com.arenadev.classroom.ClassroomRepository classrooms;
     @Autowired org.springframework.session.SessionRepository<?> sessions;
     @LocalServerPort int port;
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -46,6 +48,36 @@ class InteractiveResourceIT {
         return "{\"version\":1,\"title\":\"" + title + "\",\"states\":[],\"components\":[{\"id\":\"intro\",\"kind\":\"text\",\"text\":\"Material\"}]}";
     }
     private static byte[] bytes(String title) { return document(title).getBytes(StandardCharsets.UTF_8); }
+
+    @Test
+    void identicalActiveImportsAndFormattingOnlyEditsReuseOriginal() {
+        var first = service.importOrReuse(bytes("Deduplicação"));
+        assertThat(first.reused()).isFalse();
+        String reordered = "{\"components\":[{\"text\":\"Material\",\"kind\":\"text\",\"id\":\"intro\"}], \"states\":[], \"title\":\"Deduplicação\", \"version\":1}";
+        var duplicate = service.importOrReuse(reordered.getBytes(StandardCharsets.UTF_8));
+        assertThat(duplicate.reused()).isTrue();
+        assertThat(duplicate.revision().resourceId()).isEqualTo(first.revision().resourceId());
+        assertThat(service.revise(first.revision().resourceId(),1,reordered.getBytes(StandardCharsets.UTF_8)).revision()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from interactive_resource_revisions where resource_id=?",Integer.class,first.revision().resourceId())).isEqualTo(1);
+        service.archive(first.revision().resourceId(),true);
+        var fresh = service.importOrReuse(bytes("Deduplicação"));
+        assertThat(fresh.reused()).isFalse();
+        assertThat(fresh.revision().resourceId()).isNotEqualTo(first.revision().resourceId());
+    }
+
+    @Test
+    void concurrentIdenticalImportsShareOneActiveResource() throws Exception {
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var a = workers.submit(() -> {start.await();return service.importOrReuse(bytes("Concorrência dedup"));});
+            var b = workers.submit(() -> {start.await();return service.importOrReuse(bytes("Concorrência dedup"));});
+            start.countDown();
+            var first=a.get(15,TimeUnit.SECONDS);
+            var second=b.get(15,TimeUnit.SECONDS);
+            assertThat(first.revision().resourceId()).isEqualTo(second.revision().resourceId());
+            assertThat(first.reused()).isNotEqualTo(second.reused());
+        }
+    }
 
     @Test
     void revisionsAreImmutableIdempotentAndIntegrityChecked() throws Exception {
@@ -138,11 +170,53 @@ class InteractiveResourceIT {
         assertThat(send(teacher, "POST", path, " ".repeat(65537), csrf).statusCode()).isEqualTo(400);
         var response = send(teacher, "POST", path, document("Material"), csrf);
         assertThat(response.statusCode()).isEqualTo(201);
+        var duplicate = send(teacher, "POST", path, document("Material"), csrf);
+        assertThat(duplicate.statusCode()).isEqualTo(200);
+        assertThat(duplicate.headers().firstValue("X-Ramuvi-Resource-Reused")).contains("true");
+        assertThat(JSON.readTree(duplicate.body()).get("resourceId")).isEqualTo(JSON.readTree(response.body()).get("resourceId"));
+
         assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
         String id = JSON.readTree(response.body()).get("resourceId").asText();
         assertThat(send(teacher, "GET", path + "/" + id + "/revisions/1", null, null).statusCode()).isEqualTo(200);
         assertThat(send(teacher, "GET", path + "/" + id + "/revisions/2", null, null).statusCode()).isEqualTo(404);
         assertThat(send(anonymous, "GET", path + "/" + id, null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void httpUsageAndExplicitUpgradeEnforceTeacherCsrfAndStrictInput() throws Exception {
+        var resource=service.create(bytes("HTTP vínculo"));
+        var classroom=classrooms.save(new br.com.arenadev.classroom.Classroom("HTTP vínculo","HTTP-"+UUID.randomUUID().toString().substring(0,12)));
+        var journey=journeys.create(new br.com.arenadev.journey.JourneyService.JourneyInput(classroom.getId(),"HTTP vínculo",null,java.util.List.of(
+                new br.com.arenadev.journey.JourneyService.StageInput(null,"Etapa",null,null,
+                    br.com.arenadev.journey.JourneyUnlockRule.IMMEDIATE,br.com.arenadev.journey.JourneyCompletionRule.MANUAL,
+                    null,null,br.com.arenadev.journey.JourneyItemType.CONTENT,null))));
+        var stage=journey.stages().getFirst().id();
+        var teacher=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
+        assertThat(send(teacher,"POST","/api/auth/login","{\"username\":\"test-teacher\",\"password\":\"test-password\"}",csrf(teacher)).statusCode()).isEqualTo(200);
+        String token=csrf(teacher);
+        String placement="/api/journeys/"+journey.id()+"/stages/"+stage+"/interactive";
+        var initial=send(teacher,"GET",placement,null,null);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        String version=JSON.readTree(initial.body()).get("updatedAt").toString();
+        String bind="{\"expectedUpdatedAt\":"+version+",\"bindings\":[{\"slot\":\"main\",\"resourceId\":\""+resource.resourceId()+"\",\"revision\":1}]}";
+        assertThat(send(teacher,"PUT",placement,bind,token).statusCode()).isEqualTo(200);
+        service.revise(resource.resourceId(),1,bytes("HTTP nova revisão"));
+        String base="/api/library/interactive/"+resource.resourceId();
+        var usage=send(teacher,"GET",base+"/usage",null,null);
+        assertThat(usage.statusCode()).isEqualTo(200);
+        assertThat(usage.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        var page=JSON.readTree(usage.body());
+        assertThat(page.get("latestRevision").asInt()).isEqualTo(2);
+        assertThat(page.get("usages").get(0).get("revision").asInt()).isEqualTo(1);
+        version=page.get("usages").get(0).get("updatedAt").toString();
+        String upgrade="{\"targetRevision\":2,\"targets\":[{\"journeyId\":\""+journey.id()+"\",\"stageId\":\""+stage+"\",\"slot\":\"main\",\"expectedRevision\":1,\"expectedUpdatedAt\":"+version+"}]}";
+        assertThat(send(teacher,"POST",base+"/upgrade-bindings",upgrade,null).statusCode()).isEqualTo(403);
+        assertThat(send(teacher,"POST",base+"/upgrade-bindings",upgrade.replace("\"targetRevision\":2","\"targetRevision\":2,\"targetRevision\":2"),token).statusCode()).isEqualTo(400);
+        assertThat(send(HttpClient.newHttpClient(),"GET",base+"/usage",null,null).statusCode()).isEqualTo(401);
+        var updated=send(teacher,"POST",base+"/upgrade-bindings",upgrade,token);
+        assertThat(updated.statusCode()).as(updated.body()).isEqualTo(200);
+        assertThat(JSON.readTree(updated.body()).get("updated").asInt()).isEqualTo(1);
+        assertThat(send(teacher,"POST",base+"/upgrade-bindings",upgrade,token).statusCode()).isEqualTo(409);
     }
 
     @Test

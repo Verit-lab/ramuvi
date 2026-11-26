@@ -37,8 +37,10 @@ public class InteractiveResourceController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<InteractiveResourceService.RevisionView> create(HttpServletRequest request) throws IOException {
-        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore().cachePrivate())
-                .body(resources.create(bounded(request)));
+        var result = resources.importOrReuse(bounded(request));
+        return ResponseEntity.status(result.reused() ? HttpStatus.OK : HttpStatus.CREATED)
+                .header("X-Ramuvi-Resource-Reused", Boolean.toString(result.reused()))
+                .cacheControl(CacheControl.noStore().cachePrivate()).body(result.revision());
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
