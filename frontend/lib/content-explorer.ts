@@ -100,27 +100,62 @@ export function mapRoot(projected: readonly ExplorerNode[]): { root: ExplorerNod
   return { root, branches: root ? root.children : projected };
 }
 
-/** Reading-panel width as a share of the explorer, clamped so neither side becomes unusable. */
-export const PANEL_MIN = 30;
-export const PANEL_MAX = 70;
-export const PANEL_DEFAULT = 48;
+/**
+ * Reading-panel width as a share of the explorer (v0.13.2: the divider replaces the old
+ * maximize buttons, so its range is wide but never hides the other panel).
+ */
+export const PANEL_MIN = 25;
+export const PANEL_MAX = 80;
+export const PANEL_DEFAULT = 60;
 export function clampPanelShare(value: number): number {
   if (!Number.isFinite(value)) return PANEL_DEFAULT;
   return Math.min(PANEL_MAX, Math.max(PANEL_MIN, Math.round(value)));
 }
 
-export const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
-export function nextZoom(current: number, direction: 1 | -1): number {
-  const index = ZOOM_STEPS.findIndex((step) => Math.abs(step - current) < 0.001);
-  if (index === -1) {
-    const nearest = direction > 0 ? ZOOM_STEPS.find((step) => step > current) : [...ZOOM_STEPS].reverse().find((step) => step < current);
-    return nearest ?? current;
-  }
-  return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index + direction))];
+/** Canvas view: translation in viewport pixels and scale. */
+export type CanvasView = { x: number; y: number; z: number };
+export const ZOOM_MIN = 0.3;
+export const ZOOM_MAX = 2;
+export const ZOOM_STEPS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2] as const;
+
+export function clampZoom(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
 }
 
-/** Zoom that fits the map width in the viewport, never above 100% nor below the smallest step. */
-export function fitZoom(viewportWidth: number, contentWidthAtOne: number): number {
-  if (viewportWidth <= 0 || contentWidthAtOne <= 0) return 1;
-  return Math.max(ZOOM_STEPS[0], Math.min(1, Math.floor((viewportWidth / contentWidthAtOne) * 100) / 100));
+export function nextZoom(current: number, direction: 1 | -1): number {
+  const next = direction > 0 ? ZOOM_STEPS.find((step) => step > current + 0.001) : [...ZOOM_STEPS].reverse().find((step) => step < current - 0.001);
+  return next ?? current;
+}
+
+/** Zoom keeping the content point under (px, py) — viewport coordinates — fixed. */
+export function zoomAt(view: CanvasView, px: number, py: number, z: number): CanvasView {
+  const next = clampZoom(z);
+  const ratio = next / view.z;
+  return { x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio, z: next };
+}
+
+type Box = { width: number; height: number };
+
+/**
+ * Initial/explicit framing: the whole tree when it fits (never above 100%), otherwise the
+ * smallest useful zoom with the ROOT kept on screen (left margin, vertically centered on it).
+ */
+export function fitView(viewport: Box, content: Box, rootCenterY: number, margin = 32): CanvasView {
+  if (viewport.width <= 0 || viewport.height <= 0 || content.width <= 0 || content.height <= 0) return { x: margin, y: margin, z: 1 };
+  const z = clampZoom(Math.min(1, (viewport.width - 2 * margin) / content.width, (viewport.height - 2 * margin) / content.height));
+  const width = content.width * z;
+  const height = content.height * z;
+  const x = width <= viewport.width - 2 * margin ? (viewport.width - width) / 2 : margin;
+  const y = height <= viewport.height - 2 * margin ? (viewport.height - height) / 2 : viewport.height / 2 - rootCenterY * z;
+  return { x: Math.round(x), y: Math.round(y), z };
+}
+
+/** Pan needed (in viewport pixels) to bring a rectangle fully into view; zero when visible. */
+export function panIntoView(target: { left: number; top: number; right: number; bottom: number }, viewport: { left: number; top: number; right: number; bottom: number }, margin = 24): { dx: number; dy: number } {
+  const dx = target.left < viewport.left + margin ? viewport.left + margin - target.left
+    : target.right > viewport.right - margin ? Math.max(viewport.left + margin - target.left, viewport.right - margin - target.right) : 0;
+  const dy = target.top < viewport.top + margin ? viewport.top + margin - target.top
+    : target.bottom > viewport.bottom - margin ? Math.max(viewport.top + margin - target.top, viewport.bottom - margin - target.bottom) : 0;
+  return { dx, dy };
 }

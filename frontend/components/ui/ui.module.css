@@ -504,3 +504,6 @@
 .menuItemCopy small { color: var(--ds-text-secondary); }
 .menuItemDanger, .menuItemDanger .menuItemIcon { color: var(--ds-danger-text); }
 @media (max-width: 48rem) { .menuPopover { width: min(19rem, calc(100vw - 2rem)); min-width: 0; max-width: calc(100vw - 2rem); } }
+
+/* v0.13.2: groups related actions inside one contextual menu. */
+.menuSeparator { height: 1px; margin: .3rem .25rem; background: var(--ds-border, var(--border)); }

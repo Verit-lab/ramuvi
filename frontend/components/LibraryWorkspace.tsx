@@ -36,9 +36,9 @@ import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import styles from "./LibraryWorkspace.module.css";
 import LibrarySharePanel from "./LibrarySharePanel";
-import { DialogCloseButton } from "@/components/ui";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
-import { useModalKeyboard } from "@/lib/use-modal-keyboard";
+import { IconButton, Menu, MenuItem, MenuSeparator } from "@/components/ui";
+import LibraryDialog from "./LibraryDialog";
+import { AddToIcon, ArchiveIcon, BackIcon, DownloadIcon, EditIcon, InfoIcon, JourneyIcon, MoreIcon, RestoreIcon, ShareIcon, UsageIcon } from "./ContentExplorerIcons";
 import type { Notify } from "@/components/ui";
 
 type Props = { classrooms: Classroom[]; notify: Notify; sharingEnabled?: boolean };
@@ -71,6 +71,15 @@ const EMPTY_EDITOR: Editor = {
   sourceLabel: "",
   copyProtected: false,
 };
+const VIEW_STORAGE_KEY = "ramuvi.library.view";
+function readStoredViewMode(): ViewMode {
+  try {
+    const stored = typeof window === "undefined" ? null : window.localStorage.getItem(VIEW_STORAGE_KEY);
+    return stored === "structure" || stored === "map" ? stored : "reading";
+  } catch {
+    return "reading";
+  }
+}
 const EMPTY_FACETS: LibraryFacets = { subjects: [], tags: [], languages: [] };
 
 function tagsFromText(value: string) {
@@ -156,13 +165,16 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     setImageDraft({ file: null, alt: reference.alt, caption: "", replacing: true });
   }
   const [importOpen, setImportOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>("reading");
+  const [viewMode, setViewMode] = useState<ViewMode>(readStoredViewMode);
+  /** The last view is a per-device preference (v0.13.2); invalid stored values fall back to reading. */
+  function chooseView(mode: ViewMode) {
+    setViewMode(mode);
+    try { window.localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch { /* preference only */ }
+  }
   const [reuseOpen, setReuseOpen] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [journeyBuilderOpen, setJourneyBuilderOpen] = useState(false);
-  const reuseCloseRef = useRef<HTMLButtonElement>(null);
-  useBodyScrollLock(reuseOpen);
-  const reuseDialogRef = useRef<HTMLElement>(null);
-  useModalKeyboard(reuseOpen, () => setReuseOpen(false), reuseDialogRef, reuseCloseRef);
   const [journeys, setJourneys] = useState<Array<Journey & { classroomName: string }>>([]);
   const [targetJourneyId, setTargetJourneyId] = useState("");
   const [targetModule, setTargetModule] = useState("");
@@ -374,7 +386,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   }
 
   function navigateToContent(anchor: string) {
-    setViewMode("reading");
+    chooseView("reading");
     window.setTimeout(() => {
       const target = document.getElementById(anchor);
       if (!target) return;
@@ -523,40 +535,42 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   if (selected) {
     const updateCount = usage?.journeys.filter((row) => row.updateAvailable).length ?? 0;
     return (
-      <section className={styles.workspace}>
-        <button className={styles.back} type="button" onClick={() => setSelected(null)}>← Biblioteca</button>
-        <header className={styles.detailHead}>
-          <div>
-            <span>MATERIAL</span><h2>{selected.title}</h2><p>{selected.summary || "Material reutilizável da sua Biblioteca."}</p>
-            <div className={styles.detailMetadata}>
-              {selected.subject && <b>{selected.subject}</b>}
-              {selected.language && <small>{selected.language}</small>}
-              <small>{sourceName(selected)}</small><small>Revisão {selected.revision}</small>
-            </div>
-            {selected.tags.length > 0 && <div className={styles.tagList}>{selected.tags.map((value) => <span key={value}>{value}</span>)}</div>}
-          </div>
-          <div className={styles.actions}>
+      <section className={`${styles.workspace} ${styles.materialPage}`}>
+        <header className={styles.materialBar}>
+          <IconButton label="Voltar à Biblioteca" className={styles.barIcon} onClick={() => setSelected(null)}><BackIcon /></IconButton>
+          {/* Truncated visually; the full title stays in the heading text and its tooltip. */}
+          <h2 className={styles.materialTitle} title={selected.title}>{selected.title}</h2>
+          <nav className={styles.viewSwitch} aria-label="Visualizações do material">
+            {([["reading", "Leitura"], ["structure", "Estrutura"], ["map", "Mapa"]] as const).map(([value, label]) =>
+              <button key={value} type="button" className={viewMode === value ? styles.viewSwitchActive : ""} aria-current={viewMode === value ? "page" : undefined} onClick={() => chooseView(value)}>{label}</button>
+            )}
+          </nav>
+          <Menu trigger={(props) => (
+            <IconButton {...props} label={updateCount > 0 ? `Ações do material (${updateCount} ${updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"})` : "Ações do material"} className={styles.barIcon}>
+              <MoreIcon />{updateCount > 0 && <span className={styles.barDot} aria-hidden="true" />}
+            </IconButton>
+          )}>
             {!archived ? <>
-              <button type="button" onClick={() => openEditor(selected)}>Editar</button>
-              <button className={styles.primary} type="button" disabled={classrooms.length === 0} onClick={() => setJourneyBuilderOpen(true)}>Criar Jornada</button>
-              <button type="button" onClick={() => void openReuse()}>Adicionar a uma Jornada</button>
-              {sharingEnabled && <button type="button" onClick={() => setShareOpen(true)} data-testid="library-share-open">Compartilhar</button>}
-              {selected.body && <button type="button" onClick={() => exportMarkdown(selected)}>Exportar .md</button>}
-              <button type="button" onClick={() => void archive(selected)}>Arquivar</button>
-            </> : <button className={styles.primary} type="button" onClick={() => void restore(selected)}>Restaurar</button>}
-          </div>
+              <MenuItem icon={<EditIcon />} onSelect={() => openEditor(selected)}>Editar material</MenuItem>
+              <MenuSeparator />
+              <MenuItem icon={<JourneyIcon />} disabled={classrooms.length === 0} onSelect={() => setJourneyBuilderOpen(true)}
+                description={classrooms.length === 0 ? "Crie uma turma primeiro" : undefined}>Criar Jornada</MenuItem>
+              <MenuItem icon={<AddToIcon />} onSelect={() => void openReuse()}>Adicionar a uma Jornada</MenuItem>
+              <MenuItem icon={<UsageIcon />} testId="library-usage-open" onSelect={() => setUsageOpen(true)}
+                description={updateCount > 0 ? `${updateCount} ${updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}` : undefined}>Uso em Jornadas</MenuItem>
+              {sharingEnabled && <MenuItem icon={<ShareIcon />} testId="library-share-open" onSelect={() => setShareOpen(true)}>Compartilhar</MenuItem>}
+              <MenuSeparator />
+              <MenuItem icon={<InfoIcon />} onSelect={() => setDetailsOpen(true)}>Detalhes e revisão</MenuItem>
+              {selected.body && <MenuItem icon={<DownloadIcon />} onSelect={() => exportMarkdown(selected)}>Exportar Markdown</MenuItem>}
+              <MenuSeparator />
+              <MenuItem icon={<ArchiveIcon />} danger onSelect={() => void archive(selected)}
+                description="Jornadas existentes preservam seus snapshots">Arquivar</MenuItem>
+            </> : <>
+              <MenuItem icon={<RestoreIcon />} onSelect={() => void restore(selected)}>Restaurar</MenuItem>
+              <MenuItem icon={<InfoIcon />} onSelect={() => setDetailsOpen(true)}>Detalhes e revisão</MenuItem>
+            </>}
+          </Menu>
         </header>
-
-        {selected.sourceReference && <div className={styles.provenanceBar}>
-          <div><strong>Origem preservada</strong><span>{selected.sourceLabel || selected.sourceReference}</span></div>
-          {selected.sourceSnapshotAt && <small>snapshot {new Date(selected.sourceSnapshotAt).toLocaleDateString("pt-BR")}</small>}
-        </div>}
-
-        <nav className={styles.contentTabs} aria-label="Visualizações do material">
-          {([["reading", "Leitura"], ["structure", "Estrutura"], ["map", "Mapa"]] as const).map(([value, label]) =>
-            <button key={value} type="button" className={viewMode === value ? styles.activeContentTab : ""} aria-current={viewMode === value ? "page" : undefined} onClick={() => setViewMode(value)}>{label}</button>
-          )}
-        </nav>
 
         {viewMode === "reading" && <article className={styles.reader}>
           {selected.format === "LINK" && selected.sourceUrl
@@ -568,13 +582,11 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
         {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}
-        {viewMode === "map" && <ContentExplorer key={`${selected.id}:${selected.revision}`} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} />}
+        <div hidden={viewMode !== "map"} className={styles.explorerHost}><ContentExplorer key={`${selected.id}:${selected.revision}`} active={viewMode === "map"} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} /></div>
 
-        <section className={styles.usagePanel}>
-          <div className={styles.usageHeading}>
-            <div><span>REUTILIZAÇÃO</span><h3>Uso em Jornadas</h3><p>Snapshots só mudam quando o professor solicita explicitamente.</p></div>
-            {updateCount > 0 && <strong className={styles.updateBadge}>{updateCount} {updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}</strong>}
-          </div>
+        {usageOpen && <LibraryDialog eyebrow="REUTILIZAÇÃO" title="Uso em Jornadas" wide closeLabel="Fechar uso em Jornadas" onClose={() => setUsageOpen(false)}
+          description="Snapshots só mudam quando o professor solicita explicitamente.">
+          {updateCount > 0 && <strong className={styles.updateBadge}>{updateCount} {updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}</strong>}
           {!usage || usage.journeys.length === 0
             ? <div className={styles.usageEmpty}>Este material ainda não foi usado em nenhuma Jornada.</div>
             : <div className={styles.usageList}>{usage.journeys.map((row) =>
@@ -588,16 +600,26 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
                     : <span className={styles.snapshotCurrent}>Atual</span>}
               </article>
             )}</div>}
-        </section>
+        </LibraryDialog>}
+
+        {detailsOpen && <LibraryDialog eyebrow="MATERIAL" title="Detalhes e revisão" closeLabel="Fechar detalhes do material" onClose={() => setDetailsOpen(false)}>
+          <dl className={styles.detailsList}>
+            <div><dt>Título</dt><dd>{selected.title}</dd></div>
+            <div><dt>Descrição</dt><dd>{selected.summary || "Sem descrição."}</dd></div>
+            <div><dt>Revisão</dt><dd>Revisão {selected.revision} · atualizado em {new Date(selected.updatedAt).toLocaleDateString("pt-BR")}</dd></div>
+            <div><dt>Origem</dt><dd>{sourceName(selected)}{selected.sourceReference ? ` · ${selected.sourceLabel || selected.sourceReference}` : ""}{selected.sourceSnapshotAt ? ` · snapshot de ${new Date(selected.sourceSnapshotAt).toLocaleDateString("pt-BR")}` : ""}</dd></div>
+            {selected.subject && <div><dt>Assunto</dt><dd>{selected.subject}</dd></div>}
+            {selected.tags.length > 0 && <div><dt>Tags</dt><dd className={styles.tagList}>{selected.tags.map((value) => <span key={value}>{value}</span>)}</dd></div>}
+            {selected.language && <div><dt>Idioma</dt><dd>{selected.language}</dd></div>}
+            <div><dt>Cópia</dt><dd>{selected.copyProtected ? "Protegida: alunos não copiam o conteúdo" : "Permitida"}</dd></div>
+            {archived && <div><dt>Situação</dt><dd>Arquivado</dd></div>}
+          </dl>
+        </LibraryDialog>}
 
         {shareOpen && sharingEnabled && <LibrarySharePanel resourceId={selected.id} resourceTitle={selected.title} notify={notify} onClose={() => setShareOpen(false)} />}
 
-        {reuseOpen && <div className={styles.modalBackdrop} role="presentation">
-          <section ref={reuseDialogRef} tabIndex={-1} className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="reuse-title">
-            <header className={styles.modalHeading}>
-              <div><span>REUTILIZAR MATERIAL</span><h3 id="reuse-title">Adicionar a uma Jornada</h3><p>Somente Jornadas em rascunho podem receber novos conteúdos.</p></div>
-              <DialogCloseButton ref={reuseCloseRef} label="Fechar reutilização de material" onClick={() => setReuseOpen(false)} />
-            </header>
+        {reuseOpen && <LibraryDialog eyebrow="REUTILIZAR MATERIAL" title="Adicionar a uma Jornada" closeLabel="Fechar reutilização de material" onClose={() => setReuseOpen(false)}
+          description="Somente Jornadas em rascunho podem receber novos conteúdos.">
             {journeys.some((journey) => journey.status === "DRAFT") ? (
               <label><span>Jornada</span><select value={targetJourneyId} onChange={(e) => { setTargetJourneyId(e.target.value); setTargetModule(""); }}>
                 <option value="">Selecionar Jornada...</option>
@@ -612,8 +634,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
             )}
             {targetJourney && <label><span>Módulo</span><select value={targetModule} onChange={(e) => setTargetModule(e.target.value)}><option value="">Adicionar ao módulo final</option>{modules.map((module) => <option key={module} value={module}>{module}</option>)}</select></label>}
             <div className={styles.editorActions}><button type="button" onClick={() => setReuseOpen(false)}>Cancelar</button><button className={styles.primary} type="button" disabled={!targetJourneyId || busy} onClick={() => void addToJourney()}>Adicionar snapshot</button></div>
-          </section>
-        </div>}
+        </LibraryDialog>}
       </section>
     );
   }
@@ -638,7 +659,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       {loading ? <div className={styles.empty}>Carregando Biblioteca...</div> : resources.length === 0
         ? <div className={styles.empty}><strong>{filtersActive ? "Nenhum material corresponde aos filtros." : archived ? "Nenhum material arquivado." : "Sua Biblioteca ainda está vazia"}</strong><p>{filtersActive ? "Ajuste a busca ou os filtros." : "Importe um material existente ou crie um recurso reutilizável."}</p>{!filtersActive && !archived && <div className={styles.emptyActions}><button type="button" onClick={() => setImportOpen(true)}>Importar material</button><button className={styles.primary} type="button" onClick={() => openEditor()}>Criar material</button></div>}</div>
         : <div className={styles.list}>{resources.map((resource) =>
-          <button className={styles.row} type="button" key={resource.id} onClick={() => { setSelected(resource); setViewMode("reading"); }}>
+          <button className={styles.row} type="button" key={resource.id} onClick={() => setSelected(resource)}>
             <span className={styles.rowMain}><strong>{resource.title}</strong>{resource.summary && <small>{resource.summary}</small>}<span className={styles.rowTags}>{resource.subject && <b>{resource.subject}</b>}{resource.tags.slice(0, 3).map((value) => <i key={value}>{value}</i>)}{resource.tags.length > 3 && <i>+{resource.tags.length - 3}</i>}</span></span>
             <span className={styles.meta}><span>{sourceName(resource)}</span><span aria-hidden="true">·</span><b title={`Revisão ${resource.revision} do material`}>Revisão {resource.revision}</b><span aria-hidden="true">·</span><small>{new Date(resource.updatedAt).toLocaleDateString("pt-BR")}</small></span><span aria-hidden="true">→</span>
           </button>

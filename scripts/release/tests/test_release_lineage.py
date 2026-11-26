@@ -35,35 +35,39 @@ class ReleaseLineageTests(unittest.TestCase):
         # v0.13.1 shares schema head V76 with v0.13.0 and is registered by version.
         self.assertTrue(inherited_ok("0.13.1", "0.13.1"))
         self.assertFalse(inherited_ok("0.13.1", "0.13.0"), "heir mismatch")
-        self.assertFalse(inherited_ok("0.13.2", "0.13.2"), "unregistered version")
+        self.assertTrue(inherited_ok("0.13.2", "0.13.2"))
+        self.assertFalse(inherited_ok("0.13.3", "0.13.3"), "unregistered version")
 
     def test_historical_pins_still_fail_closed_without_the_heir(self):
         result = run("verify-v0.10-contract.sh")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("artefatos incompatíveis", result.stderr)
-        self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.13.2").returncode, 0)
+        self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.13.3").returncode, 0)
 
     def test_head_contract_runs_the_full_chain_and_passes(self):
-        result = run("verify-v0.13.1-contract.sh")
+        result = run("verify-v0.13.2-contract.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Contrato v0.13.1", result.stdout)
+        self.assertIn("Contrato v0.13.2", result.stdout)
 
     def test_previous_head_fails_closed_alone_and_passes_only_for_its_heir(self):
         alone = run("verify-v0.13.0-contract.sh")
         self.assertNotEqual(alone.returncode, 0, alone.stdout)
-        self.assertEqual(run("verify-v0.13.0-contract.sh", heir="0.13.1").returncode, 0)
-        self.assertNotEqual(run("verify-v0.13.0-contract.sh", heir="0.13.2").returncode, 0)
+        self.assertNotEqual(run("verify-v0.13.1-contract.sh").returncode, 0)
+        self.assertEqual(run("verify-v0.13.1-contract.sh", heir="0.13.2").returncode, 0)
+        self.assertNotEqual(run("verify-v0.13.0-contract.sh", heir="0.13.1").returncode, 0)
+        self.assertEqual(run("verify-v0.13.0-contract.sh", heir="0.13.2").returncode, 0)
         # The older head still accepts only an exact registered heir equal to the artifacts.
         self.assertNotEqual(run("verify-v0.12.7-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.12.7-contract.sh", heir="0.13.1").returncode, 0)
+        self.assertEqual(run("verify-v0.12.7-contract.sh", heir="0.13.2").returncode, 0)
         self.assertNotEqual(run("verify-v0.12.7-contract.sh", heir="0.13.0").returncode, 0)
 
     def test_heads_sharing_a_schema_are_told_apart_by_version(self):
-        script = f'source "{RELEASE}/release-lineage.sh"; ramuvi_heir_entry 0.13.0; ramuvi_heir_entry 0.13.1'
+        script = f'source "{RELEASE}/release-lineage.sh"; ramuvi_heir_entry 0.13.0; ramuvi_heir_entry 0.13.1; ramuvi_heir_entry 0.13.2'
         entries = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split()
-        self.assertEqual([e.split("|")[1] for e in entries], ["76", "76"])
-        self.assertEqual([e.split("|")[2] for e in entries], ["verify-v0.13.0-contract.sh", "verify-v0.13.1-contract.sh"])
+        self.assertEqual([e.split("|")[1] for e in entries], ["76", "76", "76"])
+        self.assertEqual([e.split("|")[2] for e in entries], ["verify-v0.13.0-contract.sh", "verify-v0.13.1-contract.sh", "verify-v0.13.2-contract.sh"])
         gate = (RELEASE / "release-gate.sh").read_text(encoding="utf-8")
+        self.assertIn('0.13.2) "$SCRIPT_DIR/verify-v0.13.2-contract.sh" ;;', gate)
         self.assertIn('0.13.1) "$SCRIPT_DIR/verify-v0.13.1-contract.sh"', gate)
 
     def test_additive_migration_check_flags_destructive_sql_but_not_comments(self):

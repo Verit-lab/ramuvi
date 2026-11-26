@@ -7,7 +7,7 @@ export { default as EmptyState } from "./EmptyState";
 export { default as Field } from "./Field";
 export { default as IconButton } from "./IconButton";
 export { default as LiveRegion } from "./LiveRegion";
-export { Menu, MenuItem } from "./Menu";
+export { Menu, MenuItem, MenuSeparator } from "./Menu";
 export { default as RadioCard } from "./RadioCard";
 export { default as Tabs } from "./Tabs";
 export { default as Toast } from "./Toast";
