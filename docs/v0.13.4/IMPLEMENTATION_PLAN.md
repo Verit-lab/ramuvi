@@ -7,8 +7,8 @@ Baseline: 5146c7f, v0.13.3 integrada. Escopo aprovado: iniciar desenvolvimento d
 | I0 | Auditoria, modelo de ameaça, ADR proposta | Implementado neste incremento |
 | I1 | Contrato inicial: arquivo UTF-8 único, hash, relatório de compatibilidade | Inspeção inicial, sem persistência |
 | I2 | Fronteira declarativa e avaliação de sandbox arbitrário | Contrato declarativo v1 implementado; JS arbitrário continua NO-GO |
-| I3 | Importação e armazenamento com autorização contextual | Pendente |
-| I4 | Preview/gerenciamento Biblioteca | Pendente |
+| I3 | Persistência e revisão imutável; API professor | Implementado; autorização aluno depende de I5/I6 |
+| I4 | Preview/gerenciamento Biblioteca | Implementado sob flag OFF; validação integrada |
 | I5 | Reuso e snapshots em Jornada | Pendente |
 | I6 | Leitor do aluno, acesso e fallback offline | Pendente |
 | I7 | Eventos versionados e controlados, sem avaliação confiável | Contrato/validador preliminar, transporte pendente |
@@ -60,3 +60,10 @@ Antes de qualquer nova integração: validar política de runtime e modelo de am
 ADR-0086 proposta. Validadores Java e TypeScript, transições locais e corpus compartilhado. Especificação DECLARATIVE_CONTRACT.md. Sem dependências novas, rotas, migrações, alterações de CSP ou execução de código importado. Próxima fatia: I3 (modelo persistente e autorização contextual), seguida de renderer confiável I4. Limites de 64 KiB, 32 estados, 64 componentes, números inteiros e catálogo fechado são escolhas iniciais de contenção, a validar com simuladores didáticos reais. Não converter automaticamente HTML em código executável.
 
 Evidências finais I2-D, 26/11/2026: 39 vetores compartilhados (3 válidos, 36 inválidos) avaliados pelos dois validadores; 12/12 testes backend focados (4 contrato declarativo, 4 inspetor HTML, 4 HTML estático); 640/640 unitários frontend, TypeScript aprovado; lint sem erros (91 avisos de baseline). Nenhum renderer declarativo, API ou persistência integrado. Corpus Java executado a partir do checkout completo; build Docker continua sem testes conforme contrato existente. GO para prosseguir com a próxima fatia local; NO-GO para ativar HTML/JS arbitrário; CI oficial desta branch e homologação de runtime ainda não verificadas.
+
+
+## I3/I4 — persistência e renderer
+
+ADR-0087 proposta. Migração V77 aditiva, API professor e Biblioteca interativa por capacidade (APP_INTERACTIVE_ENABLED=false). Revisões com hash, limites, CAS, bloqueio de mutação SQL, revalidação em leitura. Prévia React de revisão salva; estados por instância, texto literal. Limites por operador são provisórios e seguem o modelo single-operator existente, não multi-tenant. Não há leitura por aluno ou vinculação à Jornada ainda. Registro de versão 0.13.4 e contrato V77 iniciados; aceite NO-GO. Sem alteração de produção.
+
+Evidências I3/I4: ver RELEASE_CANDIDATE.md. Testes locais específicos, E2E nos dois motores, recuperação sintética V77 e contratos operacionais aprovados. Próxima fatia I5: resolver a associação etapa→revisão imutável e concorrência com publicação; I6 deve reutilizar a autorização de estudo existente e negar todas as referências fora do contexto. Não liberar endpoints globais para aluno.

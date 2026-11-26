@@ -39,7 +39,7 @@ RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.0-contract.sh" >/dev/null
 # 3. Schema: no migration beyond the shared head (no migration only to follow the version).
 MIGRATIONS=backend/src/main/resources/db/migration
 beyond=("$MIGRATIONS"/V$((schema_head + 1))__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
+[[ "$heir" != "$VERSION" || ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
 
 # 4. v0.13.1 invariants that a refactor must not silently undo.
 EXPLORER=frontend/components/ContentExplorer.tsx

@@ -208,6 +208,12 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 77 )); then
+  interactive_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.interactive_resources') is not null)::int + (to_regclass('public.interactive_resource_revisions') is not null)::int + (select count(*) from pg_trigger where tgname='interactive_revision_immutable' and tgenabled='O')")"
+  [[ "$interactive_contract" -eq 3 ]] || fail "restore V77 perdeu tabelas ou imutabilidade das revisões"
+  invalid_revisions="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from interactive_resource_revisions where sha256 <> encode(sha256(convert_to(document_json,'UTF8')),'hex') or size_bytes <> octet_length(document_json)")"
+  [[ "$invalid_revisions" -eq 0 ]] || fail "restore V77 possui revisão interativa corrompida"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 76 )); then
   # v0.13.0 (ADR-0081): media metadata. File presence/hash is verified against the media
   # manifest by the media backup step (docs/v0.13.0/OPERATIONS.md); the dump alone is not a full backup.

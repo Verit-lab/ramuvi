@@ -21,3 +21,7 @@ Nenhuma alteração em schema V76, autenticação, APIs, HTML estático ou CSP. 
 ## Evidências
 
 Contrato: docs/v0.13.4/DECLARATIVE_CONTRACT.md. Validadores: DeclarativeInteractiveContract.java e declarative-interactive.ts. Corpus único: frontend/tests/fixtures/declarative-interactive-v1.json. Evidências no plano da release.
+
+## Continuidade
+
+ADR-0087 especifica a persistência V77, revisão imutável, autorização administrativa e prévia React, sem mudar o perfil v1. A implementação do perfil declarativo foi expressamente autorizada; a ativação e entrega ao aluno continuam condicionadas aos gates posteriores. ADR-0085 permanece NO-GO para JavaScript arbitrário.

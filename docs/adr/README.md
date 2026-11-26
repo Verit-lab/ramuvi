@@ -122,3 +122,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0085 — Isolamento de recursos interativos](ADR-0085-interactive-content-isolation.md) — **Proposto**; inspeção inicial implementada, execução não autorizada antes dos gates de isolamento.
 
 - [ADR-0086 — Recursos interativos declarativos (perfil v1)](ADR-0086-declarative-interactive-resources.md) — **Proposto**; escopo declarativo aprovado; ativação pendente.
+
+- [ADR-0087 — Persistência e autorização dos recursos interativos](ADR-0087-interactive-resource-revisions.md) — **Proposto**; I3/I4 em implementação; entrega aluno condicionada a I5/I6.

@@ -15,7 +15,7 @@ fi
 ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
 RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.1-contract.sh" >/dev/null
 beyond=(backend/src/main/resources/db/migration/V77__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "schema deve permanecer V76"
+[[ "$heir" != "$VERSION" || ! -e "${beyond[0]}" ]] || fail "schema deve permanecer V76"
 EXPLORER=frontend/components/ContentExplorer.tsx
 grep -q 'floatingMapTools' "$EXPLORER" && grep -q 'onPointerMove={movePan}' "$EXPLORER" || fail "canvas e controles flutuantes ausentes"
 grep -q 'onDoubleClick={() => resizeTo(PANEL_DEFAULT)}' "$EXPLORER" || fail "restauração do divisor ausente"

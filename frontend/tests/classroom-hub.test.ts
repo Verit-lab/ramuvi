@@ -89,9 +89,9 @@ test("trocar de aula envia a aula vista pelo professor e a confirmação explíc
 
 test("capacidades falham fechadas quando o backend não tem a rota", async () => {
   mockFetch([{ status: 404, body: {} }]);
-  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: false, librarySharing: false });
+  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: false, librarySharing: false, interactive: false });
   mockFetch([{ status: 200, body: { classroomHub: true, librarySharing: "yes" } }]);
-  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: true, librarySharing: false });
+  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: true, librarySharing: false, interactive: false });
 });
 
 test("a central não encerra aula por tempo e pede confirmação antes de trocar", () => {

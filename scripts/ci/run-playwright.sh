@@ -18,4 +18,5 @@ docker run --rm --init --network host --ipc host \
   --env E2E_API_URL \
   --env E2E_BROWSER_API_URL \
   --env E2E_FRONTEND_URL \
+  --env E2E_INTERACTIVE_ENABLED \
   "$image" npm run test:e2e -- "$@"

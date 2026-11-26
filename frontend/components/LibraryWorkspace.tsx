@@ -32,6 +32,7 @@ import { parseMarkdown } from "@/lib/content-anchors";
 import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
 import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
+import InteractiveLibraryPanel from "./InteractiveLibraryPanel";
 import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import styles from "./LibraryWorkspace.module.css";
@@ -41,7 +42,7 @@ import LibraryDialog from "./LibraryDialog";
 import { AddToIcon, ArchiveIcon, BackIcon, DownloadIcon, EditIcon, InfoIcon, JourneyIcon, MoreIcon, RestoreIcon, ShareIcon, UsageIcon } from "./ContentExplorerIcons";
 import type { Notify } from "@/components/ui";
 
-type Props = { classrooms: Classroom[]; notify: Notify; sharingEnabled?: boolean };
+type Props = { classrooms: Classroom[]; notify: Notify; sharingEnabled?: boolean; interactiveEnabled?: boolean };
 type ViewMode = "reading" | "structure" | "map";
 type Editor = {
   id?: string;
@@ -110,7 +111,8 @@ function sourceName(resource: LearningResource) {
   }[resource.sourceType];
 }
 
-export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = false }: Props) {
+export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = false, interactiveEnabled = false }: Props) {
+  const [interactiveOpen, setInteractiveOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [resources, setResources] = useState<LearningResource[]>([]);
   const [facets, setFacets] = useState<LibraryFacets>(EMPTY_FACETS);
@@ -639,11 +641,13 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     );
   }
 
+  if (interactiveEnabled && interactiveOpen) return <InteractiveLibraryPanel onBack={() => setInteractiveOpen(false)} />;
+
   return (
     <section className={styles.workspace}>
       <header className={styles.heading}>
         <div><span>BIBLIOTECA</span><h2>Seus materiais</h2><p>Importe, organize e reutilize conteúdos sem duplicar o material de origem.</p></div>
-        <div className={styles.headingActions}><button type="button" onClick={() => setImportOpen(true)}>Importar</button><button className={styles.primary} type="button" onClick={() => openEditor()}>+ Novo material</button></div>
+        <div className={styles.headingActions}>{interactiveEnabled && <button type="button" onClick={() => setInteractiveOpen(true)}>Recursos interativos</button>}<button type="button" onClick={() => setImportOpen(true)}>Importar</button><button className={styles.primary} type="button" onClick={() => openEditor()}>+ Novo material</button></div>
       </header>
       <div className={styles.toolbar}>
         <label className={styles.search}><span className="sr-only">Buscar materiais</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título, descrição, assunto ou tag..." /></label>

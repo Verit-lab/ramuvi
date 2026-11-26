@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.13\.3$/);
+  assert.match(version, /^0\.13\.4$/);
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -220,4 +220,11 @@ test("v0.12.3 gate inherits V73 and adds fail-closed account isolation without s
   assert.match(readiness, /V0123_REQUIRED = V0122_REQUIRED/);
   assert.match(readiness, /v0\.12\.2 — isolated Compose, Chromium and WebKit/);
   assert.match(contract, /--expected-version 0\.12\.3/);
+});
+
+test("V77 is checked before V76 and requires the exact v0.13.4 contract", () => {
+  assert.match(gate, /V77__interactive_resources\.sql/);
+  assert.match(gate, /verify-v0\.13\.4-contract\.sh/);
+  assert.match(gate, /expected_schema_version=77/);
+  assert.ok(gate.indexOf("V77__") < gate.indexOf("V76__"));
 });
