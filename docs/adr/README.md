@@ -116,3 +116,7 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0082 — HTML estático por bloco explícito (`html-static`)](ADR-0082-static-html-opt-in-blocks.md) — **Aceito**.
 - [ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia](ADR-0083-offline-reader-shared-renderer-and-media-package.md) — **Aceito**; offline Safari/iOS depende de homologação física.
 - [ADR-0084 — Reuso de materiais da Biblioteca em novas Jornadas](ADR-0084-library-reuse-into-journeys.md) — **Aceito** (com a revisão pontual).
+
+### Decisões propostas para v0.13.4
+
+- [ADR-0085 — Isolamento de recursos interativos](ADR-0085-interactive-content-isolation.md) — **Proposto**; inspeção inicial implementada, execução não autorizada antes dos gates de isolamento.
