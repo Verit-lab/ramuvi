@@ -10,9 +10,9 @@ Main:           2f4fe6e (merge commit da PR #182; conteúdo idêntico à candida
 CI:             candidata 469f2cc run 45847911539 4/4 ✅ · pós-merge 2f4fe6e run 45850539407 4/4 ✅
 Tag/Release:    v0.13.1-rc.1 (anotada, em 2f4fe6e) · GitHub prerelease
 Decisões:       ADR-0079..0084 aceitas; retenção aprovada sem exclusão automática; A4 autorizado
-Bloqueio:       deploy — sem acesso à VPS (chave protegida por senha; chave de host de ramuvi.io não verificada)
-Produção:       0.12.7 / fe5728c (inalterada)
-Próxima ação:   desbloquear a chave SSH, confirmar a impressão digital do host e o usuário → OPERATIONS.md §4
+Produção:       observada em 2026-11-26 16:02 UTC com backend e frontend 0.13.1 / 2f4fe6e — deploy executado FORA desta sessão (sem acesso SSH aqui)
+Não verificado: backup pré/pós-deploy, volume media_data, Flyway V76 no banco, validação funcional autenticada (exigem acesso à VPS/credenciais)
+Próxima ação:   operador confirma na VPS: flyway=76, volume media_data (dono arena), backup banco+mídia verificado, media-capacity.sh
 ```
 
 ## Baseline × final
@@ -91,6 +91,8 @@ Evidência após a revisão pontual (código final): backend unit **295/295** ·
 | Ensaio de recuperação banco + mídia (isolado) | ✅ | `RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=76 MEDIA_SYNTHETIC_RESTORED=1` |
 | Acesso à VPS | ❌ **bloqueado** | chave `vps_kvm2_ed25519` protegida por senha (sem agente desbloqueado); `ramuvi.io` resolve para `187.41.124.247`, cuja chave de host ED25519 (`SHA256:0yPTZoxEHI91gAJ+KKyhd11b2w9+usz7PbnEG87vf5M`) não está em `known_hosts`; hosts conhecidos (`31.97.175.41`, `100.82.186.83`) sem resposta na porta 22. Não contornado |
 | Backup pré-deploy, restauração do backup real, volume `media_data`, deploy, V76 em produção, backup pós-deploy | **não executados** (dependem do acesso) | produção segue `0.12.7` / `fe5728c` (readiness pública) |
+| Produção (verificação pública, 16:02 UTC) | ✅ 0.13.1 / `2f4fe6e` no backend e no frontend | `/api/health/ready` UP; `/`, `/teach`, `/learn`, `/learn/offline`, `/projector`, `/offline.html`, `/sw.js` (`v0.13.1-offline-1`) 200; `/learn/login` 307; APIs protegidas (Biblioteca, Jornadas, turmas, mídia, ingestão) 401 sem sessão; HTTP e `www` → 308 `https://ramuvi.io/`; CSP com `frame-src 'none'`, `nosniff`, `X-Frame-Options: DENY`; certificado até 07/02/2027 |
+| Autoria do deploy | **fora desta sessão** | esta sessão não teve acesso SSH; procedimento, backup e volume não presenciados |
 | Merge da PR #182 | ✅ merge commit | `2f4fe6e`; `git diff 469f2cc origin/main` vazio |
 | CI pós-merge | ✅ 4/4 | run `45850539407` |
 | Tag / GitHub Release | ✅ `v0.13.1-rc.1` (prerelease, "não implantada") | https://github.com/Verit-lab/ramuvi/releases/tag/v0.13.1-rc.1 |
