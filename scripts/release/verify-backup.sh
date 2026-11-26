@@ -63,11 +63,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker run   --detach   --rm   --network none   --name "$CONTAINER_NAME"   --env "POSTGRES_USER=$CHECK_USER"   --env "POSTGRES_PASSWORD=$CHECK_PASSWORD"   --env "POSTGRES_DB=$CHECK_DATABASE"   "$POSTGRES_IMAGE" >/dev/null
+docker run   --detach   --rm   --network none   --name "$CONTAINER_NAME"   --env "POSTGRES_USER=$CHECK_USER"   --env "POSTGRES_PASSWORD=$CHECK_PASSWORD"   --env "POSTGRES_DB=$CHECK_DATABASE"   --env "PGPASSWORD=$CHECK_PASSWORD"   "$POSTGRES_IMAGE" >/dev/null
 
+# v0.13.2: the image entrypoint first runs a TEMPORARY server on the Unix socket only (to run
+# init scripts and create the database), stops it and starts the final server. A socket check
+# could see the temporary server and the restore then failed with "the database system is
+# shutting down". Only the final server listens on TCP, so readiness is checked on 127.0.0.1
+# (loopback exists even with --network none) and every later command uses the same TCP path.
+PGHOST_CHECK=127.0.0.1
 ready=false
 for _ in {1..30}; do
-  if docker exec "$CONTAINER_NAME" sh -c     "pg_isready --username '$CHECK_USER' --dbname postgres >/dev/null 2>&1 && psql --tuples-only --no-align --username '$CHECK_USER' --dbname postgres --command "select 1 from pg_database where datname = '$CHECK_DATABASE'" | grep -qx 1"; then
+  if docker exec "$CONTAINER_NAME" sh -c     "pg_isready --host '$PGHOST_CHECK' --username '$CHECK_USER' --dbname postgres >/dev/null 2>&1 && psql --host '$PGHOST_CHECK' --tuples-only --no-align --username '$CHECK_USER' --dbname postgres --command "select 1 from pg_database where datname = '$CHECK_DATABASE'" | grep -qx 1"; then
     ready=true
     break
   fi
@@ -76,7 +82,7 @@ done
 $ready || fail "PostgreSQL temporário ou banco $CHECK_DATABASE não ficou pronto em 30 segundos"
 
 docker exec -i "$CONTAINER_NAME" pg_restore --list < "$backup_file" >/dev/null
-docker exec -i "$CONTAINER_NAME"   pg_restore     --username "$CHECK_USER"     --dbname "$CHECK_DATABASE"     --no-owner     --no-privileges     --exit-on-error < "$backup_file"
+docker exec -i "$CONTAINER_NAME"   pg_restore     --host "$PGHOST_CHECK"     --username "$CHECK_USER"     --dbname "$CHECK_DATABASE"     --no-owner     --no-privileges     --exit-on-error < "$backup_file"
 
 migration_count="$(docker exec "$CONTAINER_NAME"   psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE"   --command "select count(*) from flyway_schema_history where success and version ~ '^[0-9]+$'")"
 [[ "$migration_count" -eq "$EXPECTED_SCHEMA_VERSION" ]] ||   fail "histórico Flyway restaurado possui $migration_count migrations numéricas; esperado $EXPECTED_SCHEMA_VERSION"

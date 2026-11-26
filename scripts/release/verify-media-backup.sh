@@ -43,7 +43,12 @@ find "$work/objects" -type f -print0 | sort -z | while IFS= read -r -d '' object
   [[ "$(sha256sum "$object" | cut -d' ' -f1)" == "$name" ]] || fail "objeto corrompido (hash difere do nome): $name"
   printf '%s\t%s\n' "$name" "$(stat -c %s "$object")"
 done > "$work/actual" || exit 1
-grep -v '^#' "$MANIFEST" | sort > "$work/expected"
+# v0.13.2: a valid manifest of an empty volume has only comment lines. grep exits 1 when it
+# selects nothing — that is "zero objects", not an error; any other status (2 = unreadable)
+# still fails. Structure is checked first so an arbitrary file is never accepted as empty.
+head -n 1 "$MANIFEST" | grep -qx '# ramuvi-media-manifest v1' || fail "manifesto inválido: $MANIFEST"
+grep -vE '^#' "$MANIFEST" | grep -vxE '[0-9a-f]{64}'$'\t''[0-9]+' >/dev/null && fail "linha inválida no manifesto"
+{ grep -v '^#' "$MANIFEST" || (($? == 1)); } | sort > "$work/expected"
 sort "$work/actual" -o "$work/actual"
 if ! diff -q "$work/expected" "$work/actual" >/dev/null; then
   missing="$(comm -23 "$work/expected" "$work/actual" | wc -l)"
