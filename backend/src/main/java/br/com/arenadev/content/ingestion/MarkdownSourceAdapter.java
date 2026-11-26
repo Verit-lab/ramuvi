@@ -13,6 +13,9 @@ import java.util.regex.Pattern;
 @Component
 public class MarkdownSourceAdapter implements ContentSourceAdapter {
     private static final Pattern NOTION_TOGGLE = Pattern.compile("^<toggle\\s+heading=\"h([1-4])\"[^>]*>\\s*$");
+    private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,})");
+    private static final Pattern ASIDE_OPEN = Pattern.compile("^\\s{0,3}<aside(?:\\s+[^>]*)?>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ASIDE_CLOSE = Pattern.compile("</aside>\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern NOTION_TOGGLE_CLOSE = Pattern.compile("^</toggle>\\s*$");
     @Override
     public boolean supports(ContentIngestionSource source) { return source == ContentIngestionSource.MARKDOWN; }
@@ -22,17 +25,26 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
         String markdown = flattenNotionToggles(requireContent(request.content()));
         List<NormalizedDocument.Block> blocks = new ArrayList<>();
         String documentTitle = null;
-        boolean fenced = false;
+        String fence = null;
+        boolean inAside = false;
         StringBuilder content = new StringBuilder();
         for (String raw : markdown.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
             String line = raw.stripTrailing();
             String trimmed = line.stripLeading();
-            if (trimmed.startsWith("```")) {
-                fenced = !fenced;
+            // v0.13.1: ``` and ~~~ fences (closing marker of the same kind and width) and Notion
+            // <aside> callouts are never split by a heading-like line inside them.
+            Matcher marker = FENCE.matcher(line);
+            if (marker.find()) {
+                String found = marker.group(1);
+                if (fence == null) fence = found;
+                else if (found.charAt(0) == fence.charAt(0) && found.length() >= fence.length()
+                        && line.substring(marker.end()).isBlank()) fence = null;
                 content.append(line).append('\n');
                 continue;
             }
-            int level = fenced ? 0 : headingLevel(trimmed);
+            if (fence == null && !inAside && ASIDE_OPEN.matcher(line).find() && !ASIDE_CLOSE.matcher(line).find()) inAside = true;
+            else if (fence == null && inAside && ASIDE_CLOSE.matcher(line).find()) inAside = false;
+            int level = fence != null || inAside ? 0 : headingLevel(trimmed);
             if (level > 0) {
                 flush(content, blocks);
                 String text = trimmed.substring(level + 1).trim().replace("\\|", "|");

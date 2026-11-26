@@ -19,7 +19,139 @@ class ContentIngestionServiceTest {
     private final ContentSourceAdapterRegistry adapters = new ContentSourceAdapterRegistry(List.of(
             new MarkdownSourceAdapter(), new TextSourceAdapter(), new NotionSourceAdapter(new MarkdownSourceAdapter(), mock(NotionPageProvider.class))
     ));
-    private final ContentIngestionService service = new ContentIngestionService(classrooms, ai, files, fallback, adapters);
+    private final LearningResourceRepository resources = mock(LearningResourceRepository.class);
+    private final ContentIngestionService service = new ContentIngestionService(classrooms, ai, files, fallback, adapters,
+            resources, new MarkdownSourceAdapter());
+
+    private static final String RICH_LIBRARY_BODY = """
+            # Git e GitHub
+
+            Introdução antes do primeiro módulo.
+
+            ## 01. O que são Git e GitHub?
+
+            Conceito com imagem ![Fluxo](ramuvi-asset:6f0e8a3c-2a1b-4c3d-9e8f-1a2b3c4d5e6f "Legenda").
+
+            ## Comandos
+
+            ### Commit
+
+            ```bash
+            # não é título
+            git commit -m "x"
+            ```
+
+            ~~~mermaid
+            graph TD
+            ## também não é título
+            A-->B
+            ~~~
+
+            ### Branch
+
+            | a | b |
+            |---|---|
+            | 1 | 2 |
+
+            <aside>
+            ### Dentro do destaque
+            Texto do destaque.
+            </aside>
+
+            #### Detalhe H4
+            Conteúdo H4.
+            """;
+
+    private LearningResource libraryResource(String body, LearningResourceFormat format) {
+        LearningResource resource = new LearningResource(null, "Git e GitHub");
+        resource.update("Git e GitHub", "Resumo do material", body, format, LearningResourceSourceType.NOTION,
+                format == LearningResourceFormat.LINK ? "https://example.com/git" : null, "Notion");
+        resource.publishToLibrary();
+        org.springframework.test.util.ReflectionTestUtils.setField(resource, "id", UUID.randomUUID());
+        org.springframework.test.util.ReflectionTestUtils.setField(resource, "revision", 3);
+        when(resources.findById(resource.getId())).thenReturn(java.util.Optional.of(resource));
+        return resource;
+    }
+
+    private ContentIngestionService.DraftView libraryPreview(UUID resourceId, ContentIngestionService.LibraryOrganization organization) {
+        return service.preview(new ContentIngestionService.PreviewRequest(classroom(), ContentIngestionSource.LIBRARY,
+                null, null, null, null, null, null, resourceId, organization));
+    }
+
+    @Test
+    void libraryWholeModeLinksTheMaterialAndRecordsItsRevision() {
+        LearningResource resource = libraryResource(RICH_LIBRARY_BODY, LearningResourceFormat.MARKDOWN);
+
+        var draft = libraryPreview(resource.getId(), ContentIngestionService.LibraryOrganization.WHOLE);
+
+        assertThat(draft.source()).isEqualTo(ContentIngestionSource.LIBRARY);
+        assertThat(draft.origin()).isEqualTo(new ContentIngestionService.LibraryOrigin(resource.getId(), 3, "Git e GitHub"));
+        assertThat(draft.sections()).hasSize(1);
+        var item = draft.sections().getFirst().items().getFirst();
+        assertThat(item.libraryResourceId()).isEqualTo(resource.getId());
+        assertThat(item.body()).isEqualTo(RICH_LIBRARY_BODY);
+        assertThat(draft.structureAnalysis().aiUsed()).isFalse();
+    }
+
+    @Test
+    void libraryStructuredModeFollowsHeadingsWithoutSplittingCodeDiagramsOrCallouts() {
+        LearningResource resource = libraryResource(RICH_LIBRARY_BODY, LearningResourceFormat.MARKDOWN);
+
+        var draft = libraryPreview(resource.getId(), ContentIngestionService.LibraryOrganization.STRUCTURED);
+
+        assertThat(draft.title()).isEqualTo("Git e GitHub");
+        assertThat(draft.origin().revision()).isEqualTo(3);
+        assertThat(draft.sections()).extracting(ContentIngestionService.DraftSection::title)
+                .containsExactly("Apresentação", "01. O que são Git e GitHub?", "Comandos");
+        assertThat(draft.sections()).flatExtracting(ContentIngestionService.DraftSection::items)
+                .extracting(ContentIngestionService.DraftItem::libraryResourceId).containsOnlyNulls();
+        var commands = draft.sections().get(2).items();
+        assertThat(commands).extracting(ContentIngestionService.DraftItem::title).containsExactly("Commit", "Branch");
+        assertThat(commands.get(0).body()).contains("# não é título", "## também não é título", "~~~");
+        assertThat(commands.get(1).body()).contains("| 1 | 2 |", "<aside>", "### Dentro do destaque", "</aside>", "#### Detalhe H4");
+        // Each part keeps exactly the media it references.
+        assertThat(draft.sections().get(0).items().getFirst().body()).contains("Introdução antes do primeiro módulo.");
+        assertThat(draft.sections().get(1).items().getFirst().body())
+                .contains("ramuvi-asset:6f0e8a3c-2a1b-4c3d-9e8f-1a2b3c4d5e6f");
+        assertThat(commands).extracting(ContentIngestionService.DraftItem::body)
+                .noneMatch(body -> body.contains("ramuvi-asset:"));
+    }
+
+    @Test
+    void libraryStructuredModeKeepsUnstructuredLinkAndPlainMaterialsWhole() {
+        var flat = libraryResource("Só um parágrafo sem títulos.", LearningResourceFormat.MARKDOWN);
+        var draft = libraryPreview(flat.getId(), ContentIngestionService.LibraryOrganization.STRUCTURED);
+        assertThat(draft.sections().getFirst().items()).singleElement()
+                .satisfies(item -> assertThat(item.libraryResourceId()).isEqualTo(flat.getId()));
+        assertThat(draft.structureAnalysis().message()).contains("mantido integral");
+
+        var link = libraryResource(null, LearningResourceFormat.LINK);
+        var linkDraft = libraryPreview(link.getId(), ContentIngestionService.LibraryOrganization.STRUCTURED);
+        var linkItem = linkDraft.sections().getFirst().items().getFirst();
+        assertThat(linkItem.type()).isEqualTo(DraftItemType.EXTERNAL_RESOURCE);
+        assertThat(linkItem.sourceUrl()).isEqualTo("https://example.com/git");
+        assertThat(linkDraft.structureAnalysis().message()).contains("referência");
+    }
+
+    @Test
+    void libraryPreviewRefusesArchivedClassroomOnlyAndUnknownMaterials() {
+        var archived = libraryResource("# A\n\n## B", LearningResourceFormat.MARKDOWN);
+        archived.archiveFromLibrary();
+        assertThatThrownBy(() -> libraryPreview(archived.getId(), null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("arquivado");
+
+        LearningResource classroomOnly = new LearningResource(null, "Privado");
+        org.springframework.test.util.ReflectionTestUtils.setField(classroomOnly, "id", UUID.randomUUID());
+        when(resources.findById(classroomOnly.getId())).thenReturn(java.util.Optional.of(classroomOnly));
+        assertThatThrownBy(() -> libraryPreview(classroomOnly.getId(), null))
+                .isInstanceOf(br.com.arenadev.shared.ResourceNotFoundException.class);
+
+        UUID unknown = UUID.randomUUID();
+        when(resources.findById(unknown)).thenReturn(java.util.Optional.empty());
+        assertThatThrownBy(() -> libraryPreview(unknown, null))
+                .isInstanceOf(br.com.arenadev.shared.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> libraryPreview(null, null)).isInstanceOf(IllegalArgumentException.class);
+    }
 
     @Test
     void reportsCapabilitiesWithoutAssumingOneTeacherWorkflow() {

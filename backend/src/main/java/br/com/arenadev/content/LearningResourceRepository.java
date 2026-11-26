@@ -11,6 +11,8 @@ public interface LearningResourceRepository extends JpaRepository<LearningResour
     List<LearningResource> findByClassroomIdOrderByUpdatedAtDesc(UUID classroomId);
     List<LearningResource> findByLibraryVisibleTrueOrderByUpdatedAtDesc();
     List<LearningResource> findByArchivedAtIsNotNullOrderByUpdatedAtDesc();
+    /** Classroom copies derived from one Library material (v0.13.1 structured Journeys). */
+    List<LearningResource> findBySourceReferenceStartingWith(String prefix);
 
     @Query("""
             select resource from LearningResource resource

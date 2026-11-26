@@ -7,5 +7,7 @@ public enum ContentIngestionSource {
     MARKDOWN,
     FILE,
     URL,
-    NOTION
+    NOTION,
+    /** A Library material reused to start a Journey (v0.13.1); resolved and authorized by the backend. */
+    LIBRARY
 }

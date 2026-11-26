@@ -54,7 +54,7 @@ public class LibraryIngestionService {
             case FILE -> fromPlainText(request, request.content(), LearningResourceSourceType.FILE, request.sourceLabel());
             case NOTION -> fromNotion(request);
             case URL -> fromUrl(request);
-            case AI, TEMPLATE -> throw new IllegalArgumentException(
+            case AI, TEMPLATE, LIBRARY -> throw new IllegalArgumentException(
                     "A Biblioteca importa fontes existentes. IA e templates pertencem aos fluxos de autoria, não à ingestão canônica."
             );
         };

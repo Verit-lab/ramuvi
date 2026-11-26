@@ -81,7 +81,12 @@ public class JourneyLibraryExportService {
                 currentSection = stage.getSection();
                 body.append("## ").append(currentSection.getTitle().strip()).append("\n\n");
             }
-            body.append("### ").append(stage.getTitle().strip()).append("\n\n");
+            // v0.13.1: a module whose only content has the module's own title is written once
+            // (H2), not as "## X" + "### X". Import reads it back as the same single stage.
+            boolean soleNamesake = stage.getSection() != null
+                    && stagesIn(journey, stage.getSection()) == 1
+                    && stage.getTitle().strip().equalsIgnoreCase(stage.getSection().getTitle().strip());
+            if (!soleNamesake) body.append("### ").append(stage.getTitle().strip()).append("\n\n");
             body.append(sectionBody(stage.getTitle(), content)).append("\n\n");
             included++;
             if (source != null) {
@@ -106,6 +111,10 @@ public class JourneyLibraryExportService {
         if (alreadyInLibrary(input)) return new ExportResult(0, 1, withoutContent, List.of());
         UUID created = library.createLibrary(input).id();
         return new ExportResult(1, 0, withoutContent, List.of(created));
+    }
+
+    private static long stagesIn(Journey journey, JourneySection section) {
+        return journey.getStages().stream().filter(candidate -> Objects.equals(candidate.getSection(), section)).count();
     }
 
     /** One content under its H3: its own headings move below H3 and a heading repeating the stage title is dropped. */

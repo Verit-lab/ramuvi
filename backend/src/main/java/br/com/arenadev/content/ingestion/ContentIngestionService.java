@@ -1,6 +1,9 @@
 package br.com.arenadev.content.ingestion;
 
 import br.com.arenadev.classroom.ClassroomRepository;
+import br.com.arenadev.content.LearningResource;
+import br.com.arenadev.content.LearningResourceFormat;
+import br.com.arenadev.content.LearningResourceRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -18,19 +21,25 @@ public class ContentIngestionService {
     private final ContentFileExtractionService fileExtraction;
     private final JourneyStructureFallbackService structureFallback;
     private final ContentSourceAdapterRegistry sourceAdapters;
+    private final LearningResourceRepository resources;
+    private final MarkdownSourceAdapter markdownAdapter;
 
     public ContentIngestionService(
             ClassroomRepository classrooms,
             JourneyDraftAiProvider aiProvider,
             ContentFileExtractionService fileExtraction,
             JourneyStructureFallbackService structureFallback,
-            ContentSourceAdapterRegistry sourceAdapters
+            ContentSourceAdapterRegistry sourceAdapters,
+            LearningResourceRepository resources,
+            MarkdownSourceAdapter markdownAdapter
     ) {
         this.classrooms = classrooms;
         this.aiProvider = aiProvider;
         this.fileExtraction = fileExtraction;
         this.structureFallback = structureFallback;
         this.sourceAdapters = sourceAdapters;
+        this.resources = resources;
+        this.markdownAdapter = markdownAdapter;
     }
 
     public Capabilities capabilities() {
@@ -56,7 +65,71 @@ public class ContentIngestionService {
             case MARKDOWN -> fromNormalizedMarkdown(request, sourceAdapters.normalize(request));
             case NOTION -> fromNormalizedNotion(request, sourceAdapters.normalize(request));
             case URL -> fromLink(request);
+            case LIBRARY -> fromLibrary(request);
         };
+    }
+
+    /**
+     * v0.13.1 I4/I5: a Journey draft from a Library material. The material is resolved here
+     * (never taken from the client). WHOLE keeps one stage linked to the material; STRUCTURED
+     * reuses the Markdown mapping (H2 → module, H3 → stage, intro preserved). A material that
+     * cannot be divided without inventing structure stays whole, with the reason shown.
+     */
+    private DraftView fromLibrary(PreviewRequest request) {
+        LearningResource resource = requireReusableLibraryResource(request.libraryResourceId());
+        LibraryOrigin origin = new LibraryOrigin(resource.getId(), resource.getRevision(), resource.getTitle());
+        String description = valueOr(request.description(),
+                valueOr(resource.getSummary(), "Jornada criada a partir de um material da Biblioteca."));
+        String label = resource.getTitle();
+        boolean structuredRequested = request.organization() == LibraryOrganization.STRUCTURED;
+        String reason;
+        if (structuredRequested && resource.getFormat() == LearningResourceFormat.MARKDOWN && resource.getBody() != null) {
+            NormalizedDocument document = markdownAdapter.normalize(new PreviewRequest(
+                    request.classroomId(), ContentIngestionSource.MARKDOWN, null, null, null,
+                    resource.getBody(), null, label));
+            List<DraftSection> sections = mapNormalizedMarkdown(document);
+            int items = sections.stream().mapToInt(section -> section.items().size()).sum();
+            if (items >= 2) {
+                return new DraftView(
+                        valueOr(request.title(), valueOr(document.title(), resource.getTitle())), description,
+                        ContentIngestionSource.LIBRARY, label, sections,
+                        new StructureAnalysis("DETERMINISTIC", 0.9, false,
+                                "Etapas sugeridas pelos títulos do material (H2 → módulo, H3 → etapa) · revisão "
+                                        + resource.getRevision() + " da Biblioteca."),
+                        origin);
+            }
+            reason = "O material não tem títulos H2/H3 suficientes para dividir em etapas; ele foi mantido integral.";
+        } else if (structuredRequested) {
+            reason = resource.getFormat() == LearningResourceFormat.LINK
+                    ? "Recursos externos permanecem como referência e são usados integralmente."
+                    : "Textos simples não têm títulos para dividir; o material foi mantido integral.";
+        } else {
+            reason = "Material integral em uma etapa · snapshot da revisão " + resource.getRevision() + " da Biblioteca.";
+        }
+        boolean link = resource.getFormat() == LearningResourceFormat.LINK;
+        DraftItem item = new DraftItem(
+                resource.getTitle(),
+                summarize(valueOr(resource.getSummary(), valueOr(resource.getBody(), "")), 180),
+                link ? DraftItemType.EXTERNAL_RESOURCE : DraftItemType.CONTENT,
+                resource.getBody(),
+                resource.getSourceUrl(),
+                resource.getId());
+        String title = valueOr(request.title(), resource.getTitle());
+        return new DraftView(title, description, ContentIngestionSource.LIBRARY, label,
+                List.of(new DraftSection(title, null, List.of(item))),
+                new StructureAnalysis("DETERMINISTIC", 1.0, false, reason), origin);
+    }
+
+    /** Library materials only (visible, not archived); anything else answers the same 404. */
+    private LearningResource requireReusableLibraryResource(UUID id) {
+        if (id == null) throw new IllegalArgumentException("Selecione um material da Biblioteca.");
+        LearningResource resource = resources.findById(id)
+                .filter(found -> found.isLibraryVisible() || found.getArchivedAt() != null)
+                .orElseThrow(() -> new ResourceNotFoundException("Material da Biblioteca não encontrado."));
+        if (resource.getArchivedAt() != null || !resource.isLibraryVisible()) {
+            throw new IllegalArgumentException("Material arquivado. Restaure-o na Biblioteca para reutilizá-lo.");
+        }
+        return resource;
     }
 
     private void validateClassroom(PreviewRequest request) {
@@ -464,8 +537,29 @@ public class ContentIngestionService {
             String templateKey,
             String content,
             String sourceUrl,
-            String sourceLabel
-    ) {}
+            String sourceLabel,
+            UUID libraryResourceId,
+            LibraryOrganization organization
+    ) {
+        public PreviewRequest(UUID classroomId, ContentIngestionSource source, String title, String description,
+                              String templateKey, String content, String sourceUrl, String sourceLabel) {
+            this(classroomId, source, title, description, templateKey, content, sourceUrl, sourceLabel, null, null);
+        }
+    }
+
+    /** How a Library material becomes a Journey (v0.13.1, docs/v0.13.1/LIBRARY_TO_JOURNEY_SPEC.md). */
+    public enum LibraryOrganization {
+        /** One stage linked to the material itself (snapshot of the current revision). */
+        WHOLE,
+        /** Modules and stages suggested by the material's H2/H3 headings. */
+        STRUCTURED
+    }
+
+    /**
+     * Library material and revision a draft was prepared from. Only an identifier: the backend
+     * resolves the material again at materialization and refuses a revision that changed.
+     */
+    public record LibraryOrigin(UUID resourceId, int revision, String title) {}
 
     public record DraftView(
             String title,
@@ -473,10 +567,16 @@ public class ContentIngestionService {
             ContentIngestionSource source,
             String sourceLabel,
             List<DraftSection> sections,
-            StructureAnalysis structureAnalysis
+            StructureAnalysis structureAnalysis,
+            LibraryOrigin origin
     ) {
         public DraftView(String title, String description, ContentIngestionSource source, String sourceLabel, List<DraftSection> sections) {
-            this(title, description, source, sourceLabel, sections, null);
+            this(title, description, source, sourceLabel, sections, null, null);
+        }
+
+        public DraftView(String title, String description, ContentIngestionSource source, String sourceLabel,
+                         List<DraftSection> sections, StructureAnalysis structureAnalysis) {
+            this(title, description, source, sourceLabel, sections, structureAnalysis, null);
         }
     }
 
@@ -493,11 +593,20 @@ public class ContentIngestionService {
             List<DraftItem> items
     ) {}
 
+    /**
+     * {@code libraryResourceId} marks an item that is the Library material itself (WHOLE mode):
+     * its content always comes from the backend snapshot, never from the submitted body.
+     */
     public record DraftItem(
             String title,
             String description,
             DraftItemType type,
             String body,
-            String sourceUrl
-    ) {}
+            String sourceUrl,
+            UUID libraryResourceId
+    ) {
+        public DraftItem(String title, String description, DraftItemType type, String body, String sourceUrl) {
+            this(title, description, type, body, sourceUrl, null);
+        }
+    }
 }

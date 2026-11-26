@@ -199,6 +199,27 @@ public class LearningResourceService {
         return view(resources.save(resource));
     }
 
+    /**
+     * Classroom resource created while materializing a Journey draft (v0.13.1). It goes through
+     * the canonicalizer like every editor save: outline and hash are recorded, static HTML and
+     * media references are validated (ADR-0080/0081/0082). Before v0.13.1 this path skipped the
+     * canonicalizer (v0.13.0 AUDIT §2 fact 3).
+     */
+    @Transactional
+    public LearningResource createMaterialized(Classroom classroom, String title, String summary, String body,
+                                               LearningResourceFormat format, LearningResourceSourceType sourceType,
+                                               String sourceUrl, String sourceLabel) {
+        if (classroom == null) throw new IllegalArgumentException("Turma é obrigatória.");
+        if (title == null || title.isBlank()) throw new IllegalArgumentException("Título do conteúdo é obrigatório.");
+        LearningResource resource = new LearningResource(classroom, title.trim());
+        CanonicalDocument canonical = canonicalizer.canonicalize(title.trim(), cleanBody(body), format,
+                clean(sourceUrl), null, List.of(), null);
+        resource.update(title.trim(), clean(summary), canonical.body(), canonical.format(), sourceType,
+                clean(sourceUrl), clean(sourceLabel));
+        recordDerived(resource, canonical);
+        return resources.save(resource);
+    }
+
     @Transactional
     public ResourceView update(UUID id, ResourceInput input) {
         validate(input);

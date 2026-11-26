@@ -1,5 +1,7 @@
 package br.com.arenadev.content;
 
+import br.com.arenadev.content.ingestion.JourneyDraftMaterializationService;
+
 import br.com.arenadev.journey.Journey;
 import br.com.arenadev.journey.JourneyRepository;
 import br.com.arenadev.journey.JourneyStage;
@@ -51,8 +53,28 @@ public class LearningResourceUsageService {
                         snapshotRevision,
                         resource.getRevision(),
                         updateAvailable,
-                        updateAvailable && journey.getStatus() != JourneyStatus.ARCHIVED
+                        updateAvailable && journey.getStatus() != JourneyStatus.ARCHIVED,
+                        UsageKind.LINKED
                 ));
+            }
+        }
+
+        // v0.13.1: stages created by structuring this material are classroom copies of its parts.
+        // They show origin and revision, but refreshing them means recreating the structure, so a
+        // newer Library revision is reported without an in-place refresh.
+        String prefix = JourneyDraftMaterializationService.LIBRARY_REFERENCE_PREFIX + resourceId + "#r";
+        for (LearningResource derived : resources.findBySourceReferenceStartingWith(prefix)) {
+            Integer derivedRevision = parseRevision(derived.getSourceReference().substring(prefix.length()));
+            for (Journey journey : journeys.findByLearningResourceId(derived.getId())) {
+                for (JourneyStage stage : journey.getStages()) {
+                    if (stage.getLearningResource() == null || !stage.getLearningResource().getId().equals(derived.getId())) continue;
+                    usages.add(new JourneyUsage(
+                            journey.getId(), journey.getTitle(), journey.getStatus(),
+                            journey.getClassroom().getId(), journey.getClassroom().getName(),
+                            stage.getId(), stage.getTitle(), derivedRevision, resource.getRevision(),
+                            derivedRevision != null && resource.getRevision() > derivedRevision,
+                            false, UsageKind.STRUCTURED));
+                }
             }
         }
 
@@ -76,6 +98,14 @@ public class LearningResourceUsageService {
             Integer snapshotRevision,
             int currentRevision,
             boolean updateAvailable,
-            boolean refreshAllowed
+            boolean refreshAllowed,
+            UsageKind kind
     ) {}
+
+    /** LINKED: the stage snapshots the material itself. STRUCTURED: a stage built from one of its parts. */
+    public enum UsageKind { LINKED, STRUCTURED }
+
+    private static Integer parseRevision(String value) {
+        return value.matches("\\d{1,9}") ? Integer.valueOf(value) : null;
+    }
 }
