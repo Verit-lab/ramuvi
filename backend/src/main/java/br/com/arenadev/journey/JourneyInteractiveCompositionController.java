@@ -47,6 +47,28 @@ public class JourneyInteractiveCompositionController {
         return noStore(composition.replace(journeyId, stageId, input));
     }
 
+    private static final int EDIT_MAX_BYTES = 4 * 1024 * 1024;
+    private static final JsonMapper EDIT_JSON = JsonMapper.builder(JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(8)
+                    .maxStringLength(EDIT_MAX_BYTES).maxTokenCount(512).build()).build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .disable(tools.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS).build();
+
+    @PutMapping(value="/composition", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<JourneyInteractiveCompositionService.View> edit(@PathVariable UUID journeyId, @PathVariable UUID stageId,
+            HttpServletRequest request) throws IOException {
+        if (request.getContentLengthLong()>EDIT_MAX_BYTES) throw new IllegalArgumentException("Composição acima de 4 MiB.");
+        byte[] bytes=request.getInputStream().readNBytes(EDIT_MAX_BYTES+1);
+        if (bytes.length>EDIT_MAX_BYTES) throw new IllegalArgumentException("Composição acima de 4 MiB.");
+        JourneyInteractiveCompositionService.EditInput input;
+        try { input=EDIT_JSON.readValue(bytes,JourneyInteractiveCompositionService.EditInput.class); }
+        catch (RuntimeException invalid) { throw new IllegalArgumentException("Composição inválida."); }
+        return noStore(composition.edit(journeyId,stageId,input));
+    }
+
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(body);
     }

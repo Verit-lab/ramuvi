@@ -1,6 +1,9 @@
 package br.com.arenadev.journey;
 
 import br.com.arenadev.content.InteractiveSlots;
+import br.com.arenadev.content.ContentCanonicalizer;
+import br.com.arenadev.content.ingestion.ContentIngestionLimits;
+import br.com.arenadev.content.LearningResourceFormat;
 import br.com.arenadev.content.interactive.InteractiveResourceService;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,19 +20,23 @@ public class JourneyInteractiveCompositionService {
     private final JourneyRepository journeys;
     private final InteractiveResourceService resources;
     private final JdbcTemplate jdbc;
+    private final ContentCanonicalizer canonicalizer;
 
-    public JourneyInteractiveCompositionService(JourneyRepository journeys, InteractiveResourceService resources, JdbcTemplate jdbc) {
+    public JourneyInteractiveCompositionService(JourneyRepository journeys, InteractiveResourceService resources, JdbcTemplate jdbc, ContentCanonicalizer canonicalizer) {
         this.journeys = journeys;
         this.resources = resources;
         this.jdbc = jdbc;
+        this.canonicalizer = canonicalizer;
     }
 
     public record Binding(String slot, UUID resourceId, int revision) {}
     public record Input(Instant expectedUpdatedAt, List<Binding> bindings) {}
     public record View(UUID journeyId, UUID stageId, Instant updatedAt, String mode,
-                       List<String> documentSlots, List<Binding> bindings) {}
+                       List<String> documentSlots, List<Binding> bindings, String markdown, boolean editable) {}
 
-    @Transactional(readOnly = true)
+    public record EditInput(Instant expectedUpdatedAt, List<Binding> bindings, String markdown) {}
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public View get(UUID journeyId, UUID stageId) {
         Journey journey = journeys.findById(journeyId).orElseThrow(JourneyInteractiveCompositionService::notFound);
         return view(journey, stage(journey, stageId));
@@ -37,6 +44,13 @@ public class JourneyInteractiveCompositionService {
 
     @Transactional
     public View replace(UUID journeyId, UUID stageId, Input input) {
+        return edit(journeyId, stageId, new EditInput(input == null ? null : input.expectedUpdatedAt(),
+                input == null ? null : input.bindings(), null));
+    }
+
+    /** Atomic stage-local Markdown + reference replacement; never changes the source Library material. */
+    @Transactional
+    public View edit(UUID journeyId, UUID stageId, EditInput input) {
         Journey journey = journeys.lockForOverwrite(journeyId).orElseThrow(JourneyInteractiveCompositionService::notFound);
         JourneyStage stage = stage(journey, stageId);
         if (journey.getStatus() != JourneyStatus.DRAFT)
@@ -46,8 +60,22 @@ public class JourneyInteractiveCompositionService {
         List<Binding> bindings = input.bindings();
         if (bindings == null || bindings.size() > InteractiveSlots.MAX_SLOTS)
             throw new IllegalArgumentException("Informe até oito vínculos por etapa.");
-        // Explicit empty list detaches all placements; the Markdown itself remains unchanged.
-        if (!bindings.isEmpty()) {
+        String body = stage.getResourceSnapshotBody();
+        boolean bodyChanged = false;
+        if (input.markdown() != null) {
+            if (stage.getLearningResource() == null || !"MARKDOWN".equals(stage.getResourceSnapshotFormat()))
+                throw new IllegalArgumentException("A edição de texto exige um snapshot Markdown.");
+            ContentIngestionLimits.requireWithinAnalysisLimit(input.markdown());
+            var material = stage.getLearningResource();
+            body = canonicalizer.canonicalize(stage.getTitle(), input.markdown(), LearningResourceFormat.MARKDOWN,
+                    stage.getResourceSnapshotSourceUrl(), material.getSubject(), material.getTags(), material.getLanguage()).body();
+            if (body == null || body.isBlank()) throw new IllegalArgumentException("O conteúdo não pode ficar vazio.");
+            bodyChanged = !Objects.equals(body, stage.getResourceSnapshotBody());
+            if (!InteractiveSlots.extract(body).equals(bindings.stream().map(b -> b == null ? null : b.slot()).toList()))
+                throw new IllegalArgumentException("Cada posição do Markdown precisa de um vínculo correspondente.");
+        }
+        // Empty list on the legacy binding-only endpoint is the explicit detach operation.
+        if (!bindings.isEmpty() || input.markdown() != null) {
             if (stage.getItemType() != JourneyItemType.CONTENT || stage.getActivity() != null
                     || stage.getCompletionRule() != JourneyCompletionRule.MANUAL)
                 throw new IllegalArgumentException("Simuladores exigem etapa de conteúdo com conclusão manual.");
@@ -59,7 +87,7 @@ public class JourneyInteractiveCompositionService {
                         || binding.resourceId() == null || binding.revision() < 1 || binding.revision() > 128)
                     throw new IllegalArgumentException("Vínculo interativo inválido.");
             }
-            List<String> expected = slots(stage);
+            List<String> expected = input.markdown() == null ? slots(stage) : InteractiveSlots.extract(body);
             if (stage.getLearningResource() != null && !expected.equals(bindings.stream().map(Binding::slot).toList()))
                 throw new IllegalArgumentException("Os vínculos devem corresponder aos blocos interativos do Markdown, na mesma ordem.");
             Integer other = jdbc.queryForObject("""
@@ -76,8 +104,13 @@ public class JourneyInteractiveCompositionService {
                     .forEach(b -> resources.requireActiveRevision(b.resourceId(), b.revision()));
             bindings.stream().filter(previous::contains).forEach(b -> resources.read(b.resourceId(), b.revision()));
         }
-        if (!readBindings(stageId).equals(bindings)) {
+        if (bodyChanged || !readBindings(stageId).equals(bindings)) {
             jdbc.update("delete from journey_interactive_bindings where stage_id=?", stageId);
+            if (bodyChanged) {
+                // Flush the changed snapshot before reinstalling bindings (V78 trigger).
+                stage.editInteractiveMarkdown(body);
+                journeys.saveAndFlush(journey);
+            }
             for (int i = 0; i < bindings.size(); i++) {
                 Binding b = bindings.get(i);
                 jdbc.update("insert into journey_interactive_bindings(stage_id,slot,position,resource_id,revision) values (?,?,?,?,?)",
@@ -178,7 +211,11 @@ public class JourneyInteractiveCompositionService {
         Instant version = jdbc.queryForObject("select updated_at from journeys where id=?", (rs,n) -> rs.getTimestamp(1).toInstant(), journey.getId());
         return new View(journey.getId(), stage.getId(), version,
                 stage.getLearningResource() == null ? "STANDALONE" : "MARKDOWN",
-                slots(stage), readBindings(stage.getId()));
+                slots(stage), readBindings(stage.getId()),
+                "MARKDOWN".equals(stage.getResourceSnapshotFormat()) ? stage.getResourceSnapshotBody() : null,
+                journey.getStatus() == JourneyStatus.DRAFT && stage.getItemType() == JourneyItemType.CONTENT
+                    && stage.getActivity() == null && stage.getCompletionRule() == JourneyCompletionRule.MANUAL
+                    && (stage.getLearningResource() == null || "MARKDOWN".equals(stage.getResourceSnapshotFormat())));
     }
 
     private List<Binding> readBindings(UUID stageId) {

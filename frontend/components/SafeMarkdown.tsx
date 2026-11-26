@@ -6,6 +6,7 @@ import { remarkHeadingIds, type HeadingIds } from "@/lib/content-anchors";
 import { ASSET_SCHEME, assetIdFromSrc, type AssetResolver } from "@/lib/content-media";
 import { ContentImage } from "@/components/ContentImage";
 import { MermaidFigure } from "@/components/MermaidFigure";
+import DeclarativeInteractiveRenderer from "./DeclarativeInteractiveRenderer";
 import { StaticHtml } from "@/components/StaticHtml";
 import { HTML_STATIC_FENCE } from "@/lib/html-static-policy";
 import styles from "./ContentImage.module.css";
@@ -33,6 +34,7 @@ const urlTransform: UrlTransform = (url, key) =>
   key === "src" && url.startsWith(ASSET_SCHEME) ? url : defaultUrlTransform(url);
 
 /** Per-reader media resolver; read by stable module-level overrides (no remount on re-render). */
+const InteractiveContext = createContext<ReadonlyMap<string, string> | undefined>(undefined);
 const AssetResolverContext = createContext<AssetResolver | undefined>(undefined);
 
 /** Managed images only, through the reader's resolver; anything else renders nothing. */
@@ -56,8 +58,14 @@ function MarkdownImage({ src, alt, title }: { src?: string | Blob; alt?: string;
  */
 function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
   const resolveAsset = useContext(AssetResolverContext);
+  const interactive = useContext(InteractiveContext);
   const code = fencedCode(node as HastNode | undefined);
   const language = code ? blockLanguage(code) : null;
+  if (code && language === "ramuvi-interactive" && interactive) {
+    const slot = hastText(code).trim();
+    const documentJson = interactive.get(slot);
+    return documentJson === undefined ? <p role="note">Recurso interativo indisponível.</p> : <DeclarativeInteractiveRenderer documentJson={documentJson} instanceKey={slot}/>;
+  }
   if (code && language === "mermaid") return <MermaidFigure source={hastText(code).replace(/\n$/, "")} />;
   if (code && language === HTML_STATIC_FENCE) return <StaticHtml html={hastText(code)} resolveAsset={resolveAsset} />;
   return <pre>{children}</pre>;
@@ -77,13 +85,14 @@ function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode 
  * shown as a short "not imported" note (v0.13.1).
  */
 export function SafeMarkdown({
-  children, components, linkMode = "safe", headingIds, resolveAsset,
+  children, components, linkMode = "safe", headingIds, resolveAsset, interactive,
 }: {
   children: string;
   components?: Components;
   linkMode?: "safe" | "disabled";
   headingIds?: HeadingIds;
   resolveAsset?: AssetResolver;
+  interactive?: ReadonlyMap<string, string>;
 }) {
   const secureComponents: Components = {
     ...components,
@@ -99,11 +108,13 @@ export function SafeMarkdown({
     pre: MarkdownPre,
   };
   return (
+    <InteractiveContext.Provider value={interactive}>
     <AssetResolverContext.Provider value={resolveAsset}>
       <ReactMarkdown skipHtml components={secureComponents} urlTransform={urlTransform}
         remarkPlugins={headingIds ? [remarkGfm, remarkHeadingIds(headingIds)] : [remarkGfm]}>
         {children}
       </ReactMarkdown>
     </AssetResolverContext.Provider>
+    </InteractiveContext.Provider>
   );
 }

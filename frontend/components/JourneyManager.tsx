@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
+import JourneyCompositionDialog from "./JourneyCompositionDialog";
 import JourneyCreationWizard from "@/components/JourneyCreationWizard";
 import {
   archiveJourney,
   changeJourneyRelease,
   createJourney,
   fetchJourneys,
+  fetchJourney,
   publishJourney,
   saveJourneyToLibrary, updateJourney,
   fetchJourneyRedemption,
@@ -36,6 +38,7 @@ import type { Notify } from "@/components/ui";
 type Props = {
   classroomId: string;
   classroomName: string;
+  interactiveEnabled?: boolean;
   notify: Notify;
   /** Opened for editing once the list loads (deep link from the study preview). */
   initialJourneyId?: string;
@@ -94,7 +97,7 @@ function statusLabel(status: Journey["status"]) {
   return "RASCUNHO";
 }
 
-export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation }: Props) {
+export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation, interactiveEnabled = false }: Props) {
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,6 +120,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   const markdownCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(Boolean(markdownEditor));
   useModalKeyboard(Boolean(markdownEditor), () => setMarkdownEditor(null), markdownDialogRef, markdownCloseRef);
+  const [compositionStage, setCompositionStage] = useState<{ id: string; title: string } | null>(null);
   const [textEditor, setTextEditor] = useState<{ content: JourneyStageContent; body: string } | null>(null);
   const textDialogRef = useRef<HTMLElement>(null);
   const textCloseRef = useRef<HTMLButtonElement>(null);
@@ -721,6 +725,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                                     />
                                   </div>
                                   <div className={styles.itemActions} aria-label={`Organizar conteúdo ${index + 1}`}>
+                                    {interactiveEnabled && draft.status === "DRAFT" && stage.id && selected?.stages.some(row => row.id === stage.id) && (
+                                      <button type="button" className={styles.editText} disabled={busy} onClick={() => {
+                                        if (!selected || JSON.stringify(toDraft(selected)) !== JSON.stringify(draft)) { notify("Salve as alterações da Jornada antes de compor."); return; }
+                                        setCompositionStage({ id: stage.id!, title: stage.title });
+                                      }}>Simuladores</button>
+                                    )}
                                     {stage.id && stage.learningResourceId && (
                                       <button type="button" className={styles.editText} disabled={busy} onClick={() => void openTextEditor(stage.id!)}>Editar texto</button>
                                     )}
@@ -816,6 +826,9 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
           </section>
         </div>
       )}
+      {compositionStage && draft?.id && interactiveEnabled && <JourneyCompositionDialog key={draft.id + ":" + compositionStage.id}
+        journeyId={draft.id} stageId={compositionStage.id} title={compositionStage.title} onClose={() => setCompositionStage(null)}
+        onSaved={async () => { const saved = await fetchJourney(draft.id!); setJourneys(rows => rows.map(row => row.id === saved.id ? saved : row)); setDraft(toDraft(saved)); }}/>}
       {textEditor && (
         <div className={styles.libraryBackdrop}>
           <section ref={textDialogRef} tabIndex={-1} className={`${styles.libraryPicker} ${styles.textEditor}`} role="dialog" aria-modal="true" aria-labelledby="stage-text-title">

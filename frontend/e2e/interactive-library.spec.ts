@@ -127,3 +127,74 @@ test("v0.13.4 I4: import, literal rendering, local transitions, revision isolati
   await page.getByRole("button", { name: new RegExp(revised.title) }).click();
   await expect(page.getByRole("button", { name: "Restaurar", exact: true })).toBeVisible();
 });
+
+
+test("v0.13.4 I5.2: teacher composes independent and hybrid stages from the Library", async ({page}) => {
+  test.setTimeout(120_000);
+  const csrf = await page.request.get(api + "/api/auth/csrf");
+  const login = await page.request.post(api + "/api/auth/login", {headers: {"X-XSRF-TOKEN": (await csrf.json()).token},data:{username,password}});
+  expect(login.ok()).toBe(true);
+  const capabilities = await page.request.get(api + "/api/teacher/capabilities");
+  const enabled = (await capabilities.json()).interactive === true;
+  if (process.env.E2E_INTERACTIVE_ENABLED !== "true") test.skip(!enabled,"Interactive flag OFF");
+  expect(enabled).toBe(true);
+  const headers = {"X-XSRF-TOKEN": (await (await page.request.get(api + "/api/auth/csrf")).json()).token};
+  const stamp = Date.now().toString(36);
+  const title = "Composição " + stamp;
+  const resource = await page.request.post(api + "/api/library/interactive",{headers,data:{
+    version:1,title,states:[{id:"capacity",kind:"integer",min:0,max:100,initial:50}],
+    components:[{id:"range",kind:"range",state:"capacity",label:"Capacidade"},{id:"step",kind:"button",label:"Aumentar",action:{kind:"step",state:"capacity",delta:10}}]
+  }});
+  expect(resource.ok()).toBe(true);
+  const resourceId = (await resource.json()).resourceId as string;
+  const material = await page.request.post(api + "/api/library/resources",{headers,data:{title:"Teoria "+stamp,body:"# Teoria original",format:"MARKDOWN",sourceType:"MANUAL"}});
+  expect(material.ok()).toBe(true);
+  const materialId = (await material.json()).id;
+  const classroom = await page.request.post(api + "/api/classrooms",{headers,data:{name:"Composição turma "+stamp,code:null}});
+  expect(classroom.ok()).toBe(true);
+  const classroomId=(await classroom.json()).id;
+  const journey = await page.request.post(api + "/api/journeys",{headers,data:{classroomId,title:"Jornada "+stamp,stages:[
+    {title:"Independente",itemType:"CONTENT",unlockRule:"IMMEDIATE",completionRule:"MANUAL"},
+    {title:"Híbrida",itemType:"CONTENT",unlockRule:"PREVIOUS_STAGE_COMPLETED",completionRule:"MANUAL",learningResourceId:materialId}
+  ]}});
+  expect(journey.ok()).toBe(true);
+  const j=await journey.json();
+  await page.goto("/teach?journey="+j.id);
+  await expect(page.getByRole("textbox",{name:"Título",exact:true})).toHaveValue("Jornada "+stamp);
+  const controls=page.getByRole("button",{name:"Simuladores",exact:true});
+  await expect(controls).toHaveCount(2);
+  await controls.first().click();
+  let dialog=page.getByRole("dialog",{name:"Independente"});
+  await dialog.getByLabel("Simulador da Biblioteca").selectOption(resourceId);
+  await dialog.getByRole("button",{name:"Ver simulador",exact:true}).click();
+  await expect(dialog.getByRole("region",{name:title})).toBeVisible();
+  await dialog.getByRole("button",{name:"Inserir simulador"}).click();
+  await dialog.getByRole("button",{name:"Salvar composição"}).click();
+  await expect(dialog.getByText("Composição salva.",{exact:false})).toBeVisible();
+  await dialog.getByRole("button",{name:"Prévia da composição salva"}).click();
+  await expect(dialog.getByRole("region",{name:"Prévia da composição"}).getByRole("slider")).toHaveValue("50");
+  await dialog.getByRole("button",{name:"Fechar composição"}).click();
+
+  await controls.last().click();
+  dialog=page.getByRole("dialog",{name:"Híbrida"});
+  await expect(dialog.getByLabel("Markdown da etapa")).toHaveValue("# Teoria original");
+  await dialog.getByLabel("Simulador da Biblioteca").selectOption(resourceId);
+  await dialog.getByRole("button",{name:"Inserir simulador"}).click();
+  await dialog.getByRole("button",{name:"Inserir simulador"}).click();
+  await dialog.getByRole("button",{name:"Salvar composição"}).click();
+  await expect(dialog.getByText("Composição salva.",{exact:false})).toBeVisible();
+  await dialog.getByRole("button",{name:"Prévia da composição salva"}).click();
+  const preview=dialog.getByRole("region",{name:"Prévia da composição"});
+  await expect(preview.getByRole("heading",{name:"Teoria original"})).toBeVisible();
+  const sliders=preview.getByRole("slider");
+  await expect(sliders).toHaveCount(2);
+  await preview.getByRole("button",{name:"Aumentar"}).first().click();
+  await expect(sliders.first()).toHaveValue("60");
+  await expect(sliders.last()).toHaveValue("50");
+  const source=await page.request.get(api + "/api/library/resources/"+materialId);
+  expect(source.ok()).toBe(true);
+  expect((await source.json()).body).toBe("# Teoria original");
+  await dialog.getByRole("button",{name:"Fechar composição"}).click();
+  const publication=await page.request.post(api + "/api/journeys/"+j.id+"/publish",{headers});
+  expect(publication.status()).toBe(409);
+});

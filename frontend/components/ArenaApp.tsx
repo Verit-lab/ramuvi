@@ -564,6 +564,7 @@ export default function ArenaApp() {
                     <JourneyManager
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
+                    interactiveEnabled={capabilities.interactive}
                     notify={notify}
                     initialJourneyId={editJourneyId}
                     creating={creatingJourney}

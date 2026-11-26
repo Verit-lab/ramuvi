@@ -112,6 +112,41 @@ class JourneyInteractiveCompositionIT {
     }
 
     @Test
+    void atomicHybridEditPreservesSourceAndOtherStagesAndRollsBackInvalidBindings() {
+        var resource=resources.create(doc("Composição atômica"));
+        var journey=draft("# Original");
+        var initial=composition.get(journey.id(),stage(journey));
+        UUID source=jdbc.queryForObject("select learning_resource_id from journey_stages where id=?",UUID.class,stage(journey));
+        String body="# Personalizado\n\n```ramuvi-interactive\nmain\n```\n";
+        var invalid=new JourneyInteractiveCompositionService.Binding("main",UUID.randomUUID(),1);
+        assertThatThrownBy(() -> composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(initial.updatedAt(),List.of(invalid),body)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(composition.get(journey.id(),stage(journey)).markdown()).isEqualTo(initial.markdown());
+        var first=composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(initial.updatedAt(),List.of(pin("main",resource)),body));
+        assertThat(first.markdown()).contains("Personalizado");
+        assertThat(first.documentSlots()).containsExactly("main");
+        assertThat(materials.findById(source).orElseThrow().getBody()).isEqualTo("# Original");
+        assertThatThrownBy(() -> composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(first.updatedAt(),List.of(),"# texto\n\n```ramuvi-interactive\nmain\n```")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(composition.get(journey.id(),stage(journey)).bindings()).containsExactly(pin("main",resource));
+        var second=composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(first.updatedAt(),List.of(pin("main",resource)),body.replace("Personalizado","Revisado")));
+        assertThat(second.markdown()).contains("Revisado");
+        assertThatThrownBy(() -> composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(first.updatedAt(),List.of(),"# Antigo")))
+                .isInstanceOf(IllegalStateException.class);
+        var removed=composition.edit(journey.id(),stage(journey),
+                new JourneyInteractiveCompositionService.EditInput(second.updatedAt(),List.of(),"# Sem simulador"));
+        assertThat(removed.bindings()).isEmpty();
+        assertThat(removed.documentSlots()).isEmpty();
+        assertThat(removed.markdown()).isEqualTo("# Sem simulador");
+        assertThat(materials.findById(source).orElseThrow().getBody()).isEqualTo("# Original");
+    }
+
+    @Test
     void invalidForeignArchivedAndPublishedReferencesAreRejectedAtomically() {
         var resource = resources.create(doc("Ativo"));
         var journey = draft(null);

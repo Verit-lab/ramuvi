@@ -23,3 +23,11 @@ export const upgradeInteractiveBindings = (id: string, targetRevision: number, r
       expectedRevision: row.revision, expectedUpdatedAt: row.updatedAt,
     })) }),
   });
+
+export type InteractiveBinding = { slot: string; resourceId: string; revision: number };
+export type InteractiveComposition = { journeyId: string; stageId: string; updatedAt: string; mode: "STANDALONE" | "MARKDOWN"; documentSlots: string[]; bindings: InteractiveBinding[]; markdown: string | null; editable: boolean };
+const stagePath = (journeyId: string, stageId: string) => "/api/journeys/" + encodeURIComponent(journeyId) + "/stages/" + encodeURIComponent(stageId) + "/interactive";
+export const fetchInteractiveComposition = (journeyId: string, stageId: string) => apiRequest<InteractiveComposition>(stagePath(journeyId, stageId));
+export const saveInteractiveComposition = (view: InteractiveComposition, bindings: InteractiveBinding[], markdown: string | null) =>
+  apiRequest<InteractiveComposition>(stagePath(view.journeyId, view.stageId) + "/composition", { method: "PUT", body: JSON.stringify({ expectedUpdatedAt: view.updatedAt, bindings, markdown }) });
+export const readInteractiveRevision = (id: string, revision: number) => apiRequest<InteractiveRevision>(BASE + "/" + encodeURIComponent(id) + "/revisions/" + revision);

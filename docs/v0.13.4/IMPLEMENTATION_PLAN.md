@@ -76,3 +76,7 @@ ADR-0088 aprovada quanto à composição. V78 aditiva, preserva V77: vínculos p
 ## I5.4 — reutilização e atualização explícita
 
 ADR-0089: reutilizar importação JSON equivalente ativa, no-op em edição equivalente, alertas e gestão de referências na Biblioteca. Atualização seletiva/agrupada com CAS de Jornada e recurso, locks e transação. Sem novas migrações; V78 preservada. Sem atualização de Jornadas publicadas, GC, CAS global entre revisões ou refatoração Markdown. Próximos gates: seletor/preview de composição I5.2, entrega contextual I6 e política de retenção independente.
+
+## I5.2 — seletor e composição visual
+
+Implementado em rascunhos salvos, sob APP_INTERACTIVE_ENABLED. Seletor de revisões e prévia; edição conjunta do snapshot local e dos vínculos, sem alterar material original; múltiplas instâncias independentes, renderização inline em preview docente por mapa contextual explícito. V78 mantida. 13 unitários backend focados, 50 integrações, 641 unitários frontend, TypeScript/lint, builds Docker e quatro E2E (Chromium/WebKit mobile) aprovados. Restore sintético V78 com mídia pareada aprovado. Próxima fatia I6: entrega contextual, contratos de publicação, exportação/compartilhamento/offline e remoção dos bloqueios transitórios apenas após gates específicos.

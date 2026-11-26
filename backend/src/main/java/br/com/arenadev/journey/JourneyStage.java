@@ -127,6 +127,14 @@ public class JourneyStage {
         this.updatedAt = Instant.now();
     }
 
+    /** Stage-local composition; source provenance remains the original Library revision. */
+    void editInteractiveMarkdown(String body) {
+        if (learningResource == null || !"MARKDOWN".equals(resourceSnapshotFormat))
+            throw new IllegalStateException("Etapa sem snapshot Markdown.");
+        resourceSnapshotBody = body;
+        updatedAt = Instant.now();
+    }
+
     public void detachLearningResource() {
         this.learningResource = null;
         clearResourceSnapshot();
