@@ -130,6 +130,9 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   const panelScrollRef = useRef<HTMLDivElement>(null);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const savedMapScroll = useRef<ScrollPosition | null>(null);
+  /** Section kept aligned while images/diagrams above it load and change the panel height. */
+  const pinnedAnchors = useRef<string[] | null>(null);
+  const panelContentRef = useRef<HTMLDivElement>(null);
 
   const mapVisible = compact ? compactView === "map" : !(panelOpen && maximized);
   const panelVisible = compact ? compactView === "content" && panelOpen : panelOpen;
@@ -152,14 +155,15 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   }, [projected]);
 
   /** Scrolls the reading panel (only the panel) to the canonical anchor; false when absent. */
-  const scrollPanelTo = useCallback((anchors: string[]) => {
+  const scrollPanelTo = useCallback((anchors: string[], behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth") => {
     const container = panelScrollRef.current;
     if (!container) return false;
     for (const anchor of anchors) {
       const target = container.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`);
       if (!target) continue;
       const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8;
-      container.scrollTo({ top: Math.max(0, offset), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      container.scrollTo({ top: Math.max(0, offset), behavior });
+      pinnedAnchors.current = anchors;
       target.tabIndex = -1;
       setActiveAnchor(anchors[0]);
       return true;
@@ -167,12 +171,29 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     return false;
   }, []);
 
+  /* Lazy images and diagrams above the section grow after the first scroll; keep the selected
+     section aligned until the reader scrolls on their own (wheel, touch or keys). */
+  useEffect(() => {
+    const content = panelContentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinnedAnchors.current) scrollPanelTo(pinnedAnchors.current, "auto");
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [panelOpen, scrollPanelTo]);
+  const releasePin = () => { pinnedAnchors.current = null; };
+
   /* Runs after React commits the selection (the panel and its heading exist then). */
   function revealInPanel(node: ExplorerNode, moveFocus: boolean) {
     window.requestAnimationFrame(() => {
       const found = scrollPanelTo(node.anchors);
       setNotice(found ? null : "Esta seção não foi localizada no texto do material. O painel mostra o conteúdo completo.");
-      if (moveFocus) panelHeadingRef.current?.focus({ preventScroll: true });
+      if (moveFocus) {
+        // Phone: the panel replaces the map below the material header; bring it on screen.
+        panelHeadingRef.current?.closest("section")?.scrollIntoView({ block: "start", behavior: "auto" });
+        panelHeadingRef.current?.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -204,6 +225,7 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   }
 
   function closePanel() {
+    releasePin();
     setPanelOpen(false);
     setMaximized(false);
     setCompactView("map");
@@ -379,8 +401,10 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
             </header>
             {notice && <p className={styles.readingNotice} role="status">{notice}</p>}
             <div ref={panelScrollRef} className={styles.readingScroll} onScroll={onPanelScroll} tabIndex={0}
-              aria-label="Conteúdo do material">
-              <AnchoredMarkdown outline={outline} resolveAsset={resolveAsset}>{body}</AnchoredMarkdown>
+              aria-label="Conteúdo do material" onWheel={releasePin} onTouchStart={releasePin} onKeyDown={releasePin}>
+              <div ref={panelContentRef}>
+                <AnchoredMarkdown outline={outline} resolveAsset={resolveAsset}>{body}</AnchoredMarkdown>
+              </div>
             </div>
           </section>
         )}
