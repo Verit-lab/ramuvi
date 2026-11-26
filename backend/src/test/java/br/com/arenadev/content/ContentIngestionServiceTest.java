@@ -118,6 +118,16 @@ class ContentIngestionServiceTest {
     }
 
     @Test
+    void fencesNestedInListItemsAreNeverSplitByCommentLines() {
+        var body = "# Git\n\n## Instalação\n\n### Linux\n\n1. Passo\n\n    ```bash\n    # instala o git\n    sudo apt install git\n    ```\n\n### Windows\n\nBaixe o instalador.";
+        var resource = libraryResource(body, LearningResourceFormat.MARKDOWN);
+        var draft = libraryPreview(resource.getId(), ContentIngestionService.LibraryOrganization.STRUCTURED);
+        var items = draft.sections().stream().flatMap(section -> section.items().stream()).toList();
+        assertThat(items).extracting(ContentIngestionService.DraftItem::title).containsExactly("Linux", "Windows");
+        assertThat(items.getFirst().body()).contains("# instala o git", "sudo apt install git").endsWith("```");
+    }
+
+    @Test
     void libraryStructuredModeKeepsUnstructuredLinkAndPlainMaterialsWhole() {
         var flat = libraryResource("Só um parágrafo sem títulos.", LearningResourceFormat.MARKDOWN);
         var draft = libraryPreview(flat.getId(), ContentIngestionService.LibraryOrganization.STRUCTURED);

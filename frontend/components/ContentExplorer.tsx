@@ -401,7 +401,7 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
             </header>
             {notice && <p className={styles.readingNotice} role="status">{notice}</p>}
             <div ref={panelScrollRef} className={styles.readingScroll} onScroll={onPanelScroll} tabIndex={0}
-              aria-label="Conteúdo do material" onWheel={releasePin} onTouchStart={releasePin} onKeyDown={releasePin}>
+              aria-label="Conteúdo do material" onWheel={releasePin} onTouchStart={releasePin} onKeyDown={releasePin} onPointerDown={releasePin}>
               <div ref={panelContentRef}>
                 <AnchoredMarkdown outline={outline} resolveAsset={resolveAsset}>{body}</AnchoredMarkdown>
               </div>

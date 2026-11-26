@@ -162,8 +162,10 @@ public class JourneyDraftMaterializationService {
         if (library != null) {
             // STRUCTURED mode: a classroom copy of one part of the material; origin and revision
             // stay traceable (Library usage panel) and protections/metadata are inherited.
+            // The reference names the origin revision; the hash is the copy's own body (it may have
+            // been edited, merged or replaced during the review) — never a hash it does not have.
             resource.recordProvenance(libraryReference(library.getId(), library.getRevision()), Instant.now(),
-                    library.getContentSha256());
+                    resource.getContentSha256());
             resource.updateSemanticMetadata(library.getSubject(), library.getTags().stream().toList(), library.getLanguage());
             resource.changeCopyProtection(library.isCopyProtected());
         } else {

@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 @Component
 public class MarkdownSourceAdapter implements ContentSourceAdapter {
     private static final Pattern NOTION_TOGGLE = Pattern.compile("^<toggle\\s+heading=\"h([1-4])\"[^>]*>\\s*$");
-    private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,})");
+    private static final Pattern FENCE = Pattern.compile("^(`{3,}|~{3,})");
     private static final Pattern ASIDE_OPEN = Pattern.compile("^\\s{0,3}<aside(?:\\s+[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final Pattern ASIDE_CLOSE = Pattern.compile("</aside>\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern NOTION_TOGGLE_CLOSE = Pattern.compile("^</toggle>\\s*$");
@@ -33,12 +33,13 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
             String trimmed = line.stripLeading();
             // v0.13.1: ``` and ~~~ fences (closing marker of the same kind and width) and Notion
             // <aside> callouts are never split by a heading-like line inside them.
-            Matcher marker = FENCE.matcher(line);
+            // Matched on the trimmed line: fences nested in list items stay fences (review F1).
+            Matcher marker = FENCE.matcher(trimmed);
             if (marker.find()) {
                 String found = marker.group(1);
                 if (fence == null) fence = found;
                 else if (found.charAt(0) == fence.charAt(0) && found.length() >= fence.length()
-                        && line.substring(marker.end()).isBlank()) fence = null;
+                        && trimmed.substring(marker.end()).isBlank()) fence = null;
                 content.append(line).append('\n');
                 continue;
             }
