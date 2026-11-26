@@ -12,6 +12,7 @@ import {
 import { fetchIntegrationConnections, fetchNotionPages, startNotionOAuth, type NotionPageSummary } from "@/lib/microsoft-integration-api";
 import styles from "./JourneyCreationWizard.module.css";
 import DraftReviewWorkspace from "./DraftReviewWorkspace";
+import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
 import type { Notify } from "@/components/ui";
 
 type Props = {
@@ -23,7 +24,7 @@ type Props = {
   notify: Notify;
 };
 
-type Mode = "choose" | "ai" | "template" | "import" | "preview";
+type Mode = "choose" | "ai" | "template" | "import" | "library" | "preview";
 type ImportMode = "file" | "markdown" | "text" | "notion" | "url";
 
 const TEMPLATE_OPTIONS = [
@@ -187,6 +188,11 @@ export default function JourneyCreationWizard({
               <strong>Importar material</strong>
               <small>Aproveite PDF, Word, PowerPoint, texto ou link. O conteúdo será organizado para você revisar.</small>
             </button>
+            <button type="button" className={styles.choice} onClick={() => setMode("library")}>
+              <span className={styles.choiceIcon}>▤</span>
+              <strong>Da Biblioteca</strong>
+              <small>Reutilize um material da sua Biblioteca, inteiro ou dividido em etapas pelos títulos. O original continua na Biblioteca.</small>
+            </button>
             <button type="button" className={styles.choice} onClick={chooseBlank}>
               <span className={styles.choiceIcon}>＋</span>
               <strong>Começar em branco</strong>
@@ -288,6 +294,18 @@ export default function JourneyCreationWizard({
               {importMode === "url" && <button className={styles.primary} disabled={busy || !sourceUrl.trim() || (sourceUrl.toLowerCase().includes("notion") && !notionConnected)} onClick={() => void preview({ source: sourceUrl.toLowerCase().includes("notion") ? "NOTION" : "URL", sourceUrl, sourceLabel })}>{sourceUrl.toLowerCase().includes("notion") ? "Importar página" : "Usar link"}</button>}
             </div>
           </div>
+        )}
+        {mode === "library" && (
+          <LibraryJourneyBuilder
+            classrooms={[{ id: classroomId, name: classroomName }]}
+            classroomId={classroomId}
+            notify={notify}
+            onCancel={() => setMode("choose")}
+            onUseDraft={async (_, libraryDraft) => {
+              await onUseDraft(libraryDraft);
+              onClose();
+            }}
+          />
         )}
         {mode === "preview" && draft && (
           <DraftReviewWorkspace

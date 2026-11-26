@@ -31,6 +31,8 @@ import { teacherAssets } from "@/lib/content-media";
 import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
 import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
+import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
+import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import styles from "./LibraryWorkspace.module.css";
 import LibrarySharePanel from "./LibrarySharePanel";
 import { DialogCloseButton } from "@/components/ui";
@@ -143,6 +145,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [importOpen, setImportOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("reading");
   const [reuseOpen, setReuseOpen] = useState(false);
+  const [journeyBuilderOpen, setJourneyBuilderOpen] = useState(false);
   const reuseCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(reuseOpen);
   const reuseDialogRef = useRef<HTMLElement>(null);
@@ -370,6 +373,20 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     }, 0);
   }
 
+  /** v0.13.1: the reviewed draft becomes a DRAFT Journey; the material stays in the Library. */
+  async function createJourneyFromLibrary(classroomId: string, draft: ContentDraft) {
+    try {
+      const saved = await materializeContentDraft(classroomId, draft);
+      const classroomName = classrooms.find((item) => item.id === classroomId)?.name ?? "turma";
+      setJourneyBuilderOpen(false);
+      if (selected) setUsage(await fetchLibraryResourceUsage(selected.id));
+      notify(`Jornada “${saved.title}” criada como rascunho em ${classroomName}. Revise e publique pela turma.`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Não foi possível criar a Jornada.", "error");
+      throw error;
+    }
+  }
+
   function exportMarkdown(resource: LearningResource) {
     if (!resource.body) return;
     const safeName = resource.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -393,6 +410,20 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
         void Promise.all([loadLibrary(), fetchLibraryFacets().then(setFacets)]);
       }}
     />;
+  }
+
+  if (journeyBuilderOpen && selected) {
+    return (
+      <section className={styles.workspace} aria-labelledby="library-journey-title">
+        <button className={styles.back} type="button" onClick={() => setJourneyBuilderOpen(false)}>← {selected.title}</button>
+        <header className={styles.heading}>
+          <div><span>NOVA JORNADA</span><h2 id="library-journey-title">Criar Jornada com este material</h2>
+            <p>Escolha a turma e como organizar. A Jornada é criada como rascunho; nada é publicado antes da sua revisão.</p></div>
+        </header>
+        <LibraryJourneyBuilder classrooms={classrooms} resource={selected} notify={notify}
+          onCancel={() => setJourneyBuilderOpen(false)} onUseDraft={createJourneyFromLibrary} />
+      </section>
+    );
   }
 
   if (editor) {
@@ -484,7 +515,8 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
           <div className={styles.actions}>
             {!archived ? <>
               <button type="button" onClick={() => openEditor(selected)}>Editar</button>
-              <button className={styles.primary} type="button" onClick={() => void openReuse()}>Adicionar a uma Jornada</button>
+              <button className={styles.primary} type="button" disabled={classrooms.length === 0} onClick={() => setJourneyBuilderOpen(true)}>Criar Jornada</button>
+              <button type="button" onClick={() => void openReuse()}>Adicionar a uma Jornada</button>
               {sharingEnabled && <button type="button" onClick={() => setShareOpen(true)} data-testid="library-share-open">Compartilhar</button>}
               {selected.body && <button type="button" onClick={() => exportMarkdown(selected)}>Exportar .md</button>}
               <button type="button" onClick={() => void archive(selected)}>Arquivar</button>
@@ -524,12 +556,12 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
             ? <div className={styles.usageEmpty}>Este material ainda não foi usado em nenhuma Jornada.</div>
             : <div className={styles.usageList}>{usage.journeys.map((row) =>
               <article key={`${row.journeyId}:${row.stageId}`} className={styles.usageRow}>
-                <div><strong>{row.journeyTitle}</strong><span>{row.classroomName} · {row.stageTitle}</span></div>
+                <div><strong>{row.journeyTitle}</strong><span>{row.classroomName} · {row.stageTitle}{row.kind === "STRUCTURED" ? " · estruturada a partir deste material" : ""}</span></div>
                 <div className={styles.usageRevision}><small>Snapshot</small><b>r{row.snapshotRevision ?? "—"}{row.updateAvailable ? ` → r${row.currentRevision}` : ""}</b></div>
                 {row.refreshAllowed
                   ? <button type="button" disabled={busy} onClick={() => void refreshSnapshot(row)}>Atualizar snapshot</button>
                   : row.updateAvailable
-                    ? <span className={styles.snapshotLocked}>Snapshot preservado</span>
+                    ? <span className={styles.snapshotLocked} title={row.kind === "STRUCTURED" ? "Etapas estruturadas não são atualizadas no lugar: crie uma nova Jornada a partir da revisão atual." : undefined}>{row.kind === "STRUCTURED" ? "Nova revisão disponível" : "Snapshot preservado"}</span>
                     : <span className={styles.snapshotCurrent}>Atual</span>}
               </article>
             )}</div>}
