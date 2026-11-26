@@ -6,7 +6,7 @@ Baseline: 5146c7f, v0.13.3 integrada. Escopo aprovado: iniciar desenvolvimento d
 |---|---|---|
 | I0 | Auditoria, modelo de ameaça, ADR proposta | Implementado neste incremento |
 | I1 | Contrato inicial: arquivo UTF-8 único, hash, relatório de compatibilidade | Inspeção inicial, sem persistência |
-| I2 | Runtime isolado, origem própria e testes de segurança | Laboratórios simples e aninhado concluídos; egress UDP observado, gate NO-GO |
+| I2 | Fronteira declarativa e avaliação de sandbox arbitrário | Contrato declarativo v1 implementado; JS arbitrário continua NO-GO |
 | I3 | Importação e armazenamento com autorização contextual | Pendente |
 | I4 | Preview/gerenciamento Biblioteca | Pendente |
 | I5 | Reuso e snapshots em Jornada | Pendente |
@@ -53,3 +53,10 @@ Achado P0 de arquitetura: RTCPeerConnection com STUN exclusivamente loopback e s
 Parecer: NO-GO para HTML/JS arbitrário no navegador do aluno. Dois caminhos: (A) componentes declarativos estritos com execução apenas de código confiável da Ramuvi, sem eval, HTML arbitrário, URLs ou expressões executáveis; (B) execução remota em ambiente efêmero com controle de egress na camada de rede, isolamento de processo e quotas, transmitindo somente apresentação/interação, com custo e complexidade maiores. A é recomendação de MVP, B exige avaliação de infraestrutura, privacidade e custo. Não substituir silenciosamente o escopo de compatibilidade com HTML importado. Preservar o inspetor como diagnóstico inerte. Nenhuma aprovação de produção inferida.
 
 Antes de qualquer nova integração: validar política de runtime e modelo de ameaça revisados, bridge com identidade de instância e descarte, autorização contextual, backups, limites de CPU/memória e homologação em dispositivos reais.
+
+
+## I2-D — contrato declarativo aprovado
+
+ADR-0086 proposta. Validadores Java e TypeScript, transições locais e corpus compartilhado. Especificação DECLARATIVE_CONTRACT.md. Sem dependências novas, rotas, migrações, alterações de CSP ou execução de código importado. Próxima fatia: I3 (modelo persistente e autorização contextual), seguida de renderer confiável I4. Limites de 64 KiB, 32 estados, 64 componentes, números inteiros e catálogo fechado são escolhas iniciais de contenção, a validar com simuladores didáticos reais. Não converter automaticamente HTML em código executável.
+
+Evidências finais I2-D, 26/11/2026: 39 vetores compartilhados (3 válidos, 36 inválidos) avaliados pelos dois validadores; 12/12 testes backend focados (4 contrato declarativo, 4 inspetor HTML, 4 HTML estático); 640/640 unitários frontend, TypeScript aprovado; lint sem erros (91 avisos de baseline). Nenhum renderer declarativo, API ou persistência integrado. Corpus Java executado a partir do checkout completo; build Docker continua sem testes conforme contrato existente. GO para prosseguir com a próxima fatia local; NO-GO para ativar HTML/JS arbitrário; CI oficial desta branch e homologação de runtime ainda não verificadas.

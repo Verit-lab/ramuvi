@@ -120,3 +120,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 ### Decisões propostas para v0.13.4
 
 - [ADR-0085 — Isolamento de recursos interativos](ADR-0085-interactive-content-isolation.md) — **Proposto**; inspeção inicial implementada, execução não autorizada antes dos gates de isolamento.
+
+- [ADR-0086 — Recursos interativos declarativos (perfil v1)](ADR-0086-declarative-interactive-resources.md) — **Proposto**; escopo declarativo aprovado; ativação pendente.
