@@ -1,6 +1,6 @@
 # ADR-0084 — Reuso de materiais da Biblioteca em novas Jornadas
 
-- **Status:** Proposto (implementação na branch `integration/v0131-content-explorer-reuse`; revisão pontual de 2026-11-26 incorporada; aceite humano pendente)
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4), incluindo a revisão pontual (hashes de origem/cópia, lock compartilhado, concorrência, duplicidade, limites da proveniência, schema V76, semântica de revisão).
 - **Data:** 2026-11-26
 - **Decisores:** equipe Ramuvi
 - **Escopo:** arquitetura · dados · produto
@@ -93,7 +93,7 @@ Duplicaria texto e quebraria a granularidade pedagógica.
 - [x] `LibraryJourneyConcurrencyIT` (PostgreSQL real: edição e arquivamento concorrentes nos dois sentidos, corridas não coordenadas ×8, requisições duplicadas) — falha sem o lock, passa com ele
 - [x] `ContentIngestionServiceTest` (casos-limite de estrutura)
 - [x] Contrato v0.13.1 exige o lock compartilhado e o hash de origem
-- [ ] Aceite humano do fluxo e da política de atualização de etapas estruturadas
+- [x] Aceite humano do fluxo e da política de atualização de etapas estruturadas (2026-11-26)
 
 ## Relações
 

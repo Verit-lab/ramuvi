@@ -1,6 +1,6 @@
 # v0.13.1 — Operação, publicação e rollback
 
-**Estado:** preparado; nada aplicado em produção (A4 não autorizado para a v0.13.1). Produção observada: **0.12.7** (`fe5728c`, schema V75 inferido). A v0.13.0 **não** foi implantada; a v0.13.1 a substitui como próxima candidata e inclui todo o seu conteúdo (V76, volume de mídia).
+**Estado:** A4 autorizado pelo responsável em 2026-11-26. Execução e resultado registrados em `RELEASE_CANDIDATE.md` (nada é declarado executado aqui). Produção observada: **0.12.7** (`fe5728c`, schema V75 inferido). A v0.13.0 **não** foi implantada; a v0.13.1 a substitui como próxima candidata e inclui todo o seu conteúdo (V76, volume de mídia).
 
 ## 1. Ocupação do volume de mídia (novo)
 
@@ -32,10 +32,10 @@ Evidência (2026-11-26, JAR 0.13.1): `RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=76 DA
 ## 5. Rollback
 
 - **v0.13.1 → v0.13.0:** binários compatíveis (mesmo schema V76). Jornadas criadas pela Biblioteca continuam Jornadas comuns. Recursos estruturados mantêm `source_reference` (texto inofensivo para a v0.13.0).
-- **→ v0.12.7 (pré-0.13):** schema V76 é aditivo; a configuração Flyway do projeto não altera `ignoreMigrationPatterns`, cujo padrão (`*:future`) aceita a V76 já aplicada como migração futura — **confirmar no ensaio de rollback antes de usar em produção** (não executado nesta release). Não remover a tabela. Consequências conhecidas: imagens não renderizadas; Mermaid como código; pacotes offline v2 inacessíveis até reaplicar 0.13.x (IndexedDB atualizado); publicação de materiais com imagens recusada. Avisar alunos para sincronizar pendências antes.
+- **→ v0.12.7 (pré-0.13):** schema V76 é aditivo; a configuração Flyway do projeto não altera `ignoreMigrationPatterns`, cujo padrão (`*:future`) aceita a V76 já aplicada como migração futura. **Confirmado em ensaio isolado (2026-11-26):** JAR 0.12.7 construído do SHA de produção `fe5728c` subiu pronto sobre V76 com dados preservados, e a 0.13.1 foi reaplicada (`ROLLBACK_DRILL_PASS=1`). Não remover a tabela. Consequências conhecidas: imagens não renderizadas; Mermaid como código; pacotes offline v2 inacessíveis até reaplicar 0.13.x (IndexedDB atualizado); publicação de materiais com imagens recusada. Avisar alunos para sincronizar pendências antes.
 - **Nunca** no rollback: apagar volume `media_data`, tabela `content_assets` ou arquivos; restaurar banco antigo se houver operações posteriores ao backup.
 
-## 6. Política de retenção — proposta (decisão humana pendente, sem efeito)
+## 6. Política de retenção — aprovada em 2026-11-26 (sem exclusão automática)
 
 | Item | Proposta |
 | --- | --- |
@@ -46,4 +46,4 @@ Evidência (2026-11-26, JAR 0.13.1): `RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=76 DA
 | Backups | Retenção atual da política de backup; mídia segue o dump pareado |
 | Solicitação de exclusão (LGPD) | Procedimento manual: localizar referências, remover dos corpos editáveis, registrar; snapshots publicados exigem decisão do controlador; backups expiram pela retenção |
 
-Esta proposta **não** autoriza exclusão de arquivos reais.
+A aprovação **não** autoriza exclusão automática nem exclusão de arquivos reais: toda exclusão segue o procedimento manual acima, com registro.

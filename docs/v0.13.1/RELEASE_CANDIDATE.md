@@ -1,19 +1,18 @@
 # v0.13.1 — Estado da candidata e checkpoint
 
-**Parecer técnico:** **GO_CONDITIONAL** (§Parecer). Merge, tag `v0.13.1-rc.1` e deploy: **não autorizados** (A4).
+**Parecer técnico:** **GO_CONDITIONAL** (§Parecer). **A4 autorizado** pelo responsável em 2026-11-26 (merge, limpeza de branches, backup, migration, deploy e prerelease `v0.13.1-rc.1`); execução registrada em §Fechamento.
 
 ## Checkpoint
 
 ```text
 Release:        v0.13.1 Content Explorer & Reuse
-Incremento:     I0–I10 concluídos (fechamento técnico); pendências humanas abaixo
-Branch:         integration/v0131-content-explorer-reuse (base origin/main a9a44a0) — PR #182 (rascunho)
-Último commit:  ver git log (evidências abaixo no SHA 9fd3817; este documento é o commit seguinte)
-Working tree:   frontend/AGENTS.md não rastreado (preservado, fora dos commits)
-Bloqueios:      nenhum técnico
-Riscos:         §Riscos residuais
-Decisões pendentes (humanas): ADR-0084 (e 0079–0083); retenção/LGPD; homologação física; A4
-Próxima ação:   aceite humano → autorização A4 (CI 4/4 ✅ em 353cd3b, run 45759439418)
+Incremento:     fechamento (A4)
+Branch:         integration/v0131-content-explorer-reuse → main (PR #182)
+Candidata:      af4f555 — CI 45845125454 4/4 ✅ (código); commits seguintes só de documentação
+Working tree:   frontend/AGENTS.md não rastreado (preservado)
+Decisões:       ADR-0079..0084 aceitas; retenção aprovada sem exclusão automática; A4 autorizado
+Bloqueio:       deploy — sem acesso à VPS (chave protegida por senha; chave de host de ramuvi.io não verificada)
+Próxima ação:   desbloquear a chave SSH e confirmar a impressão digital do host → executar OPERATIONS.md §4
 ```
 
 ## Baseline × final
@@ -82,6 +81,16 @@ Respostas às 20 questões (resumo do revisor, verificadas): mapa visível (desk
 Evidência após a revisão pontual (código final): backend unit **295/295** · IT **298/298** (ambiente limpo; +12 `LibraryJourneyConcurrencyIT`) · frontend **627/627**, typecheck, lint 0/91, format ✅ · scripts **74/74** · contrato v0.13.1 ✅ (agora exige lock compartilhado e hash de origem). CI oficial: ver §Pendências.
 
 **Falha de CI registrada (não suprimida):** run `45843781067` no `2db62d4` — `LibraryJourneyConcurrencyIT` com 8 erros por *timeout* de barreira. Causa no **teste**: `CompletableFuture.supplyAsync` sem executor usa o `ForkJoinPool` comum, com paralelismo 1 no runner de 2 vCPUs, serializando as tarefas "concorrentes" (e tornando os testes de bloqueio vazios). Corrigido com executor dedicado; reproduzido localmente com `taskset -c 0,1` (16/16).
+
+## Fechamento (A4)
+
+| Etapa | Resultado | Evidência |
+| --- | --- | --- |
+| CI da candidata `af4f555` | ✅ 4/4 | run `45845125454` |
+| Ensaio de rollback binário 0.12.7 ↔ 0.13.1 sobre V76 (isolado) | ✅ | JAR 0.12.7 do SHA `fe5728c`; V75 → V76 → 0.12.7 pronto sobre V76 (turma e `content_assets` preservadas) → 0.13.1 reaplicada; `ROLLBACK_DRILL_PASS=1` |
+| Ensaio de recuperação banco + mídia (isolado) | ✅ | `RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=76 MEDIA_SYNTHETIC_RESTORED=1` |
+| Acesso à VPS | ❌ **bloqueado** | chave `vps_kvm2_ed25519` protegida por senha (sem agente desbloqueado); `ramuvi.io` resolve para `187.41.124.247`, cuja chave de host ED25519 (`SHA256:0yPTZoxEHI91gAJ+KKyhd11b2w9+usz7PbnEG87vf5M`) não está em `known_hosts`; hosts conhecidos (`31.97.175.41`, `100.82.186.83`) sem resposta na porta 22. Não contornado |
+| Backup pré-deploy, restauração do backup real, volume `media_data`, deploy, V76 em produção, backup pós-deploy | **não executados** (dependem do acesso) | produção segue `0.12.7` / `fe5728c` (readiness pública) |
 
 ## Riscos residuais
 
