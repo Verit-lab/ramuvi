@@ -122,7 +122,8 @@ test.describe("v0.13 / I3 — imagens gerenciadas", () => {
 
   test("teacher inserts an image from the editor without typing asset ids", async ({ page }) => {
     await openResource(page, title);
-    await page.getByRole("button", { name: "Editar", exact: true }).click();
+    await page.getByRole("button", { name: /^Ações do material/ }).click();
+    await page.getByRole("menuitem", { name: "Editar material" }).click();
     const body = page.getByLabel("Markdown");
     await body.evaluate((element) => {
       const field = element as HTMLTextAreaElement;

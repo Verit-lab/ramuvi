@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ContentOutlineNode } from "../lib/learning-resource-api";
 import {
-  PANEL_MAX, PANEL_MIN, ancestorsToExpand, clampPanelShare, explorerAnchors, explorerPath, fitZoom,
+  PANEL_DEFAULT, PANEL_MAX, PANEL_MIN, ancestorsToExpand, clampPanelShare, explorerAnchors, explorerPath, fitView, zoomAt, panIntoView,
   flattenExplorer, initiallyExpanded, mapRoot, nextZoom, projectOutline,
 } from "../lib/content-explorer";
 
@@ -58,13 +58,17 @@ test("single top-level heading becomes the map root; initial expansion respects 
 test("panel width and zoom stay within usable limits", () => {
   assert.equal(clampPanelShare(5), PANEL_MIN);
   assert.equal(clampPanelShare(99), PANEL_MAX);
-  assert.equal(clampPanelShare(Number.NaN), 48);
+  assert.equal(clampPanelShare(Number.NaN), PANEL_DEFAULT);
   assert.equal(nextZoom(1, 1), 1.1);
-  assert.equal(nextZoom(0.5, -1), 0.5);
+  assert.equal(nextZoom(0.3, -1), 0.3);
   assert.equal(nextZoom(0.95, -1), 0.9);
-  assert.equal(fitZoom(500, 1000), 0.5);
-  assert.equal(fitZoom(1200, 600), 1);
-  assert.equal(fitZoom(100, 10000), 0.5);
+  const fit = fitView({ width: 500, height: 700 }, { width: 1000, height: 500 }, 250);
+  assert.equal(fit.z, 0.436);
+  assert.ok(fit.x >= 32 && fit.y >= 32);
+  assert.equal(fitView({ width: 1200, height: 1000 }, { width: 600, height: 600 }, 300).z, 1);
+  const large = fitView({ width: 320, height: 300 }, { width: 10000, height: 10000 }, 5000);
+  assert.equal(large.z, 0.3);
+  assert.equal(large.y + 5000 * large.z, 150, "root remains centered on oversized maps");
 });
 
 test("explorer keeps the map on screen and reuses the canonical reader", () => {
@@ -74,8 +78,27 @@ test("explorer keeps the map on screen and reuses the canonical reader", () => {
   assert.doesNotMatch(explorer, /setViewMode/);
   assert.match(explorer, /role="separator"/);
   assert.match(explorer, /aria-valuenow=\{panelShare\}/);
-  assert.match(explorer, /Maximizar/);
+  assert.doesNotMatch(explorer, /Maximizar|Seção anterior|Próxima seção/);
+  assert.match(explorer, /onDoubleClick=\{\(\) => resizeTo\(PANEL_DEFAULT\)\}/);
+  assert.match(explorer, /floatingMapTools/);
+  assert.match(explorer, /onPointerMove=\{movePan\}/);
   assert.match(explorer, /Fechar painel de leitura/);
   assert.match(explorer, /Voltar ao mapa/);
   assert.doesNotMatch(explorer, /Mastery/);
+});
+
+test("zoom preserves the point under the cursor and clamps extreme scales", () => {
+  const original = { x: 24, y: -15, z: 1 };
+  const next = zoomAt(original, 120, 90, 1.5);
+  assert.equal((120 - next.x) / next.z, (120 - original.x) / original.z);
+  assert.equal((90 - next.y) / next.z, (90 - original.y) / original.z);
+  assert.equal(zoomAt(original, 120, 90, 100).z, 2);
+  assert.equal(zoomAt(original, 120, 90, 0).z, 0.3);
+});
+
+test("pan only moves when a target falls outside the viewport", () => {
+  const viewport = { left: 0, top: 0, right: 400, bottom: 300 };
+  assert.deepEqual(panIntoView({ left: 50, top: 60, right: 100, bottom: 120 }, viewport), { dx: 0, dy: 0 });
+  assert.deepEqual(panIntoView({ left: -10, top: 60, right: 40, bottom: 120 }, viewport), { dx: 34, dy: 0 });
+  assert.deepEqual(panIntoView({ left: 350, top: 280, right: 400, bottom: 320 }, viewport), { dx: -24, dy: -44 });
 });

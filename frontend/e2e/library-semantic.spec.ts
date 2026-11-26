@@ -120,8 +120,12 @@ test.describe("Semantic Library v0.8", () => {
     await row.click();
 
     await expect(page.getByRole("heading", { name: resource.title })).toBeVisible();
-    await expect(page.getByText("Revisão 1")).toBeVisible();
-    await expect(page.getByText("pt-BR")).toBeVisible();
+    await page.getByRole("button", { name: /^Ações do material/ }).click();
+    await page.getByRole("menuitem", { name: "Detalhes e revisão" }).click();
+    const details = page.getByRole("dialog", { name: "Detalhes e revisão" });
+    await expect(details.getByText(/^Revisão 1/)).toBeVisible();
+    await expect(details.getByText("pt-BR")).toBeVisible();
+    await details.getByRole("button", { name: "Fechar detalhes do material" }).click();
 
     await page.getByRole("button", { name: "Estrutura" }).click();
     await expect(page.getByRole("region", { name: "Estrutura do conteúdo" })).toContainText(
@@ -163,7 +167,7 @@ test.describe("Semantic Library v0.8", () => {
     await expect(map.getByRole("button", { name: /^SELECT/ })).toHaveAttribute("aria-current", "true");
     if (compact) await page.getByRole("button", { name: "Conteúdo", exact: true }).click();
     const panel = page.getByRole("region", { name: "SELECT" });
-    await expect(page.locator("#explorer-panel-title")).toHaveText("SELECT");
+    await expect(panel).toBeVisible();
     // The canonical reader inside the panel scrolled to the backend anchor of the section.
     await expect(
       panel.locator(":is(h1,h2,h3,h4,h5,h6)[id]:not(#explorer-panel-title)", { hasText: "SELECT" }),

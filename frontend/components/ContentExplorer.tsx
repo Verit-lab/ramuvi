@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type FocusEvent } from "react";
 import type { ContentOutlineNode } from "@/lib/learning-resource-api";
 import type { AssetResolver } from "@/lib/content-media";
 import {
   PANEL_DEFAULT, PANEL_MAX, PANEL_MIN, ancestorsToExpand, clampPanelShare, collectParents, countDescendants,
-  explorerAnchors, explorerPath, fitZoom, flattenExplorer, initiallyExpanded, mapRoot, nextZoom, projectOutline,
-  type ExplorerNode,
+  explorerAnchors, explorerPath, fitView, initiallyExpanded, mapRoot, nextZoom, panIntoView, projectOutline, zoomAt,
+  type CanvasView, type ExplorerNode,
 } from "@/lib/content-explorer";
+import { IconButton } from "@/components/ui";
+import { CloseIcon, CollapseAllIcon, ExpandAllIcon, FitIcon, ZoomInIcon, ZoomOutIcon } from "./ContentExplorerIcons";
 import { AnchoredMarkdown } from "./LibraryContentViews";
 import styles from "./LibraryWorkspace.module.css";
 
@@ -39,11 +41,7 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
-function prefersReducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-type ScrollPosition = { left: number; top: number };
+type Point = { x: number; y: number };
 
 function MapBranch({ node, depth, branch, expanded, selected, active, onToggle, onSelect }: {
   node: ExplorerNode;
@@ -101,7 +99,8 @@ function MapBranch({ node, depth, branch, expanded, selected, active, onToggle, 
  * State is local and separated: selected node, active anchor (what the panel shows while
  * scrolling), expansion, zoom and map scroll position, panel visibility/size.
  */
-export function ContentExplorer({ outline, title, body, resolveAsset }: {
+export function ContentExplorer({ outline, title, body, resolveAsset, active = true }: {
+  active?: boolean;
   outline: ContentOutlineNode[];
   title?: string;
   body: string;
@@ -109,16 +108,15 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
 }) {
   const projected = useMemo(() => projectOutline(outline), [outline]);
   const { root, branches } = useMemo(() => mapRoot(projected), [projected]);
-  const visibleNodes = useMemo(() => flattenExplorer(projected), [projected]);
   const readingAnchors = useMemo(() => explorerAnchors(projected), [projected]);
 
   const [expanded, setExpanded] = useState(() => initiallyExpanded(branches));
   const [selected, setSelected] = useState<string | null>(null);
   const [activeAnchor, setActiveAnchor] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [maximized, setMaximized] = useState(false);
   const [panelShare, setPanelShare] = useState(() => (typeof window === "undefined" ? PANEL_DEFAULT : readStoredShare()));
-  const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState<CanvasView>({ x: 32, y: 32, z: 1 });
+  const [dragging, setDragging] = useState(false);
   const [compactView, setCompactView] = useState<"map" | "content">("map");
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -128,26 +126,124 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   const viewportRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const panelScrollRef = useRef<HTMLDivElement>(null);
-  const panelHeadingRef = useRef<HTMLHeadingElement>(null);
-  const savedMapScroll = useRef<ScrollPosition | null>(null);
+  const panelRegionRef = useRef<HTMLElement>(null);
+  const manualView = useRef(false);
+  const points = useRef(new Map<number, Point>());
+  const readingScroll = useRef(0);
   /** Section kept aligned while images/diagrams above it load and change the panel height. */
   const pinnedAnchors = useRef<string[] | null>(null);
   const panelContentRef = useRef<HTMLDivElement>(null);
 
-  const mapVisible = compact ? compactView === "map" : !(panelOpen && maximized);
-  const panelVisible = compact ? compactView === "content" && panelOpen : panelOpen;
+  const mapVisible = active && (!compact || compactView === "map");
+  const panelVisible = active && panelOpen && (!compact || compactView === "content");
 
-  /* The map is hidden (not unmounted) when the panel is maximized or on a phone while reading:
-     its scroll position is saved before hiding and restored when it is shown again. */
-  const saveMapScroll = useCallback(() => {
+  const fit = useCallback(() => {
     const viewport = viewportRef.current;
-    if (viewport && viewport.offsetParent !== null) savedMapScroll.current = { left: viewport.scrollLeft, top: viewport.scrollTop };
+    const map = mapRef.current;
+    if (!viewport || !map || !viewport.clientWidth || !viewport.clientHeight) return;
+    const center = map.firstElementChild as HTMLElement | null;
+    setView(fitView({ width: viewport.clientWidth, height: viewport.clientHeight },
+      { width: map.offsetWidth, height: map.offsetHeight },
+      center ? center.offsetTop + center.offsetHeight / 2 : map.offsetHeight / 2));
   }, []);
+
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (!mapVisible || !viewport || !savedMapScroll.current) return;
-    viewport.scrollTo({ left: savedMapScroll.current.left, top: savedMapScroll.current.top });
-  }, [mapVisible]);
+    const map = mapRef.current;
+    if (!mapVisible || !viewport || !map) return;
+    const frame = () => { if (!manualView.current) fit(); };
+    frame();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(frame);
+    observer.observe(viewport);
+    observer.observe(map);
+    return () => observer.disconnect();
+  }, [mapVisible, panelOpen, fit]);
+
+  const zoomAround = useCallback((direction: 1 | -1, point?: Point) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    manualView.current = true;
+    const x = point?.x ?? viewport.clientWidth / 2;
+    const y = point?.y ?? viewport.clientHeight / 2;
+    setView((current) => zoomAt(current, x, y, nextZoom(current.z, direction)));
+  }, []);
+
+  // Wheel zoom belongs to the map canvas only. Never cancel browser accessibility zoom.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !mapVisible) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      zoomAround(event.deltaY < 0 ? 1 : -1, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    };
+    viewport.addEventListener("wheel", wheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", wheel);
+  }, [mapVisible, zoomAround]);
+
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || points.current.size >= 2 || (event.target as HTMLElement).closest("button, a, input, [role=button]")) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    points.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    manualView.current = true;
+    setDragging(true);
+  }
+  function movePan(event: PointerEvent<HTMLDivElement>) {
+    const previous = points.current.get(event.pointerId);
+    if (!previous) return;
+    const next = { x: event.clientX, y: event.clientY };
+    const other = [...points.current.entries()].find(([id]) => id !== event.pointerId)?.[1];
+    points.current.set(event.pointerId, next);
+    if (other) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const oldDistance = Math.hypot(previous.x - other.x, previous.y - other.y);
+      const newDistance = Math.hypot(next.x - other.x, next.y - other.y);
+      if (oldDistance > 0) {
+        const px = (previous.x + other.x) / 2 - rect.left;
+        const py = (previous.y + other.y) / 2 - rect.top;
+        setView((current) => {
+          const scaled = zoomAt(current, px, py, current.z * newDistance / oldDistance);
+          return { ...scaled, x: scaled.x + (next.x - previous.x) / 2, y: scaled.y + (next.y - previous.y) / 2 };
+        });
+      }
+    } else {
+      setView((current) => ({ ...current, x: current.x + next.x - previous.x, y: current.y + next.y - previous.y }));
+    }
+  }
+  function endPan(event: PointerEvent<HTMLDivElement>) {
+    points.current.delete(event.pointerId);
+    if (!points.current.size) setDragging(false);
+  }
+  function revealMapTarget(target: HTMLElement) {
+    const viewport = viewportRef.current;
+    if (!viewport || !mapVisible) return;
+    const { dx, dy } = panIntoView(target.getBoundingClientRect(), viewport.getBoundingClientRect());
+    if (dx || dy) {
+      manualView.current = true;
+      setView((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+    }
+  }
+  function onMapFocus(event: FocusEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (target !== event.currentTarget && target.matches(":focus-visible")) revealMapTarget(target);
+  }
+  function onMapKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    const deltas: Record<string, Point> = { ArrowLeft: { x: 48, y: 0 }, ArrowRight: { x: -48, y: 0 },
+      ArrowUp: { x: 0, y: 48 }, ArrowDown: { x: 0, y: -48 } };
+    if (event.key === "+" || event.key === "=" || event.key === "-") {
+      event.preventDefault(); zoomAround(event.key === "-" ? -1 : 1); return;
+    }
+    if (event.key === "Home") { event.preventDefault(); manualView.current = false; fit(); return; }
+    const delta = deltas[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    manualView.current = true;
+    setView((current) => ({ ...current, x: current.x + delta.x, y: current.y + delta.y }));
+  }
 
   const nodeTitle = useCallback((anchor: string | null) => {
     if (!anchor) return null;
@@ -155,7 +251,7 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   }, [projected]);
 
   /** Scrolls the reading panel (only the panel) to the canonical anchor; false when absent. */
-  const scrollPanelTo = useCallback((anchors: string[], behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth") => {
+  const scrollPanelTo = useCallback((anchors: string[], behavior: ScrollBehavior = "auto") => {
     const container = panelScrollRef.current;
     if (!container) return false;
     for (const anchor of anchors) {
@@ -164,8 +260,9 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
       const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8;
       container.scrollTo({ top: Math.max(0, offset), behavior });
       pinnedAnchors.current = anchors;
+      readingScroll.current = container.scrollTop;
       target.tabIndex = -1;
-      setActiveAnchor(anchors[0]);
+      setActiveAnchor(anchor);
       return true;
     }
     return false;
@@ -181,25 +278,24 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     });
     observer.observe(content);
     return () => observer.disconnect();
-  }, [panelOpen, scrollPanelTo]);
+  }, [panelVisible, scrollPanelTo]);
   const releasePin = () => { pinnedAnchors.current = null; };
 
-  /* Runs after React commits the selection (the panel and its heading exist then). */
+  /* Runs after React commits the selection (the panel and canonical anchors exist then). */
   function revealInPanel(node: ExplorerNode, moveFocus: boolean) {
     window.requestAnimationFrame(() => {
       const found = scrollPanelTo(node.anchors);
       setNotice(found ? null : "Esta seção não foi localizada no texto do material. O painel mostra o conteúdo completo.");
       if (moveFocus) {
         // Phone: the panel replaces the map below the material header; bring it on screen.
-        panelHeadingRef.current?.closest("section")?.scrollIntoView({ block: "start", behavior: "auto" });
-        panelHeadingRef.current?.focus({ preventScroll: true });
+        panelRegionRef.current?.focus({ preventScroll: true });
       }
     });
   }
 
   function select(node: ExplorerNode) {
-    if (compact) saveMapScroll();
     setSelected(node.anchor);
+    setActiveAnchor(node.anchor);
     setPanelOpen(true);
     setExpanded((current) => {
       const parents = ancestorsToExpand(projected, node.anchor).filter((anchor) => !current.has(anchor));
@@ -208,17 +304,15 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     revealInPanel(node, compact);
     setAnnouncement(`Seção “${node.title}” aberta no painel de leitura.`);
     if (compact) setCompactView("content");
-  }
-
-  function selectRelative(delta: 1 | -1) {
-    const index = visibleNodes.findIndex((node) => node.anchor === selected);
-    const next = visibleNodes[index + delta];
-    if (next) select(next);
+    else if (manualView.current) window.requestAnimationFrame(() => {
+      const target = mapRef.current?.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(node.anchor)}"]`);
+      if (target) revealMapTarget(target);
+    });
   }
 
   function focusSelectedNode() {
     window.requestAnimationFrame(() => {
-      const anchor = selected;
+      const anchor = displayedSelection;
       if (!anchor) return;
       mapRef.current?.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(anchor)}"]`)?.focus({ preventScroll: true });
     });
@@ -226,8 +320,8 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
 
   function closePanel() {
     releasePin();
+    setSelected(displayedSelection);
     setPanelOpen(false);
-    setMaximized(false);
     setCompactView("map");
     setActiveAnchor(null);
     focusSelectedNode();
@@ -238,28 +332,18 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     focusSelectedNode();
   }
 
-  function toggleMaximized() {
-    if (!maximized) saveMapScroll();
-    setMaximized((value) => !value);
-  }
-
   const toggle = (anchor: string) => setExpanded((current) => {
     const next = new Set(current);
     if (!next.delete(anchor)) next.add(anchor);
     return next;
   });
 
-  function fit() {
-    const viewport = viewportRef.current;
-    const map = mapRef.current;
-    if (!viewport || !map) return;
-    setZoom(fitZoom(viewport.clientWidth, map.scrollWidth / zoom));
-  }
-
   /* Scroll spy: the active anchor is the last heading that reached the top of the panel. */
   function onPanelScroll() {
     const container = panelScrollRef.current;
     if (!container) return;
+    readingScroll.current = container.scrollTop;
+    if (pinnedAnchors.current) return;
     const top = container.getBoundingClientRect().top + 24;
     let current: string | null = null;
     for (const anchor of readingAnchors) {
@@ -267,9 +351,22 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
       if (!heading) continue;
       if (heading.getBoundingClientRect().top <= top) current = anchor; else break;
     }
-    if (current && current !== activeAnchor) setActiveAnchor(current);
+    if (container.scrollHeight - container.scrollTop - container.clientHeight < 2) {
+      const last = [...readingAnchors].reverse().find((anchor) => {
+        const heading = container.querySelector<HTMLElement>(`[id="${CSS.escape(anchor)}"]`);
+        return heading && heading.getBoundingClientRect().top < container.getBoundingClientRect().bottom - 24;
+      });
+      if (last) current = last;
+    }
+    if (current !== activeAnchor) setActiveAnchor(current);
   }
-  const activeNode = activeAnchor ? explorerPath(projected, activeAnchor)?.at(-1)?.anchor ?? null : null;
+  const activePath = activeAnchor ? explorerPath(projected, activeAnchor) : null;
+  const activeNode = activePath?.find((node, index) => index < activePath.length - 1 && node !== root && !expanded.has(node.anchor))?.anchor
+    ?? activePath?.at(-1)?.anchor ?? null;
+  const displayedSelection = panelOpen ? activeNode ?? selected : selected;
+  useLayoutEffect(() => {
+    if (panelVisible && panelScrollRef.current) panelScrollRef.current.scrollTop = readingScroll.current;
+  }, [panelVisible]);
 
   /* Divider: pointer drag and keyboard (ArrowLeft/Right, Home/End) — WCAG 2.5.7 alternative. */
   function resizeTo(value: number) {
@@ -278,7 +375,9 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     storeShare(share);
   }
   function onDividerPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onDividerPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -292,7 +391,8 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
     const next = event.key === "ArrowLeft" ? panelShare + step
       : event.key === "ArrowRight" ? panelShare - step
         : event.key === "Home" ? PANEL_MAX
-          : event.key === "End" ? PANEL_MIN : null;
+          : event.key === "End" ? PANEL_MIN
+            : event.key === "Enter" ? PANEL_DEFAULT : null;
     if (next === null) return;
     event.preventDefault();
     resizeTo(next);
@@ -314,12 +414,10 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
   );
 
   const rootTitle = root?.title ?? title ?? "Material";
-  const selectedTitle = nodeTitle(selected);
-  const selectedIndex = visibleNodes.findIndex((node) => node.anchor === selected);
+  const selectedTitle = nodeTitle(activeAnchor ?? selected);
   const explorerClass = [
     styles.explorer,
     panelOpen && !compact ? styles.explorerWithPanel : "",
-    panelOpen && maximized && !compact ? styles.explorerMaximized : "",
     compact ? styles.explorerCompact : "",
   ].join(" ");
 
@@ -328,45 +426,44 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       {compact && panelOpen && (
         <div className={styles.explorerSwitch} role="group" aria-label="Alternar entre mapa e conteúdo">
-          <button type="button" aria-pressed={compactView === "map"} onClick={backToMap}>Mapa</button>
-          <button type="button" aria-pressed={compactView === "content"} onClick={() => { saveMapScroll(); setCompactView("content"); }}>Conteúdo</button>
+          <button type="button" aria-pressed={compactView === "map"} aria-label="Voltar ao mapa" onClick={backToMap}>Mapa</button>
+          <button type="button" aria-pressed={compactView === "content"} onClick={() => setCompactView("content")}>Conteúdo</button>
         </div>
       )}
       <div ref={explorerRef} className={explorerClass} style={{ ["--panel-share" as string]: `${panelShare}%` }}>
         <section className={styles.mapPanel} aria-label="Mapa do conteúdo" hidden={!mapVisible}>
-          <div className={styles.mapHeader}>
-            <div className={styles.projectionIntro}>
-              <strong>Mapa do conteúdo</strong>
-              <span>Selecione um tópico para lê-lo ao lado, sem sair do mapa.</span>
-            </div>
-            <div className={styles.mapActions}>
-              <button type="button" onClick={() => setExpanded(collectParents(branches))}>Expandir tudo</button>
-              <button type="button" onClick={() => setExpanded(new Set())}>Recolher tudo</button>
-              <span className={styles.zoomGroup} role="group" aria-label="Zoom do mapa">
-                <button type="button" aria-label="Diminuir zoom" onClick={() => setZoom((value) => nextZoom(value, -1))}>−</button>
-                <output aria-live="off" aria-label="Zoom atual">{Math.round(zoom * 100)}%</output>
-                <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((value) => nextZoom(value, 1))}>+</button>
-                <button type="button" onClick={fit}>Ajustar</button>
-              </span>
-            </div>
-          </div>
-          <MapViewport viewportRef={viewportRef} mapRef={mapRef} zoom={zoom}>
+          <div ref={viewportRef} className={`${styles.mapViewport} ${dragging ? styles.mapDragging : ""}`}
+            tabIndex={0} aria-label="Canvas do mapa; use as setas para mover, mais e menos para zoom e Home para enquadrar"
+            onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
+            onLostPointerCapture={endPan} onKeyDown={onMapKeyDown} onFocus={onMapFocus}>
+            <div ref={mapRef} className={styles.mindMap}
+              style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
             {root
-              ? <button className={`${styles.mindRoot} ${selected === root.anchor ? styles.mindNodeSelected : ""}`} type="button" title={rootTitle}
-                  data-anchor={root.anchor} aria-current={selected === root.anchor ? "true" : undefined} onClick={() => select(root)}>{rootTitle}</button>
+              ? <button className={`${styles.mindRoot} ${displayedSelection === root.anchor ? styles.mindNodeSelected : ""}`} type="button" title={rootTitle}
+                  data-anchor={root.anchor} aria-current={displayedSelection === root.anchor ? "true" : undefined} onClick={() => select(root)}>{rootTitle}</button>
               : <strong className={styles.mindRoot} title={rootTitle}>{rootTitle}</strong>}
             {branches.length > 0 && (
               <ul className={styles.mindChildren}>
                 {branches.map((node, index) => (
-                  <MapBranch key={node.anchor} node={node} depth={1} branch={index % 6} expanded={expanded} selected={selected}
-                    active={activeNode} onToggle={toggle} onSelect={select} />
+                  <MapBranch key={node.anchor} node={node} depth={1} branch={index % 6} expanded={expanded} selected={displayedSelection}
+                    active={activeNode ?? null} onToggle={toggle} onSelect={select} />
                 ))}
               </ul>
             )}
-          </MapViewport>
+            </div>
+          </div>
+          <div className={styles.floatingMapTools} role="group" aria-label="Controles do mapa">
+            <IconButton label="Diminuir zoom" onClick={() => zoomAround(-1)}><ZoomOutIcon /></IconButton>
+            <output aria-label="Zoom atual">{Math.round(view.z * 100)}%</output>
+            <IconButton label="Aumentar zoom" onClick={() => zoomAround(1)}><ZoomInIcon /></IconButton>
+            <span aria-hidden="true" className={styles.toolSeparator} />
+            <IconButton label="Ajustar mapa" onClick={() => { manualView.current = false; fit(); }}><FitIcon /></IconButton>
+            <IconButton label="Expandir tudo" onClick={() => setExpanded(collectParents(branches))}><ExpandAllIcon /></IconButton>
+            <IconButton label="Recolher tudo" onClick={() => setExpanded(new Set())}><CollapseAllIcon /></IconButton>
+          </div>
         </section>
 
-        {panelOpen && !compact && !maximized && (
+        {panelOpen && !compact && (
           <div
             className={styles.explorerDivider}
             role="separator"
@@ -380,25 +477,14 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
             onPointerDown={onDividerPointerDown}
             onPointerMove={onDividerPointerMove}
             onKeyDown={onDividerKeyDown}
+            onDoubleClick={() => resizeTo(PANEL_DEFAULT)}
           />
         )}
 
-        {panelOpen && (
-          <section className={styles.readingPanel} aria-labelledby="explorer-panel-title" hidden={!panelVisible} onKeyDown={onPanelKeyDown}>
-            <header className={styles.readingPanelHeader}>
-              <div>
-                <span>LEITURA</span>
-                <h3 id="explorer-panel-title" ref={panelHeadingRef} tabIndex={-1}>{selectedTitle ?? rootTitle}</h3>
-              </div>
-              <div className={styles.readingPanelActions}>
-                <button type="button" disabled={selectedIndex <= 0} onClick={() => selectRelative(-1)} aria-label="Seção anterior">‹</button>
-                <button type="button" disabled={selectedIndex === -1 || selectedIndex >= visibleNodes.length - 1} onClick={() => selectRelative(1)} aria-label="Próxima seção">›</button>
-                {compact
-                  ? <button type="button" onClick={backToMap}>Voltar ao mapa</button>
-                  : <button type="button" aria-pressed={maximized} onClick={toggleMaximized}>{maximized ? "Restaurar" : "Maximizar"}</button>}
-                <button type="button" onClick={closePanel} aria-label="Fechar painel de leitura">Fechar</button>
-              </div>
-            </header>
+        {panelOpen && active && (
+          <section ref={panelRegionRef} tabIndex={-1} className={styles.readingPanel}
+            aria-label={selectedTitle ?? rootTitle} hidden={!panelVisible} onKeyDown={onPanelKeyDown}>
+            <IconButton className={styles.readingClose} label="Fechar painel de leitura" onClick={closePanel}><CloseIcon /></IconButton>
             {notice && <p className={styles.readingNotice} role="status">{notice}</p>}
             <div ref={panelScrollRef} className={styles.readingScroll} onScroll={onPanelScroll} tabIndex={0}
               aria-label="Conteúdo do material" onWheel={releasePin} onTouchStart={releasePin} onKeyDown={releasePin} onPointerDown={releasePin}>
@@ -409,19 +495,6 @@ export function ContentExplorer({ outline, title, body, resolveAsset }: {
           </section>
         )}
       </div>
-    </div>
-  );
-}
-
-function MapViewport({ viewportRef, mapRef, zoom, children }: {
-  viewportRef: RefObject<HTMLDivElement | null>;
-  mapRef: RefObject<HTMLDivElement | null>;
-  zoom: number;
-  children: ReactNode;
-}) {
-  return (
-    <div ref={viewportRef} className={styles.mapViewport}>
-      <div ref={mapRef} className={styles.mindMap} style={{ zoom }}>{children}</div>
     </div>
   );
 }

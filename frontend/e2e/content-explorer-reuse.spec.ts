@@ -116,14 +116,31 @@ test("v0.13.1 / I2: o mapa permanece enquanto a seção é lida no painel latera
     const before = Number(await divider.getAttribute("aria-valuenow"));
     await divider.focus();
     await page.keyboard.press("ArrowLeft");
-    await expect(divider).toHaveAttribute("aria-valuenow", String(Math.min(70, before + 5)));
+    await expect(divider).toHaveAttribute("aria-valuenow", String(Math.min(80, before + 5)));
 
-    // Maximize hides the map without losing it; restore brings it back as it was.
-    await page.getByRole("button", { name: "Maximizar" }).click();
-    await expect(map).toBeHidden();
-    await page.getByRole("button", { name: "Restaurar" }).click();
+    // The divider replaces redundant maximize buttons; the default can be restored.
+    await expect(page.getByRole("button", { name: "Maximizar" })).toHaveCount(0);
+    await divider.dblclick();
+    await expect(divider).toHaveAttribute("aria-valuenow", "60");
     await expect(map).toBeVisible();
     await expect(map.getByRole("button", { name: "01. O que são Git e GitHub?", exact: true })).toHaveAttribute("aria-current", "true");
+    // Controls stay fixed while the map transforms; no extra header is visible.
+    const tools = map.getByRole("group", { name: "Controles do mapa" });
+    const viewport = map.locator('[aria-label^="Canvas do mapa"]');
+    const zoom = tools.getByLabel("Zoom atual");
+    const beforeZoom = await zoom.textContent();
+    await tools.getByRole("button", { name: "Aumentar zoom" }).click();
+    await expect(zoom).not.toHaveText(beforeZoom ?? "");
+    const bounds = await viewport.boundingBox();
+    if (!bounds) throw new Error("Canvas ausente");
+    const transformBefore = await viewport.locator(":scope > div").evaluate((node) => (node as HTMLElement).style.transform);
+    await viewport.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => viewport.locator(":scope > div").evaluate((node) => (node as HTMLElement).style.transform)).not.toBe(transformBefore);
+    await tools.getByRole("button", { name: "Ajustar mapa" }).click();
+    await expect(map.getByRole("button", { name: "Git e GitHub", exact: true })).toBeInViewport();
+    await expect(tools).toBeInViewport();
+    await expect(map.getByText("Selecione um tópico para lê-lo ao lado", { exact: false })).toHaveCount(0);
 
     // Escape closes the panel and returns focus to the selected node.
     await concept.getByText("Controle de versão distribuído.").click();
@@ -147,9 +164,9 @@ test("v0.13.1 / I3: no celular, mapa e conteúdo alternam e o mapa volta como es
     await map.getByRole("button", { name: "Branch", exact: true }).click();
     await expect(map).toBeHidden();
     const panel = page.getByRole("region", { name: "Branch" });
-    await expect(page.locator("#explorer-panel-title")).toBeFocused();
+    await expect(panel).toBeFocused();
     await expect(sectionHeading(panel, "Branch")).toBeInViewport();
-    await panel.getByRole("button", { name: "Voltar ao mapa" }).click();
+    await page.getByRole("button", { name: "Voltar ao mapa" }).click();
     await expect(map).toBeVisible();
     await expect(map.getByRole("button", { name: "Branch", exact: true })).toBeFocused();
     await expect(map.getByRole("button", { name: "Branch", exact: true })).toHaveAttribute("aria-current", "true");
@@ -164,7 +181,8 @@ test("v0.13.1 / I4–I6: Biblioteca → nova Jornada estruturada em rascunho, co
   try {
     await login(page);
     await openMaterial(page, data.title);
-    await page.getByRole("button", { name: "Criar Jornada" }).click();
+    await page.getByRole("button", { name: /^Ações do material/ }).click();
+    await page.getByRole("menuitem", { name: "Criar Jornada" }).click();
     await expect(page.getByRole("heading", { name: "Criar Jornada com este material" })).toBeVisible();
     await page.getByLabel("Turma de destino").selectOption(data.classroom.id);
     await expect(page.getByRole("radio", { name: /Estruturar em etapas/ })).toBeChecked();
@@ -199,6 +217,8 @@ test("v0.13.1 / I4–I6: Biblioteca → nova Jornada estruturada em rascunho, co
       data.api.get(`/api/learning-resources/${concept.learningResourceId}`, { headers: data.headers }), "Recurso congelado");
     expect(frozen.body).not.toContain("Parágrafo novo da revisão 2.");
     await openMaterial(page, data.title);
+    await page.getByRole("button", { name: /^Ações do material/ }).click();
+    await page.getByRole("menuitem", { name: /^Uso em Jornadas/ }).click();
     await expect(page.getByText("Nova revisão disponível").first()).toBeVisible();
     await expect(page.getByText(/estruturada a partir deste material/).first()).toBeVisible();
   } finally {

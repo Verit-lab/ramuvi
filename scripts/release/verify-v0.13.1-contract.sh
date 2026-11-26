@@ -22,12 +22,18 @@ previous_head="$(ramuvi_heir_entry 0.13.0 | cut -d'|' -f2)"
 [[ "$schema_head" == "$previous_head" ]] ||
   fail "v$VERSION não cria migration: deve manter a cabeça V$previous_head da v0.13.0"
 
-# 1. Exact artifact identity — no range, no heir shortcut.
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
-  fail "artefatos devem estar exatamente em $VERSION"
+# Preserve exact version pins for this contract and any registered successor.
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+artifact_version="$(awk '/<artifactId>ramuvi-api<\/artifactId>/ { a = 1; next }
+  a && /<version>/ { sub(/^.*<version>/, ""); sub(/<\/version>.*$/, ""); print; exit }' backend/pom.xml)"
+if [[ "$heir" != "$VERSION" ]]; then
+  ramuvi_inherited_version_ok "$artifact_version" ||
+    fail "v$VERSION só aceita a versão $artifact_version quando invocada pela herdeira registrada"
+fi
+ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
+  fail "artefatos devem corresponder exatamente à versão autorizada $heir"
 
-# 2. Every historical guarantee (v0.13.0 and its chain), invoked as the registered heir.
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.0-contract.sh" >/dev/null ||
+RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.0-contract.sh" >/dev/null ||
   fail "contrato histórico (v0.13.0 e anteriores) violado"
 
 # 3. Schema: no migration beyond the shared head (no migration only to follow the version).

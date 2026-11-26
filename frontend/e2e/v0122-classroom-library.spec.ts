@@ -136,7 +136,8 @@ test.describe("I3a — compartilhar e prévia pública", () => {
     await login(page);
     await page.goto("/teach?tela=biblioteca");
     await page.getByRole("button", { name: new RegExp(title) }).first().click();
-    await expect(page.getByRole("button", { name: "Adicionar a uma Jornada" })).toBeVisible();
+    await page.getByRole("button", { name: /^Ações do material/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Adicionar a uma Jornada" })).toBeVisible();
     await page.getByTestId("library-share-open").click();
     const dialog = page.getByTestId("library-share-dialog");
     await expect(dialog).toContainText("Não adiciona à Jornada nem apresenta na aula");
@@ -178,6 +179,9 @@ test.describe("I3a — compartilhar e prévia pública", () => {
     await login(page);
     await page.goto("/teach?tela=biblioteca");
     await page.getByRole("button", { name: new RegExp(title) }).first().click();
+    await page.getByRole("button", { name: /^Ações do material/ }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menu")).toBeVisible();
     await page.getByTestId("library-share-open").focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByTestId("library-share-dialog");

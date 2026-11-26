@@ -1,0 +1,346 @@
+{
+  "version": "0.13.2",
+  "candidateSha": "",
+  "decision": "NO-GO",
+  "approvedBy": "",
+  "approvedAt": "",
+  "notes": "Content Explorer UX Refinement. V76, todos os gates v0.13.1 herdados. NO-GO até registro de evidências pelo responsável.",
+  "gates": [
+    {
+      "id": "ios_safari_physical",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "android_pwa_upgrade",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "voiceover_keyboard_zoom",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "network_degraded_two_projectors",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_pedagogical_pilot",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "backup_restore_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "security_privacy_authorization",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "release_owner_go_nogo",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "student_oidc_disabled_or_verified_providers",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v68_representative_restore",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "public_https_routing_and_secure_session",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "offline_journey_safari_android_cold_start_sync_revocation",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "onboarding_verified_google_scoped_join_link_xp_continuity",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v71_v72_representative_backup_restore",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "legacy_device_claim_revocation_rollout_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "join_link_google_oidc_https_csrf_and_teacher_approval",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_classroom_authorization_scope_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v73_representative_backup_restore_and_binary_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "classroom_hub_session_lifecycle_pilot_teacher",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "live_member_join_real_oidc_https_two_devices",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "library_share_token_privacy_copyright_review",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "personal_library_cross_device_lgpd_retention_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0122_flags_off_until_cohort_acceptance",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "verified_account_live_session_isolation_shared_browser",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "no_implicit_device_fallback_revocation_and_guest_choice",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0123_architectural_audit_regression_and_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v74_v75_representative_backup_restore_and_binary_rollback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "deployed_build_identity_frontend_backend_schema_matches_candidate",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "formative_check_projector_pilot_two_projectors_reconnect",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "teacher_socket_role_and_account_device_isolation_shared_browser",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0127_independent_review_regression_and_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v76_database_and_media_backup_restore_with_hash_verification",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "media_contextual_authorization_cross_class_revocation_projector",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "media_upload_validation_polyglot_bomb_svg_active_content",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "notion_import_ssrf_controls_and_temporary_url_internalization",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "mermaid_and_static_html_without_csp_relaxation",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "offline_package_v2_media_account_isolation_quota",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "media_retention_lgpd_policy_human_decision",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "production_media_volume_persistence_permissions_and_disk_monitoring",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0130_cross_surface_pilot_and_independent_review_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "mind_map_explorer_side_reading_keyboard_mobile_and_zoom_200",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "library_to_journey_whole_and_structured_draft_review_and_publish",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "library_reuse_revision_isolation_media_preservation_and_no_silent_update",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "notion_with_media_into_journey_and_external_image_feedback",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "media_capacity_signal_and_integrated_db_media_recovery_rehearsal",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0131_cross_surface_pilot_and_independent_review_release_ci",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0132_explorer_viewport_pan_zoom_menu_scrollspy_and_keyboard",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    },
+    {
+      "id": "v0132_backup_readiness_and_empty_media_backup_regressions",
+      "status": "PENDING",
+      "evidenceRef": "",
+      "verifiedBy": "",
+      "verifiedAt": ""
+    }
+  ]
+}

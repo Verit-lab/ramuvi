@@ -108,7 +108,9 @@ jobs:
           # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
           # v0.13.1 shares schema head V76 with v0.13.0: the artifact version selects the contract.
           release_version="$(node -p "require('./frontend/package.json').version")"
-          if [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.1" ]]; then
+          if [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.2" ]]; then
+            scripts/release/verify-v0.13.2-contract.sh
+          elif [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.1" ]]; then
             scripts/release/verify-v0.13.1-contract.sh
           elif [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql ]]; then
             scripts/release/verify-v0.13.0-contract.sh
@@ -128,6 +130,7 @@ jobs:
           python3 scripts/release/v011-readiness.py --attestation docs/v0.12.7/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.12.7 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.0/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.0 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.1/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.1 --check-template
+          python3 scripts/release/v011-readiness.py --attestation docs/v0.13.2/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.2 --check-template
 
       - name: Install locked frontend dependencies
         working-directory: frontend

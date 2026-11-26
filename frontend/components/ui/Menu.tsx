@@ -54,7 +54,7 @@ export function Menu({
   function close(returnFocus = false) {
     setOpen(false);
     if (returnFocus) {
-      queueMicrotask(() => triggerRef.current?.focus());
+      triggerRef.current?.focus();
     }
   }
 
@@ -147,8 +147,10 @@ export function MenuItem({
   description,
   danger = false,
   disabled = false,
+  testId,
   onSelect,
 }: {
+  testId?: string;
   icon?: ReactNode;
   children: ReactNode;
   description?: ReactNode;
@@ -191,14 +193,16 @@ export function MenuItem({
       type="button"
       role="menuitem"
       disabled={disabled}
+      data-testid={testId}
       className={[
         styles.menuItem,
         danger ? styles.menuItemDanger : "",
       ].filter(Boolean).join(" ")}
       onKeyDown={navigate}
       onClick={() => {
-        onSelect();
+        // Restore focus before opening another dialog so it captures the stable trigger.
         context?.close(true);
+        onSelect();
       }}
     >
       <span className={styles.menuItemIcon}>{icon ?? "·"}</span>
@@ -208,4 +212,9 @@ export function MenuItem({
       </span>
     </button>
   );
+}
+
+/** Visual group separator between menu items (skipped by arrow-key navigation). */
+export function MenuSeparator() {
+  return <div role="separator" className={styles.menuSeparator} />;
 }
