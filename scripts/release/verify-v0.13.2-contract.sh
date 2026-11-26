@@ -8,8 +8,12 @@ source "$SCRIPT_DIR/release-lineage.sh"
 VERSION=0.13.2
 entry="$(ramuvi_heir_entry "$VERSION")" || fail "release não registrada"
 [[ "$entry" == "0.13.2|76|verify-v0.13.2-contract.sh" ]] || fail "registro da release inválido"
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.1-contract.sh" >/dev/null
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+if [[ "$heir" != "$VERSION" ]]; then
+  ramuvi_inherited_version_ok "$heir" || fail "herdeira não registrada"
+fi
+ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
+RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.1-contract.sh" >/dev/null
 beyond=(backend/src/main/resources/db/migration/V77__*.sql)
 [[ ! -e "${beyond[0]}" ]] || fail "schema deve permanecer V76"
 EXPLORER=frontend/components/ContentExplorer.tsx

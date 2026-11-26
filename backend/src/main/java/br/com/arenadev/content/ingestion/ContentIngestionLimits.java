@@ -11,7 +11,20 @@ import java.util.Locale;
 public final class ContentIngestionLimits {
     public static final int MAX_ANALYSIS_CHARACTERS = 1_000_000;
 
+    public static final int MAX_TITLE_CHARACTERS = 180;
+
     private ContentIngestionLimits() {}
+
+    static String suggestedTitle(String value) {
+        if (value == null) return null;
+        if (value.codePointCount(0, value.length()) <= MAX_TITLE_CHARACTERS) return value;
+        return value.substring(0, value.offsetByCodePoints(0, MAX_TITLE_CHARACTERS - 1)).stripTrailing() + "…";
+    }
+
+    static void requireValidTitle(String value, String label) {
+        if (value != null && value.codePointCount(0, value.length()) > MAX_TITLE_CHARACTERS)
+            throw new IllegalArgumentException(label + " deve ter no máximo 180 caracteres. Edite o título na revisão.");
+    }
 
     public static void requireWithinAnalysisLimit(String content) {
         if (content != null && content.length() > MAX_ANALYSIS_CHARACTERS) {

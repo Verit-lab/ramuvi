@@ -91,6 +91,7 @@ public class LibraryIngestionService {
             LearningResourceService resources
     ) {
         if (request == null) throw new IllegalArgumentException("Material revisado é obrigatório.");
+        ContentIngestionLimits.requireValidTitle(request.title(), "Título do material");
         return resources.createLibraryImported(new LearningResourceService.ImportedLibraryResourceInput(
                 request.title(),
                 request.summary(),
@@ -113,7 +114,7 @@ public class LibraryIngestionService {
             String markdown,
             LearningResourceSourceType sourceType
     ) {
-        String content = requireContent(markdown);
+        String content = MarkdownSourceAdapter.flattenNotionToggles(requireContent(markdown));
         String title = clean(request.title());
         CanonicalDocument firstPass = canonicalizer.canonicalize(
                 title,
@@ -125,6 +126,7 @@ public class LibraryIngestionService {
                 request.language()
         );
         if (title == null) title = suggestedTitle(firstPass, request.sourceLabel(), "Material importado");
+        title = ContentIngestionLimits.suggestedTitle(title);
         CanonicalDocument canonical = canonicalizer.canonicalize(
                 title,
                 content,
@@ -182,6 +184,7 @@ public class LibraryIngestionService {
                 request.language()
         );
         if (title == null) title = suggestedTitle(firstPass, sourceLabel, "Material importado");
+        title = ContentIngestionLimits.suggestedTitle(title);
         CanonicalDocument canonical = canonicalizer.canonicalize(
                 title,
                 markdown,
@@ -211,7 +214,7 @@ public class LibraryIngestionService {
     }
 
     private PreviewView fromNotion(PreviewRequest request) {
-        String url = requireHttpUrl(request.sourceUrl(), true);
+        String url = NotionSourceAdapter.requireNotionUrl(request.sourceUrl());
         String pageId = NotionSourceAdapter.extractPageId(url);
         String label = clean(request.sourceLabel()) == null ? url : clean(request.sourceLabel());
         String supplied = clean(request.content());
@@ -299,7 +302,7 @@ public class LibraryIngestionService {
     }
 
     private PreviewView fromUrl(PreviewRequest request) {
-        String url = requireHttpUrl(request.sourceUrl(), false);
+        String url = requireHttpUrl(request.sourceUrl());
         String title = clean(request.title()) == null ? "Recurso externo" : clean(request.title());
         CanonicalDocument canonical = canonicalizer.canonicalize(
                 title,
@@ -336,7 +339,7 @@ public class LibraryIngestionService {
             StructureAnalysis analysis
     ) {
         return new PreviewView(
-                canonical.title(),
+                ContentIngestionLimits.suggestedTitle(canonical.title()),
                 summary,
                 canonical.subject(),
                 canonical.tags(),
@@ -432,26 +435,17 @@ public class LibraryIngestionService {
         return content;
     }
 
-    private static String requireHttpUrl(String value, boolean notionOnly) {
+    private static String requireHttpUrl(String value) {
         String url = clean(value);
-        if (url == null) throw new IllegalArgumentException(notionOnly
-                ? "Informe o link da página do Notion."
-                : "Informe o link do material.");
+        if (url == null) throw new IllegalArgumentException("Informe o link do material.");
         try {
             URI uri = URI.create(url);
             String scheme = uri.getScheme();
-            String host = uri.getHost();
             boolean http = scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
-            boolean notionHost = host != null && (
-                    host.equalsIgnoreCase("notion.so")
-                            || host.endsWith(".notion.so")
-                            || host.equalsIgnoreCase("notion.site")
-                            || host.endsWith(".notion.site")
-            );
-            if (!http || host == null || (notionOnly && !notionHost)) throw new IllegalArgumentException();
+            if (!http || uri.getHost() == null || uri.getUserInfo() != null) throw new IllegalArgumentException();
             return url;
-        } catch (Exception ignored) {
-            throw new IllegalArgumentException(notionOnly ? "Use uma URL válida do Notion." : "Use uma URL HTTP ou HTTPS válida.");
+        } catch (IllegalArgumentException ignored) {
+            throw new IllegalArgumentException("Use uma URL HTTP ou HTTPS válida.");
         }
     }
 

@@ -124,7 +124,8 @@ if [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql ]]; the
     0.13.0) "$SCRIPT_DIR/verify-v0.13.0-contract.sh" ;;
     0.13.1) "$SCRIPT_DIR/verify-v0.13.1-contract.sh" ;;
     0.13.2) "$SCRIPT_DIR/verify-v0.13.2-contract.sh" ;;
-    *) fail "schema V76 exige artefatos 0.13.0, 0.13.1 ou 0.13.2 (contrato registrado em release-lineage.sh)" ;;
+    0.13.3) "$SCRIPT_DIR/verify-v0.13.3-contract.sh" ;;
+    *) fail "schema V76 exige artefatos 0.13.0, 0.13.1, 0.13.2 ou 0.13.3 (contrato registrado em release-lineage.sh)" ;;
   esac
   expected_schema_version=76
 elif [[ -f backend/src/main/resources/db/migration/V75__classroom_join_link_recoverable_secret.sql ]]; then
@@ -196,8 +197,8 @@ printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -ge 76 ]]; then
-    [[ "$RELEASE_VERSION" == "0.13.0" || "$RELEASE_VERSION" == "0.13.1" || "$RELEASE_VERSION" == "0.13.2" ]] ||
-      fail "o gate final V76 exige versão estável 0.13.0, 0.13.1 ou 0.13.2; candidata $RELEASE_VERSION não pode ser publicada"
+    [[ "$RELEASE_VERSION" == "0.13.0" || "$RELEASE_VERSION" == "0.13.1" || "$RELEASE_VERSION" == "0.13.2" || "$RELEASE_VERSION" == "0.13.3" ]] ||
+      fail "o gate final V76 exige versão estável 0.13.0, 0.13.1, 0.13.2 ou 0.13.3; candidata $RELEASE_VERSION não pode ser publicada"
   elif [[ "$expected_schema_version" -ge 75 ]]; then
     [[ "$RELEASE_VERSION" == "0.12.7" ]] ||
       fail "o gate final V75 exige versão estável 0.12.7; candidata $RELEASE_VERSION não pode ser publicada"

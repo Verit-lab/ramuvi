@@ -70,6 +70,8 @@ public class NotionSourceAdapter implements ContentSourceAdapter {
             if (block.headingLevel() > 0) blocks.add(new NormalizedDocument.Heading(block.headingLevel(), block.text()));
             else blocks.add(new NormalizedDocument.Content(block.text()));
         }
+        long size = blocks.stream().mapToLong(block -> block.text().length() + 8L).sum();
+        if (size > ContentIngestionLimits.MAX_ANALYSIS_CHARACTERS) throw new IllegalArgumentException(ContentIngestionLimits.tooLongMessage(size));
         String title = clean(request.title()) != null ? clean(request.title()) : clean(snapshot.title());
         return new NormalizedDocument(
                 title, blocks,
@@ -78,14 +80,15 @@ public class NotionSourceAdapter implements ContentSourceAdapter {
         );
     }
 
-    private static String requireNotionUrl(String value) {
+    static String requireNotionUrl(String value) {
         String url = clean(value);
         if (url == null) throw new IllegalArgumentException("Informe o link da página do Notion.");
         try {
             URI uri = URI.create(url);
             String host = uri.getHost();
             if (uri.getScheme() == null || host == null || !(uri.getScheme().equalsIgnoreCase("http") || uri.getScheme().equalsIgnoreCase("https"))
-                    || !(host.equalsIgnoreCase("notion.so") || host.endsWith(".notion.so") || host.equalsIgnoreCase("notion.site") || host.endsWith(".notion.site"))) {
+                    || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443 && uri.getPort() != 80)
+                    || !isNotionHost(host)) {
                 throw new IllegalArgumentException("Use uma URL válida do Notion.");
             }
             return url;
@@ -94,10 +97,18 @@ public class NotionSourceAdapter implements ContentSourceAdapter {
         }
     }
 
+    private static boolean isNotionHost(String host) {
+        String normalized = host.toLowerCase(java.util.Locale.ROOT);
+        return normalized.equals("notion.so") || normalized.endsWith(".notion.so")
+                || normalized.equals("notion.site") || normalized.endsWith(".notion.site")
+                || normalized.equals("app.notion.com") || normalized.equals("www.notion.com")
+                || normalized.equals("notion.com");
+    }
+
     static String extractPageId(String url) {
         String path = URI.create(url).getPath();
         if (path == null) return null;
-        String compact = path.replace("-", "");
+        String compact = path.replaceFirst("/+$", "").replace("-", "");
         Matcher matcher = PAGE_ID.matcher(compact);
         if (!matcher.find()) return null;
         String raw = matcher.group(1).toLowerCase();

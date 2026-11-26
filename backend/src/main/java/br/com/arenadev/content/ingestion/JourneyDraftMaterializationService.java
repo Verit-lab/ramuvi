@@ -56,6 +56,13 @@ public class JourneyDraftMaterializationService {
             throw new IllegalArgumentException("O rascunho precisa de título.");
         }
 
+        ContentIngestionLimits.requireValidTitle(draft.title(), "Título da Jornada");
+        for (var section : draft.sections()) {
+            ContentIngestionLimits.requireValidTitle(section.title(), "Título do módulo");
+            for (var item : section.items()) {
+                if (item != null) ContentIngestionLimits.requireValidTitle(item.title(), "Título da etapa");
+            }
+        }
         LearningResource library = requireLibraryOrigin(draft);
 
         Journey journey = new Journey(classroom, draft.title().trim());

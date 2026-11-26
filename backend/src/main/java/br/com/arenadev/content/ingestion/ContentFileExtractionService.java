@@ -51,7 +51,10 @@ public class ContentFileExtractionService {
                 throw new IllegalArgumentException("O arquivo tem mais de 1 milhão de caracteres de texto, o limite por análise. "
                         + "Divida o material em partes e importe cada uma separadamente.");
             }
-            String normalized = normalize(text);
+            boolean markdown = extension.equals(".md") || extension.equals(".markdown");
+            String normalized = markdown
+                    ? text.replace("\u0000", "").replace("\r\n", "\n").replace('\r', '\n')
+                    : normalize(text);
             if (normalized.isBlank()) {
                 throw new IllegalArgumentException("Não foi possível identificar texto útil neste arquivo.");
             }

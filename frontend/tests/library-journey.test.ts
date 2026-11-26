@@ -89,3 +89,20 @@ test("v0.13.1 I7 Notion import with images reuses the Library ingestion and the 
   assert.match(wizard, /window\.confirm\(/);
   assert.match(wizard, /Importar só o texto/);
 });
+
+test("manual split preserves the complete body and refuses linked snapshots", async () => {
+  const { splitContentAt } = await import("../lib/library-journey");
+  const body = "Primeiro parágrafo.\n\nSegundo parágrafo.";
+  const draft = {
+    title: "Material", description: "", source: "MARKDOWN" as const, sourceLabel: null,
+    sections: [{ title: "Conteúdo", description: null, items: [
+      { title: "Etapa", description: null, type: "CONTENT" as const, body, sourceUrl: null },
+    ] }],
+  };
+  const next = splitContentAt(draft, 0, 0, body.indexOf("Segundo"));
+  assert.equal(next.sections[0].items.length, 2);
+  assert.equal(next.sections[0].items.map(item => item.body).join(""), body);
+  assert.equal(splitContentAt(draft, 0, 0, 0), draft);
+  const linked = { ...draft, sections: [{ ...draft.sections[0], items: [{ ...draft.sections[0].items[0], libraryResourceId: "resource-id" }] }] };
+  assert.equal(splitContentAt(linked, 0, 0, 10), linked);
+});

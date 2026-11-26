@@ -61,12 +61,61 @@ public class ContentIngestionService {
         return switch (source) {
             case AI -> aiProvider.generate(request);
             case TEMPLATE -> fromTemplate(request);
-            case TEXT, FILE -> fromNormalizedText(request, sourceAdapters.normalize(request));
-            case MARKDOWN -> fromNormalizedMarkdown(request, sourceAdapters.normalize(request));
-            case NOTION -> fromNormalizedNotion(request, sourceAdapters.normalize(request));
+            case TEXT, FILE, MARKDOWN, NOTION -> importDocument(request, sourceAdapters.normalize(request));
             case URL -> fromLink(request);
             case LIBRARY -> fromLibrary(request);
         };
+    }
+
+    private DraftView importDocument(PreviewRequest request, NormalizedDocument document) {
+        if (request.source() == ContentIngestionSource.NOTION && document.blocks().isEmpty()) {
+            return fromNormalizedNotion(request, document);
+        }
+        if (request.importOrganization() == ImportOrganization.WHOLE || request.importOrganization() == ImportOrganization.CUSTOM) {
+            String body = request.content();
+            if (body == null || body.isBlank()) body = normalizedMarkdown(document);
+            else if (request.source() == ContentIngestionSource.MARKDOWN || request.source() == ContentIngestionSource.NOTION)
+                body = MarkdownSourceAdapter.flattenNotionToggles(body);
+            String title = ContentIngestionLimits.suggestedTitle(valueOr(document.title(),
+                    valueOr(request.title(), "Material de estudo")));
+            return new DraftView(title, valueOr(request.description(), "Material importado para revisão."),
+                    document.provenance().source(), document.provenance().sourceLabel(),
+                    List.of(section("Conteúdo", null, new DraftItem(title, summarize(body, 180),
+                            DraftItemType.CONTENT, body, request.source() == ContentIngestionSource.NOTION ? document.provenance().sourceUrl() : null))),
+                    new StructureAnalysis("DETERMINISTIC", 1.0, false,
+                            request.importOrganization() == ImportOrganization.CUSTOM
+                                ? "Material integral. Adicione módulos e divida o conteúdo durante a revisão."
+                                : "Material integral preservado em uma etapa."));
+        }
+        DraftView deterministic = switch (request.source()) {
+            case TEXT, FILE -> fromNormalizedText(request, document);
+            case MARKDOWN -> fromNormalizedMarkdown(request, document);
+            case NOTION -> fromNormalizedNotion(request, document);
+            default -> throw new IllegalArgumentException("Fonte não suportada para organização de conteúdo.");
+        };
+        if (request.importOrganization() != ImportOrganization.AI_ASSISTED) return deterministic;
+        String source = valueOr(request.content(), normalizedMarkdown(document));
+        // Only an explicit request may send imported text to the configured provider.
+        var aiRequest = new PreviewRequest(request.classroomId(), request.source(), request.title(),
+                request.description(), request.templateKey(), source, request.sourceUrl(), request.sourceLabel(),
+                null, null, ImportOrganization.AI_ASSISTED);
+        var outcome = structureFallback.improveIfUseful(aiRequest, deterministic,
+                new JourneyStructureFallbackService.StructureAssessment(0.5, true,
+                    "Assistência de IA solicitada pelo professor."));
+        DraftView result = outcome.draft();
+        if (outcome.aiUsed()) return new DraftView(result.title(), result.description(), result.source(),
+                result.sourceLabel(), result.sections(), result.structureAnalysis(), result.origin(), source);
+        return new DraftView(deterministic.title(), deterministic.description(), deterministic.source(),
+                deterministic.sourceLabel(), deterministic.sections(),
+                new StructureAnalysis("DETERMINISTIC", 0.5, false,
+                        "Assistência de IA indisponível ou inválida. O material determinístico foi preservado."),
+                deterministic.origin());
+    }
+
+    private static String normalizedMarkdown(NormalizedDocument document) {
+        return document.blocks().stream().map(block -> block instanceof NormalizedDocument.Heading h
+                ? "#".repeat(h.level()) + " " + h.text() : block.text())
+                .collect(java.util.stream.Collectors.joining("\n\n"));
     }
 
     /**
@@ -89,7 +138,7 @@ public class ContentIngestionService {
                     resource.getBody(), null, label));
             List<DraftSection> sections = mapNormalizedMarkdown(document);
             int items = sections.stream().mapToInt(section -> section.items().size()).sum();
-            if (items >= 2) {
+            if (items >= 2 && items <= 40) {
                 return new DraftView(
                         valueOr(request.title(), valueOr(document.title(), resource.getTitle())), description,
                         ContentIngestionSource.LIBRARY, label, sections,
@@ -98,7 +147,7 @@ public class ContentIngestionService {
                                         + resource.getRevision() + " da Biblioteca."),
                         origin);
             }
-            reason = "O material não tem títulos H2/H3 suficientes para dividir em etapas; ele foi mantido integral.";
+            reason = "O material não tem uma divisão adequada em até 40 etapas; ele foi mantido integral.";
         } else if (structuredRequested) {
             reason = resource.getFormat() == LearningResourceFormat.LINK
                     ? "Recursos externos permanecem como referência e são usados integralmente."
@@ -228,15 +277,19 @@ public class ContentIngestionService {
         );
     }
     public DraftView previewFile(UUID classroomId, String title, org.springframework.web.multipart.MultipartFile file) {
+        return previewFile(classroomId, title, file, null);
+    }
+
+    public DraftView previewFile(UUID classroomId, String title, org.springframework.web.multipart.MultipartFile file,
+                                 ImportOrganization organization) {
         if (classroomId == null) throw new IllegalArgumentException("Turma é obrigatória.");
         if (!classrooms.existsById(classroomId)) throw new ResourceNotFoundException("Turma não encontrada.");
         ContentFileExtractionService.ExtractedFile extracted = fileExtraction.extract(file);
         PreviewRequest request = new PreviewRequest(
-                classroomId, extracted.source(), title, null, null, extracted.content(), null, extracted.filename()
+                classroomId, extracted.source(), title, null, null, extracted.content(), null, extracted.filename(), null, null, organization
         );
         NormalizedDocument document = sourceAdapters.normalize(request);
-        if (extracted.source() == ContentIngestionSource.MARKDOWN) return fromNormalizedMarkdown(request, document);
-        return fromNormalizedText(request, document);
+        return importDocument(request, document);
     }
 
     private DraftView fromNormalizedText(PreviewRequest request, NormalizedDocument document) {
@@ -244,6 +297,10 @@ public class ContentIngestionService {
                 .map(block -> new TextBlock(block.text(), block instanceof NormalizedDocument.Heading))
                 .toList();
         DraftView deterministic = fromTextBlocks(request, document, blocks);
+        if (requiresIntegralText(blocks)) return new DraftView(
+                deterministic.title(), deterministic.description(), deterministic.source(), deterministic.sourceLabel(),
+                List.of(section("Conteúdo", null, new DraftItem(deterministic.title(), null, DraftItemType.CONTENT, request.content(), null))), new StructureAnalysis("DETERMINISTIC", 0.5, false,
+                "Material extenso ou com estrutura irregular mantido integralmente em uma etapa, sem descarte. Revise e subdivida se necessário."));
         JourneyStructureFallbackService.StructureAssessment assessment = assessTextStructure(request.content(), deterministic, blocks);
         DraftView assessed = new DraftView(
                 deterministic.title(), deterministic.description(), deterministic.source(), deterministic.sourceLabel(),
@@ -251,7 +308,7 @@ public class ContentIngestionService {
                         "DETERMINISTIC", assessment.confidence(), false, assessment.reason()
                 )
         );
-        return structureFallback.improveIfUseful(request, assessed, assessment).draft();
+        return assessed;
     }
 
     private JourneyStructureFallbackService.StructureAssessment assessTextStructure(
@@ -276,7 +333,7 @@ public class ContentIngestionService {
     }
 
     private DraftView fromTextBlocks(PreviewRequest request, NormalizedDocument document, List<TextBlock> blocks) {
-        String title = valueOr(document.title(), blocks.isEmpty() ? "Jornada importada" : summarize(blocks.getFirst().text(), 70));
+        String title = ContentIngestionLimits.suggestedTitle(valueOr(document.title(), blocks.isEmpty() ? "Jornada importada" : valueOr(summarize(blocks.getFirst().text(), 70), "Jornada importada")));
         List<DraftSection> sections = inferSections(blocks);
         return new DraftView(
                 title, valueOr(request.description(), "Estrutura sugerida a partir do material fornecido."),
@@ -284,11 +341,26 @@ public class ContentIngestionService {
         );
     }
 
+    private static boolean requiresIntegralText(List<TextBlock> blocks) {
+        return blocks.size() > 18 || blocks.stream().filter(TextBlock::heading).count() > 6;
+    }
+
+    private static boolean hasUnpairedHeading(List<TextBlock> blocks) {
+        for (int i = 0; i < blocks.size(); i++) {
+            if (blocks.get(i).heading() && (i + 1 == blocks.size() || blocks.get(i + 1).heading())) return true;
+        }
+        return false;
+    }
+
     private List<DraftSection> inferSections(List<TextBlock> blocks) {
         if (blocks.isEmpty()) return List.of(new DraftSection("Conteúdo", null, List.of()));
         long headingCount = blocks.stream().filter(TextBlock::heading).count();
+        if (requiresIntegralText(blocks) || headingCount == 1 || hasUnpairedHeading(blocks)) {
+            String full = blocks.stream().map(TextBlock::text).collect(java.util.stream.Collectors.joining("\n\n"));
+            return List.of(new DraftSection("Conteúdo", null, List.of(contentItem(full))));
+        }
         if (headingCount >= 2) return sectionsFromHeadings(blocks);
-        List<DraftItem> items = blocks.stream().filter(block -> !block.heading()).map(block -> contentItem(block.text())).limit(18).toList();
+        List<DraftItem> items = blocks.stream().filter(block -> !block.heading()).map(block -> contentItem(block.text())).toList();
         if (items.isEmpty()) items = List.of(contentItem(blocks.getFirst().text()));
         if (items.size() <= 6) return List.of(new DraftSection("Conteúdo", null, items));
         List<DraftSection> sections = new ArrayList<>();
@@ -297,7 +369,6 @@ public class ContentIngestionService {
             List<DraftItem> slice = List.copyOf(items.subList(start, end));
             sections.add(new DraftSection(inferSectionTitle(slice.getFirst().title(), sections.size() + 1),
                     "Agrupamento sugerido a partir da estrutura do documento.", slice));
-            if (sections.size() >= 6) break;
         }
         return sections;
     }
@@ -308,21 +379,21 @@ public class ContentIngestionService {
         List<DraftItem> items = new ArrayList<>();
         for (TextBlock block : blocks) {
             if (block.heading()) {
-                if (!items.isEmpty()) { sections.add(new DraftSection(sectionTitle, null, List.copyOf(items))); items.clear(); if (sections.size() >= 6) break; }
+                if (!items.isEmpty()) { sections.add(new DraftSection(sectionTitle, null, List.copyOf(items))); items.clear(); }
                 sectionTitle = cleanHeading(block.text());
             } else {
                 items.add(contentItem(block.text()));
-                if (items.size() >= 4) { sections.add(new DraftSection(sectionTitle, null, List.copyOf(items))); items.clear(); sectionTitle += " · continuação"; if (sections.size() >= 6) break; }
+                if (items.size() >= 4) { sections.add(new DraftSection(sectionTitle, null, List.copyOf(items))); items.clear(); sectionTitle += " · continuação"; }
             }
         }
-        if (!items.isEmpty() && sections.size() < 6) sections.add(new DraftSection(sectionTitle, null, List.copyOf(items)));
-        return sections.isEmpty() ? List.of(new DraftSection("Conteúdo", null, blocks.stream().map(block -> contentItem(block.text())).limit(12).toList())) : sections;
+        if (!items.isEmpty()) sections.add(new DraftSection(sectionTitle, null, List.copyOf(items)));
+        return sections.isEmpty() ? List.of(new DraftSection("Conteúdo", null, blocks.stream().map(block -> contentItem(block.text())).toList())) : sections;
     }
 
     private DraftItem contentItem(String text) {
         String normalized = text.trim();
         String firstLine = normalized.lines().findFirst().orElse(normalized);
-        return new DraftItem(summarize(firstLine.replaceFirst("^[•▪◦*-]\\s*", ""), 72), summarize(normalized, 180), DraftItemType.CONTENT, normalized, null);
+        return new DraftItem(valueOr(summarize(firstLine.replaceFirst("^[•▪◦*-]\\s*", ""), 72), "Material de estudo"), summarize(normalized, 180), DraftItemType.CONTENT, normalized, null);
     }
 
     private String cleanHeading(String heading) {
@@ -342,14 +413,24 @@ public class ContentIngestionService {
 
     private DraftView fromNormalizedMarkdown(PreviewRequest request, NormalizedDocument document) {
         List<DraftSection> sections = mapNormalizedMarkdown(document);
-        if (sections.isEmpty()) {
-            List<TextBlock> blocks = document.blocks().stream().map(block -> new TextBlock(block.text(), block instanceof NormalizedDocument.Heading)).toList();
-            sections = fromTextBlocks(request, document, blocks).sections();
+        boolean integral = sections.isEmpty() || sections.stream().mapToInt(section -> section.items().size()).sum() > 40;
+        if (integral) {
+            String body = document.blocks().stream().map(block -> block instanceof NormalizedDocument.Heading h
+                    ? "#".repeat(h.level()) + " " + h.text() : block.text())
+                    .collect(java.util.stream.Collectors.joining("\n\n"));
+            if (request.content() != null && !request.content().isBlank()) {
+                body = MarkdownSourceAdapter.flattenNotionToggles(request.content());
+            }
+            String title = ContentIngestionLimits.suggestedTitle(valueOr(document.title(), "Material de estudo"));
+            sections = List.of(new DraftSection("Conteúdo", null,
+                    List.of(new DraftItem(title, summarize(body, 180), DraftItemType.CONTENT, body.isBlank() ? null : body, null))));
         }
         return new DraftView(
-                valueOr(document.title(), "Jornada importada"),
+                ContentIngestionLimits.suggestedTitle(valueOr(document.title(), "Jornada importada")),
                 valueOr(request.description(), "Estrutura preservada a partir do Markdown fornecido."),
-                document.provenance().source(), document.provenance().sourceLabel(), sections
+                document.provenance().source(), document.provenance().sourceLabel(), sections,
+                new StructureAnalysis("DETERMINISTIC", integral ? 0.65 : 0.95, false,
+                        integral ? "Material sem divisão adequada em até 40 etapas mantido integralmente. Revise ou divida manualmente." : "Hierarquia detectada; revise os módulos e etapas.")
         );
     }
 
@@ -367,7 +448,7 @@ public class ContentIngestionService {
                 block instanceof NormalizedDocument.Heading h && h.level() == 3
                         && h.text().matches("(?iu)^Etapa\\s+\\d{1,3}\\b.*"));
         for (NormalizedDocument.Block block : document.blocks()) {
-            if (block instanceof NormalizedDocument.Heading heading && heading.level() == 2) {
+            if (block instanceof NormalizedDocument.Heading heading && (heading.level() == 1 || heading.level() == 2)) {
                 if (contentTitle != null) { items.add(markdownItem(contentTitle, contentBody)); contentTitle = null; contentBody.setLength(0); }
                 if (sectionTitle != null) addMarkdownSection(result, sectionTitle, sectionIntro, items);
                 else if (!sectionIntro.isEmpty()) {
@@ -395,9 +476,10 @@ public class ContentIngestionService {
 
     private void addMarkdownSection(List<DraftSection> result, String title, StringBuilder introBuilder, List<DraftItem> items) {
         String intro = introBuilder.toString().trim();
+        if (!ContentIngestionLimits.suggestedTitle(title).equals(title)) intro = "## " + title + (intro.isEmpty() ? "" : "\n\n" + intro);
         List<DraftItem> sectionItems = new ArrayList<>(items);
-        if (sectionItems.isEmpty() && !intro.isEmpty()) {
-            sectionItems.add(new DraftItem(title, summarize(intro, 180), DraftItemType.CONTENT, intro, null));
+        if (sectionItems.isEmpty()) {
+            sectionItems.add(markdownItem(title, new StringBuilder(intro)));
             intro = "";
         } else if (!sectionItems.isEmpty() && !intro.isEmpty()) {
             // The module introduction is part of the original source, not just
@@ -407,12 +489,14 @@ public class ContentIngestionService {
                     + (first.body() == null ? "" : "\n\n" + first.body());
             sectionItems.set(0, new DraftItem(first.title(), first.description(), first.type(), body, first.sourceUrl()));
         }
-        if (!sectionItems.isEmpty()) result.add(new DraftSection(title, intro.isEmpty() ? null : summarize(intro, 180), List.copyOf(sectionItems)));
+        if (!sectionItems.isEmpty()) result.add(new DraftSection(ContentIngestionLimits.suggestedTitle(title), intro.isEmpty() ? null : summarize(intro, 180), List.copyOf(sectionItems)));
     }
 
     private DraftItem markdownItem(String title, StringBuilder bodyBuilder) {
         String body = bodyBuilder.toString().trim();
-        return new DraftItem(title, body.isEmpty() ? null : summarize(body, 180), DraftItemType.CONTENT, body.isEmpty() ? null : body, null);
+        String safeTitle = ContentIngestionLimits.suggestedTitle(valueOr(title, "Material de estudo"));
+        if (!safeTitle.equals(title)) body = "## " + title + (body.isEmpty() ? "" : "\n\n" + body);
+        return new DraftItem(safeTitle, body.isEmpty() ? null : summarize(body, 180), DraftItemType.CONTENT, body.isEmpty() ? null : body, null);
     }
 
     private void appendBlock(StringBuilder target, String value) {
@@ -423,14 +507,18 @@ public class ContentIngestionService {
     private DraftView fromNormalizedNotion(PreviewRequest request, NormalizedDocument document) {
         if (!document.blocks().isEmpty()) {
             DraftView mapped = fromNormalizedMarkdown(request, document);
+            List<DraftSection> sections = mapped.sections().stream().map(section -> new DraftSection(
+                    section.title(), section.description(), section.items().stream()
+                        .map(item -> new DraftItem(item.title(), item.description(), item.type(), item.body(), document.provenance().sourceUrl()))
+                        .toList())).toList();
             return new DraftView(
                     mapped.title(), valueOr(request.description(), "Snapshot importado de uma página do Notion."),
-                    ContentIngestionSource.NOTION, document.provenance().sourceLabel(), mapped.sections(),
-                    new StructureAnalysis("DETERMINISTIC", 0.95, false, "Hierarquia preservada do snapshot autorizado do Notion.")
+                    ContentIngestionSource.NOTION, document.provenance().sourceLabel(), sections,
+                    mapped.structureAnalysis()
             );
         }
         String sourceUrl = document.provenance().sourceUrl();
-        String title = valueOr(document.title(), "Conteúdo do Notion");
+        String title = ContentIngestionLimits.suggestedTitle(valueOr(document.title(), "Conteúdo do Notion"));
         return new DraftView(
                 title,
                 valueOr(request.description(), "Página vinculada. A leitura automática do conteúdo depende de uma integração autorizada."),
@@ -445,7 +533,7 @@ public class ContentIngestionService {
         String sourceUrl = clean(request.sourceUrl());
         if (sourceUrl == null) throw new IllegalArgumentException("Informe o link do material.");
         validateHttpUrl(sourceUrl);
-        String title = valueOr(request.title(), "Recurso externo");
+        String title = ContentIngestionLimits.suggestedTitle(valueOr(request.title(), "Recurso externo"));
         return new DraftView(
                 title,
                 valueOr(
@@ -539,15 +627,25 @@ public class ContentIngestionService {
             String sourceUrl,
             String sourceLabel,
             UUID libraryResourceId,
-            LibraryOrganization organization
+            LibraryOrganization organization,
+            ImportOrganization importOrganization
     ) {
         public PreviewRequest(UUID classroomId, ContentIngestionSource source, String title, String description,
+                              String templateKey, String content, String sourceUrl, String sourceLabel,
+                              UUID libraryResourceId, LibraryOrganization organization) {
+            this(classroomId, source, title, description, templateKey, content, sourceUrl, sourceLabel,
+                    libraryResourceId, organization, null);
+        }
+
+        public PreviewRequest(UUID classroomId, ContentIngestionSource source, String title, String description,
                               String templateKey, String content, String sourceUrl, String sourceLabel) {
-            this(classroomId, source, title, description, templateKey, content, sourceUrl, sourceLabel, null, null);
+            this(classroomId, source, title, description, templateKey, content, sourceUrl, sourceLabel, null, null, null);
         }
     }
 
     /** How a Library material becomes a Journey (v0.13.1, docs/v0.13.1/LIBRARY_TO_JOURNEY_SPEC.md). */
+    public enum ImportOrganization { WHOLE, AUTO, CUSTOM, AI_ASSISTED }
+
     public enum LibraryOrganization {
         /** One stage linked to the material itself (snapshot of the current revision). */
         WHOLE,
@@ -568,15 +666,21 @@ public class ContentIngestionService {
             String sourceLabel,
             List<DraftSection> sections,
             StructureAnalysis structureAnalysis,
-            LibraryOrigin origin
+            LibraryOrigin origin,
+            String originalContent
     ) {
+        public DraftView(String title, String description, ContentIngestionSource source, String sourceLabel,
+                         List<DraftSection> sections, StructureAnalysis structureAnalysis, LibraryOrigin origin) {
+            this(title, description, source, sourceLabel, sections, structureAnalysis, origin, null);
+        }
+
         public DraftView(String title, String description, ContentIngestionSource source, String sourceLabel, List<DraftSection> sections) {
-            this(title, description, source, sourceLabel, sections, null, null);
+            this(title, description, source, sourceLabel, sections, null, null, null);
         }
 
         public DraftView(String title, String description, ContentIngestionSource source, String sourceLabel,
                          List<DraftSection> sections, StructureAnalysis structureAnalysis) {
-            this(title, description, source, sourceLabel, sections, structureAnalysis, null);
+            this(title, description, source, sourceLabel, sections, structureAnalysis, null, null);
         }
     }
 

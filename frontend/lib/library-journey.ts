@@ -77,3 +77,18 @@ export function mediaImportSummary(media: readonly { status: "IMPORTED" | "REVIE
   ].filter(Boolean);
   return parts.join(" · ") + ".";
 }
+
+/** Split at an explicit cursor position. Preserve every character and refuse linked snapshots. */
+export function splitContentAt(draft: ContentDraft, sectionIndex: number, itemIndex: number, offset: number): ContentDraft {
+  const section = draft.sections[sectionIndex];
+  const item = section?.items[itemIndex];
+  const body = item?.body;
+  if (!section || !item || !body || isLibraryLinked(item) || !Number.isInteger(offset) || offset <= 0 || offset >= body.length) return draft;
+  const before = body.slice(0, offset);
+  const after = body.slice(offset);
+  if (!before.trim() || !after.trim()) return draft;
+  const title = Array.from(item.title.trim()).slice(0, 160).join("") + " · continuação";
+  const items = [...section.items];
+  items.splice(itemIndex, 1, { ...item, body: before }, { ...item, title, description: null, body: after });
+  return { ...draft, sections: draft.sections.map((current, index) => index === sectionIndex ? { ...current, items } : current) };
+}

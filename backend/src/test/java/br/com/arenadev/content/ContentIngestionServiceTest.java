@@ -505,13 +505,14 @@ class ContentIngestionServiceTest {
         );
         var draft = service.preview(new ContentIngestionService.PreviewRequest(
                 classroomId, ContentIngestionSource.FILE, "Material", null, null,
-                content, null, "apostila.pdf"
+                content, null, "apostila.pdf", null, null, ContentIngestionService.ImportOrganization.AI_ASSISTED
         ));
         assertThat(draft.title()).isEqualTo("Material organizado");
         assertThat(draft.source()).isEqualTo(ContentIngestionSource.FILE);
         assertThat(draft.sourceLabel()).isEqualTo("apostila.pdf");
         assertThat(draft.structureAnalysis().mode()).isEqualTo("AI_ASSISTED");
         assertThat(draft.structureAnalysis().aiUsed()).isTrue();
+        assertThat(draft.originalContent()).isEqualTo(content);
         verify(ai).generate(any());
     }
 
@@ -525,7 +526,7 @@ class ContentIngestionServiceTest {
         );
         var draft = service.preview(new ContentIngestionService.PreviewRequest(
                 classroomId, ContentIngestionSource.TEXT, "Material", null, null,
-                content, null, "Texto colado"
+                content, null, "Texto colado", null, null, ContentIngestionService.ImportOrganization.AI_ASSISTED
         ));
         assertThat(draft.sections()).isNotEmpty();
         assertThat(draft.source()).isEqualTo(ContentIngestionSource.TEXT);
@@ -550,6 +551,64 @@ class ContentIngestionServiceTest {
         assertThat(draft.sourceLabel()).isEqualTo("apostila.pdf");
         assertThat(draft.sections()).hasSize(1);
         assertThat(draft.sections().getFirst().items()).hasSize(3);
+    }
+
+    @Test
+    void longUnstructuredTextKeepsTheLastParagraphAndAvoidsFragmentation() {
+        String content = java.util.stream.IntStream.rangeClosed(1, 80)
+                .mapToObj(i -> "Parágrafo de estudo número " + i + ".")
+                .collect(java.util.stream.Collectors.joining("\n\n"));
+        var draft = service.preview(new ContentIngestionService.PreviewRequest(
+                classroom(), ContentIngestionSource.TEXT, "Material", null, null, content, null, null));
+        assertThat(draft.sections()).hasSize(1);
+        assertThat(draft.sections().getFirst().items()).hasSize(1);
+        assertThat(draft.sections().getFirst().items().getFirst().body()).isEqualTo(content);
+        verifyNoInteractions(ai);
+    }
+
+    @Test
+    void markdownWithoutH2H3KeepsAllHeadingsAndCodeAsOneMaterial() {
+        String content = "# Apostila\n\n#### Detalhes\n\n    if True:\n        print(42)\n\n#### Final\n\nÚltimo parágrafo.";
+        var draft = service.preview(new ContentIngestionService.PreviewRequest(
+                classroom(), ContentIngestionSource.MARKDOWN, null, null, null, content, null, null));
+        assertThat(draft.sections()).hasSize(1);
+        assertThat(draft.sections().getFirst().items()).hasSize(1);
+        assertThat(draft.sections().getFirst().items().getFirst().body()).isEqualTo(content);
+        verifyNoInteractions(ai);
+    }
+
+    @Test
+    void longMarkdownHeadingUsesPersistableTitleWithoutLosingItsText() {
+        String heading = "Título muito extenso ".repeat(12).trim();
+        var draft = service.preview(new ContentIngestionService.PreviewRequest(
+                classroom(), ContentIngestionSource.MARKDOWN, null, null, null,
+                "# Apostila\n\n## Módulo\n\n### " + heading + "\n\nConteúdo final.", null, null));
+        var item = draft.sections().getFirst().items().getFirst();
+        assertThat(item.title().length()).isLessThanOrEqualTo(180);
+        assertThat(item.body()).contains(heading, "Conteúdo final.");
+    }
+
+    @Test
+    void automaticImportNeverCallsConfiguredAiWithoutConsent() {
+        String content = java.util.stream.IntStream.rangeClosed(1, 8)
+                .mapToObj(i -> "Explicação de conteúdo " + i + ".")
+                .collect(java.util.stream.Collectors.joining("\n\n"));
+        var draft = service.preview(new ContentIngestionService.PreviewRequest(
+                classroom(), ContentIngestionSource.TEXT, "Material", null, null, content, null, null));
+        assertThat(draft.structureAnalysis().aiUsed()).isFalse();
+        verifyNoInteractions(ai);
+    }
+
+    @Test
+    void wholeAndCustomPreserveStructuredMarkdownVerbatim() {
+        String content = "# Apostila\n\n## Módulo\n\n### Etapa\n\nConteúdo.";
+        for (var mode : List.of(ContentIngestionService.ImportOrganization.WHOLE, ContentIngestionService.ImportOrganization.CUSTOM)) {
+            var draft = service.preview(new ContentIngestionService.PreviewRequest(
+                    classroom(), ContentIngestionSource.MARKDOWN, null, null, null, content, null, null, null, null, mode));
+            assertThat(draft.sections()).hasSize(1);
+            assertThat(draft.sections().getFirst().items()).hasSize(1);
+            assertThat(draft.sections().getFirst().items().getFirst().body()).isEqualTo(content);
+        }
     }
 
     private UUID classroom() {

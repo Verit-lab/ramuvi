@@ -38,6 +38,15 @@ class ContentFileExtractionServiceTest {
     }
 
     @Test
+    void markdownFilePreservesWhitespaceInCodeAndLists() {
+        String text = "# Material\n\n" + "```python\nif True:\n    print(42)\n```\n\n- item\n    - nested\n";
+        var file = new MockMultipartFile("file", "material.md", "text/markdown", text.getBytes(StandardCharsets.UTF_8));
+        var extracted = service.extract(file);
+        assertThat(extracted.source()).isEqualTo(ContentIngestionSource.MARKDOWN);
+        assertThat(extracted.content()).contains("    print(42)", "    - nested");
+    }
+
+    @Test
     void extractsRealDocxContentWithApacheTika() throws Exception {
         byte[] bytes;
         try (XWPFDocument document = new XWPFDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {

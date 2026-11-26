@@ -36,9 +36,10 @@ public class ContentIngestionController {
     public ContentIngestionService.DraftView previewFile(
             @RequestParam UUID classroomId,
             @RequestParam(required = false) String title,
-            @RequestPart("file") MultipartFile file
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) ContentIngestionService.ImportOrganization organization
     ) {
-        return service.previewFile(classroomId, title, file);
+        return service.previewFile(classroomId, title, file, organization);
     }
 
     @PostMapping("/materialize")
