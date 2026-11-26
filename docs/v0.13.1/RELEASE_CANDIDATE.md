@@ -13,7 +13,7 @@ Working tree:   frontend/AGENTS.md não rastreado (preservado, fora dos commits)
 Bloqueios:      nenhum técnico
 Riscos:         §Riscos residuais
 Decisões pendentes (humanas): ADR-0084 (e 0079–0083); retenção/LGPD; homologação física; A4
-Próxima ação:   CI oficial verde no SHA final da PR #182 → aceite humano → autorização A4
+Próxima ação:   aceite humano → autorização A4 (CI 4/4 ✅ em 353cd3b, run 45759439418)
 ```
 
 ## Baseline × final
@@ -82,7 +82,7 @@ Respostas às 20 questões (resumo do revisor, verificadas): mapa visível (desk
 
 | Tipo | Item |
 | --- | --- |
-| Bloqueador técnico | nenhum (aguarda CI oficial verde no SHA final) |
+| Bloqueador técnico | nenhum — CI oficial **4/4 ✅** no `353cd3b` (run `45759439418`); commits posteriores só de documentação |
 | Aceite humano | ADR-0084 (e 0079–0083); retenção/LGPD (`OPERATIONS.md` §6); homologação física (iPhone/Android, tablet, projetores 4:3 e 16:9, zoom 200%, leitor de tela, temas) |
 | Merge | não autorizado (A4) — PR #182 em rascunho |
 | Deploy | não autorizado (A4) — exige volume de mídia, backup banco + mídia e roteiro `OPERATIONS.md` §4 |
@@ -90,4 +90,4 @@ Respostas às 20 questões (resumo do revisor, verificadas): mapa visível (desk
 
 ## Parecer
 
-**GO_CONDITIONAL.** Funcionalidades implementadas e verificadas por testes automatizados (unit, IT com PostgreSQL real, E2E Chromium/WebKit, contratos, ensaio de recuperação) e revisão independente sem P0/P1; condicionado à CI oficial verde no SHA final, ao aceite humano e à autorização A4.
+**GO_CONDITIONAL.** Funcionalidades implementadas e verificadas por testes automatizados (unit, IT com PostgreSQL real, E2E Chromium/WebKit, contratos, ensaio de recuperação) e revisão independente sem P0/P1; CI oficial 4/4 ✅ no `353cd3b` (run `45759439418`); condicionado ao aceite humano, à homologação física e à autorização A4.
