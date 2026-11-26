@@ -199,6 +199,21 @@ test.describe("Semantic Library v0.8", () => {
     await expect(page.getByRole("button", { name: "Importar para a Biblioteca" })).toBeVisible();
   });
 
+  test("v0.13.3 / I3: preserves a long pasted Notion snapshot without OAuth", async ({ page }) => {
+    await login(page);
+    await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
+    await page.getByRole("button", { name: "Importar" }).click();
+    await page.getByRole("button", { name: /^Notion\b/ }).click();
+    await page.getByLabel("URL do Notion").fill("https://app.notion.com/p/workspace/Apostila-1234567890abcdef1234567890abcdef?source=copy_link");
+    const body = Array.from({ length: 80 }, (_, index) => "Parágrafo de estudo " + (index + 1) + ".").join("\n\n");
+    await page.getByLabel("Conteúdo da página (opcional)").fill(body);
+    await page.getByRole("button", { name: "Analisar material" }).click();
+    await expect(page.getByText("Estrutura analisada", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Importar para a Biblioteca" })).toBeEnabled();
+    const bodies = await page.locator("textarea").evaluateAll(nodes => nodes.map(node => (node as HTMLTextAreaElement).value));
+    expect(bodies).toContain(body);
+  });
+
   test("keeps the Library usable on mobile and ultrawide without page overflow", async ({
     page,
   }) => {

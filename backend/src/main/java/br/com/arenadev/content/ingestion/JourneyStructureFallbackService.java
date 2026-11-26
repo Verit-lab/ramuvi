@@ -43,7 +43,7 @@ public class JourneyStructureFallbackService {
                             deterministic.sourceLabel(), suggested.sections(),
                             new ContentIngestionService.StructureAnalysis(
                                     "AI_ASSISTED", assessment.confidence(), true,
-                                    "Estrutura ambígua reorganizada com assistência de IA; revisão humana obrigatória."
+                                    "Sugestão de IA solicitada pelo professor. O texto pode ter sido reorganizado ou resumido; compare com o original antes de usar."
                             )
                     ),
                     true,

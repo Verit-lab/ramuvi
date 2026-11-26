@@ -97,6 +97,27 @@ class LibraryIngestionServiceTest {
     }
 
     @Test
+    void longPlainTextRetainsEveryParagraph() {
+        String content = java.util.stream.IntStream.rangeClosed(1, 80)
+                .mapToObj(i -> "Parágrafo de estudo número " + i + ".")
+                .collect(java.util.stream.Collectors.joining("\n\n"));
+        var preview = service.preview(new LibraryIngestionService.PreviewRequest(
+                ContentIngestionSource.TEXT, "Material", null, null, List.of(), null, content, null, null));
+        assertThat(preview.body()).isEqualTo(content);
+    }
+
+    @Test
+    void acceptsModernNotionLinkAndPastedSnapshotWithoutCredentials() {
+        when(notion.isConfigured()).thenReturn(false);
+        var preview = service.preview(new LibraryIngestionService.PreviewRequest(
+                ContentIngestionSource.NOTION, null, null, null, List.of(), null,
+                "# Material\n\n#### Detalhe\n\nConteúdo.", "https://app.notion.com/p/workspace/Material-1234567890abcdef1234567890abcdef?source=copy_link", null));
+        assertThat(preview.format()).isEqualTo(LearningResourceFormat.MARKDOWN);
+        assertThat(preview.sourceReference()).isEqualTo("12345678-90ab-cdef-1234-567890abcdef");
+        assertThat(preview.body()).contains("Conteúdo.");
+    }
+
+    @Test
     void notionMediaIsInternalizedInPlaceWithoutCreatingSectionsAndReportedPerItem() {
         UUID asset = UUID.randomUUID();
         var image = new NotionPageProvider.NotionMedia(NotionPageProvider.NotionMedia.Kind.NOTION_FILE,

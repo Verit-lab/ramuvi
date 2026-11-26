@@ -26,6 +26,7 @@ class ContentIngestionMaterializationIT {
     }
 
     @Autowired private JourneyDraftMaterializationService materialization;
+    @Autowired private ContentIngestionService ingestion;
     @Autowired private JourneyRepository journeys;
     @Autowired private LearningResourceRepository resources;
     @Autowired private ClassroomRepository classrooms;
@@ -35,6 +36,20 @@ class ContentIngestionMaterializationIT {
         journeys.deleteAll();
         resources.deleteAll();
         classrooms.deleteAll();
+    }
+
+    @Test
+    void irregularMarkdownSurvivesPreviewAndMaterialization() {
+        Classroom classroom = classrooms.save(new Classroom("Material irregular", "IRREGULAR-133"));
+        String body = "# Apostila\n\n#### Detalhes\n\n" + java.util.stream.IntStream.rangeClosed(1, 80)
+                .mapToObj(i -> "Parágrafo de estudo " + i + ".")
+                .collect(java.util.stream.Collectors.joining("\n\n"));
+        var draft = ingestion.preview(new ContentIngestionService.PreviewRequest(
+                classroom.getId(), ContentIngestionSource.MARKDOWN, null, null, null, body, null, "apostila.md"));
+        var journey = materialization.materialize(new JourneyDraftMaterializationService.MaterializeRequest(classroom.getId(), draft));
+        assertThat(journey.status()).isEqualTo(JourneyStatus.DRAFT);
+        assertThat(journey.stages()).hasSize(1);
+        assertThat(resources.findByClassroomIdOrderByUpdatedAtDesc(classroom.getId()).getFirst().getBody()).isEqualTo(body);
     }
 
     @Test

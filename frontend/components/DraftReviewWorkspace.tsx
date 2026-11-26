@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { teacherAssets } from "@/lib/content-media";
 import type { ContentDraft, ContentDraftItem, ContentDraftSection } from "@/lib/content-ingestion-api";
-import { isLibraryLinked, mergeWithNext, moveItemToSection } from "@/lib/library-journey";
+import { isLibraryLinked, mergeWithNext, moveItemToSection, splitContentAt } from "@/lib/library-journey";
 import styles from "./DraftReviewWorkspace.module.css";
 
 type Props = { draft: ContentDraft; busy: boolean; onChange: (draft: ContentDraft) => void; onBack: () => void; onUse: () => void };
@@ -13,14 +13,17 @@ type Issue = { severity: "ERROR" | "WARNING"; code: string; message: string; sec
 
 export function validateContentDraft(draft: ContentDraft): Issue[] {
   const issues: Issue[] = [];
+  if (Array.from(draft.title.trim()).length > 180) issues.push({ severity: "ERROR", code: "LONG_JOURNEY_TITLE", message: "Título da jornada excede 180 caracteres." });
   if (!draft.title.trim()) issues.push({ severity: "ERROR", code: "EMPTY_JOURNEY_TITLE", message: "A jornada precisa de um título." });
   if (!draft.sections.length) issues.push({ severity: "ERROR", code: "NO_MODULES", message: "A jornada precisa de pelo menos um módulo." });
   draft.sections.forEach((section, sectionIndex) => {
+    if (Array.from(section.title.trim()).length > 180) issues.push({ severity: "ERROR", code: "LONG_MODULE_TITLE", message: "Título do módulo excede 180 caracteres.", section: sectionIndex });
     if (!section.title.trim()) issues.push({ severity: "ERROR", code: "EMPTY_MODULE_TITLE", message: "Módulo sem título.", section: sectionIndex });
     if (!section.items.length) issues.push({ severity: "WARNING", code: "EMPTY_MODULE", message: "Módulo sem conteúdos.", section: sectionIndex });
     const titles = new Map<string, number>();
     section.items.forEach((item, itemIndex) => {
       const title = item.title.trim();
+      if (Array.from(title).length > 180) issues.push({ severity: "ERROR", code: "LONG_CONTENT_TITLE", message: "Título do conteúdo excede 180 caracteres.", section: sectionIndex, item: itemIndex });
       if (!title) issues.push({ severity: "ERROR", code: "EMPTY_CONTENT_TITLE", message: "Conteúdo sem título.", section: sectionIndex, item: itemIndex });
       if (!item.body?.trim() && !item.sourceUrl?.trim() && !item.libraryResourceId) issues.push({ severity: "WARNING", code: "EMPTY_CONTENT", message: "Conteúdo sem corpo ou origem externa.", section: sectionIndex, item: itemIndex });
       if ((item.body?.length ?? 0) > 12000) issues.push({ severity: "WARNING", code: "LONG_CONTENT", message: "Conteúdo extenso; confirme se a divisão está adequada.", section: sectionIndex, item: itemIndex });
@@ -32,6 +35,7 @@ export function validateContentDraft(draft: ContentDraft): Issue[] {
 }
 
 export default function DraftReviewWorkspace({ draft, busy, onChange, onBack, onUse }: Props) {
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [selection, setSelection] = useState<Selection>({ type: "module", section: 0 });
   const [query, setQuery] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
@@ -58,6 +62,16 @@ export default function DraftReviewWorkspace({ draft, busy, onChange, onBack, on
   const addItem = (sectionIndex: number) => { const section = draft.sections[sectionIndex]; if (!section) return; const item: ContentDraftItem = { title: `Novo conteúdo ${section.items.length + 1}`, description: null, type: "CONTENT", body: null, sourceUrl: null }; patchSection(sectionIndex, { items: [...section.items, item] }); setSelection({ type: "content", section: sectionIndex, item: section.items.length }); };
   const moveToSection = (sectionIndex: number, itemIndex: number, target: number) => { const next = moveItemToSection(draft, sectionIndex, itemIndex, target); if (next === draft) return; onChange(next); setSelection({ type: "content", section: target, item: (draft.sections[target]?.items.length ?? 0) }); };
   const groupWithNext = (sectionIndex: number, itemIndex: number) => { const section = draft.sections[sectionIndex]; const next = section?.items[itemIndex + 1]; if (!next || !confirm(`Agrupar “${next.title || "Sem título"}” dentro deste conteúdo? O texto é preservado como uma seção.`)) return; onChange(mergeWithNext(draft, sectionIndex, itemIndex)); };
+  const splitAtCursor = () => {
+    if (selection.type !== "content" || !bodyRef.current) return;
+    const position = bodyRef.current.selectionStart;
+    const next = splitContentAt(draft, selection.section, selection.item, position);
+    if (next === draft) { bodyRef.current.focus(); return; }
+    if (!confirm("Dividir neste ponto? Escolha uma fronteira entre parágrafos, fora de blocos de código ou tabelas. Nenhum texto será removido.")) return;
+    onChange(next);
+    setSelection({ ...selection, item: selection.item + 1 });
+    setPreview(false);
+  };
   const select = (next: Selection) => { setSelection(next); setPreview(false); setMobileOutline(false); };
   const jumpToIssue = (issue: Issue) => { if (issue.section === undefined) return; select(issue.item === undefined ? { type: "module", section: issue.section } : { type: "content", section: issue.section, item: issue.item }); };
 
@@ -70,6 +84,10 @@ export default function DraftReviewWorkspace({ draft, busy, onChange, onBack, on
       <div className={styles.metrics}><b>{draft.sections.length}</b><span>módulos</span><b>{itemCount}</b><span>conteúdos</span>{warnings.length > 0 && <><b>{warnings.length}</b><span>avisos</span></>}</div>
     </div>
     <div className={styles.diagnostic}><span>{draft.structureAnalysis?.aiUsed ? `Assistência de IA · ${draft.structureAnalysis.message}` : draft.structureAnalysis?.message || (draft.source === "MARKDOWN" ? "Estrutura detectada · H1 → título · H2 → módulo · H3 → conteúdo" : `Fonte ${draft.source} · estrutura pronta para revisão`)}</span>{issues.length > 0 ? <button type="button" onClick={() => jumpToIssue(issues[0])}>{errors.length ? `${errors.length} erros` : ""}{errors.length && warnings.length ? " · " : ""}{warnings.length ? `${warnings.length} avisos` : ""}</button> : <strong>Sem pendências</strong>}</div>
+    {draft.originalContent && <details className={styles.diagnostic}>
+      <summary>Comparar com o material original (antes da IA)</summary>
+      <textarea className={styles.bodyEditor} aria-label="Material original" value={draft.originalContent} readOnly />
+    </details>}
     <button className={styles.mobileStructure} type="button" onClick={() => setMobileOutline(true)}>☰ Estrutura · {draft.sections.length} módulos</button>
     <div className={styles.layout}>
       <aside className={`${styles.outline} ${mobileOutline ? styles.outlineOpen : ""}`} aria-label="Estrutura do rascunho">
@@ -99,7 +117,7 @@ export default function DraftReviewWorkspace({ draft, busy, onChange, onBack, on
           <label><span>Título do conteúdo</span><input value={selectedItem.title} onChange={(e)=>patchItem(selection.section,selection.item,{title:e.target.value})}/></label><label><span>Descrição opcional</span><input value={selectedItem.description??""} onChange={(e)=>patchItem(selection.section,selection.item,{description:e.target.value||null})}/></label>{selectedItem.sourceUrl && !isLibraryLinked(selectedItem) && <label><span>URL do recurso</span><input type="url" value={selectedItem.sourceUrl} onChange={(e)=>patchItem(selection.section,selection.item,{sourceUrl:e.target.value||null})}/></label>}
           <div className={styles.groupingRow}>{draft.sections.length > 1 && <label><span>Módulo</span><select value={selection.section} onChange={(e)=>moveToSection(selection.section,selection.item,Number(e.target.value))}>{draft.sections.map((section,index)=><option key={index} value={index}>{String(index+1).padStart(2,"0")} {section.title||"Sem título"}</option>)}</select></label>}<button type="button" disabled={selection.item>=selectedSection.items.length-1||isLibraryLinked(selectedItem)||isLibraryLinked(selectedSection.items[selection.item+1]??{})} onClick={()=>groupWithNext(selection.section,selection.item)}>Agrupar com o próximo</button></div>
           {isLibraryLinked(selectedItem) ? <><div className={styles.libraryLinked} role="note"><strong>Material da Biblioteca</strong><span>Esta etapa usa um snapshot da revisão {draft.origin?.revision ?? "atual"}. Para alterar o texto, edite o material na Biblioteca e atualize o snapshot depois.</span></div><div className={styles.markdownPreview}>{selectedItem.body?<SafeMarkdown resolveAsset={teacherAssets}>{selectedItem.body}</SafeMarkdown>:selectedItem.sourceUrl?<p>Recurso externo: {selectedItem.sourceUrl}</p>:<p>Este material não possui corpo.</p>}</div></> : <>
-          <div className={styles.bodyTabs}><button type="button" className={!preview?styles.active:""} onClick={()=>setPreview(false)}>Editar</button><button type="button" className={preview?styles.active:""} onClick={()=>setPreview(true)}>Visualizar</button></div>{preview?<div className={styles.markdownPreview}>{selectedItem.body?<SafeMarkdown resolveAsset={teacherAssets}>{selectedItem.body}</SafeMarkdown>:<p>Este conteúdo ainda não possui corpo.</p>}</div>:<textarea className={styles.bodyEditor} value={selectedItem.body??""} onChange={(e)=>patchItem(selection.section,selection.item,{body:e.target.value||null})} placeholder="Revise o Markdown deste conteúdo."/>}</>}
+          <div className={styles.bodyTabs}>{!preview && selectedItem.body?.trim() && <button type="button" onClick={splitAtCursor}>Dividir no cursor</button>}<button type="button" className={!preview?styles.active:""} onClick={()=>setPreview(false)}>Editar</button><button type="button" className={preview?styles.active:""} onClick={()=>setPreview(true)}>Visualizar</button></div>{preview?<div className={styles.markdownPreview}>{selectedItem.body?<SafeMarkdown resolveAsset={teacherAssets}>{selectedItem.body}</SafeMarkdown>:<p>Este conteúdo ainda não possui corpo.</p>}</div>:<textarea ref={bodyRef} className={styles.bodyEditor} value={selectedItem.body??""} onChange={(e)=>patchItem(selection.section,selection.item,{body:e.target.value||null})} placeholder="Revise o Markdown deste conteúdo."/>}</>}
           {issues.filter((issue)=>issue.section===selection.section&&issue.item===selection.item).map((issue)=><div key={issue.code+issue.message} className={issue.severity==="ERROR"?styles.error:styles.warning}>{issue.message}</div>)}
         </> : null}
       </main>

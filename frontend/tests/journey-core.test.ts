@@ -78,7 +78,7 @@ test("new journey onboarding is source-agnostic and review-first", () => {
   assert.match(wizard, /Começar em branco/);
   assert.match(wizard, /PDF, Word e PowerPoint podem ser analisados/);
   assert.match(wizard, /Arquivos Markdown preservam a hierarquia declarada sem depender de IA/);
-  assert.match(wizard, /H1 define o título · H2 vira módulo · H3 vira conteúdo · H4–H6 permanecem dentro do conteúdo/);
+  assert.match(wizard, /H1, H2 e H3 orientam a divisão automática; outros formatos também são aceitos/);
   assert.match(wizard, /Links do Notion são reconhecidos automaticamente/);
   assert.match(wizard, /["notion", "Notion"]/);
   assert.match(wizard, /Conecte seu Notion para importar páginas/);

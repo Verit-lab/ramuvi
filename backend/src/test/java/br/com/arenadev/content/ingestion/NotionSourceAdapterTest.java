@@ -45,6 +45,14 @@ class NotionSourceAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Notion");
     }
 
+    @Test
+    void acceptsModernNotionLinksAndRejectsLookalikeDomains() {
+        var doc = adapter.normalize(request(null, "https://app.notion.com/p/workspace/Pagina-3cbf3eb198c381429835c57908737722/?source=copy_link"));
+        assertThat(doc.provenance().sourceIdentifier()).isEqualTo("3cbf3eb1-98c3-8142-9835-c57908737722");
+        assertThatThrownBy(() -> adapter.normalize(request(null, "https://app.notion.com.attacker.example/Pagina-3cbf3eb198c381429835c57908737722")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private ContentIngestionService.PreviewRequest request(String content, String url) {
         return new ContentIngestionService.PreviewRequest(UUID.randomUUID(), ContentIngestionSource.NOTION,
                 null, null, null, content, url, "Notion");

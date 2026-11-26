@@ -29,7 +29,7 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
         boolean inAside = false;
         StringBuilder content = new StringBuilder();
         for (String raw : markdown.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
-            String line = raw.stripTrailing();
+            String line = raw;
             String trimmed = line.stripLeading();
             // v0.13.1: ``` and ~~~ fences (closing marker of the same kind and width) and Notion
             // <aside> callouts are never split by a heading-like line inside them.
@@ -45,11 +45,11 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
             }
             if (fence == null && !inAside && ASIDE_OPEN.matcher(line).find() && !ASIDE_CLOSE.matcher(line).find()) inAside = true;
             else if (fence == null && inAside && ASIDE_CLOSE.matcher(line).find()) inAside = false;
-            int level = fence != null || inAside ? 0 : headingLevel(trimmed);
-            if (level > 0) {
+            int level = fence != null || inAside || line.startsWith("    ") || line.startsWith("\t") ? 0 : headingLevel(trimmed);
+            if (level > 0 && !trimmed.substring(level + 1).isBlank()) {
                 flush(content, blocks);
                 String text = trimmed.substring(level + 1).trim().replace("\\|", "|");
-                if (level == 1 && documentTitle == null) documentTitle = text;
+                if (level == 1 && documentTitle == null && blocks.isEmpty()) documentTitle = text;
                 else blocks.add(new NormalizedDocument.Heading(level, text));
             } else content.append(line).append('\n');
         }
@@ -73,12 +73,20 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
         String[] lines = markdown.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         StringBuilder flattened = new StringBuilder(markdown.length());
         Deque<String> hierarchy = new ArrayDeque<>();
-        boolean code = false;
+        String code = null;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
             String trimmed = line.trim();
-            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) code = !code;
-            if (!code) {
+            Matcher fence = FENCE.matcher(trimmed);
+            if (fence.find()) {
+                String marker = fence.group(1);
+                if (code == null) code = marker;
+                else if (marker.charAt(0) == code.charAt(0) && marker.length() >= code.length()
+                        && trimmed.substring(fence.end()).isBlank()) code = null;
+                flattened.append(line).append('\n');
+                continue;
+            }
+            if (code == null) {
                 Matcher opening = NOTION_TOGGLE.matcher(trimmed);
                 if (opening.matches()) {
                     int next = i + 1;
@@ -119,11 +127,11 @@ public class MarkdownSourceAdapter implements ContentSourceAdapter {
     private static int headingLevel(String line) {
         int count = 0;
         while (count < line.length() && count < 6 && line.charAt(count) == '#') count++;
-        return count > 0 && count < line.length() && line.charAt(count) == ' ' ? count : 0;
+        return count > 0 && count < line.length() && (line.charAt(count) == ' ' || line.charAt(count) == '\t') ? count : 0;
     }
     private static void flush(StringBuilder value, List<NormalizedDocument.Block> blocks) {
-        String text = value.toString().trim();
-        if (!text.isEmpty()) blocks.add(new NormalizedDocument.Content(text));
+        String text = value.toString().replaceFirst("\\n+$", "");
+        if (!text.isBlank()) blocks.add(new NormalizedDocument.Content(text));
         value.setLength(0);
     }
     private static String requireContent(String value) {

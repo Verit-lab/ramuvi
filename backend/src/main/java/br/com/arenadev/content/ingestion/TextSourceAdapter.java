@@ -31,7 +31,6 @@ public class TextSourceAdapter implements ContentSourceAdapter {
             } else {
                 blocks.add(new NormalizedDocument.Content(text));
             }
-            if (blocks.size() >= 48) break;
         }
         return new NormalizedDocument(
                 clean(request.title()), blocks,

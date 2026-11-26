@@ -251,3 +251,38 @@ test("v0.13.1 / I4: assistente da turma → Da Biblioteca → material integral 
     await data.api.dispose();
   }
 });
+
+test("v0.13.3 / I3: importa Markdown irregular, divide na revisão e materializa rascunho", async ({ page }) => {
+  test.setTimeout(120_000);
+  const data = await fixture();
+  try {
+    await login(page);
+    await page.goto("/teach?tela=turma&turma=" + data.classroom.id + "&aba=jornadas");
+    await page.getByRole("button", { name: "+ Nova jornada" }).click();
+    await page.getByRole("button", { name: /Importar material/ }).click();
+    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await page.getByLabel("Organização do material").selectOption("CUSTOM");
+    const body = "# Apostila\n\n#### Detalhes\n\nPrimeiro parágrafo.\n\nSegundo parágrafo.";
+    await page.getByLabel("Cole o Markdown").fill(body);
+    await page.getByRole("button", { name: "Preservar estrutura" }).click();
+    await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
+    const openOutline = page.getByRole("button", { name: /Estrutura · 1 módulos/ });
+    if (await openOutline.isVisible()) await openOutline.click();
+    await page.getByRole("complementary", { name: "Estrutura do rascunho" }).getByRole("button", { name: "Apostila", exact: true }).click();
+    const editor = page.getByPlaceholder("Revise o Markdown deste conteúdo.");
+    await expect(editor).toHaveValue(body);
+    await editor.evaluate((node, index) => (node as HTMLTextAreaElement).setSelectionRange(index, index), body.indexOf("Segundo"));
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Dividir no cursor" }).click();
+    await expect(editor).toHaveValue("Segundo parágrafo.");
+    await page.getByRole("button", { name: "Usar esta estrutura · 2 conteúdos" }).click();
+    await expect(page.getByTestId("toast").getByText("Estrutura criada como rascunho. Revise antes de publicar.")).toBeVisible();
+    const journeys = await json<{ status: string; stages: { title: string }[] }[]>(
+      data.api.get("/api/journeys?classroomId=" + data.classroom.id, { headers: data.headers }), "Jornadas");
+    expect(journeys).toHaveLength(1);
+    expect(journeys[0].status).toBe("DRAFT");
+    expect(journeys[0].stages).toHaveLength(2);
+  } finally {
+    await data.api.dispose();
+  }
+});

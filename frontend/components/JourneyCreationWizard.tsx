@@ -8,10 +8,12 @@ import {
   type ContentDraft,
   type ContentIngestionCapabilities,
   type ContentIngestionSource,
+  type ImportOrganization,
 } from "@/lib/content-ingestion-api";
-import { materializeLibraryImport, previewLibraryImport } from "@/lib/library-ingestion-api";
+import { fetchLibraryIngestionCapabilities, materializeLibraryImport, previewLibraryImport } from "@/lib/library-ingestion-api";
 import { mediaImportSummary } from "@/lib/library-journey";
-import { fetchIntegrationConnections, fetchNotionPages, startNotionOAuth, type NotionPageSummary } from "@/lib/microsoft-integration-api";
+import { isNotionUrl } from "@/lib/notion-url";
+import { fetchNotionReadiness, fetchNotionPages, startNotionOAuth, type NotionPageSummary } from "@/lib/microsoft-integration-api";
 import styles from "./JourneyCreationWizard.module.css";
 import DraftReviewWorkspace from "./DraftReviewWorkspace";
 import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
@@ -48,6 +50,7 @@ export default function JourneyCreationWizard({
   notify,
 }: Props) {
   const [mode, setMode] = useState<Mode>("choose");
+  const [organization, setOrganization] = useState<ImportOrganization>("AUTO");
   const [importMode, setImportMode] = useState<ImportMode>("file");
   const [capabilities, setCapabilities] = useState<ContentIngestionCapabilities | null>(null);
   const [title, setTitle] = useState("");
@@ -56,24 +59,29 @@ export default function JourneyCreationWizard({
   const [sourceUrl, setSourceUrl] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
   const [notionConnected, setNotionConnected] = useState(false);
+  const [notionOAuthReady, setNotionOAuthReady] = useState<boolean | null>(null);
   const [notionPages, setNotionPages] = useState<NotionPageSummary[]>([]);
   const [notionQuery, setNotionQuery] = useState("");
+  const [notionSnapshot, setNotionSnapshot] = useState("");
+  const [notionSnapshotUrl, setNotionSnapshotUrl] = useState("");
   const [notionLoading, setNotionLoading] = useState(false);
+  const [notionError, setNotionError] = useState<string | null>(null);
   const [draft, setDraft] = useState<ContentDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const hasWork = Boolean(draft || title.trim() || brief.trim() || textContent.trim() || sourceUrl.trim());
+  const hasWork = Boolean(draft || title.trim() || brief.trim() || textContent.trim() || sourceUrl.trim() || notionSnapshot.trim() || notionSnapshotUrl.trim());
 
   useEffect(() => {
     headingRef.current?.focus();
     window.scrollTo({ top: 0 });
     void fetchContentIngestionCapabilities().then(setCapabilities).catch(() => setCapabilities(null));
-    void fetchIntegrationConnections().then((items) => {
-      const connected = items.some((item) => item.provider === "NOTION" && item.status === "ACTIVE");
+    void fetchNotionReadiness().then((ready) => setNotionOAuthReady(ready.delegatedOAuthConfigured)).catch(() => setNotionOAuthReady(null));
+    void fetchLibraryIngestionCapabilities().then((state) => {
+      const connected = state.notionConfigured;
       setNotionConnected(connected);
-      if (connected) { setNotionLoading(true); void fetchNotionPages().then(setNotionPages).catch(() => setNotionPages([])).finally(() => setNotionLoading(false)); }
+      if (connected) { setNotionLoading(true); void fetchNotionPages().then(setNotionPages).catch((error) => { setNotionPages([]); setNotionError(error instanceof Error ? error.message : "Falha ao consultar páginas do Notion."); }).finally(() => setNotionLoading(false)); }
     }).catch(() => setNotionConnected(false));
   }, []);
 
@@ -108,6 +116,7 @@ export default function JourneyCreationWizard({
         content: input.content,
         sourceUrl: input.sourceUrl,
         sourceLabel: input.sourceLabel,
+        importOrganization: input.source === "AI" || input.source === "TEMPLATE" ? undefined : organization,
       });
       setDraft(result);
       setMode("preview");
@@ -128,9 +137,10 @@ export default function JourneyCreationWizard({
     setBusy(true);
     try {
       const imported = await previewLibraryImport({ source: "NOTION", sourceUrl: page.url, sourceLabel: page.title });
+      if (imported.format === "LINK") throw new Error("Não foi possível ler a página autorizada do Notion. Conecte o workspace ou cole o conteúdo exportado.");
       const material = await materializeLibraryImport(imported);
       const result = await previewContentIngestion({
-        classroomId, source: "LIBRARY", libraryResourceId: material.id, organization: "STRUCTURED",
+        classroomId, source: "LIBRARY", libraryResourceId: material.id, organization: organization === "WHOLE" || organization === "CUSTOM" ? "WHOLE" : "STRUCTURED",
         title: title.trim() || undefined,
       });
       setDraft(result);
@@ -147,7 +157,7 @@ export default function JourneyCreationWizard({
     if (busy) return;
     setBusy(true);
     try {
-      const result = await previewContentFile(classroomId, file, title);
+      const result = await previewContentFile(classroomId, file, title, organization);
       setSourceLabel(file.name);
       setDraft(result);
       setMode("preview");
@@ -269,6 +279,16 @@ export default function JourneyCreationWizard({
                 <button key={key} type="button" className={importMode === key ? styles.activeTab : ""} onClick={() => setImportMode(key)}>{label}</button>
               ))}
             </div>
+            {importMode !== "url" && <label>
+              <span>Organização do material</span>
+              <select value={organization} disabled={busy} onChange={(event) => setOrganization(event.target.value as ImportOrganization)}>
+                <option value="AUTO">Automática (sugerir estrutura)</option>
+                <option value="WHOLE">Integral (uma etapa)</option>
+                <option value="CUSTOM">Personalizada (dividir na revisão)</option>
+                {capabilities?.aiConfigured && <option value="AI_ASSISTED">Assistida por IA (pode reorganizar ou resumir)</option>}
+              </select>
+              <small>{organization === "AI_ASSISTED" ? "O conteúdo será enviado ao provedor de IA configurado. Compare a sugestão com o original." : "Não é necessário seguir um modelo de módulos e etapas. O conteúdo original permanece disponível para revisão."}</small>
+            </label>}
             {importMode === "file" && (
               <>
                 <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Se vazio, a Arena usa o conteúdo do material" /></label>
@@ -289,7 +309,7 @@ export default function JourneyCreationWizard({
             {importMode === "markdown" && (
               <>
                 <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Se vazio, a Arena usa o H1" /></label>
-                <div className={styles.structureHint}><strong>Importação estruturada</strong><span>H1 define o título · H2 vira módulo · H3 vira conteúdo · H4–H6 permanecem dentro do conteúdo.</span><small>A estrutura explícita do Markdown será preservada. IA não é necessária para este fluxo.</small></div>
+                <div className={styles.structureHint}><strong>Importação estruturada</strong><span>H1, H2 e H3 orientam a divisão automática; outros formatos também são aceitos.</span><small>Se a divisão não for confiável, o conteúdo permanece integral. IA é opcional.</small></div>
                 <label><span>Cole o Markdown</span><textarea className={styles.largeText} value={textContent} onChange={(event) => setTextContent(event.target.value)} placeholder={"# Python\n\n## Fundamentos\n\n### Variáveis\nConteúdo..."} /></label>
               </>
             )}
@@ -304,10 +324,17 @@ export default function JourneyCreationWizard({
                 {notionConnected ? <>
                   <div className={styles.structureHint}><strong>Workspace conectado</strong><span>Escolha uma página autorizada. A página é importada como um snapshot que preserva a hierarquia para revisão.</span><small>Alterações posteriores no Notion não modificam a jornada automaticamente.</small></div>
                   <label><span>Buscar página</span><input value={notionQuery} onChange={(event)=>setNotionQuery(event.target.value)} placeholder="Python, Django, Banco de Dados..." /></label>
-                  <button type="button" className={styles.secondary} disabled={notionLoading} onClick={()=>{setNotionLoading(true);void fetchNotionPages(notionQuery).then(setNotionPages).catch((e)=>notify(e instanceof Error?e.message:"Falha ao buscar páginas do Notion.", "error")).finally(()=>setNotionLoading(false));}}>{notionLoading?"Buscando...":"Buscar"}</button>
-                  <div className={styles.notionPages}>{notionPages.map((page)=><div key={page.id} className={styles.notionPageRow}><button type="button" className={styles.notionPage} disabled={busy} onClick={()=>void preview({source:"NOTION",sourceUrl:page.url,sourceLabel:page.title})}><strong>{page.title}</strong><small>Importar só o texto</small></button><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void importNotionWithMedia(page)}>Com imagens (salvar na Biblioteca)</button></div>)}{!notionLoading && notionPages.length===0 && <small className={styles.emptyPages}>Nenhuma página autorizada encontrada.</small>}</div>
+                  <button type="button" className={styles.secondary} disabled={notionLoading} onClick={()=>{setNotionLoading(true);setNotionError(null);void fetchNotionPages(notionQuery).then(setNotionPages).catch((e)=>{setNotionPages([]);setNotionError(e instanceof Error?e.message:"Falha ao buscar páginas do Notion.");}).finally(()=>setNotionLoading(false));}}>{notionLoading?"Buscando...":"Buscar"}</button>
+                  <div className={styles.notionPages}>{notionPages.map((page)=><div key={page.id} className={styles.notionPageRow}><button type="button" className={styles.notionPage} disabled={busy} onClick={()=>void preview({source:"NOTION",sourceUrl:page.url,sourceLabel:page.title})}><strong>{page.title}</strong><small>Importar só o texto</small></button><button type="button" className={styles.secondary} disabled={busy || organization === "AI_ASSISTED"} onClick={()=>void importNotionWithMedia(page)}>Com imagens (salvar na Biblioteca)</button></div>)}{!notionLoading && !notionError && notionPages.length===0 && <small className={styles.emptyPages}>Nenhuma página autorizada encontrada.</small>}</div>
+                  {notionError && <p role="alert" className={styles.notice}>{notionError}</p>}
                   <div className={styles.sourceHint}>Você também pode usar a aba Link para colar diretamente a URL de uma página já autorizada.</div>
-                </> : <div className={styles.notionConnect}><strong>Conecte seu Notion para importar páginas</strong><p>Autorize a Ramuvi a acessar somente as páginas que você escolher. Nenhum token precisa ser copiado manualmente.</p><button type="button" className={styles.primary} onClick={()=>void startNotionOAuth().then(({authorizationUrl})=>window.location.assign(authorizationUrl)).catch((e)=>notify(e instanceof Error?e.message:"Falha ao iniciar conexão com Notion.", "error"))}>Conectar Notion</button></div>}
+                </> : <div className={styles.notionConnect}><strong>Conecte seu Notion para importar páginas</strong><p>Autorize a Ramuvi a acessar somente as páginas que você escolher. Nenhum token precisa ser copiado manualmente.</p><button type="button" disabled={notionOAuthReady !== true} className={styles.primary} onClick={()=>void startNotionOAuth().then(({authorizationUrl})=>window.location.assign(authorizationUrl)).catch((e)=>notify(e instanceof Error?e.message:"Falha ao iniciar conexão com Notion.", "error"))}>Conectar Notion</button>{notionOAuthReady !== true && <small>Conexão OAuth indisponível. Configure a integração no servidor ou importe o Markdown exportado.</small>}</div>}
+                <details>
+                  <summary>Importar Markdown exportado do Notion</summary>
+                  <label><span>URL da página</span><input type="url" value={notionSnapshotUrl} onChange={(event) => setNotionSnapshotUrl(event.target.value)} /></label>
+                  <label><span>Conteúdo exportado</span><textarea className={styles.largeText} value={notionSnapshot} onChange={(event) => setNotionSnapshot(event.target.value)} /></label>
+                  <button type="button" className={styles.secondary} disabled={busy || !isNotionUrl(notionSnapshotUrl) || !notionSnapshot.trim()} onClick={() => void preview({ source: "NOTION", sourceUrl: notionSnapshotUrl, content: notionSnapshot, sourceLabel: "Notion" })}>Analisar conteúdo exportado</button>
+                </details>
               </div>
             )}
             {importMode === "url" && (
@@ -315,7 +342,7 @@ export default function JourneyCreationWizard({
                 <label><span>Título opcional</span><input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
                 <label><span>URL do material</span><input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://..." /></label>
                 <label><span>Identificação opcional</span><input value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} placeholder="Ex.: Material de referência" /></label>
-                {sourceUrl.toLowerCase().includes("notion") && <div className={styles.notice}>{notionConnected ? "Link do Notion reconhecido. A página será importada como um snapshot usando sua conexão autorizada." : "Link do Notion reconhecido, mas não há conexão autorizada. Use a aba Notion para conectar o workspace antes de importar o conteúdo."}</div>}
+                {isNotionUrl(sourceUrl) && <div className={styles.notice}>{notionConnected ? "Link do Notion reconhecido. A página será importada como um snapshot usando sua conexão autorizada." : "Link do Notion reconhecido. Sem conexão autorizada, você pode salvar a referência externa ou importar o conteúdo colado pela Biblioteca."}</div>}
                 <div className={styles.sourceHint}>Links comuns viram recursos externos. Links do Notion são reconhecidos automaticamente, sem exigir um fluxo separado.</div>
               </>
             )}
@@ -323,7 +350,7 @@ export default function JourneyCreationWizard({
               <button className={styles.secondary} onClick={() => setMode("choose")}>Voltar</button>
               {importMode === "markdown" && <button className={styles.primary} disabled={busy || !textContent.trim()} onClick={() => void preview({ source: "MARKDOWN", content: textContent, sourceLabel: "Markdown colado" })}>{busy ? "Estruturando..." : "Preservar estrutura"}</button>}
               {importMode === "text" && <button className={styles.primary} disabled={busy || !textContent.trim()} onClick={() => void preview({ source: "TEXT", content: textContent, sourceLabel: "Texto colado" })}>{busy ? "Analisando..." : "Analisar material"}</button>}
-              {importMode === "url" && <button className={styles.primary} disabled={busy || !sourceUrl.trim() || (sourceUrl.toLowerCase().includes("notion") && !notionConnected)} onClick={() => void preview({ source: sourceUrl.toLowerCase().includes("notion") ? "NOTION" : "URL", sourceUrl, sourceLabel })}>{sourceUrl.toLowerCase().includes("notion") ? "Importar página" : "Usar link"}</button>}
+              {importMode === "url" && <button className={styles.primary} disabled={busy || !sourceUrl.trim()} onClick={() => void preview({ source: isNotionUrl(sourceUrl) ? "NOTION" : "URL", sourceUrl, sourceLabel })}>{isNotionUrl(sourceUrl) && notionConnected ? "Importar página" : "Usar link"}</button>}
             </div>
           </div>
         )}

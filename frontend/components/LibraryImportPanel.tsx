@@ -49,6 +49,7 @@ export default function LibraryImportPanel({
   const [language, setLanguage] = useState("pt-BR");
   const [content, setContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [notionSnapshot, setNotionSnapshot] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<LibraryImportPreview | null>(null);
@@ -90,7 +91,7 @@ export default function LibraryImportPanel({
               content:
                 source === "MARKDOWN" || source === "TEXT"
                   ? content
-                  : undefined,
+                  : source === "NOTION" ? notionSnapshot.trim() || undefined : undefined,
               sourceUrl:
                 source === "NOTION" || source === "URL"
                   ? sourceUrl.trim()
@@ -200,7 +201,7 @@ export default function LibraryImportPanel({
           <h2>Importar material</h2>
           <p>
             A importação preserva estrutura e proveniência. Conteúdo bem estruturado
-            é processado deterministicamente, sem depender de IA.
+            é processado deterministicamente, sem depender de IA. Não é necessário organizar módulos ou etapas antes de importar.
           </p>
         </div>
       </header>
@@ -330,6 +331,16 @@ export default function LibraryImportPanel({
                 />
               </label>
             </div>
+          )}
+
+          {source === "NOTION" && (
+            <label className={styles.fullField}>
+              <span>Conteúdo da página (opcional)</span>
+              <textarea className={styles.importTextarea} value={notionSnapshot}
+                onChange={(event) => setNotionSnapshot(event.target.value)}
+                placeholder="Cole o Markdown exportado se a conexão do Notion estiver indisponível." />
+              <small>Sem conteúdo colado, a Ramuvi consulta a conexão autorizada; se indisponível, a prévia informa que o resultado é apenas um link.</small>
+            </label>
           )}
 
           <div className={styles.editorActions}>

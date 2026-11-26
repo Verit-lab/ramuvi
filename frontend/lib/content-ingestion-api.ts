@@ -13,6 +13,7 @@ export type ContentIngestionSource =
 
 /** v0.13.1: how a Library material becomes a Journey. */
 export type LibraryOrganization = "WHOLE" | "STRUCTURED";
+export type ImportOrganization = "WHOLE" | "AUTO" | "CUSTOM" | "AI_ASSISTED";
 
 /** Library material and revision a draft was prepared from (resolved again by the backend). */
 export type LibraryOrigin = { resourceId: string; revision: number; title: string };
@@ -63,6 +64,7 @@ export type ContentDraft = {
     message: string;
   } | null;
   origin?: LibraryOrigin | null;
+  originalContent?: string | null;
 };
 
 export type ContentPreviewRequest = {
@@ -76,6 +78,7 @@ export type ContentPreviewRequest = {
   sourceLabel?: string;
   libraryResourceId?: string;
   organization?: LibraryOrganization;
+  importOrganization?: ImportOrganization;
 };
 
 function contentIngestionRequest<T>(path: string, init?: RequestInit): Promise<T> {
@@ -95,11 +98,12 @@ export function previewContentIngestion(input: ContentPreviewRequest) {
   });
 }
 
-export async function previewContentFile(classroomId: string, file: File, title?: string) {
+export async function previewContentFile(classroomId: string, file: File, title?: string, organization?: ImportOrganization) {
   const form = new FormData();
   form.append("classroomId", classroomId);
   if (title?.trim()) form.append("title", title.trim());
   form.append("file", file);
+  if (organization) form.append("organization", organization);
 
   return apiRequest<ContentDraft>(
     "/api/content-ingestion/file-preview",
@@ -114,8 +118,10 @@ export async function previewContentFile(classroomId: string, file: File, title?
 }
 
 export function materializeContentDraft(classroomId: string, draft: ContentDraft) {
+  const reviewedDraft = { ...draft };
+  delete reviewedDraft.originalContent;
   return contentIngestionRequest<Journey>("/api/content-ingestion/materialize", {
     method: "POST",
-    body: JSON.stringify({ classroomId, draft }),
+    body: JSON.stringify({ classroomId, draft: reviewedDraft }),
   });
 }
