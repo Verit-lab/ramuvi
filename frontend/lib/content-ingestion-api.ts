@@ -8,7 +8,14 @@ export type ContentIngestionSource =
   | "MARKDOWN"
   | "FILE"
   | "URL"
-  | "NOTION";
+  | "NOTION"
+  | "LIBRARY";
+
+/** v0.13.1: how a Library material becomes a Journey. */
+export type LibraryOrganization = "WHOLE" | "STRUCTURED";
+
+/** Library material and revision a draft was prepared from (resolved again by the backend). */
+export type LibraryOrigin = { resourceId: string; revision: number; title: string };
 
 export type DraftItemType =
   | "CONTENT"
@@ -33,6 +40,8 @@ export type ContentDraftItem = {
   type: DraftItemType;
   body: string | null;
   sourceUrl: string | null;
+  /** Set when the item is the Library material itself: its content comes from the backend snapshot. */
+  libraryResourceId?: string | null;
 };
 
 export type ContentDraftSection = {
@@ -53,6 +62,7 @@ export type ContentDraft = {
     aiUsed: boolean;
     message: string;
   } | null;
+  origin?: LibraryOrigin | null;
 };
 
 export type ContentPreviewRequest = {
@@ -64,6 +74,8 @@ export type ContentPreviewRequest = {
   content?: string;
   sourceUrl?: string;
   sourceLabel?: string;
+  libraryResourceId?: string;
+  organization?: LibraryOrganization;
 };
 
 function contentIngestionRequest<T>(path: string, init?: RequestInit): Promise<T> {

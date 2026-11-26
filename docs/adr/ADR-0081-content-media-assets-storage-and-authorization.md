@@ -1,6 +1,6 @@
 # ADR-0081 — Assets de mídia: armazenamento, referência e autorização contextual
 
-- **Status:** Proposto. **Decisões humanas pendentes:** política de retenção/LGPD; criação do volume em produção (A4).
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4). Proposta de retenção (`docs/v0.13.1/OPERATIONS.md` §6) **aprovada sem autorizar exclusões automáticas**; criação do volume `media_data` em produção autorizada (A4) — execução registrada em `docs/v0.13.1/RELEASE_CANDIDATE.md`.
 - **Data:** 2026-11-24
 - **Decisores:** equipe Ramuvi
 - **Escopo:** arquitetura · dados · segurança

@@ -10,7 +10,7 @@ import test from "node:test";
 test("11.4 all content preview surfaces use the same safe Markdown renderer", () => {
   for (const path of [
     "components/LibraryContentViews.tsx",
-    "components/study/JourneyContentReader.tsx",
+    "components/SegmentedMarkdown.tsx",
     "components/DraftReviewWorkspace.tsx",
     "components/ProjectedMaterialReader.tsx",
   ]) {
@@ -19,10 +19,19 @@ test("11.4 all content preview surfaces use the same safe Markdown renderer", ()
     assert.doesNotMatch(source, /from ["']react-markdown["']/, path);
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|rehypeRaw|srcDoc=/, path);
   }
+  // v0.13.1: Learn and offline segment Notion callouts exactly like the Library and projector.
+  assert.match(readFileSync(resolve(process.cwd(), "components/study/JourneyContentReader.tsx"), "utf8"), /<SegmentedMarkdown\b/);
+  const offline = readFileSync(resolve(process.cwd(), "components/offline/OfflineJourneys.tsx"), "utf8");
+  assert.match(offline, /splitNotionAsides\(content\.body/);
+  assert.match(offline, /<SafeMarkdown\b/);
   const policy = readFileSync(resolve(process.cwd(), "components/SafeMarkdown.tsx"), "utf8");
   assert.match(policy, /skipHtml/);
-  // v0.13.0 (ADR-0081): only managed media, only through the reader's resolver; else nothing.
-  assert.match(policy, /assetId && resolveAsset\s*\?\s*<ContentImage[\s\S]*?:\s*null/);
+  // v0.13.0 (ADR-0081): only managed media, only through the reader's resolver.
+  assert.match(policy, /if \(assetId && resolveAsset\) \{\s*return <ContentImage/);
+  // v0.13.1: anything else is never fetched — no <img> element exists in the policy — and
+  // is reported as a text note instead of disappearing silently.
+  assert.doesNotMatch(policy, /<img\b/);
+  assert.match(policy, /Imagem externa não importada/);
   // Overrides keep a stable identity: inline functions would remount images on every render.
   assert.match(policy, /img: MarkdownImage,/);
   assert.match(policy, /pre: MarkdownPre,/);

@@ -1,6 +1,6 @@
 "use client";
 
-import { MERMAID_MAX_CHARS, MERMAID_MAX_EDGES } from "@/lib/mermaid-source";
+import { MERMAID_MAX_CHARS, MERMAID_MAX_EDGES, MERMAID_RENDER_TIMEOUT_MS } from "@/lib/mermaid-source";
 
 /**
  * Client-side Mermaid rendering (v0.13.0 I6). The library is bundled (no CDN) and loaded only
@@ -45,7 +45,9 @@ function standalone(svgText: string): string {
 }
 
 export function renderMermaid(source: string, theme: "dark" | "neutral"): Promise<Blob> {
-  // Mermaid keeps global state: renders run one at a time.
+  // Mermaid keeps global state: renders run one at a time. The time limit (v0.13.1) starts when
+  // this job's turn comes and after the library chunk is loaded, so waiting behind other
+  // diagrams or a slow first download never counts against it.
   const job = queue.then(async () => {
     const mermaid = await load();
     mermaid.initialize({
@@ -59,8 +61,16 @@ export function renderMermaid(source: string, theme: "dark" | "neutral"): Promis
       fontFamily: "Arial, Helvetica, sans-serif",
       secure: SECURE_KEYS,
     });
-    const { svg } = await mermaid.render(`ramuvi-diagram-${++sequence}`, source);
-    return new Blob([standalone(svg)], { type: "image/svg+xml" });
+    let timer = 0;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error("O diagrama demorou demais para ser gerado.")), MERMAID_RENDER_TIMEOUT_MS);
+    });
+    try {
+      const { svg } = await Promise.race([mermaid.render(`ramuvi-diagram-${++sequence}`, source), timeout]);
+      return new Blob([standalone(svg)], { type: "image/svg+xml" });
+    } finally {
+      window.clearTimeout(timer);
+    }
   });
   queue = job.catch(() => undefined);
   return job;

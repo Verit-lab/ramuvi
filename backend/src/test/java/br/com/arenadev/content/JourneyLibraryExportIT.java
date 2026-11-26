@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** v0.11.0-rc.7: a classroom Journey's contents can be saved to the Library as copies. */
 @SpringBootTest
 class JourneyLibraryExportIT {
+    @org.springframework.beans.factory.annotation.Autowired
+    private br.com.arenadev.content.ingestion.ContentIngestionService ingestion;
     @DynamicPropertySource static void db(DynamicPropertyRegistry registry) {
         SharedPostgres.register(registry, JourneyLibraryExportIT.class);
     }
@@ -113,6 +115,44 @@ class JourneyLibraryExportIT {
         var second = export.saveToLibrary(journey.id(), JourneyLibraryExportService.Scope.JOURNEY);
         assertThat(second.created()).isZero();
         assertThat(second.alreadyInLibrary()).isEqualTo(1);
+    }
+
+    @Test
+    void v0131WritesASoleNamesakeContentOnceAndReadsItBackAsTheSameStage() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        UUID classroomId = classrooms.create("Git " + suffix, "GT" + suffix).id();
+        var what = resources.create(new LearningResourceService.ResourceInput(classroomId,
+                "01. O que são Git e GitHub?", null, "Controle de versão distribuído.",
+                LearningResourceFormat.MARKDOWN, LearningResourceSourceType.MANUAL, null, null, null, List.of(), null));
+        var commit = resources.create(new LearningResourceService.ResourceInput(classroomId,
+                "Commit", null, "Registra mudanças.", LearningResourceFormat.MARKDOWN,
+                LearningResourceSourceType.MANUAL, null, null, null, List.of(), null));
+        var journey = journeys.create(new JourneyService.JourneyInput(classroomId, "Git " + suffix, null, List.of(
+                stage("01. O que são Git e GitHub?", what.id(), "01. O que são Git e GitHub?"),
+                stage("Commit", commit.id(), "Comandos")), false));
+
+        var result = export.saveToLibrary(journey.id(), JourneyLibraryExportService.Scope.JOURNEY);
+        var material = repository.findById(result.createdIds().getFirst()).orElseThrow();
+        assertThat(material.getBody()).isEqualTo("""
+                # Git %s
+
+                ## 01. O que são Git e GitHub?
+
+                Controle de versão distribuído.
+
+                ## Comandos
+
+                ### Commit
+
+                Registra mudanças.
+                """.formatted(suffix).strip());
+
+        var draft = ingestion.preview(new br.com.arenadev.content.ingestion.ContentIngestionService.PreviewRequest(
+                classroomId, br.com.arenadev.content.ingestion.ContentIngestionSource.LIBRARY, null, null, null, null, null, null,
+                material.getId(), br.com.arenadev.content.ingestion.ContentIngestionService.LibraryOrganization.STRUCTURED));
+        assertThat(draft.sections()).extracting(section -> section.title() + "/" + section.items().stream()
+                        .map(item -> item.title()).toList())
+                .containsExactly("01. O que são Git e GitHub?/[01. O que são Git e GitHub?]", "Comandos/[Commit]");
     }
 
     private static JourneyService.StageInput stage(String title, UUID resourceId) {

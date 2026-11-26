@@ -111,7 +111,7 @@ app:
     import:
       # Exact HTTPS hosts whose files may be internalized during import (Notion-hosted files).
       # Arbitrary external URLs are never downloaded: the teacher uploads them manually.
-      allowed-hosts: ${APP_MEDIA_IMPORT_ALLOWED_HOSTS:prod-files-secure.s3.us-west-2.amazonaws.com,s3.us-west-2.amazonaws.com,file.notion.so}
+      allowed-hosts: ${APP_MEDIA_IMPORT_ALLOWED_HOSTS:prod-files-secure.s3.us-west-2.amazonaws.com,file.notion.so}
       max-images-per-import: ${APP_MEDIA_IMPORT_MAX_IMAGES:50}
   frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
   allowed-origin-patterns: ${APP_ALLOWED_ORIGIN_PATTERNS:http://localhost:3000,http://127.0.0.1:3000}

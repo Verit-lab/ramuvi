@@ -9,9 +9,12 @@ import {
   type ContentIngestionCapabilities,
   type ContentIngestionSource,
 } from "@/lib/content-ingestion-api";
+import { materializeLibraryImport, previewLibraryImport } from "@/lib/library-ingestion-api";
+import { mediaImportSummary } from "@/lib/library-journey";
 import { fetchIntegrationConnections, fetchNotionPages, startNotionOAuth, type NotionPageSummary } from "@/lib/microsoft-integration-api";
 import styles from "./JourneyCreationWizard.module.css";
 import DraftReviewWorkspace from "./DraftReviewWorkspace";
+import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
 import type { Notify } from "@/components/ui";
 
 type Props = {
@@ -23,7 +26,7 @@ type Props = {
   notify: Notify;
 };
 
-type Mode = "choose" | "ai" | "template" | "import" | "preview";
+type Mode = "choose" | "ai" | "template" | "import" | "library" | "preview";
 type ImportMode = "file" | "markdown" | "text" | "notion" | "url";
 
 const TEMPLATE_OPTIONS = [
@@ -114,6 +117,32 @@ export default function JourneyCreationWizard({
       setBusy(false);
     }
   }
+  /**
+   * v0.13.1 I7: the Journey import reuses the Library's safe Notion ingestion (allowlisted,
+   * SSRF-guarded media internalization). The teacher opts in explicitly because the page is
+   * saved as a Library material; the Journey is then prepared from it like "Da Biblioteca".
+   */
+  async function importNotionWithMedia(page: NotionPageSummary) {
+    if (busy) return;
+    if (!window.confirm(`Importar “${page.title}” com imagens? A página será salva na Biblioteca e a Jornada usará esse material.`)) return;
+    setBusy(true);
+    try {
+      const imported = await previewLibraryImport({ source: "NOTION", sourceUrl: page.url, sourceLabel: page.title });
+      const material = await materializeLibraryImport(imported);
+      const result = await previewContentIngestion({
+        classroomId, source: "LIBRARY", libraryResourceId: material.id, organization: "STRUCTURED",
+        title: title.trim() || undefined,
+      });
+      setDraft(result);
+      setMode("preview");
+      notify(`Página salva na Biblioteca. ${mediaImportSummary(imported.media)}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Não foi possível importar a página com imagens.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function analyzeFile(file: File) {
     if (busy) return;
     setBusy(true);
@@ -148,8 +177,11 @@ export default function JourneyCreationWizard({
     onClose();
   }
 
+  /** Synchronous in-flight guard: materialization is not idempotent (ADR-0084). */
+  const submitting = useRef(false);
   async function applyDraft() {
-    if (!draft || busy) return;
+    if (!draft || busy || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       await onUseDraft(draft);
@@ -157,6 +189,7 @@ export default function JourneyCreationWizard({
     } catch {
       // The parent already surfaced the domain/API error.
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -186,6 +219,11 @@ export default function JourneyCreationWizard({
               <span className={styles.choiceIcon}>↑</span>
               <strong>Importar material</strong>
               <small>Aproveite PDF, Word, PowerPoint, texto ou link. O conteúdo será organizado para você revisar.</small>
+            </button>
+            <button type="button" className={styles.choice} onClick={() => setMode("library")}>
+              <span className={styles.choiceIcon}>▤</span>
+              <strong>Da Biblioteca</strong>
+              <small>Reutilize um material da sua Biblioteca, inteiro ou dividido em etapas pelos títulos. O original continua na Biblioteca.</small>
             </button>
             <button type="button" className={styles.choice} onClick={chooseBlank}>
               <span className={styles.choiceIcon}>＋</span>
@@ -267,7 +305,7 @@ export default function JourneyCreationWizard({
                   <div className={styles.structureHint}><strong>Workspace conectado</strong><span>Escolha uma página autorizada. A página é importada como um snapshot que preserva a hierarquia para revisão.</span><small>Alterações posteriores no Notion não modificam a jornada automaticamente.</small></div>
                   <label><span>Buscar página</span><input value={notionQuery} onChange={(event)=>setNotionQuery(event.target.value)} placeholder="Python, Django, Banco de Dados..." /></label>
                   <button type="button" className={styles.secondary} disabled={notionLoading} onClick={()=>{setNotionLoading(true);void fetchNotionPages(notionQuery).then(setNotionPages).catch((e)=>notify(e instanceof Error?e.message:"Falha ao buscar páginas do Notion.", "error")).finally(()=>setNotionLoading(false));}}>{notionLoading?"Buscando...":"Buscar"}</button>
-                  <div className={styles.notionPages}>{notionPages.map((page)=><button key={page.id} type="button" className={styles.notionPage} disabled={busy} onClick={()=>void preview({source:"NOTION",sourceUrl:page.url,sourceLabel:page.title})}><strong>{page.title}</strong><small>Importar página</small></button>)}{!notionLoading && notionPages.length===0 && <small className={styles.emptyPages}>Nenhuma página autorizada encontrada.</small>}</div>
+                  <div className={styles.notionPages}>{notionPages.map((page)=><div key={page.id} className={styles.notionPageRow}><button type="button" className={styles.notionPage} disabled={busy} onClick={()=>void preview({source:"NOTION",sourceUrl:page.url,sourceLabel:page.title})}><strong>{page.title}</strong><small>Importar só o texto</small></button><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void importNotionWithMedia(page)}>Com imagens (salvar na Biblioteca)</button></div>)}{!notionLoading && notionPages.length===0 && <small className={styles.emptyPages}>Nenhuma página autorizada encontrada.</small>}</div>
                   <div className={styles.sourceHint}>Você também pode usar a aba Link para colar diretamente a URL de uma página já autorizada.</div>
                 </> : <div className={styles.notionConnect}><strong>Conecte seu Notion para importar páginas</strong><p>Autorize a Ramuvi a acessar somente as páginas que você escolher. Nenhum token precisa ser copiado manualmente.</p><button type="button" className={styles.primary} onClick={()=>void startNotionOAuth().then(({authorizationUrl})=>window.location.assign(authorizationUrl)).catch((e)=>notify(e instanceof Error?e.message:"Falha ao iniciar conexão com Notion.", "error"))}>Conectar Notion</button></div>}
               </div>
@@ -288,6 +326,18 @@ export default function JourneyCreationWizard({
               {importMode === "url" && <button className={styles.primary} disabled={busy || !sourceUrl.trim() || (sourceUrl.toLowerCase().includes("notion") && !notionConnected)} onClick={() => void preview({ source: sourceUrl.toLowerCase().includes("notion") ? "NOTION" : "URL", sourceUrl, sourceLabel })}>{sourceUrl.toLowerCase().includes("notion") ? "Importar página" : "Usar link"}</button>}
             </div>
           </div>
+        )}
+        {mode === "library" && (
+          <LibraryJourneyBuilder
+            classrooms={[{ id: classroomId, name: classroomName }]}
+            classroomId={classroomId}
+            notify={notify}
+            onCancel={() => setMode("choose")}
+            onUseDraft={async (_, libraryDraft) => {
+              await onUseDraft(libraryDraft);
+              onClose();
+            }}
+          />
         )}
         {mode === "preview" && draft && (
           <DraftReviewWorkspace

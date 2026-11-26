@@ -108,8 +108,11 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0074 — Link de ingresso da turma e vínculo por e-mail com prova de turma](ADR-0074-classroom-join-link-and-scoped-email-linking.md) — **Proposto; implementado em branch, não integrado**. Substitui em parte ADR-0070 e o desenho V70.
 - [ADR-0075 — Remoção do bootstrap legado de Jornada e escopo dos device claims](ADR-0075-legacy-journey-bootstrap-removal-and-device-claim-scope.md) — **Proposto; implementado em branch, não integrado** (P0 de segurança).
 - [ADR-0077 — Sessão HTTP persistente com Spring Session JDBC](ADR-0077-sessao-http-persistente-spring-session-jdbc.md) — **Proposto; implementado em branch, não integrado** (R-04/R-05/R-27, V74).
-- [ADR-0079 — Linhagem de contratos de release e identidade do build implantado](ADR-0079-release-lineage-and-build-identity.md) — **Proposto; implementado na branch v0.12.7**.
-- [ADR-0080 — Outline canônico v2 e âncoras consumidas pelo leitor](ADR-0080-canonical-outline-v2-and-reader-anchors.md) — **Proposto; v0.13.0 I1**.
-- [ADR-0081 — Assets de mídia: armazenamento, referência e autorização contextual](ADR-0081-content-media-assets-storage-and-authorization.md) — **Proposto; retenção e volume de produção pendentes de decisão humana**.
-- [ADR-0082 — HTML estático por bloco explícito (`html-static`)](ADR-0082-static-html-opt-in-blocks.md) — **Proposto; v0.13.0 I7**.
-- [ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia](ADR-0083-offline-reader-shared-renderer-and-media-package.md) — **Proposto; v0.13.0 I8**.
+### Decisões da linha v0.13 (aceitas em 2026-11-26, fechamento da v0.13.1)
+
+- [ADR-0079 — Linhagem de contratos de release e identidade do build implantado](ADR-0079-release-lineage-and-build-identity.md) — **Aceito**.
+- [ADR-0080 — Outline canônico v2 e âncoras consumidas pelo leitor](ADR-0080-canonical-outline-v2-and-reader-anchors.md) — **Aceito**.
+- [ADR-0081 — Assets de mídia: armazenamento, referência e autorização contextual](ADR-0081-content-media-assets-storage-and-authorization.md) — **Aceito**; retenção aprovada sem exclusão automática.
+- [ADR-0082 — HTML estático por bloco explícito (`html-static`)](ADR-0082-static-html-opt-in-blocks.md) — **Aceito**.
+- [ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia](ADR-0083-offline-reader-shared-renderer-and-media-package.md) — **Aceito**; offline Safari/iOS depende de homologação física.
+- [ADR-0084 — Reuso de materiais da Biblioteca em novas Jornadas](ADR-0084-library-reuse-into-journeys.md) — **Aceito** (com a revisão pontual).

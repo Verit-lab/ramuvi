@@ -1,6 +1,6 @@
 # ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia
 
-- **Status:** Proposto (implementação na branch `integration/v0130-rich-content-media`; aceite humano pendente)
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4). Implementado na v0.13.0 (I8). Compatibilidade Safari/iOS offline depende de homologação física.
 - **Data:** 2026-11-25
 - **Decisores:** equipe Ramuvi
 - **Escopo:** arquitetura · offline · segurança

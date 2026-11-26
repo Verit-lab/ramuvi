@@ -13,6 +13,8 @@
 RAMUVI_RELEASE_HEIRS=(
   "0.12.7|75|verify-v0.12.7-contract.sh"
   "0.13.0|76|verify-v0.13.0-contract.sh"
+  # v0.13.1 shares schema head V76 with v0.13.0: the version, not the schema, selects the contract.
+  "0.13.1|76|verify-v0.13.1-contract.sh"
 )
 
 # ramuvi_heir_entry <version> -> prints the registry entry, or fails.

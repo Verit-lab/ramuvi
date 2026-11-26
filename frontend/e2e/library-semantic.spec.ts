@@ -129,7 +129,10 @@ test.describe("Semantic Library v0.8", () => {
     );
     await expect(page.getByRole("button", { name: /SELECT/ })).toBeVisible();
 
-    await page.getByRole("button", { name: "Mapa" }).click();
+    await page
+      .getByRole("navigation", { name: "Visualizações do material" })
+      .getByRole("button", { name: "Mapa" })
+      .click();
     const map = page.getByRole("region", { name: "Mapa do conteúdo" });
     await expect(map).toContainText("Banco de Dados");
     await expect(map).toContainText("WHERE");
@@ -143,12 +146,28 @@ test.describe("Semantic Library v0.8", () => {
       "true",
     );
 
+    // v0.13.1: selecting a node opens the section beside the map; the map stays on screen.
     await map.getByRole("button", { name: /SELECT/ }).click();
-    await expect(page.getByRole("button", { name: "Leitura" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.getByRole("heading", { name: "SELECT" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Visualizações do material" })
+        .getByRole("button", { name: "Mapa" }),
+    ).toHaveAttribute("aria-current", "page");
+    // Side by side on wide screens; on phones (< 900 px) the content replaces the map until "Voltar ao mapa".
+    const compact = (page.viewportSize()?.width ?? 1280) < 900;
+    if (compact) {
+      await expect(map).toBeHidden();
+      await page.getByRole("button", { name: "Voltar ao mapa" }).click();
+    }
+    await expect(map).toBeVisible();
+    await expect(map.getByRole("button", { name: /^SELECT/ })).toHaveAttribute("aria-current", "true");
+    if (compact) await page.getByRole("button", { name: "Conteúdo", exact: true }).click();
+    const panel = page.getByRole("region", { name: "SELECT" });
+    await expect(page.locator("#explorer-panel-title")).toHaveText("SELECT");
+    // The canonical reader inside the panel scrolled to the backend anchor of the section.
+    await expect(
+      panel.locator(":is(h1,h2,h3,h4,h5,h6)[id]:not(#explorer-panel-title)", { hasText: "SELECT" }),
+    ).toBeInViewport();
   });
 
   test("exposes review-first ingestion before materialization", async ({ page }) => {

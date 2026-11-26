@@ -101,6 +101,13 @@ public class RasterImageProcessor {
                 throw invalid("Dimensões da imagem acima do permitido (máximo " + maxSide + " px por lado e "
                         + (maxPixels / 1_000_000) + " megapixels).");
             }
+            // v0.13.1 (review P3-6): the pixel ceiling assumes 4 bytes per pixel. A 16-bit or
+            // 64-bit-per-pixel PNG decodes to twice that, so the decoded size is bounded too.
+            long decodedBytes = (long) width * height * bytesPerPixel(reader);
+            if (decodedBytes > maxPixels * 4) {
+                throw invalid("Imagem com profundidade de cor muito alta para estas dimensões. "
+                        + "Exporte em 8 bits por canal ou reduza a resolução.");
+            }
             BufferedImage image = reader.read(0);
             if (image == null || image.getWidth() != width || image.getHeight() != height) {
                 throw invalid("Arquivo de imagem inválido ou corrompido.");
@@ -113,6 +120,19 @@ public class RasterImageProcessor {
         } finally {
             reader.dispose();
         }
+    }
+
+    /** Decoded bytes per pixel from the stream header; unknown layouts count as 8 (worst common case). */
+    static int bytesPerPixel(ImageReader reader) throws IOException {
+        javax.imageio.ImageTypeSpecifier type = reader.getRawImageType(0);
+        if (type == null) {
+            java.util.Iterator<javax.imageio.ImageTypeSpecifier> types = reader.getImageTypes(0);
+            type = types != null && types.hasNext() ? types.next() : null;
+        }
+        if (type == null) return 8;
+        int bits = 0;
+        for (int size : type.getSampleModel(1, 1).getSampleSize()) bits += size;
+        return Math.max(1, (bits + 7) / 8);
     }
 
     private static byte[] encode(BufferedImage source, String format) {

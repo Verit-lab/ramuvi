@@ -1,6 +1,6 @@
 # ADR-0079 — Linhagem de contratos de release e identidade do build implantado
 
-- **Status:** Proposto (implementado na branch `integration/v0127-architecture-quality`; aceite humano pendente)
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4). Implementado na v0.12.7; estendido na v0.13.1 (herdeira 0.13.1 na mesma cabeça V76, contrato selecionado pela versão).
 - **Data:** 2026-11-24
 - **Decisores:** equipe Ramuvi
 - **Escopo:** governança de release · operação

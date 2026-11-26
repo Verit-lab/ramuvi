@@ -23,6 +23,11 @@ type MdNode = {
 /** Same parser configuration as SafeMarkdown (remark + GFM). */
 const parser = unified().use(remarkParse).use(remarkGfm);
 
+/** Markdown syntax tree with source positions, same configuration as the reader. */
+export function parseMarkdown(markdown: string): unknown {
+  return parser.parse(markdown);
+}
+
 /** Visit heading nodes in document order, including those inside lists and quotes. */
 function eachHeading(node: MdNode, visit: (heading: MdNode) => void): void {
   if (node.type === "heading") {

@@ -24,3 +24,22 @@ test("an inserted image between headings never creates a section", () => {
   const body = `# A\n\n${assetMarkdown(ID, "# não é título", "## nem isto")}\n\n## B`;
   assert.deepEqual(renderedHeadingTitles(body), ["A", "B"]);
 });
+
+test("v0.13.1 external image references are found outside code, with offsets for replacement", async () => {
+  const { externalImageReferences } = await import("../lib/content-media");
+  const { parseMarkdown } = await import("../lib/content-anchors");
+  const markdown = [
+    "Texto ![Logo](https://example.com/logo.png) fim.",
+    "",
+    "![Gerida](ramuvi-asset:6f0e8a3c-2a1b-4c3d-9e8f-1a2b3c4d5e6f)",
+    "",
+    "```md",
+    "![Em código](https://example.com/x.png)",
+    "```",
+    "",
+    "![](http://insecure.example/y.png)",
+  ].join("\n");
+  const found = externalImageReferences(markdown, parseMarkdown);
+  assert.deepEqual(found.map((item) => [item.alt, item.src]), [["Logo", "https://example.com/logo.png"], ["", "http://insecure.example/y.png"]]);
+  assert.equal(markdown.slice(found[0].start, found[0].end), "![Logo](https://example.com/logo.png)");
+});

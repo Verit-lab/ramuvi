@@ -1,6 +1,6 @@
 "use client";
 
-import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import { safeExternalUrl } from "@/lib/content-links";
 import type { JourneyContentDetailView } from "@/lib/study-api";
@@ -25,14 +25,14 @@ export default function JourneyContentReader({ content, resolveAsset }: {
     {content.copyProtected && <p className={styles.readerProtectedNote}>O professor desativou a cópia deste conteúdo.</p>}
     {content.body ? (isPlainText
       ? <div className={styles.readerPlainText}>{content.body}</div>
-      : <div className={styles.readerMarkdown}><SafeMarkdown components={{
+      : <div className={styles.readerMarkdown}><SegmentedMarkdown components={{
         table: ({ children }) => <div className={styles.readerTableFrame}>
           <p className={styles.readerTableHint} aria-hidden="true">Deslize para os lados para ver a tabela completa</p>
           <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material. Deslize horizontalmente para consultar todas as colunas" tabIndex={0}>
             <table>{children}</table>
           </div>
         </div>,
-      }} resolveAsset={resolveAsset}>{content.body}</SafeMarkdown></div>)
+      }} resolveAsset={resolveAsset}>{content.body}</SegmentedMarkdown></div>)
       : <div className={styles.readerEmpty}>Este conteúdo não possui texto incorporado.</div>}
 
     {externalUrl && <aside className={styles.readerSource}>

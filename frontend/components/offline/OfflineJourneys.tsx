@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { splitNotionAsides } from "@/lib/notion-callout";
 import { currentDiagramTheme, renderMermaid } from "@/components/mermaid-render";
 import { prepareMermaid } from "@/lib/mermaid-source";
 import { blockOutsideEditable } from "@/lib/copy-protection";
@@ -375,7 +376,11 @@ function OfflineContents({ active, resolveAsset, onComplete }: {
                   <h3>{content.title}</h3>
                   {content.copyProtected && <p className={styles.muted}>Cópia desativada pelo professor. Não constitui proteção DRM.</p>}
                   {content.format === "MARKDOWN"
-                    ? <div className={styles.body}><SafeMarkdown resolveAsset={resolveAsset}>{content.body ?? ""}</SafeMarkdown></div>
+                    ? <div className={styles.body}>{/* v0.13.1: same Notion callout segmentation as Library/Learn (SegmentedMarkdown), kept
+                       inline so the offline reader visibly renders through SafeMarkdown (ADR-0083). */}
+                      {splitNotionAsides(content.body ?? "").map((segment, index) => segment.kind === "aside"
+                        ? <aside key={index} className={styles.callout} aria-label="Destaque do conteúdo"><SafeMarkdown resolveAsset={resolveAsset}>{segment.content}</SafeMarkdown></aside>
+                        : <SafeMarkdown key={index} resolveAsset={resolveAsset}>{segment.content}</SafeMarkdown>)}</div>
                     : <div className={styles.plain}>{content.body}</div>}
                   {content.sourceUrl && <p className={styles.muted}>Recurso externo complementar requer conexão.</p>}
                   <p className={styles.state}>{locallyDone ? "Conclusão pendente de sincronização." : completed ? "Concluído no servidor." : "Pronto para estudar."}</p>

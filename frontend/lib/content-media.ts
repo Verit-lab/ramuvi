@@ -103,3 +103,28 @@ export function uploadContentAsset(file: Blob, signal?: AbortSignal): Promise<Up
       : `Não foi possível enviar a imagem (${status}).`,
   });
 }
+
+/** An image reference that is not managed media: never loaded, reported to the teacher (v0.13.1). */
+export type ExternalImageReference = { alt: string; src: string; start: number; end: number };
+
+type PositionedNode = { type: string; url?: string; alt?: string | null; children?: PositionedNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } } };
+
+/**
+ * Lists `![alt](url)` images whose destination is not `ramuvi-asset:` (code is ignored because
+ * the CommonMark parser never produces image nodes inside code). Offsets allow the editor to
+ * select the reference for replacement by an upload.
+ */
+export function externalImageReferences(markdown: string, parse: (value: string) => unknown): ExternalImageReference[] {
+  const found: ExternalImageReference[] = [];
+  const visit = (node: PositionedNode) => {
+    if (node.type === "image" && !assetIdFromSrc(node.url ?? "")) {
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      if (start !== undefined && end !== undefined) found.push({ alt: node.alt ?? "", src: node.url ?? "", start, end });
+    }
+    node.children?.forEach(visit);
+  };
+  visit(parse(markdown) as PositionedNode);
+  return found;
+}

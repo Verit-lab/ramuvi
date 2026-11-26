@@ -1,6 +1,6 @@
 # ADR-0082 — HTML estático por bloco explícito (`html-static`)
 
-- **Status:** Proposto (implementação na branch `integration/v0130-rich-content-media`; aceite humano pendente)
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4). Implementado na v0.13.0 (I7).
 - **Data:** 2026-11-25
 - **Decisores:** equipe Ramuvi
 - **Escopo:** arquitetura · segurança · conteúdo

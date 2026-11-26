@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.13\.0$/);
+  assert.match(version, /^0\.13\.1$/);
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -75,6 +75,9 @@ test("release gate maps V76 to the v0.13.0 heir contract before V75", () => {
   assert.match(gate, /expected_schema_version=76/);
   assert.match(gate, /RELEASE_VERSION" == "0\.13\.0"/);
   assert.ok(gate.indexOf("V76__") < gate.indexOf("V75__classroom"), "V76 must be checked before V75");
+  // v0.13.1 shares head V76: the version selects its own contract; anything else fails closed.
+  assert.match(gate, /0\.13\.1\) "\$SCRIPT_DIR\/verify-v0\.13\.1-contract\.sh" ;;/);
+  assert.match(gate, /\*\) fail "schema V76 exige artefatos 0\.13\.0 ou 0\.13\.1/);
 });
 
 test("release gate maps V75 to the v0.12.7 heir contract and its exact schema head", () => {

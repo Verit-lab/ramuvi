@@ -555,3 +555,20 @@
 .screenHeader{padding:1rem 0 1.25rem}
 .choiceGrid,.formPanel,.preview{padding:1.25rem 0}
 @media(max-width:42rem){.choiceGrid{grid-template-columns:1fr}}
+
+/* v0.13.1 — Library → Journey */
+.libraryFlow { display: grid; gap: 1rem; }
+.granularity { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; padding: .75rem 1rem; border: 1px solid var(--ds-border, var(--border)); border-radius: .75rem; background: var(--ds-surface, var(--surface)); }
+.granularity > span { font-weight: 750; }
+.granularity > small { flex-basis: 100%; color: var(--ds-text-secondary, var(--muted)); }
+.granularity button { min-height: var(--control-height, 44px); border: 1px solid var(--ds-border, var(--border)); border-radius: var(--control-radius, .75rem); background: var(--ds-surface-control, var(--surface-2)); color: var(--ds-text-primary, var(--text)); font: inherit; font-weight: 650; padding: 0 .9rem; cursor: pointer; }
+.granularity button[aria-pressed="true"] { border-color: var(--ds-accent, var(--accent)); background: color-mix(in srgb, var(--ds-accent, var(--accent)) 16%, var(--ds-surface, var(--surface))); }
+.libraryPicker, .organizationChoice { display: grid; gap: .75rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.libraryPicker legend, .organizationChoice legend { font-weight: 750; margin-bottom: .25rem; }
+.organizationChoice label { display: flex; flex-direction: row; align-items: flex-start; gap: .7rem; padding: .75rem .9rem; border: 1px solid var(--ds-border, var(--border)); border-radius: .75rem; cursor: pointer; }
+.organizationChoice label input { width: 18px; min-width: 18px; height: 18px; margin: .2rem 0 0; }
+.organizationChoice label > span { display: grid; gap: .2rem; }
+.organizationChoice small { color: var(--ds-text-secondary, var(--muted)); font-weight: 400; line-height: 1.45; }
+.notionPage[aria-pressed="true"] { border-color: var(--ds-accent, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ds-accent, var(--accent)) 35%, transparent); }
+.notionPageRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: stretch; }
+@media (max-width: 640px) { .notionPageRow { grid-template-columns: 1fr; } }

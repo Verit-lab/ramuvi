@@ -1173,3 +1173,219 @@ button.mindRoot:hover {
 .mediaReport ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
 .mediaReport li[data-status="SKIPPED"] strong { color: var(--ds-danger-text); }
 .mediaReport li[data-status="REVIEW"] strong { color: var(--ds-warning-text); }
+
+/* v0.13.1 I2/I3 — Mind Map Explorer: the map stays visible while a section is read beside it. */
+.explorerShell {
+  display: grid;
+  gap: .75rem;
+}
+
+.explorer {
+  --panel-share: 48%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+
+.explorer [hidden] {
+  display: none !important;
+}
+
+.explorerWithPanel {
+  grid-template-columns: minmax(16rem, 1fr) .75rem minmax(18rem, var(--panel-share));
+  height: clamp(28rem, calc(100dvh - 12rem), 60rem);
+}
+
+.explorerWithPanel > .mapPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.explorerWithPanel .mapViewport {
+  min-height: 0;
+}
+
+.explorerMaximized {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.explorerDivider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: 999px;
+}
+
+.explorerDivider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: .3rem;
+  height: 3rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--ds-border-strong, var(--ds-border, var(--border)));
+}
+
+.explorerDivider:hover::before,
+.explorerDivider:focus-visible::before {
+  background: var(--ds-accent, var(--accent));
+}
+
+.explorerDivider:focus-visible {
+  outline: 2px solid var(--ds-focus, var(--ds-accent, var(--accent)));
+  outline-offset: 2px;
+}
+
+.readingPanel {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: var(--radius-lg, 1rem);
+  background: var(--ds-surface, var(--surface));
+}
+
+.readingPanelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: .9rem 1rem .75rem;
+  border-bottom: 1px solid var(--ds-border, var(--border));
+}
+
+.readingPanelHeader > div:first-child {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.readingPanelHeader span {
+  font-size: .72rem;
+  font-weight: 750;
+  letter-spacing: .08em;
+  color: var(--ds-text-secondary, var(--muted));
+}
+
+.readingPanelHeader h3 {
+  margin: .15rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.readingPanelActions,
+.zoomGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+}
+
+.readingPanelActions button,
+.zoomGroup button {
+  min-width: var(--control-height, 44px);
+  min-height: var(--control-height, 44px);
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: var(--control-radius, .75rem);
+  background: var(--ds-surface-control, var(--surface-2));
+  color: var(--ds-text-primary, var(--text));
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 650;
+  padding: 0 .75rem;
+  cursor: pointer;
+}
+
+.readingPanelActions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.zoomGroup output {
+  min-width: 3.2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: .85rem;
+  color: var(--ds-text-secondary, var(--muted));
+}
+
+.readingNotice {
+  margin: .75rem 1rem 0;
+  padding: .6rem .8rem;
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: .6rem;
+  background: var(--ds-surface-subtle, var(--surface-2));
+  color: var(--ds-text-secondary, var(--muted));
+}
+
+.readingScroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem 2rem;
+}
+
+.readingScroll:focus-visible {
+  outline: 2px solid var(--ds-focus, var(--ds-accent, var(--accent)));
+  outline-offset: -2px;
+}
+
+.mindNodeSelected,
+.mindItem[data-depth="1"] > .mindRow > .mindNodeSelected,
+button.mindRoot.mindNodeSelected {
+  border: 2px solid var(--ds-accent, var(--accent));
+  background: color-mix(in srgb, var(--ds-accent, var(--accent)) 18%, var(--ds-surface, var(--surface)));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ds-accent, var(--accent)) 35%, transparent);
+  font-weight: 750;
+}
+
+.mindNodeActive {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .2em;
+}
+
+.explorerSwitch {
+  display: flex;
+  gap: .4rem;
+}
+
+.explorerSwitch button {
+  flex: 1;
+  min-height: var(--control-height, 44px);
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: var(--control-radius, .75rem);
+  background: var(--ds-surface-control, var(--surface-2));
+  color: var(--ds-text-primary, var(--text));
+  font: inherit;
+  font-weight: 700;
+}
+
+.explorerSwitch button[aria-pressed="true"] {
+  border-color: var(--ds-accent, var(--accent));
+  background: color-mix(in srgb, var(--ds-accent, var(--accent)) 16%, var(--ds-surface, var(--surface)));
+}
+
+.explorerCompact .readingPanel {
+  min-height: 70dvh;
+  max-height: calc(100dvh - 8rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .readingScroll {
+    scroll-behavior: auto;
+  }
+}
+
+/* v0.13.1 — external images listed in the editor */
+.externalImages { display: grid; gap: .35rem; margin-bottom: .6rem; padding: .7rem .9rem; border: 1px solid var(--ds-border, var(--border)); border-radius: .6rem; background: var(--ds-surface-subtle, var(--surface-2)); }
+.externalImages > span { color: var(--ds-text-secondary, var(--muted)); font-size: .9rem; line-height: 1.45; }
+.externalImages ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.externalImages li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.externalImages li button { min-height: var(--control-height, 44px); border: 1px solid var(--ds-border, var(--border)); border-radius: var(--control-radius, .75rem); background: var(--ds-surface-control, var(--surface-2)); color: var(--ds-text-primary, var(--text)); font: inherit; font-weight: 650; padding: 0 .8rem; cursor: pointer; }

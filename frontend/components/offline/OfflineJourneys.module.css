@@ -46,3 +46,8 @@
   .head button, .material button { width: 100%; }
   .panel { margin-top: 18px; }
 }
+
+/* v0.13.1 — Notion callouts, same look as Library/Learn */
+.callout { margin: 1.2rem 0; padding: .9rem 1.15rem; border: 1px solid var(--ds-border, var(--border)); border-left: 4px solid var(--ds-accent, var(--accent)); border-radius: .75rem; background: var(--ds-surface-subtle, var(--surface-2)); overflow-wrap: anywhere; }
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child { margin-bottom: 0; }

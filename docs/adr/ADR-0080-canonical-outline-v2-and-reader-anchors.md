@@ -1,6 +1,6 @@
 # ADR-0080 — Outline canônico v2 e âncoras consumidas pelo leitor
 
-- **Status:** Proposto (implementação na branch `integration/v0130-rich-content-media`; aceite humano pendente)
+- **Status:** Aceito pelo responsável do projeto em 2026-11-26 (fechamento da v0.13.1, autorização A4). Implementado na v0.13.0 (I1).
 - **Data:** 2026-11-24
 - **Decisores:** equipe Ramuvi
 - **Escopo:** arquitetura · dados
