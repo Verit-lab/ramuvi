@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
 import { previewContentIngestion, type ContentDraft, type LibraryOrganization } from "@/lib/content-ingestion-api";
 import { draftWasEdited, organizationHint } from "@/lib/library-journey";
@@ -39,6 +39,8 @@ export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedCl
   const [draft, setDraft] = useState<ContentDraft | null>(null);
   const [previewed, setPreviewed] = useState<ContentDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Synchronous in-flight guard: the backend materialization is not idempotent (ADR-0084 §Duplicidade). */
+  const submitting = useRef(false);
   const ids = useId();
 
   useEffect(() => {
@@ -71,13 +73,14 @@ export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedCl
   }
 
   async function confirm() {
-    if (!draft || !classroomId || busy) return;
+    if (!draft || !classroomId || busy || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       await onUseDraft(classroomId, draft);
     } catch {
       // The caller already surfaced the API error; the reviewed draft stays on screen.
-    } finally { setBusy(false); }
+    } finally { submitting.current = false; setBusy(false); }
   }
 
   if (draft && resource) {

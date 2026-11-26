@@ -180,6 +180,10 @@ class LibraryJourneyCreationIT {
             assertThat(copy.getSubject()).isEqualTo("Versionamento");
             assertThat(copy.getOutlineParserVersion()).isNotNull();
             assertThat(copy.getContentSha256()).matches("[0-9a-f]{64}");
+            // source_* = origin at snapshot time (same semantics as every import path);
+            // content_sha256 = the copy's own body.
+            assertThat(copy.getSourceContentSha256()).isEqualTo(material.contentSha256());
+            assertThat(copy.getContentSha256()).isNotEqualTo(material.contentSha256());
         });
         // Only the stage that shows the image references it (asset authorization is per body).
         assertThat(copies).filteredOn(copy -> copy.getBody() != null && copy.getBody().contains("ramuvi-asset:" + asset)).hasSize(1);

@@ -177,8 +177,11 @@ export default function JourneyCreationWizard({
     onClose();
   }
 
+  /** Synchronous in-flight guard: materialization is not idempotent (ADR-0084). */
+  const submitting = useRef(false);
   async function applyDraft() {
-    if (!draft || busy) return;
+    if (!draft || busy || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       await onUseDraft(draft);
@@ -186,6 +189,7 @@ export default function JourneyCreationWizard({
     } catch {
       // The parent already surfaced the domain/API error.
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

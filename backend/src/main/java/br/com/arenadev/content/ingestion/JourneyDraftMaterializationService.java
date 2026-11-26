@@ -123,7 +123,7 @@ public class JourneyDraftMaterializationService {
         if (origin == null || origin.resourceId() == null) {
             throw new IllegalArgumentException("Origem da Biblioteca ausente no rascunho.");
         }
-        LearningResource library = resources.findById(origin.resourceId())
+        LearningResource library = resources.findByIdForShare(origin.resourceId())
                 .filter(LearningResource::isLibraryVisible)
                 .orElseThrow(() -> new ResourceNotFoundException("Material da Biblioteca não encontrado."));
         if (library.getRevision() != origin.revision()) {
@@ -162,10 +162,11 @@ public class JourneyDraftMaterializationService {
         if (library != null) {
             // STRUCTURED mode: a classroom copy of one part of the material; origin and revision
             // stay traceable (Library usage panel) and protections/metadata are inherited.
-            // The reference names the origin revision; the hash is the copy's own body (it may have
-            // been edited, merged or replaced during the review) — never a hash it does not have.
+            // source_* columns describe the ORIGIN at snapshot time, as in every import path: the
+            // reference names material and revision, source_content_sha256 is that revision's
+            // canonical hash. The copy's own body hash is content_sha256 (canonicalizer).
             resource.recordProvenance(libraryReference(library.getId(), library.getRevision()), Instant.now(),
-                    resource.getContentSha256());
+                    library.getContentSha256());
             resource.updateSemanticMetadata(library.getSubject(), library.getTags().stream().toList(), library.getLanguage());
             resource.changeCopyProtection(library.isCopyProtected());
         } else {

@@ -52,6 +52,10 @@ grep -q 'Gere a prévia novamente' "$MATERIALIZE" || fail 'materialização deve
 grep -q 'resourceService.createMaterialized' "$MATERIALIZE" ||
   fail 'conteúdo materializado deve passar pelo canonicalizador (outline, HTML estático, mídia)'
 grep -q 'linkedLibraryResource' "$MATERIALIZE" || fail 'etapa integral deve usar o snapshot do backend'
+grep -q 'resources.findByIdForShare(origin.resourceId())' "$MATERIALIZE" ||
+  fail 'materialização deve ler a origem com lock compartilhado (revisão validada = revisão congelada)'
+grep -q 'library.getContentSha256());' "$MATERIALIZE" ||
+  fail 'source_content_sha256 das cópias deve ser o hash da revisão de origem (ADR-0084)'
 grep -q 'requireOwnedReferences' backend/src/main/java/br/com/arenadev/content/LearningResourceService.java ||
   fail 'referências de mídia devem ser validadas na gravação'
 grep -q '64:ff9b:1::/48' backend/src/main/java/br/com/arenadev/content/media/SafeMediaFetcher.java &&

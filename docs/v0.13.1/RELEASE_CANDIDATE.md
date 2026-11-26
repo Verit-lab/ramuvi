@@ -69,6 +69,18 @@ Respostas às 20 questões (resumo do revisor, verificadas): mapa visível (desk
 | `journey-core.test.ts` | `SafeMarkdown` → `<SegmentedMarkdown` (que envolve SafeMarkdown, verificado no hardening) | Equivalente |
 | `release-metadata`, `test_release_lineage`, `pwa-lifecycle` | Versão 0.13.1, nova cabeça, cache do SW | Padrão de toda release (ADR-0079) |
 
+## Revisão pontual da ADR-0084 (pré-aceite)
+
+| ID | Sev. | Achado | Tratamento |
+| --- | --- | --- | --- |
+| R-1 | P2 | `source_content_sha256` das cópias estruturadas gravava o hash da **cópia** (introduzido pela correção F4), divergindo da ADR e da semântica `source_*` = origem de todos os caminhos de importação; duplicava `content_sha256` | **Corrigido**: hash da revisão de origem; `LibraryJourneyCreationIT` verifica origem × cópia; contrato v0.13.1 exige |
+| R-2 | P1 | **Atomicidade:** a revisão era verificada com leitura simples. Com PostgreSQL real, uma prévia antiga era aceita depois de uma edição já confirmada e a materialização ignorava um arquivamento concorrente | **Corrigido**: leitura da origem com `SELECT … FOR SHARE` (`findByIdForShare`). `LibraryJourneyConcurrencyIT` (12 casos: edição e arquivamento nos dois sentidos, 8 corridas não coordenadas, duplicidade) passa com o lock e **falha sem ele** (controle negativo: 3 falhas + 1 erro) |
+| R-3 | P3 | Requisições duplicadas criam dois rascunhos (confirmado; sem deadlock, material intacto) | Guarda síncrona de envio na interface (Biblioteca e assistente); limitação documentada (ADR-0084 §7) |
+| R-4 | — | Semântica de revisão (só campos materializados; metadados e proteção contra cópia não contam) e herança da proteção nas cópias | Documentada (ADR-0084 §5, spec §5) |
+| R-5 | P3 | `DELETE /api/learning-resources/{id}` pode excluir um material usado só por cópias estruturadas (referência órfã; cópias intactas) | Documentado nos limites da proveniência textual |
+
+Evidência após a revisão pontual (código final): backend unit **295/295** · IT **298/298** (ambiente limpo; +12 `LibraryJourneyConcurrencyIT`) · frontend **627/627**, typecheck, lint 0/91, format ✅ · scripts **74/74** · contrato v0.13.1 ✅ (agora exige lock compartilhado e hash de origem). CI oficial: ver §Pendências.
+
 ## Riscos residuais
 
 - Sem acesso à VPS: volume `media_data`, backup com mídia e schema real de produção (V75 inferido pela versão pública) **não verificados**.
