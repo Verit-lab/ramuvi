@@ -10,7 +10,7 @@ import test from "node:test";
 test("11.4 all content preview surfaces use the same safe Markdown renderer", () => {
   for (const path of [
     "components/LibraryContentViews.tsx",
-    "components/study/JourneyContentReader.tsx",
+    "components/SegmentedMarkdown.tsx",
     "components/DraftReviewWorkspace.tsx",
     "components/ProjectedMaterialReader.tsx",
   ]) {
@@ -18,6 +18,10 @@ test("11.4 all content preview surfaces use the same safe Markdown renderer", ()
     assert.match(source, /<SafeMarkdown\b/, path);
     assert.doesNotMatch(source, /from ["']react-markdown["']/, path);
     assert.doesNotMatch(source, /dangerouslySetInnerHTML|rehypeRaw|srcDoc=/, path);
+  }
+  // v0.13.1: Learn and offline segment Notion callouts exactly like the Library and projector.
+  for (const path of ["components/study/JourneyContentReader.tsx", "components/offline/OfflineJourneys.tsx"]) {
+    assert.match(readFileSync(resolve(process.cwd(), path), "utf8"), /<SegmentedMarkdown\b/, path);
   }
   const policy = readFileSync(resolve(process.cwd(), "components/SafeMarkdown.tsx"), "utf8");
   assert.match(policy, /skipHtml/);

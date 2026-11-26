@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { currentDiagramTheme, renderMermaid } from "@/components/mermaid-render";
 import { prepareMermaid } from "@/lib/mermaid-source";
 import { blockOutsideEditable } from "@/lib/copy-protection";
@@ -74,7 +74,7 @@ async function warmDiagrams(snapshot: OfflineSnapshot) {
 
 /**
  * Offline Journeys (v0.12 ADR-0073; v0.13.0 I8, ADR-0083). The same shared reader as the online
- * pages (SafeMarkdown: tables, links, H1–H6, images, diagrams, static HTML) over the decrypted
+ * pages (SafeMarkdown via SegmentedMarkdown: tables, links, H1–H6, images, diagrams, static HTML) over the decrypted
  * package; media come from encrypted local rows, never from the network.
  */
 export default function OfflineJourneys() {
@@ -375,7 +375,7 @@ function OfflineContents({ active, resolveAsset, onComplete }: {
                   <h3>{content.title}</h3>
                   {content.copyProtected && <p className={styles.muted}>Cópia desativada pelo professor. Não constitui proteção DRM.</p>}
                   {content.format === "MARKDOWN"
-                    ? <div className={styles.body}><SafeMarkdown resolveAsset={resolveAsset}>{content.body ?? ""}</SafeMarkdown></div>
+                    ? <div className={styles.body}><SegmentedMarkdown resolveAsset={resolveAsset}>{content.body ?? ""}</SegmentedMarkdown></div>
                     : <div className={styles.plain}>{content.body}</div>}
                   {content.sourceUrl && <p className={styles.muted}>Recurso externo complementar requer conexão.</p>}
                   <p className={styles.state}>{locallyDone ? "Conclusão pendente de sincronização." : completed ? "Concluído no servidor." : "Pronto para estudar."}</p>
