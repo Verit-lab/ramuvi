@@ -1,6 +1,6 @@
 "use client";
 
-import { MERMAID_MAX_CHARS, MERMAID_MAX_EDGES } from "@/lib/mermaid-source";
+import { MERMAID_MAX_CHARS, MERMAID_MAX_EDGES, MERMAID_RENDER_TIMEOUT_MS } from "@/lib/mermaid-source";
 
 /**
  * Client-side Mermaid rendering (v0.13.0 I6). The library is bundled (no CDN) and loaded only
@@ -62,6 +62,10 @@ export function renderMermaid(source: string, theme: "dark" | "neutral"): Promis
     const { svg } = await mermaid.render(`ramuvi-diagram-${++sequence}`, source);
     return new Blob([standalone(svg)], { type: "image/svg+xml" });
   });
-  queue = job.catch(() => undefined);
-  return job;
+  // v0.13.1: a render that never settles must not block every later diagram of the page.
+  const bounded = Promise.race([job, new Promise<never>((_, reject) => {
+    window.setTimeout(() => reject(new Error("O diagrama demorou demais para ser gerado.")), MERMAID_RENDER_TIMEOUT_MS);
+  })]);
+  queue = bounded.catch(() => undefined);
+  return bounded;
 }

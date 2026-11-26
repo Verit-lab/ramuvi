@@ -13,6 +13,8 @@
 export const MERMAID_MAX_CHARS = 20_000;
 export const MERMAID_MAX_LINES = 400;
 export const MERMAID_MAX_EDGES = 500;
+/** v0.13.1: a render slower than this fails visibly (source shown) and frees the render queue. */
+export const MERMAID_RENDER_TIMEOUT_MS = 10_000;
 
 const KINDS: Record<string, string> = {
   flowchart: "fluxograma",

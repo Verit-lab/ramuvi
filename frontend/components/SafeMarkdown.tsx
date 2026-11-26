@@ -8,6 +8,7 @@ import { ContentImage } from "@/components/ContentImage";
 import { MermaidFigure } from "@/components/MermaidFigure";
 import { StaticHtml } from "@/components/StaticHtml";
 import { HTML_STATIC_FENCE } from "@/lib/html-static-policy";
+import styles from "./ContentImage.module.css";
 
 type HastNode = { type: string; tagName?: string; value?: string; properties?: { className?: unknown }; children?: HastNode[] };
 
@@ -38,9 +39,15 @@ const AssetResolverContext = createContext<AssetResolver | undefined>(undefined)
 function MarkdownImage({ src, alt, title }: { src?: string | Blob; alt?: string; title?: string }) {
   const resolveAsset = useContext(AssetResolverContext);
   const assetId = typeof src === "string" ? assetIdFromSrc(src) : null;
-  return assetId && resolveAsset
-    ? <ContentImage key={assetId} assetId={assetId} alt={alt ?? ""} caption={title || undefined} resolve={resolveAsset} />
-    : null;
+  if (assetId && resolveAsset) {
+    return <ContentImage key={assetId} assetId={assetId} alt={alt ?? ""} caption={title || undefined} resolve={resolveAsset} />;
+  }
+  // v0.13.1: an external (or unknown) image is never fetched by the browser, but it no longer
+  // disappears silently either: the reader shows that an image was not imported.
+  if (typeof src === "string" && src && !assetId) {
+    return <span className={styles.externalImage} role="note">Imagem externa não importada{alt ? `: ${alt}` : ""}</span>;
+  }
+  return null;
 }
 
 /**
@@ -66,7 +73,8 @@ function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode 
  * Heading ids come only from the canonical outline (`headingIds`, planned by
  * lib/content-anchors.ts); custom components cannot relax the security overrides.
  * Images: only managed media (`ramuvi-asset:<uuid>`) and only when the reader passes the
- * resolver of its authorization context (ADR-0081); any other image renders nothing.
+ * resolver of its authorization context (ADR-0081); an external image is never loaded and is
+ * shown as a short "not imported" note (v0.13.1).
  */
 export function SafeMarkdown({
   children, components, linkMode = "safe", headingIds, resolveAsset,

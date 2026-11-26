@@ -113,4 +113,27 @@ class RasterImageProcessorTest {
                 .putInt(13).put(ihdr.array()).putInt((int) crc.getValue());
         return png.array();
     }
+
+    @Test
+    void sixteenBitImagesAreBoundedByDecodedMemoryNotOnlyByPixelCount() throws Exception {
+        // 1 000-pixel budget = 4 000 decoded bytes. 30×30 = 900 px fits the pixel count, but
+        // 16-bit RGBA needs 8 bytes per pixel (7 200 bytes) and is refused; 8-bit RGBA (3 600) passes.
+        RasterImageProcessor small = new RasterImageProcessor(10L * 1024 * 1024, 8192, 1_000L);
+        assertThat(small.process(png(new java.awt.image.BufferedImage(30, 30, java.awt.image.BufferedImage.TYPE_INT_ARGB))).bytes()).isNotEmpty();
+        assertThatThrownBy(() -> small.process(png(sixteenBitRgba(30, 30))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("profundidade de cor");
+    }
+
+    private static byte[] png(java.awt.image.BufferedImage image) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        return out.toByteArray();
+    }
+
+    private static java.awt.image.BufferedImage sixteenBitRgba(int width, int height) {
+        var colorModel = new java.awt.image.ComponentColorModel(java.awt.color.ColorSpace.getInstance(java.awt.color.ColorSpace.CS_sRGB),
+                new int[] {16, 16, 16, 16}, true, false, java.awt.Transparency.TRANSLUCENT, java.awt.image.DataBuffer.TYPE_USHORT);
+        var raster = colorModel.createCompatibleWritableRaster(width, height);
+        return new java.awt.image.BufferedImage(colorModel, raster, false, null);
+    }
 }

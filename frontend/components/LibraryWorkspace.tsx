@@ -27,7 +27,8 @@ import type { Classroom } from "@/lib/types";
 import { AnchoredMarkdown, ContentOutlineView } from "./LibraryContentViews";
 import { ContentExplorer } from "./ContentExplorer";
 import { safeExternalUrl } from "@/lib/content-links";
-import { teacherAssets } from "@/lib/content-media";
+import { externalImageReferences, teacherAssets } from "@/lib/content-media";
+import { parseMarkdown } from "@/lib/content-anchors";
 import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
 import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
@@ -141,6 +142,18 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       const trail = after === "" || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
       return { ...current, body: before + lead + markdown + trail + after };
     });
+  }
+  /** v0.13.1: external images are never loaded; the editor lists them for replacement by upload. */
+  const externalImages = useMemo(
+    () => (editor && editor.format !== "LINK" && editor.body.includes("![") ? externalImageReferences(editor.body, parseMarkdown) : []),
+    [editor],
+  );
+  function replaceExternalImage(reference: { alt: string; start: number; end: number }) {
+    const field = bodyField.current;
+    if (!field) return;
+    field.focus();
+    field.setSelectionRange(reference.start, reference.end);
+    setImageDraft({ file: null, alt: reference.alt, caption: "", replacing: true });
   }
   const [importOpen, setImportOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("reading");
@@ -453,7 +466,17 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               <label><span>URL</span><input value={editor.sourceUrl} onChange={(e) => setEditor({ ...editor, sourceUrl: e.target.value })} placeholder="https://..." /></label>
               <label><span>Rótulo da fonte</span><input value={editor.sourceLabel} onChange={(e) => setEditor({ ...editor, sourceLabel: e.target.value })} placeholder="Opcional" /></label>
             </div>
-          ) : (
+          ) : (<>
+            {externalImages.length > 0 && (
+                    <div className={styles.externalImages} role="status">
+                      <strong>{externalImages.length === 1 ? "1 imagem externa não será exibida" : `${externalImages.length} imagens externas não serão exibidas`}</strong>
+                      <span>Imagens de outros sites não são carregadas pela Ramuvi. Envie cada imagem pelo editor para que ela apareça com segurança.</span>
+                      <ul>{externalImages.map((reference) => (
+                        <li key={reference.start}><span>{reference.alt || "Imagem sem descrição"}</span>
+                          <button type="button" onClick={() => replaceExternalImage(reference)}>Substituir por upload</button></li>
+                      ))}</ul>
+                    </div>
+                  )}
             <div className={styles.editorSplit}>
               <div className={styles.contentField}>
                 <div className={styles.contentFieldHeader}>
@@ -485,7 +508,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
                 </div>
               </section>
             </div>
-          )}
+          </>)}
           {imageDraft && <ImageInsertDialog draft={imageDraft} onClose={() => setImageDraft(null)}
             onInsert={(markdown) => { insertAtSelection(markdown); setImageDraft(null); }} />}
           <div className={styles.editorActions}>

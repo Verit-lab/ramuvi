@@ -233,6 +233,16 @@ public class SafeMediaFetcher implements DisposableBean {
             if ((first & 0xFE) == 0xFC) return false;                       // fc00::/7 unique local
             if (first == 0xFE && (b[1] & 0xC0) == 0xC0) return false;       // fec0::/10 site local (deprecated)
             if (first == 0x20 && b[1] == 0x01 && (b[2] & 0xFF) == 0x0D && (b[3] & 0xFF) == 0xB8) return false; // 2001:db8::/32
+            // v0.13.1 (review P3-5): Teredo 2001:0::/32 tunnels an obfuscated IPv4 we cannot trust;
+            // 2001:2::/48 benchmarking; 2001:10::/28 and 2001:20::/28 ORCHID identifiers (not routable).
+            if (first == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) return false;
+            if (first == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0x02 && b[4] == 0 && b[5] == 0) return false;
+            if (first == 0x20 && b[1] == 0x01 && b[2] == 0 && ((b[3] & 0xF0) == 0x10 || (b[3] & 0xF0) == 0x20)) return false;
+            // 64:ff9b:1::/48 local-use NAT64 (RFC 8215): translator internal to some network.
+            if (b[0] == 0 && (b[1] & 0xFF) == 0x64 && (b[2] & 0xFF) == 0xFF && (b[3] & 0xFF) == 0x9B
+                    && b[4] == 0 && b[5] == 0x01) return false;
+            // 100::/64 discard-only.
+            if (b[0] == 0x01 && b[1] == 0 && b[2] == 0 && b[3] == 0 && b[4] == 0 && b[5] == 0 && b[6] == 0 && b[7] == 0) return false;
             if (first == 0x20 && b[1] == 0x02) {                             // 2002::/16 6to4 wraps an IPv4
                 return isPublicV4(new byte[] {b[2], b[3], b[4], b[5]});
             }

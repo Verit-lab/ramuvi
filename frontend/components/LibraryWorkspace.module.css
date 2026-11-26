@@ -1382,3 +1382,10 @@ button.mindRoot.mindNodeSelected {
     scroll-behavior: auto;
   }
 }
+
+/* v0.13.1 — external images listed in the editor */
+.externalImages { display: grid; gap: .35rem; margin-bottom: .6rem; padding: .7rem .9rem; border: 1px solid var(--ds-border, var(--border)); border-radius: .6rem; background: var(--ds-surface-subtle, var(--surface-2)); }
+.externalImages > span { color: var(--ds-text-secondary, var(--muted)); font-size: .9rem; line-height: 1.45; }
+.externalImages ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.externalImages li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.externalImages li button { min-height: var(--control-height, 44px); border: 1px solid var(--ds-border, var(--border)); border-radius: var(--control-radius, .75rem); background: var(--ds-surface-control, var(--surface-2)); color: var(--ds-text-primary, var(--text)); font: inherit; font-weight: 650; padding: 0 .8rem; cursor: pointer; }

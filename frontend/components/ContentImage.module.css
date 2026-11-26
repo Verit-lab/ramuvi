@@ -127,3 +127,14 @@
   background: var(--ds-surface-subtle);
   color: var(--ds-text-secondary);
 }
+
+/* v0.13.1 — external image placeholder (never loaded) */
+.externalImage {
+  display: inline-block;
+  margin: .25rem 0;
+  padding: .35rem .6rem;
+  border: 1px dashed var(--ds-border-strong, var(--ds-border, var(--border)));
+  border-radius: .5rem;
+  color: var(--ds-text-secondary, var(--muted));
+  font-size: .9em;
+}
