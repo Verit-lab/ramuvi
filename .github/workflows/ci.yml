@@ -108,7 +108,7 @@ jobs:
           # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
           # v0.13.1 shares schema head V76 with v0.13.0: the artifact version selects the contract.
           release_version="$(node -p "require('./frontend/package.json').version")"
-          if [[ -f backend/src/main/resources/db/migration/V77__interactive_resources.sql && "$release_version" == "0.13.4" ]]; then
+          if [[ -f backend/src/main/resources/db/migration/V78__journey_interactive_bindings.sql && "$release_version" == "0.13.4" ]]; then
             scripts/release/verify-v0.13.4-contract.sh
           elif [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.3" ]]; then
             scripts/release/verify-v0.13.3-contract.sh

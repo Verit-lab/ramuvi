@@ -222,9 +222,9 @@ test("v0.12.3 gate inherits V73 and adds fail-closed account isolation without s
   assert.match(contract, /--expected-version 0\.12\.3/);
 });
 
-test("V77 is checked before V76 and requires the exact v0.13.4 contract", () => {
-  assert.match(gate, /V77__interactive_resources\.sql/);
+test("V78 is checked before V76 and requires the exact v0.13.4 contract", () => {
+  assert.match(gate, /V78__journey_interactive_bindings\.sql/);
   assert.match(gate, /verify-v0\.13\.4-contract\.sh/);
-  assert.match(gate, /expected_schema_version=77/);
-  assert.ok(gate.indexOf("V77__") < gate.indexOf("V76__"));
+  assert.match(gate, /expected_schema_version=78/);
+  assert.ok(gate.indexOf("V78__") < gate.indexOf("V76__"));
 });

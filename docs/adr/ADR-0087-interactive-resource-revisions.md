@@ -25,3 +25,7 @@ Reutilizar LearningResource.body para JSON: rejeitado neste incremento, pois mis
 ## Reversão e aceite
 
 V77 somente aditiva; rollback de aplicação sem remoção da migration ou restauração destrutiva do banco. Compatibilidade do binário anterior com V77 precisa de ensaio. Backup inclui tabela e trigger; verificador confere hashes de revisões restauradas. Testes reais de autenticação, CSRF, imutabilidade, concorrência, negação por contexto, renderização literal, isolamento por instância e recuperação. Vínculos e leitura do aluno permanecem bloqueados até I5/I6. Não publicar sem CI e aceite da release.
+
+## Refinamento
+
+ADR-0088 evolui o vínculo único para posições ordenadas por etapa, sem duplicar payloads. A atualização automática e a eliminação de revisões continuam não autorizadas. A proposta de deduplicação de texto e política de atualização será avaliada separadamente.

@@ -76,6 +76,15 @@ public class InteractiveResourceService {
                 .stream().findFirst().orElseThrow(InteractiveResourceService::notFound);
     }
 
+    /** Lock against archive until the caller commits a new contextual placement. */
+    @Transactional
+    public RevisionView requireActiveRevision(UUID id, int revision) {
+        requireResource(id, true);
+        RevisionView view = read(id, revision);
+        if (view.archived()) throw notFound();
+        return view;
+    }
+
     @Transactional(readOnly = true)
     public RevisionView latest(UUID id) {
         requireResource(id, false);

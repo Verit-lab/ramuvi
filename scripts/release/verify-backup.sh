@@ -208,6 +208,12 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 78 )); then
+  composition_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.journey_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname in ('interactive_draft_publication_guard','interactive_stage_snapshot_guard','interactive_binding_draft_guard') and tgenabled='O')")"
+  [[ "$composition_contract" -eq 4 ]] || fail "restore V78 perdeu vínculos ou proteções"
+  published_bindings="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from journey_interactive_bindings b join journey_stages s on s.id=b.stage_id join journeys j on j.id=s.journey_id where j.status='PUBLISHED'")"
+  [[ "$published_bindings" -eq 0 ]] || fail "restore V78 contém publicação interativa prematura"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 77 )); then
   interactive_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.interactive_resources') is not null)::int + (to_regclass('public.interactive_resource_revisions') is not null)::int + (select count(*) from pg_trigger where tgname='interactive_revision_immutable' and tgenabled='O')")"
   [[ "$interactive_contract" -eq 3 ]] || fail "restore V77 perdeu tabelas ou imutabilidade das revisões"

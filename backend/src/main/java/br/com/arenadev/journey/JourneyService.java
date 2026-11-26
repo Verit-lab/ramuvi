@@ -28,6 +28,7 @@ public class JourneyService {
     private final JourneyStageProgressRepository progressRepository;
     private final ActivitySubmissionRepository submissionRepository;
     private final LearningResourceService learningResourceService;
+    private final JourneyInteractiveCompositionService composition;
 
     public JourneyService(
             JourneyRepository journeyRepository,
@@ -37,7 +38,8 @@ public class JourneyService {
             EnrollmentRepository enrollmentRepository,
             JourneyStageProgressRepository progressRepository,
             ActivitySubmissionRepository submissionRepository,
-            LearningResourceService learningResourceService
+            LearningResourceService learningResourceService,
+            JourneyInteractiveCompositionService composition
     ) {
         this.journeyRepository = journeyRepository;
         this.classroomRepository = classroomRepository;
@@ -47,6 +49,7 @@ public class JourneyService {
         this.progressRepository = progressRepository;
         this.submissionRepository = submissionRepository;
         this.learningResourceService = learningResourceService;
+        this.composition = composition;
     }
 
     @Transactional(readOnly = true)
@@ -73,10 +76,11 @@ public class JourneyService {
     @Transactional
     public JourneyView update(UUID id, JourneyInput input) {
         validateInput(input);
-        Journey journey = requireJourney(id);
+        Journey journey = lockJourney(id);
         if (!journey.getClassroom().getId().equals(input.classroomId())) {
             throw new IllegalArgumentException("A jornada não pode ser movida para outra turma.");
         }
+        if (input.stages() != null) composition.requireLegacyEditable(id);
         journey.update(input.title().trim(), clean(input.description()));
         // A setting, not structure: it can change after publishing.
         if (input.copyProtected() != null) journey.changeCopyProtection(input.copyProtected());
@@ -106,7 +110,7 @@ public class JourneyService {
     /** A teacher can release the first N chapters (Journey sections) of a published Journey without editing its structure. */
     @Transactional
     public JourneyView changeRelease(UUID id, Integer releasedChapterCount) {
-        Journey journey = requireJourney(id);
+        Journey journey = lockJourney(id);
         if (journey.getStatus() != JourneyStatus.PUBLISHED) {
             throw new IllegalStateException("A liberação de conteúdos exige uma jornada publicada.");
         }
@@ -116,7 +120,8 @@ public class JourneyService {
 
     @Transactional
     public JourneyView publish(UUID id) {
-        Journey journey = requireJourney(id);
+        Journey journey = lockJourney(id);
+        composition.requirePublishable(journey);
         validatePublishable(journey);
         journey.publish();
         return toView(journey);
@@ -124,14 +129,15 @@ public class JourneyService {
 
     @Transactional
     public JourneyView archive(UUID id) {
-        Journey journey = requireJourney(id);
+        Journey journey = lockJourney(id);
         journey.archive();
         return toView(journey);
     }
 
     @Transactional
     public JourneyView refreshStageResource(UUID journeyId, UUID stageId) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = lockJourney(journeyId);
+        composition.requireLegacyEditable(journeyId);
         if (journey.getStatus() == JourneyStatus.ARCHIVED) {
             throw new IllegalStateException("Jornada arquivada não pode atualizar snapshots de conteúdo.");
         }
@@ -164,7 +170,8 @@ public class JourneyService {
      */
     @Transactional
     public JourneyView updateStageContent(UUID journeyId, UUID stageId, StageContentInput input) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = lockJourney(journeyId);
+        composition.requireLegacyEditable(journeyId);
         if (journey.getStatus() == JourneyStatus.ARCHIVED) {
             throw new IllegalStateException("Jornada arquivada não pode ser alterada. Crie uma nova jornada.");
         }
@@ -194,7 +201,8 @@ public class JourneyService {
 
     @Transactional
     public JourneyView updateMarkdown(UUID journeyId, MarkdownInput input) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = lockJourney(journeyId);
+        composition.requireLegacyEditable(journeyId);
         if (journey.getStatus() == JourneyStatus.ARCHIVED)
             throw new IllegalStateException("Jornada arquivada não pode ser alterada.");
         if (input == null || input.expectedUpdatedAt() == null || !input.expectedUpdatedAt().equals(journey.getUpdatedAt()))
@@ -555,6 +563,10 @@ public class JourneyService {
     private JourneyStage requireStage(Journey journey, UUID stageId) {
         return journey.getStages().stream().filter(stage -> stage.getId().equals(stageId)).findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Etapa da jornada não encontrada."));
+    }
+
+    private Journey lockJourney(UUID id) {
+        return journeyRepository.lockForOverwrite(id).orElseThrow(() -> new ResourceNotFoundException("Jornada não encontrada."));
     }
 
     private Journey requireJourney(UUID id) {
