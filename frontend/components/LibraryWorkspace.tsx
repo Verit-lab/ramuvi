@@ -24,7 +24,8 @@ import {
   type Journey,
 } from "@/lib/journey-api";
 import type { Classroom } from "@/lib/types";
-import { AnchoredMarkdown, ContentMapView, ContentOutlineView } from "./LibraryContentViews";
+import { AnchoredMarkdown, ContentOutlineView } from "./LibraryContentViews";
+import { ContentExplorer } from "./ContentExplorer";
 import { safeExternalUrl } from "@/lib/content-links";
 import { teacherAssets } from "@/lib/content-media";
 import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
@@ -512,7 +513,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
         {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}
-        {viewMode === "map" && <ContentMapView key={selected.id} outline={selected.outline} title={selected.title} onNavigate={navigateToContent} />}
+        {viewMode === "map" && <ContentExplorer key={`${selected.id}:${selected.revision}`} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} />}
 
         <section className={styles.usagePanel}>
           <div className={styles.usageHeading}>

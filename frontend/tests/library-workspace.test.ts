@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 const workspace = readFileSync(resolve(process.cwd(), "components/LibraryWorkspace.tsx"), "utf8");
 const importPanel = readFileSync(resolve(process.cwd(), "components/LibraryImportPanel.tsx"), "utf8");
-const projections = readFileSync(resolve(process.cwd(), "components/LibraryContentViews.tsx"), "utf8");
+const projections = readFileSync(resolve(process.cwd(), "components/ContentExplorer.tsx"), "utf8");
 const journey = readFileSync(resolve(process.cwd(), "components/JourneyManager.tsx"), "utf8");
 const api = readFileSync(resolve(process.cwd(), "lib/learning-resource-api.ts"), "utf8");
 const ingestionApi = readFileSync(resolve(process.cwd(), "lib/library-ingestion-api.ts"), "utf8");
@@ -40,7 +40,8 @@ test("semantic library exposes metadata, deterministic ingestion and derived con
   assert.match(importPanel, /Conteúdo canônico/);
   assert.match(importPanel, /processado deterministicamente/);
   assert.match(projections, /Mapa do conteúdo/);
-  assert.match(projections, /Não representa Mastery/);
+  // v0.13.1: teacher-facing copy no longer mentions Mastery or global taxonomy.
+  assert.doesNotMatch(projections, /Mastery|taxonomia global/);
   assert.match(projections, /aria-expanded=\{open\}/);
   assert.match(projections, /Expandir tudo/);
   assert.match(projections, /Recolher tudo/);

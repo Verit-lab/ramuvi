@@ -143,12 +143,20 @@ test.describe("Semantic Library v0.8", () => {
       "true",
     );
 
+    // v0.13.1: selecting a node opens the section beside the map; the map stays on screen.
     await map.getByRole("button", { name: /SELECT/ }).click();
-    await expect(page.getByRole("button", { name: "Leitura" })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "Mapa" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await expect(page.getByRole("heading", { name: "SELECT" })).toBeVisible();
+    await expect(map).toBeVisible();
+    await expect(map.getByRole("button", { name: /^SELECT/ })).toHaveAttribute("aria-current", "true");
+    const panel = page.getByRole("region", { name: "SELECT" });
+    await expect(page.locator("#explorer-panel-title")).toHaveText("SELECT");
+    // The canonical reader inside the panel scrolled to the backend anchor of the section.
+    await expect(
+      panel.locator(":is(h1,h2,h3,h4,h5,h6)[id]:not(#explorer-panel-title)", { hasText: "SELECT" }),
+    ).toBeInViewport();
   });
 
   test("exposes review-first ingestion before materialization", async ({ page }) => {
