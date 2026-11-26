@@ -1,0 +1,12 @@
+# Modelo de agendamento (v0.13.1 I9); fuso depende da configuração do servidor.
+[Unit]
+Description=Verificação horária da ocupação do volume de mídia da Ramuvi
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5m
+Unit=ramuvi-media-capacity.service
+
+[Install]
+WantedBy=timers.target

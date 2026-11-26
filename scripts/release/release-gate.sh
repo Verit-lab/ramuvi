@@ -119,9 +119,12 @@ node_line="$(node --version)"
 # are checked by their own contract and exact schema head.
 if [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql ]]; then
   # v0.13.0 (ADR-0081): media metadata; the contract runs the full chain as heir.
-  [[ "$RELEASE_VERSION" == "0.13.0" ]] ||
-    fail "schema V76 exige artefatos 0.13.0 (contrato registrado em release-lineage.sh)"
-  "$SCRIPT_DIR/verify-v0.13.0-contract.sh"
+  # v0.13.1 shares head V76: the artifact version (not the schema) selects the contract.
+  case "$RELEASE_VERSION" in
+    0.13.0) "$SCRIPT_DIR/verify-v0.13.0-contract.sh" ;;
+    0.13.1) "$SCRIPT_DIR/verify-v0.13.1-contract.sh" ;;
+    *) fail "schema V76 exige artefatos 0.13.0 ou 0.13.1 (contrato registrado em release-lineage.sh)" ;;
+  esac
   expected_schema_version=76
 elif [[ -f backend/src/main/resources/db/migration/V75__classroom_join_link_recoverable_secret.sql ]]; then
   [[ "$RELEASE_VERSION" == "0.12.7" ]] ||
@@ -192,8 +195,8 @@ printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -ge 76 ]]; then
-    [[ "$RELEASE_VERSION" == "0.13.0" ]] ||
-      fail "o gate final V76 exige versão estável 0.13.0; candidata $RELEASE_VERSION não pode ser publicada"
+    [[ "$RELEASE_VERSION" == "0.13.0" || "$RELEASE_VERSION" == "0.13.1" ]] ||
+      fail "o gate final V76 exige versão estável 0.13.0 ou 0.13.1; candidata $RELEASE_VERSION não pode ser publicada"
   elif [[ "$expected_schema_version" -ge 75 ]]; then
     [[ "$RELEASE_VERSION" == "0.12.7" ]] ||
       fail "o gate final V75 exige versão estável 0.12.7; candidata $RELEASE_VERSION não pode ser publicada"
@@ -282,7 +285,7 @@ if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -ge 76 ]]; then
     # Production may still be at V73 (last deployed) up to V76.
     [[ "$source_schema_version" =~ ^(73|74|75|76)$ ]] ||
-      fail "backup da v0.13.0 deve ter schema entre V73 e V76"
+      fail "backup da v$RELEASE_VERSION deve ter schema entre V73 e V76"
   elif [[ "$expected_schema_version" -ge 75 ]]; then
     [[ "$source_schema_version" =~ ^(73|74|75)$ ]] ||
       fail "backup da v0.12.7 deve ter schema entre V73 e V75"

@@ -56,6 +56,8 @@ docker compose --project-name "$project" up --detach --wait postgres >/dev/null
   export SPRING_DATASOURCE_USERNAME="$POSTGRES_USER"
   export SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD"
   export APP_TEACHER_PASSWORD=synthetic-only-not-a-real-credential
+  # v0.13.1 I9: media volume of the drill is a directory inside WORK_DIR, never a real volume.
+  export APP_MEDIA_ROOT="$WORK_DIR/media"
   java -jar "$jar_path" --server.port=0 --server.address=127.0.0.1
 ) > "$WORK_DIR/backend.log" 2>&1 &
 backend_pid=$!
@@ -95,4 +97,35 @@ restored="$(docker compose --project-name "$project" exec -T postgres psql -X -t
 post_schema="$(docker compose --project-name "$project" exec -T postgres psql -X -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select max(version::integer) from flyway_schema_history where success and version ~ '^[0-9]+$'")"
 [[ "$post_schema" == "$expected" ]] || fail "Flyway não preservado após restore"
 
-printf 'RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=%s DATA_SYNTHETIC_RESTORED=1\n' "$expected"
+# v0.13.1 I9 (docs/v0.13.1/OPERATIONS.md): integrated database + media recovery from V76.
+media_restored=0
+if ((expected >= 76)); then
+  media_dir="$WORK_DIR/media"
+  [[ "$media_dir" == "$WORK_DIR"/media ]] || fail "diretório de mídia do ensaio inválido"
+  payload="$WORK_DIR/payload.bin"
+  printf 'RAMUVI synthetic media %s\n' "$marker" > "$payload"
+  sha="$(sha256sum "$payload" | cut -d' ' -f1)"
+  mkdir -p "$media_dir/objects/${sha:0:2}/${sha:2:2}"
+  cp "$payload" "$media_dir/objects/${sha:0:2}/${sha:2:2}/$sha"
+  asset_id="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+  docker compose --project-name "$project" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -c "insert into content_assets (id, owner_ref, sha256, mime_type, size_bytes) values ('$asset_id', 'recovery-drill', '$sha', 'image/png', $(stat -c %s "$payload"))" >/dev/null
+  # Order of OPERATIONS.md §2: dump first, then media (every row of the dump has its object).
+  media_dump="$(BACKUP_REQUIRE_ENCRYPTION=0 BACKUP_KEEP=0 "$ROOT/scripts/release/backup-postgres.sh")"
+  media_tar="$("$ROOT/scripts/release/backup-media.sh" --media-dir "$media_dir" --output-dir "$WORK_DIR/media-backup" \
+    --paired-dump "$(basename "$media_dump")")"
+  "$ROOT/scripts/release/verify-media-backup.sh" "$media_tar" --dump "$media_dump" > "$WORK_DIR/verify-media.log" ||
+    fail "backup de mídia não confere com o dump"
+  # Lose both (synthetic only), then restore database and media and compare bytes.
+  rm -rf -- "$media_dir"
+  "$ROOT/scripts/release/restore-postgres.sh" "$media_dump" --confirm-replace > "$WORK_DIR/restore-media.log"
+  mkdir -p "$media_dir"
+  tar -C "$media_dir" -xf "$media_tar"
+  restored_sha="$(docker compose --project-name "$project" exec -T postgres psql -X -tA -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -c "select sha256 from content_assets where id = '$asset_id'")"
+  [[ "$restored_sha" == "$sha" ]] || fail "linha de mídia não recuperada"
+  cmp -s "$payload" "$media_dir/objects/${sha:0:2}/${sha:2:2}/$sha" || fail "bytes de mídia divergem após restauração"
+  media_restored=1
+fi
+
+printf 'RECOVERY_DRILL_PASS=1 FLYWAY_VERSION=%s DATA_SYNTHETIC_RESTORED=1 MEDIA_SYNTHETIC_RESTORED=%s\n' "$expected" "$media_restored"

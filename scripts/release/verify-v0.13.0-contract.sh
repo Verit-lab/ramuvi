@@ -19,12 +19,24 @@ schema_head="$(cut -d'|' -f2 <<<"$entry")"
 [[ "$(cut -d'|' -f3 <<<"$entry")" == "$(basename "${BASH_SOURCE[0]}")" ]] ||
   fail "release-lineage.sh aponta v$VERSION para outro contrato"
 
-# 1. Exact artifact identity — no range, no heir shortcut.
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
+# A later registered heir (v0.13.1+) runs this contract as part of ITS chain (ADR-0079): the
+# artifacts then carry exactly the heir's version; every other check below stays unchanged.
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+artifact_version="$(awk '/<artifactId>ramuvi-api<\/artifactId>/ { a = 1; next }
+  a && /<version>/ { sub(/^.*<version>/, ""); sub(/<\/version>.*$/, ""); print; exit }' backend/pom.xml)"
+inherited=0
+if [[ "$heir" != "$VERSION" ]]; then
+  ramuvi_inherited_version_ok "$artifact_version" ||
+    fail "v$VERSION só aceita a versão $artifact_version quando invocada pela herdeira registrada"
+  inherited=1
+fi
+
+# 1. Exact artifact identity — no range: own version, or exactly the registered heir's.
+ARENA_RELEASE_VERSION="$( ((inherited)) && echo "$heir" || echo "$VERSION")" "$SCRIPT_DIR/check-metadata.sh" >/dev/null ||
   fail "artefatos devem estar exatamente em $VERSION"
 
 # 2. Every historical guarantee (v0.12.7 and its chain), invoked as the registered heir.
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.12.7-contract.sh" >/dev/null ||
+RAMUVI_CONTRACT_HEIR="$( ((inherited)) && echo "$heir" || echo "$VERSION")" "$SCRIPT_DIR/verify-v0.12.7-contract.sh" >/dev/null ||
   fail "contrato histórico (v0.12.7 e anteriores) violado"
 
 # 3. Schema head: V76.. present once, additive, nothing beyond the registered head.
@@ -35,7 +47,7 @@ for ((n = 76; n <= schema_head; n++)); do
   ! ramuvi_sql_has_destructive_statement "${found[0]}" || fail "V${n} deve ser aditiva"
 done
 beyond=("$MIGRATIONS"/V$((schema_head + 1))__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
+((inherited)) || [[ ! -e "${beyond[0]}" ]] || fail "V$((schema_head + 1)) exige registrar um novo herdeiro e contrato"
 grep -q 'create table content_assets' "$MIGRATIONS"/V76__*.sql || fail 'V76 deve criar content_assets'
 
 # 4. Content and media invariants (ADR-0080/0081) that a refactor must not silently undo.

@@ -1,0 +1,15 @@
+# Exemplo (v0.13.1 I9): sinal de ocupação do volume de mídia. Somente leitura.
+# Não instalar nem ativar sem revisar WorkingDirectory e o destino dos alertas.
+# Saída 1 (WARN) ou 2 (CRIT) marca a unidade como "failed": use OnFailure= ou o
+# monitoramento da VPS para notificar.
+[Unit]
+Description=Ramuvi — ocupação do volume de mídia
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ramuvi
+EnvironmentFile=-/etc/ramuvi/backup.env
+ExecStart=/opt/ramuvi/scripts/release/media-capacity.sh
+UMask=0077
+TimeoutStartSec=300
