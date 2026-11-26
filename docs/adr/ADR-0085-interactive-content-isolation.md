@@ -33,6 +33,10 @@ O professor precisa reutilizar simuladores HTML/CSS/JS. ADR-0082 mantém HTML es
 - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox
 - https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
 
+## Evidência posterior e bloqueio de ativação
+
+Em 26/11/2026, o ensaio com shell separado e iframe interno srcdoc reduziu os canais HTTP: nenhum canário HTTP observado nos fluxos testados de Chromium/WebKit, inclusive navegação anteriormente permitida. Entretanto, ambos enviaram datagramas UDP a um servidor STUN sintético loopback (3 por motor). Portanto, a proposta de executar JavaScript arbitrário no navegador permanece NO-GO. A CSP não garante isolamento de rede; não confundir inspeção de compatibilidade com segurança. A decisão entre perfil declarativo e execução remota com egress/quotas deve ser registrada antes da ativação. Evidências e comandos em docs/v0.13.4/IMPLEMENTATION_PLAN.md.
+
 ## Reversão
 
 Primeiro incremento não modifica schema, endpoints ou renderização. Futuras mudanças aditivas precisam de ensaio de rollback e backups.

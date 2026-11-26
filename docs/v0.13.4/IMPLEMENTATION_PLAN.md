@@ -6,7 +6,7 @@ Baseline: 5146c7f, v0.13.3 integrada. Escopo aprovado: iniciar desenvolvimento d
 |---|---|---|
 | I0 | Auditoria, modelo de ameaça, ADR proposta | Implementado neste incremento |
 | I1 | Contrato inicial: arquivo UTF-8 único, hash, relatório de compatibilidade | Inspeção inicial, sem persistência |
-| I2 | Runtime isolado, origem própria e testes de segurança | Laboratório concluído; gate de ativação NO-GO |
+| I2 | Runtime isolado, origem própria e testes de segurança | Laboratórios simples e aninhado concluídos; egress UDP observado, gate NO-GO |
 | I3 | Importação e armazenamento com autorização contextual | Pendente |
 | I4 | Preview/gerenciamento Biblioteca | Pendente |
 | I5 | Reuso e snapshots em Jornada | Pendente |
@@ -40,3 +40,16 @@ Laboratório local com duas origens HTTP sintéticas (hosts 127.0.0.1 e localhos
 **NO-GO para JavaScript arbitrário em produção.** Manter runtime desconectado da aplicação. Próxima decisão: avaliar runtime declarativo restrito versus execução arbitrária com isolamento de rede realmente demonstrável. Não diminuir requisitos de segurança, nem trocar silenciosamente o escopo. I3 depende de contrato de modelo/armazenamento e política de execução definidos.
 
 Contrato de eventos preliminar (I7): versão 1, ready, resize (160–1600 px), completed, limite 10 mensagens por janela de 1 s, descarte de payloads extras, duplicados e pós-dispose. Não vinculado a MessageChannel nem a dados persistidos; evento completed permanece não confiável para nota, XP, presença ou progresso.
+
+
+## I2 — sandbox aninhado e limite demonstrado (26/11/2026)
+
+Perfil experimental centralizado em frontend/lib/interactive-sandbox-profile.ts. Origem de incorporação exata, HTTPS fora do laboratório, limite UTF-8 512 KiB, escape de atributo, CSP HTTP do shell incluindo frame-src none, sandbox allow-scripts em ambas as camadas, referrer-policy no-referrer, no-store, nosniff, DNS prefetch desabilitado e Permissions-Policy restritiva. Sem rota ou integração com a aplicação. A origem do shell ainda precisa ser provisionada separadamente e não deve aceitar código, segredos ou URLs por query string.
+
+Testes reais em Chromium e WebKit mobile (Playwright 1.62.1): 6/6 caracterizações do perfil aninhado, além das 6 anteriores. Nenhuma requisição HTTP canário observada para fetch, img, beacon, WebSocket, popup ou navegação HTTP interna; nenhum acesso a DOM pai/top, armazenamento ou cookies sintéticos. A primeira versão do teste marcou o simples retorno da propriedade cookie no WebKit como acesso: corrigido para verificar leitura/escrita de valores sentinela e persistência, sem confundir comportamento de API com exposição. TypeScript e 636 unitários passaram antes do último ensaio de canais.
+
+Achado P0 de arquitetura: RTCPeerConnection com STUN exclusivamente loopback e servidor UDP descartável recebeu 3 datagramas em Chromium e 3 em WebKit, sem tráfego externo ou dados reais. O teste de caracterização passa ao registrar a observação, não ao provar egress zero. Permissions-Policy para câmera/microfone não bloqueia necessariamente WebRTC de dados. Não tentar mitigar com sobrescrita de APIs JS ou filtros textuais como fronteira de segurança. CSP/frame-src none não substitui isolamento de rede.
+
+Parecer: NO-GO para HTML/JS arbitrário no navegador do aluno. Dois caminhos: (A) componentes declarativos estritos com execução apenas de código confiável da Ramuvi, sem eval, HTML arbitrário, URLs ou expressões executáveis; (B) execução remota em ambiente efêmero com controle de egress na camada de rede, isolamento de processo e quotas, transmitindo somente apresentação/interação, com custo e complexidade maiores. A é recomendação de MVP, B exige avaliação de infraestrutura, privacidade e custo. Não substituir silenciosamente o escopo de compatibilidade com HTML importado. Preservar o inspetor como diagnóstico inerte. Nenhuma aprovação de produção inferida.
+
+Antes de qualquer nova integração: validar política de runtime e modelo de ameaça revisados, bridge com identidade de instância e descarte, autorização contextual, backups, limites de CPU/memória e homologação em dispositivos reais.
