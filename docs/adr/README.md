@@ -128,3 +128,9 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0088 — Composição de recursos educacionais](ADR-0088-educational-content-composition.md) — composição aprovada, backend I5 inicial implementado, ativação pendente.
 
 - [ADR-0089 — Reutilização e atualização explícita de simuladores](ADR-0089-interactive-reuse-and-explicit-updates.md) — decisão de escopo aprovada, ativação pendente.
+
+- [ADR-0090 — Publicação, entrega contextual e recuperação de Jornadas interativas](ADR-0090-interactive-publication-and-contextual-delivery.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
+
+- [ADR-0091 — Autonomia das Jornadas e Biblioteca multimodal](ADR-0091-journey-autonomy-and-multimodal-library.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
+
+- [ADR-0092 — Disponibilidade offline seletiva de conteúdo interativo](ADR-0092-selective-offline-interactive-content.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.

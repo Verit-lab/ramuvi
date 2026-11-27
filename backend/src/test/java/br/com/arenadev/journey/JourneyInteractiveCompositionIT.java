@@ -258,4 +258,72 @@ class JourneyInteractiveCompositionIT {
             assertThat(journeys.get(journey.id()).status()).isEqualTo(published ? JourneyStatus.PUBLISHED : JourneyStatus.DRAFT);
         }
     }
+
+    private JourneyService.StageInput existing(JourneyService.StageView stage, String title) {
+        return new JourneyService.StageInput(stage.id().toString(), title, stage.description(), stage.activityId(),
+                stage.unlockRule(), stage.completionRule(), stage.sectionId()==null?null:stage.sectionId().toString(),
+                stage.sectionTitle(), stage.itemType(), stage.learningResourceId());
+    }
+
+    @Test
+    void normalStructureSaveAndReorderPreserveDraftBindingsAndSnapshot() {
+        var original=resources.create(doc("Original"));
+        var journey=draft("# Teoria");
+        UUID id=stage(journey);
+        var initial=composition.get(journey.id(),id);
+        String markdown="# Teoria local\n\n```ramuvi-interactive\nmain\n```";
+        var binding=pin("main",original);
+        composition.edit(journey.id(),id,new JourneyInteractiveCompositionService.EditInput(initial.updatedAt(),List.of(binding),markdown));
+        var before=journeys.get(journey.id()).stages().getFirst();
+        var added=new JourneyService.StageInput(null,"Novo conteúdo",null,null,JourneyUnlockRule.IMMEDIATE,JourneyCompletionRule.MANUAL,null,null,JourneyItemType.CONTENT,null);
+        var changed=journeys.update(journey.id(),new JourneyService.JourneyInput(journey.classroomId(),"Renomeada",null,List.of(added,existing(before,"Etapa renomeada"))));
+        assertThat(changed.stages()).extracting(JourneyService.StageView::title).containsExactly("Novo conteúdo","Etapa renomeada");
+        assertThat(changed.stages().getLast().id()).isEqualTo(id);
+        assertThat(composition.get(journey.id(),id).bindings()).containsExactly(binding);
+        assertThat(composition.get(journey.id(),id).markdown()).isEqualTo(markdown);
+        var bad=new JourneyService.StageInput(id.toString(),"Troca",null,null,JourneyUnlockRule.IMMEDIATE,JourneyCompletionRule.MANUAL,null,null,JourneyItemType.CONTENT,null);
+        assertThatThrownBy(()->journeys.update(journey.id(),new JourneyService.JourneyInput(journey.classroomId(),"Não gravar",null,List.of(bad))))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(journeys.get(journey.id()).title()).isEqualTo("Renomeada");
+        assertThat(composition.get(journey.id(),id).bindings()).containsExactly(binding);
+    }
+
+    @Test
+    void stageLocalEditorNeverMutatesSharedSourceAndExplicitRefreshRequiresConsent() {
+        var journey=draft("# Original");
+        UUID id=stage(journey);
+        UUID source=journey.stages().getFirst().learningResourceId();
+        var other=journeys.create(new JourneyService.JourneyInput(journey.classroomId(),"Outra Jornada",null,
+                List.of(new JourneyService.StageInput(null,"Outro",null,null,JourneyUnlockRule.IMMEDIATE,JourneyCompletionRule.MANUAL,null,null,JourneyItemType.CONTENT,source))));
+        var before=journeys.stageContent(journey.id(),id);
+        journeys.updateStageContent(journey.id(),id,new JourneyService.StageContentInput("# Local",before.updatedAt()));
+        var after=journeys.stageContent(journey.id(),id);
+        assertThat(after.body()).isEqualTo("# Local");
+        assertThat(after.differsFromCurrentSource()).isTrue();
+        assertThat(materials.findById(source).orElseThrow().getBody()).isEqualTo("# Original");
+        assertThat(journeys.stageContent(other.id(),stage(other)).body()).isEqualTo("# Original");
+        assertThat(journeys.get(journey.id()).stages().getFirst().resourceSnapshotRevision()).isEqualTo(1);
+        assertThatThrownBy(()->journeys.updateStageContent(journey.id(),id,new JourneyService.StageContentInput("# Obsoleto",before.updatedAt())))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(()->journeys.refreshStageResource(journey.id(),id)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(()->journeys.refreshStageResource(journey.id(),id,new JourneyService.RefreshInput(99,true))).isInstanceOf(IllegalStateException.class);
+        journeys.refreshStageResource(journey.id(),id,new JourneyService.RefreshInput(1,true));
+        assertThat(journeys.stageContent(journey.id(),id).body()).isEqualTo("# Original");
+        assertThat(journeys.stageContent(journey.id(),id).differsFromCurrentSource()).isFalse();
+    }
+
+    @Test
+    void consolidatedEditorCanCustomizeTwoStagesWithSameSourceIndependently() {
+        var seed=draft("# Original");
+        UUID source=seed.stages().getFirst().learningResourceId();
+        var journey=journeys.create(new JourneyService.JourneyInput(seed.classroomId(),"Jornada",null,List.of(
+                new JourneyService.StageInput(null,"Primeira",null,null,JourneyUnlockRule.IMMEDIATE,JourneyCompletionRule.MANUAL,null,null,JourneyItemType.CONTENT,source),
+                new JourneyService.StageInput(null,"Segunda",null,null,JourneyUnlockRule.IMMEDIATE,JourneyCompletionRule.MANUAL,null,null,JourneyItemType.CONTENT,source))));
+        var initial=journeys.markdown(journey.id());
+        journeys.updateMarkdown(journey.id(),new JourneyService.MarkdownInput("# Jornada\n\n## Jornada principal\n\n### Primeira\n\nTexto um\n\n### Segunda\n\nTexto dois",initial.updatedAt()));
+        assertThat(journeys.stageContent(journey.id(),journey.stages().getFirst().id()).body()).isEqualTo("Texto um");
+        assertThat(journeys.stageContent(journey.id(),journey.stages().getLast().id()).body()).isEqualTo("Texto dois");
+        assertThat(materials.findById(source).orElseThrow().getBody()).isEqualTo("# Original");
+        assertThat(journeys.markdown(journey.id()).markdown()).contains("Texto um","Texto dois").doesNotContain("# Original");
+    }
 }

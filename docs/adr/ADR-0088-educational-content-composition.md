@@ -35,3 +35,7 @@ O editor de Jornada oferece Simuladores em etapas salvas, com seletor da Bibliot
 ## I6a — leitura contextual (26/11/2026)
 
 O DTO de leitura de etapa recebe somente slots, revisão e JSON das referências da própria etapa, após os controles existentes de autorização/publicação/disponibilidade; não expõe endpoint global de recurso ao aluno. Preview autenticado do professor com no-store, leitura consistente e renderização local no leitor compartilhado. Navegação não reutiliza o conteúdo de etapa/contexto anterior. Pacote offline de Jornada com vínculos é recusado. V78 e bloqueio de publicação permanecem: ainda faltam testes de entrega efetiva a alunos em Jornadas publicadas, compartilhamento, exportação, projeção e critérios de publicação. Não inferir progresso das interações.
+
+## Revisão do planejamento
+
+A revisão do planejamento desdobra o antigo I6 em I6b (publicação/estudo online), I6c (autonomia/edição) e I6d (Biblioteca multimodal), seguida de I7/I8. ADR-0090, ADR-0091 e ADR-0092 são propostas de evolução; prevalecem como plano de trabalho, não como implementação ou substituição de decisões aceitas. Bloqueios V78 permanecem até as fatias respectivas.

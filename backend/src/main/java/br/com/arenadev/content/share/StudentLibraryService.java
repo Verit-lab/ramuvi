@@ -49,9 +49,10 @@ public class StudentLibraryService {
                 rs.getTimestamp("saved_at").toInstant()}, itemId, accountId);
         if (rows.isEmpty()) throw notFound();
         var snapshot = shares.snapshot((UUID) rows.getFirst()[0]);
+        var delivery=shares.delivery(snapshot);
         return new ItemContent(itemId, snapshot.title(), snapshot.summary(), snapshot.format(), snapshot.body(),
                 snapshot.sourceUrl(), snapshot.sourceLabel(), snapshot.revision(), snapshot.copyProtected(),
-                snapshot.sourceUrl() != null, (Instant) rows.getFirst()[1]);
+                snapshot.sourceUrl() != null, (Instant) rows.getFirst()[1],delivery.status(),delivery.notice(),delivery.placements());
     }
 
     /** Removes the item from the collection only; the teacher's resource and snapshots stay. */
@@ -72,5 +73,5 @@ public class StudentLibraryService {
 
     public record ItemContent(UUID id, String title, String summary, LearningResourceFormat format, String body,
                               String sourceUrl, String sourceLabel, int revision, boolean copyProtected,
-                              boolean externalReference, Instant savedAt) { }
+                              boolean externalReference, Instant savedAt,String interactiveStatus,String interactiveNotice,List<LibraryShareService.Placement> interactive) { }
 }

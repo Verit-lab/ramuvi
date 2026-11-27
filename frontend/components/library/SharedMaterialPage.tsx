@@ -98,7 +98,7 @@ export default function SharedMaterialPage() {
             : material.alreadySaved && !material.savedVersionDiffers ? <p role="status">Este material já está na sua Biblioteca. <Link href="/learn/library">Abrir Minha Biblioteca</Link></p>
               : <p>{material.savedVersionDiffers ? "Você já salvou outra versão deste material." : "Guarde este material na sua conta para ler em qualquer aparelho."}</p>}
           {saveError && <p role="alert">{saveError}</p>}
-        </div> : <p>Somente visualização. Este link não salva o material nem registra progresso.</p>}
+        </div> : <p>{material.interactiveStatus === "UNAVAILABLE" && material.permission === "SAVE" ? "O salvamento está temporariamente indisponível." : "Somente visualização. Este link não salva o material nem registra progresso."}</p>}
         {material.canSave && !saved && (!material.alreadySaved || material.savedVersionDiffers) && <button type="button" className={styles.readerPrimary} disabled={saving}
           onClick={() => void save(material.savedVersionDiffers)} data-testid="shared-material-save">
           {saving ? "Salvando…" : material.savedVersionDiffers ? "Substituir pela versão deste link" : "Salvar na Minha Biblioteca"}

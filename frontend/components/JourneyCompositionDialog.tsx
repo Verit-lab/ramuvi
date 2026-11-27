@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { DialogCloseButton } from "@/components/ui";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
-import { fetchInteractiveComposition, listInteractiveResources, readInteractiveRevision, saveInteractiveComposition, type InteractiveBinding, type InteractiveComposition, type InteractiveSummary } from "@/lib/interactive-resource-api";
+import { fetchInteractiveComposition, fetchMaterialInteractiveComposition, saveMaterialInteractiveComposition, type MaterialInteractiveComposition, listInteractiveResources, readInteractiveRevision, saveInteractiveComposition, type InteractiveBinding, type InteractiveComposition, type InteractiveSummary } from "@/lib/interactive-resource-api";
 import DeclarativeInteractiveRenderer from "./DeclarativeInteractiveRenderer";
 import { SegmentedMarkdown } from "./SegmentedMarkdown";
+import { teacherAssets } from "@/lib/content-media";
 import styles from "./JourneyManager.module.css";
 import local from "./JourneyCompositionDialog.module.css";
 
@@ -19,10 +20,10 @@ const unusedSlot = (bindings: InteractiveBinding[], markdown: string) => {
   return null;
 };
 
-export default function JourneyCompositionDialog({ journeyId, stageId, title, onClose, onSaved }: {
-  journeyId: string; stageId: string; title: string; onClose: () => void; onSaved: () => Promise<void>;
+export default function JourneyCompositionDialog({ journeyId, stageId, materialId, title, onClose, onSaved }: {
+  journeyId?: string; stageId?: string; materialId?: string; title: string; onClose: () => void; onSaved: () => Promise<void>;
 }) {
-  const [view, setView] = useState<InteractiveComposition | null>(null);
+  const [view, setView] = useState<InteractiveComposition | MaterialInteractiveComposition | null>(null);
   const [library, setLibrary] = useState<InteractiveSummary[]>([]);
   const [bindings, setBindings] = useState<InteractiveBinding[]>([]);
   const [markdown, setMarkdown] = useState("");
@@ -41,11 +42,11 @@ export default function JourneyCompositionDialog({ journeyId, stageId, title, on
   useModalKeyboard(true, closeDialog, dialog, close);
   useEffect(() => {
     let live = true;
-    void Promise.all([fetchInteractiveComposition(journeyId, stageId), listInteractiveResources(false)]).then(([loaded, rows]) => {
+    void Promise.all([materialId ? fetchMaterialInteractiveComposition(materialId) : fetchInteractiveComposition(journeyId!, stageId!), listInteractiveResources(false)]).then(([loaded, rows]) => {
       if (live) { setView(loaded); setBindings(loaded.bindings); setMarkdown(loaded.markdown ?? ""); setLibrary(rows); }
     }).catch(failure => { if (live) setError(failure instanceof Error ? failure.message : "Não foi possível abrir a composição."); });
     return () => { live = false; };
-  }, [journeyId, stageId]);
+  }, [journeyId, stageId, materialId]);
 
   async function run(action: () => Promise<void>) {
     if (guard.current) return;
@@ -84,9 +85,9 @@ export default function JourneyCompositionDialog({ journeyId, stageId, title, on
   }
   async function save() {
     if (!view?.editable) return;
-    const saved = await saveInteractiveComposition(view, bindings, view.mode === "MARKDOWN" ? markdown : null);
+    const saved = "materialId" in view ? await saveMaterialInteractiveComposition(view, bindings, markdown) : await saveInteractiveComposition(view, bindings, view.mode === "MARKDOWN" ? markdown : null);
     setView(saved); setBindings(saved.bindings); setMarkdown(saved.markdown ?? ""); setPreview(null);
-    setNotice("Composição salva. O material original permanece inalterado.");
+    setNotice(materialId ? "Material salvo. Jornadas existentes preservam as revisões fixadas." : "Composição salva. O material original permanece inalterado.");
     await onSaved();
   }
   async function previewSaved() {
@@ -105,7 +106,7 @@ export default function JourneyCompositionDialog({ journeyId, stageId, title, on
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!view && !error && <p role="status">Carregando composição...</p>}
-      {view && !view.editable && <p role="note">Somente etapas de conteúdo manual em rascunhos, independentes ou Markdown, podem receber simuladores.</p>}
+      {view && !view.editable && <p role="note">{materialId ? "Somente materiais Markdown ativos podem receber simuladores." : "Somente etapas de conteúdo manual em rascunhos, independentes ou Markdown, podem receber simuladores."}</p>}
       {view?.editable && <>
         <div className={local.picker}>
           <label>Simulador da Biblioteca<select aria-label="Simulador da Biblioteca" value={choice} disabled={busy} onChange={event => { setChoice(event.target.value); setCandidate(null); }}>
@@ -121,8 +122,8 @@ export default function JourneyCompositionDialog({ journeyId, stageId, title, on
           <button type="button" className={styles.primary} disabled={busy || !choice || bindings.length >= 8} onClick={add}>Inserir simulador</button>
         </div>
         {candidate && <DeclarativeInteractiveRenderer documentJson={candidate.json} instanceKey={"candidate:" + candidate.id + ":" + candidate.revision}/>}
-        {view.mode === "MARKDOWN" && <label className={local.field}>Markdown da etapa (cópia local)
-          <textarea className={styles.textEditorBody} aria-label="Markdown da etapa" value={markdown} disabled={busy} onChange={event => { setMarkdown(event.target.value); setPreview(null); }}/>
+        {view.mode === "MARKDOWN" && <label className={local.field}>{materialId ? "Markdown do material" : "Markdown da etapa (cópia local)"}
+          <textarea className={styles.textEditorBody} aria-label={materialId ? "Markdown do material" : "Markdown da etapa"} value={markdown} disabled={busy} onChange={event => { setMarkdown(event.target.value); setPreview(null); }}/>
         </label>}
         <p>{bindings.length}/8 posições. {view.mode === "MARKDOWN" ? "Novos simuladores entram no final do Markdown. Mova os blocos no texto e ajuste a ordem da lista quando necessário. Se remover um bloco não gerado pelo editor, retire também a marcação do texto." : "Os simuladores serão exibidos na ordem da lista."}</p>
         <div className={local.list}>{bindings.map((binding,index) => <div key={binding.slot} className={local.row}>
@@ -136,9 +137,9 @@ export default function JourneyCompositionDialog({ journeyId, stageId, title, on
         </div>
       </>}
       {preview && view && <section className={local.preview} aria-label="Prévia da composição">
-        {view.mode === "MARKDOWN" ? <SegmentedMarkdown interactive={preview}>{view.markdown ?? ""}</SegmentedMarkdown> : view.bindings.map(binding => <DeclarativeInteractiveRenderer key={binding.slot} documentJson={preview.get(binding.slot) ?? ""} instanceKey={binding.slot}/>)}
+        {view.mode === "MARKDOWN" ? <SegmentedMarkdown interactive={preview} resolveAsset={teacherAssets}>{view.markdown ?? ""}</SegmentedMarkdown> : view.bindings.map(binding => <DeclarativeInteractiveRenderer key={binding.slot} documentJson={preview.get(binding.slot) ?? ""} instanceKey={binding.slot}/>)}
       </section>}
-      <p>Publicação interativa permanece bloqueada até a validação do leitor do aluno.</p>
+      <p>{materialId ? "Reutilize o material integralmente em uma Jornada em rascunho. O compartilhamento depende da publicação habilitada. Projeção híbrida ainda indisponível." : "A publicação depende das capacidades habilitadas no servidor e da validação da composição."}</p>
     </section>
   </div>;
 }

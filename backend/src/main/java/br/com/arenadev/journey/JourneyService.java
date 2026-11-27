@@ -7,7 +7,10 @@ import br.com.arenadev.classroom.ClassroomRepository;
 import br.com.arenadev.classroom.Enrollment;
 import br.com.arenadev.classroom.EnrollmentRepository;
 import br.com.arenadev.content.LearningResource;
-import br.com.arenadev.content.LearningResourceService;
+import br.com.arenadev.content.ContentCanonicalizer;
+import br.com.arenadev.content.InteractiveSlots;
+import br.com.arenadev.content.LearningResourceFormat;
+import br.com.arenadev.content.ingestion.ContentIngestionLimits;
 import br.com.arenadev.content.LearningResourceRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import br.com.arenadev.submission.ActivitySubmissionRepository;
@@ -27,7 +30,8 @@ public class JourneyService {
     private final EnrollmentRepository enrollmentRepository;
     private final JourneyStageProgressRepository progressRepository;
     private final ActivitySubmissionRepository submissionRepository;
-    private final LearningResourceService learningResourceService;
+    private final ContentCanonicalizer canonicalizer;
+    private final br.com.arenadev.content.interactive.LibraryInteractiveCompositionService libraryComposition;
     private final JourneyInteractiveCompositionService composition;
 
     public JourneyService(
@@ -38,8 +42,9 @@ public class JourneyService {
             EnrollmentRepository enrollmentRepository,
             JourneyStageProgressRepository progressRepository,
             ActivitySubmissionRepository submissionRepository,
-            LearningResourceService learningResourceService,
-            JourneyInteractiveCompositionService composition
+            ContentCanonicalizer canonicalizer,
+            JourneyInteractiveCompositionService composition,
+            br.com.arenadev.content.interactive.LibraryInteractiveCompositionService libraryComposition
     ) {
         this.journeyRepository = journeyRepository;
         this.classroomRepository = classroomRepository;
@@ -48,8 +53,9 @@ public class JourneyService {
         this.enrollmentRepository = enrollmentRepository;
         this.progressRepository = progressRepository;
         this.submissionRepository = submissionRepository;
-        this.learningResourceService = learningResourceService;
+        this.canonicalizer = canonicalizer;
         this.composition = composition;
+        this.libraryComposition = libraryComposition;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +86,7 @@ public class JourneyService {
         if (!journey.getClassroom().getId().equals(input.classroomId())) {
             throw new IllegalArgumentException("A jornada não pode ser movida para outra turma.");
         }
-        if (input.stages() != null) composition.requireLegacyEditable(id);
+        if (input.stages() != null) requireSafeStructure(journey, input.stages());
         journey.update(input.title().trim(), clean(input.description()));
         // A setting, not structure: it can change after publishing.
         if (input.copyProtected() != null) journey.changeCopyProtection(input.copyProtected());
@@ -121,9 +127,11 @@ public class JourneyService {
     @Transactional
     public JourneyView publish(UUID id) {
         Journey journey = lockJourney(id);
-        composition.requirePublishable(journey);
         validatePublishable(journey);
+        composition.requirePublishable(journey);
         journey.publish();
+        // Execute the database compatibility guard while the publication transaction is active.
+        journeyRepository.saveAndFlush(journey);
         return toView(journey);
     }
 
@@ -136,64 +144,97 @@ public class JourneyService {
 
     @Transactional
     public JourneyView refreshStageResource(UUID journeyId, UUID stageId) {
-        Journey journey = lockJourney(journeyId);
-        composition.requireLegacyEditable(journeyId);
-        if (journey.getStatus() == JourneyStatus.ARCHIVED) {
-            throw new IllegalStateException("Jornada arquivada não pode atualizar snapshots de conteúdo.");
-        }
-        JourneyStage stage = requireStage(journey, stageId);
-        LearningResource resource = stage.getLearningResource();
-        if (resource == null) {
-            throw new IllegalStateException("Esta etapa não está vinculada a um material da Biblioteca.");
-        }
-        if (!resource.isLibraryVisible() && resource.getArchivedAt() != null) {
-            throw new IllegalStateException("Restaure o material na Biblioteca antes de atualizar o snapshot.");
-        }
-        stage.materializeResource(resource);
-        return toView(journey);
+        return refreshStageResource(journeyId, stageId, null);
     }
 
-    /** The current text of the material behind a stage, as the teacher will edit it. */
-    @Transactional(readOnly = true)
-    public StageContentView stageContent(UUID journeyId, UUID stageId) {
-        Journey journey = requireJourney(journeyId);
-        JourneyStage stage = requireStage(journey, stageId);
-        LearningResource resource = requireStageResource(stage);
-        // The teacher opened the editor from this stage, so the dialog carries its name.
-        return new StageContentView(stageId, stage.getTitle(), resource.getBody(), resource.getFormat().name(),
-                resource.isLibraryVisible(), journey.getStatus() == JourneyStatus.ARCHIVED);
-    }
-
-    /**
-     * Corrects the text of a stage in place. The stage keeps its id, so students keep their
-     * progress; the source material advances one revision and this stage takes it as its snapshot.
-     */
     @Transactional
-    public JourneyView updateStageContent(UUID journeyId, UUID stageId, StageContentInput input) {
+    public JourneyView refreshStageResource(UUID journeyId, UUID stageId, RefreshInput input) {
         Journey journey = lockJourney(journeyId);
-        composition.requireLegacyEditable(journeyId);
-        if (journey.getStatus() == JourneyStatus.ARCHIVED) {
-            throw new IllegalStateException("Jornada arquivada não pode ser alterada. Crie uma nova jornada.");
-        }
+        requireEditable(journey);
         JourneyStage stage = requireStage(journey, stageId);
-        LearningResource resource = learningResourceService.updateBody(requireStageResource(stage).getId(), input == null ? null : input.body());
+        requireUnboundStage(stage);
+        LearningResource resource = learningResourceRepository.findByIdForShare(requireStageResource(stage).getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso de aprendizagem não encontrado."));
+        if (libraryComposition.hasBindings(resource.getId()))
+            throw new IllegalStateException("Atualização de material híbrido exige preservar os vínculos. Adicione uma nova etapa em rascunho.");
+        if (!resource.isLibraryVisible() && resource.getArchivedAt() != null)
+            throw new IllegalStateException("Restaure o material na Biblioteca antes de atualizar o snapshot.");
+        if (input != null && input.expectedRevision() != null && input.expectedRevision() != resource.getRevision())
+            throw new IllegalStateException("O material mudou. Consulte novamente a revisão disponível.");
+        // Without historical source bodies, a difference may be either a newer source or a local edit.
+        // Always require explicit replacement when the UI has presented a differing local snapshot.
+        if (stage.differsFromCurrentSource() && (input == null || !Boolean.TRUE.equals(input.confirmReplacement()))) {
+            throw new IllegalStateException("Confirme a substituição do texto local pela revisão atual da Biblioteca.");
+        }
+        if (journey.getStatus() == JourneyStatus.PUBLISHED && resource.getFormat() == LearningResourceFormat.MARKDOWN
+                && !InteractiveSlots.extract(resource.getBody()).isEmpty())
+            throw new IllegalStateException("O material contém posições interativas. Use uma composição compatível.");
         stage.materializeResource(resource);
         journey.update(journey.getTitle(), journey.getDescription());
         return toView(journey);
     }
 
-    /** Consolidated Markdown, preserving existing stage identifiers and progress. */
+    public record RefreshInput(Integer expectedRevision, Boolean confirmReplacement) {}
+
+    /** The editor always opens the effective stage snapshot, not the current source. */
+    @Transactional(readOnly = true)
+    public StageContentView stageContent(UUID journeyId, UUID stageId) {
+        Journey journey = requireJourney(journeyId);
+        JourneyStage stage = requireStage(journey, stageId);
+        LearningResource resource = requireStageResource(stage);
+        return new StageContentView(stageId, stage.getTitle(), stage.effectiveBody(), stage.effectiveFormat(),
+                resource.isLibraryVisible(), journey.getStatus() == JourneyStatus.ARCHIVED || composition.hasStageBindings(stageId),
+                journey.getUpdatedAt(), stage.differsFromCurrentSource());
+    }
+
+    @Transactional
+    public JourneyView updateStageContent(UUID journeyId, UUID stageId, StageContentInput input) {
+        Journey journey = lockJourney(journeyId);
+        requireEditable(journey);
+        if (input != null && input.expectedUpdatedAt() != null && !input.expectedUpdatedAt().equals(journey.getUpdatedAt()))
+            throw new IllegalStateException("A Jornada mudou. Reabra o texto antes de salvar.");
+        JourneyStage stage = requireStage(journey, stageId);
+        if (editLocalText(stage, input == null ? null : input.body())) journey.update(journey.getTitle(), journey.getDescription());
+        return toView(journey);
+    }
+
+    private boolean editLocalText(JourneyStage stage, String body) {
+        requireUnboundStage(stage);
+        LearningResource source = requireStageResource(stage);
+        if (body == null || body.isBlank()) throw new IllegalArgumentException("O conteúdo não pode ficar vazio.");
+        ContentIngestionLimits.requireWithinAnalysisLimit(body);
+        var canonical = canonicalizer.canonicalize(stage.getTitle(), body, LearningResourceFormat.valueOf(stage.effectiveFormat()),
+                stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceUrl() : source.getSourceUrl(),
+                source.getSubject(), source.getTags(), source.getLanguage());
+        if (canonical.body() == null) throw new IllegalArgumentException("O conteúdo não pode ficar vazio.");
+        if (canonical.format() == LearningResourceFormat.MARKDOWN && !InteractiveSlots.extract(canonical.body()).isEmpty())
+            throw new IllegalStateException("Use o editor de composição para associar posições interativas.");
+        if (Objects.equals(stage.effectiveBody(), canonical.body())) return false;
+        stage.editLocalBody(canonical.body());
+        return true;
+    }
+
+    private void requireEditable(Journey journey) {
+        if (journey.getStatus() == JourneyStatus.ARCHIVED)
+            throw new IllegalStateException("Jornada arquivada não pode ser alterada. Crie uma nova jornada.");
+    }
+
+    private void requireUnboundStage(JourneyStage stage) {
+        if (composition.hasStageBindings(stage.getId()))
+            throw new IllegalStateException("Esta etapa contém simuladores. Edite pelo editor de composição; revisões publicadas permanecem protegidas.");
+    }
+
+    /** Consolidated Markdown of effective stage snapshots, preserving identity and progress. */
     @Transactional(readOnly = true)
     public MarkdownView markdown(UUID journeyId) {
         Journey journey = requireJourney(journeyId);
-        List<JourneyStage> stages = journey.getStages();
         List<JourneyMarkdown.Part> parts = new ArrayList<>();
         List<String> modules = new ArrayList<>();
-        for (JourneyStage stage : stages) {
-            LearningResource resource = requireStageResource(stage);
-            if (resource.getFormat() != br.com.arenadev.content.LearningResourceFormat.MARKDOWN)
+        for (JourneyStage stage : journey.getStages()) {
+            requireStageResource(stage);
+            if (!"MARKDOWN".equals(stage.effectiveFormat()))
                 throw new IllegalStateException("O editor consolidado aceita apenas conteúdos Markdown. Edite os demais conteúdos individualmente.");
-            parts.add(new JourneyMarkdown.Part(stage.getTitle(), resource.getBody()));
+            parts.add(new JourneyMarkdown.Part(stage.getTitle(), stage.effectiveBody()));
             modules.add(stage.getSection() == null ? "Jornada principal" : stage.getSection().getTitle());
         }
         return new MarkdownView(JourneyMarkdown.render(journey.getTitle(), journey.getDescription(), parts, modules), journey.getUpdatedAt());
@@ -202,41 +243,24 @@ public class JourneyService {
     @Transactional
     public JourneyView updateMarkdown(UUID journeyId, MarkdownInput input) {
         Journey journey = lockJourney(journeyId);
-        composition.requireLegacyEditable(journeyId);
-        if (journey.getStatus() == JourneyStatus.ARCHIVED)
-            throw new IllegalStateException("Jornada arquivada não pode ser alterada.");
+        requireEditable(journey);
         if (input == null || input.expectedUpdatedAt() == null || !input.expectedUpdatedAt().equals(journey.getUpdatedAt()))
             throw new IllegalStateException("A jornada foi modificada. Reabra o Markdown para evitar sobrescrever alterações de outra edição.");
         List<JourneyStage> stages = journey.getStages();
         List<JourneyMarkdown.Part> parts = JourneyMarkdown.parse(input.markdown(), stages.stream().map(JourneyStage::getTitle).toList());
-        Map<UUID, String> sharedBodies = new HashMap<>();
-        for (int i = 0; i < stages.size(); i++) {
-            LearningResource resource = requireStageResource(stages.get(i));
-            if (resource.getFormat() != br.com.arenadev.content.LearningResourceFormat.MARKDOWN)
-                throw new IllegalStateException("Todos os conteúdos precisam estar em Markdown.");
-            String prior = sharedBodies.putIfAbsent(resource.getId(), parts.get(i).body());
-            if (prior != null && !prior.equals(parts.get(i).body()))
-                throw new IllegalStateException("Duas etapas compartilham o mesmo material com textos diferentes. Corrija-as individualmente.");
-        }
-        Map<UUID, LearningResource> changed = new HashMap<>();
+        boolean changed = false;
         for (int i = 0; i < stages.size(); i++) {
             JourneyStage stage = stages.get(i);
-            LearningResource old = requireStageResource(stage);
+            requireStageResource(stage);
+            if (!"MARKDOWN".equals(stage.effectiveFormat()))
+                throw new IllegalStateException("Todos os conteúdos precisam estar em Markdown.");
             String body = parts.get(i).body();
-            if (!body.equals(old.getBody().strip()) && !changed.containsKey(old.getId())) {
-                changed.put(old.getId(), learningResourceService.updateBody(old.getId(), body));
-            }
+            if (!Objects.equals(body, Objects.toString(stage.effectiveBody(), "").strip()))
+                changed |= editLocalText(stage, body);
         }
-        if (!changed.isEmpty()) {
-            for (JourneyStage stage : stages) {
-                LearningResource changedResource = changed.get(requireStageResource(stage).getId());
-                if (changedResource != null) stage.materializeResource(changedResource);
-            }
-            journey.update(journey.getTitle(), journey.getDescription());
-        }
+        if (changed) journey.update(journey.getTitle(), journey.getDescription());
         return toView(journey);
     }
-
     public record MarkdownView(String markdown, Instant updatedAt) {}
     public record MarkdownInput(String markdown, Instant expectedUpdatedAt) {}
 
@@ -245,6 +269,66 @@ public class JourneyService {
             throw new IllegalStateException("Esta etapa não tem texto próprio para editar.");
         }
         return stage.getLearningResource();
+    }
+
+    private void requireSafeStructure(Journey journey, List<StageInput> inputs) {
+        if (!composition.hasBindings(journey.getId())) return;
+        Map<UUID, StageInput> requested = new HashMap<>();
+        Set<UUID> existing = new HashSet<>(journey.getStages().stream().map(JourneyStage::getId).toList());
+        for (StageInput input : inputs) {
+            if (input == null) throw new IllegalArgumentException("Etapa inválida.");
+            if (input.id() == null || input.id().isBlank()) continue;
+            UUID id = parseUuid(input.id());
+            if (id == null || !existing.contains(id) || requested.putIfAbsent(id,input) != null)
+                throw new IllegalArgumentException("Identificador de etapa inválido ou repetido.");
+        }
+        for (JourneyStage stage : journey.getStages()) {
+            if (!composition.hasStageBindings(stage.getId())) continue;
+            StageInput target = requested.get(stage.getId());
+            UUID source = stage.getLearningResource() == null ? null : stage.getLearningResource().getId();
+            if (target == null || target.activityId() != null
+                    || (target.itemType() != null && target.itemType() != JourneyItemType.CONTENT)
+                    || (target.completionRule() != null && target.completionRule() != JourneyCompletionRule.MANUAL)
+                    || !Objects.equals(source, target.learningResourceId()))
+                throw new IllegalStateException("Preserve a etapa e os vínculos de simuladores; remova-os explicitamente no editor de composição quando permitido.");
+        }
+        if (journey.getStatus() != JourneyStatus.PUBLISHED) return;
+        // Existing progress (including redeemed access), automatic activity results, or manual
+        // chapter release make changing earlier progression ambiguous. Allow metadata and
+        // appending new contents only; a safe reorder remains possible before study/release.
+        boolean protectedProgress = journey.getReleasedChapterCount() != null
+                || journey.getStages().stream().anyMatch(stage -> stage.getCompletionRule() != JourneyCompletionRule.MANUAL)
+                || progressRepository.anyStudyStarted(existing);
+        if (!protectedProgress) return;
+        if (inputs.size() < journey.getStages().size())
+            throw new IllegalStateException("A Jornada possui estudo ou liberação registrada. Preserve a sequência existente.");
+        for (int i = 0; i < journey.getStages().size(); i++) {
+            JourneyStage stage = journey.getStages().get(i);
+            StageInput target = inputs.get(i);
+            UUID section = stage.getSection() == null ? null : stage.getSection().getId();
+            UUID activity = stage.getActivity() == null ? null : stage.getActivity().getId();
+            UUID source = stage.getLearningResource() == null ? null : stage.getLearningResource().getId();
+            JourneyUnlockRule unlock = i == 0 ? JourneyUnlockRule.IMMEDIATE :
+                    Objects.requireNonNullElse(target.unlockRule(), JourneyUnlockRule.PREVIOUS_STAGE_COMPLETED);
+            JourneyItemType type = Objects.requireNonNullElse(target.itemType(), target.activityId()==null?JourneyItemType.CONTENT:JourneyItemType.ACTIVITY);
+            if (!Objects.equals(stage.getId(), parseUuid(target.id()))
+                    || !Objects.equals(section, parseUuid(target.sectionId()))
+                    || !Objects.equals(activity, target.activityId())
+                    || !Objects.equals(source, target.learningResourceId())
+                    || stage.getUnlockRule() != unlock || stage.getItemType() != type
+                    || stage.getCompletionRule() != Objects.requireNonNullElse(target.completionRule(), JourneyCompletionRule.MANUAL))
+                throw new IllegalStateException("A Jornada possui estudo ou liberação registrada. Preserve a sequência e as regras existentes.");
+        }
+        // Appending into an earlier chapter would change its released contents.
+        Set<UUID> previousSections = new HashSet<>();
+        journey.getStages().forEach(stage -> previousSections.add(stage.getSection()==null?null:stage.getSection().getId()));
+        UUID lastSection = journey.getStages().getLast().getSection()==null?null:journey.getStages().getLast().getSection().getId();
+        for (int i=journey.getStages().size();i<inputs.size();i++) {
+            StageInput target=inputs.get(i);
+            UUID section=parseUuid(target.sectionId());
+            if (previousSections.contains(section) && !Objects.equals(section,lastSection))
+                throw new IllegalStateException("Acrescente novos conteúdos ao final da sequência, sem reabrir capítulos anteriores.");
+        }
     }
 
     private void requireNoStudyOnRemovedStages(Journey journey, List<StageInput> inputs) {
@@ -298,7 +382,7 @@ public class JourneyService {
 
     @Transactional
     public JourneyProgressView startStage(UUID journeyId, UUID stageId, UUID enrollmentId) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = lockJourney(journeyId);
         Enrollment enrollment = requireEnrollment(enrollmentId);
         requireSameClassroom(journey, enrollment);
         JourneyStage stage = requireStage(journey, stageId);
@@ -316,7 +400,7 @@ public class JourneyService {
 
     @Transactional
     public JourneyProgressView completeStage(UUID journeyId, UUID stageId, UUID enrollmentId) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = lockJourney(journeyId);
         Enrollment enrollment = requireEnrollment(enrollmentId);
         requireSameClassroom(journey, enrollment);
         JourneyStage stage = requireStage(journey, stageId);
@@ -423,6 +507,7 @@ public class JourneyService {
         Set<UUID> reusedSections = new HashSet<>();
         Map<String, JourneySection> sectionsByKey = new LinkedHashMap<>();
         int sectionPosition = 0;
+        List<JourneyStage> inherited = new ArrayList<>();
 
         for (int position = 0; position < safe.size(); position++) {
             StageInput input = safe.get(position);
@@ -443,7 +528,9 @@ public class JourneyService {
             UUID currentResourceId = stage.getLearningResource() == null ? null : stage.getLearningResource().getId();
             UUID requestedResourceId = input.learningResourceId();
             boolean resourceAssociationChanged = !Objects.equals(currentResourceId, requestedResourceId);
-            LearningResource resource = requestedResourceId == null ? null : requireLearningResource(requestedResourceId);
+            LearningResource resource = requestedResourceId == null ? null : resourceAssociationChanged
+                    ? learningResourceRepository.findByIdForShare(requestedResourceId).orElseThrow(()->new ResourceNotFoundException("Recurso de aprendizagem não encontrado."))
+                    : stage.getLearningResource();
             if (resourceAssociationChanged && resource != null && !resource.isLibraryVisible()
                     && (resource.getClassroom() == null || !resource.getClassroom().getId().equals(journey.getClassroom().getId()))) {
                 throw new IllegalArgumentException("O recurso da etapa precisa pertencer à mesma turma ou estar disponível na Biblioteca.");
@@ -481,10 +568,14 @@ public class JourneyService {
                     : activity == null ? JourneyItemType.CONTENT : JourneyItemType.ACTIVITY;
             stage.updateConfiguration(input.title().trim(), clean(input.description()), position, activity, unlockRule, completionRule, section, itemType);
             if (resourceAssociationChanged) {
+                if (journey.getStatus() == JourneyStatus.PUBLISHED && resource != null && resource.getFormat() == LearningResourceFormat.MARKDOWN
+                        && !InteractiveSlots.extract(resource.getBody()).isEmpty())
+                    throw new IllegalStateException("Use uma composição compatível antes de adicionar posições interativas à Jornada publicada.");
                 if (resource == null) {
                     stage.detachLearningResource();
                 } else {
                     stage.materializeResource(resource);
+                    if (libraryComposition.hasBindings(resource.getId())) inherited.add(stage);
                 }
             }
         }
@@ -507,6 +598,10 @@ public class JourneyService {
                         && !stillReferencedSectionIds.contains(section.getId()))
                 .toList();
         staleSections.forEach(journey::removeSection);
+        if (!inherited.isEmpty()) {
+            journeyRepository.saveAndFlush(journey);
+            for (JourneyStage stage : inherited) libraryComposition.inheritIntoDraft(stage);
+        }
     }
 
     private boolean sameStageShape(Journey journey, List<StageInput> inputs) {
@@ -598,7 +693,7 @@ public class JourneyService {
     private JourneyView toView(Journey journey) {
         return new JourneyView(
                 journey.getId(), journey.getClassroom().getId(), journey.getTitle(), journey.getDescription(), journey.getStatus(),
-                journey.getStages().stream().map(stage -> new StageView(
+                journey.getStages().stream().sorted(Comparator.comparingInt(JourneyStage::getPosition)).map(stage -> new StageView(
                         stage.getId(), stage.getPosition(), stage.getTitle(), stage.getDescription(),
                         stage.getActivity() == null ? null : stage.getActivity().getId(),
                         stage.getUnlockRule(), stage.getCompletionRule(),
@@ -647,8 +742,11 @@ public class JourneyService {
             JourneyItemType itemType,
             UUID learningResourceId
     ) {}
-    public record StageContentView(UUID stageId, String title, String body, String format, boolean libraryMaterial, boolean readOnly) {}
-    public record StageContentInput(String body) {}
+    public record StageContentView(UUID stageId, String title, String body, String format, boolean libraryMaterial, boolean readOnly,
+                                   Instant updatedAt, boolean differsFromCurrentSource) {}
+    public record StageContentInput(String body, Instant expectedUpdatedAt) {
+        public StageContentInput(String body) { this(body, null); }
+    }
     public record JourneyView(UUID id, UUID classroomId, String title, String description, JourneyStatus status,
                               List<StageView> stages, Instant createdAt, Instant updatedAt,
                               boolean copyProtected, boolean offlineAllowed, Integer releasedChapterCount) {

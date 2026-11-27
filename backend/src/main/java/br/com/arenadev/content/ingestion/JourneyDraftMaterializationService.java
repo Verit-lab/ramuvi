@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.List;
 
 @Service
 public class JourneyDraftMaterializationService {
@@ -22,19 +23,22 @@ public class JourneyDraftMaterializationService {
     private final JourneyRepository journeys;
     private final JourneyService journeyService;
     private final LearningResourceService resourceService;
+    private final br.com.arenadev.content.interactive.LibraryInteractiveCompositionService composition;
 
     public JourneyDraftMaterializationService(
             ClassroomRepository classrooms,
             LearningResourceRepository resources,
             JourneyRepository journeys,
             JourneyService journeyService,
-            LearningResourceService resourceService
+            LearningResourceService resourceService,
+            br.com.arenadev.content.interactive.LibraryInteractiveCompositionService composition
     ) {
         this.classrooms = classrooms;
         this.resources = resources;
         this.journeys = journeys;
         this.journeyService = journeyService;
         this.resourceService = resourceService;
+        this.composition = composition;
     }
 
     /** Prefix of the provenance reference of content derived from a Library material (v0.13.1). */
@@ -64,6 +68,18 @@ public class JourneyDraftMaterializationService {
             }
         }
         LearningResource library = requireLibraryOrigin(draft);
+        boolean hybrid = library != null && composition.hasBindings(library.getId());
+        var pins=hybrid?composition.bindings(library.getId()):List.<br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding>of();
+        boolean whole=hybrid && draft.sections().size()==1 && draft.sections().getFirst().items().size()==1
+                && library.getId().equals(draft.sections().getFirst().items().getFirst().libraryResourceId());
+        if(hybrid && !whole){
+            var items=draft.sections().stream().flatMap(section->section.items().stream()).toList();
+            if(items.stream().anyMatch(item->item==null || item.libraryResourceId()!=null || item.title()==null || item.title().isBlank()))
+                throw new IllegalArgumentException("Divisão híbrida inválida.");
+            var slots=items.stream().flatMap(item->InteractiveSlots.extract(item.body()).stream()).toList();
+            if(!slots.equals(pins.stream().map(b->b.slot()).toList()))
+                throw new IllegalArgumentException("Preserve todas as posições interativas da origem, na mesma ordem.");
+        }
 
         Journey journey = new Journey(classroom, draft.title().trim());
         journey.update(draft.title().trim(), clean(draft.description()));
@@ -110,6 +126,11 @@ public class JourneyDraftMaterializationService {
         }
 
         Journey saved = journeys.saveAndFlush(journey);
+        if (whole) composition.inheritIntoDraft(saved.getStages().getFirst());
+        else if(hybrid) for(var stage:saved.getStages()) {
+            var slots=InteractiveSlots.extract(stage.effectiveBody());
+            composition.inheritStructured(stage,pins.stream().filter(pin->slots.contains(pin.slot())).toList());
+        }
         return journeyService.get(saved.getId());
     }
 

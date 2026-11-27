@@ -310,12 +310,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
         id: stage.id,
         title: stage.title.trim(),
         description: stage.description?.trim() || undefined,
-        activityId: undefined,
-        unlockRule: index === 0 ? "IMMEDIATE" : "PREVIOUS_STAGE_COMPLETED",
-        completionRule: "MANUAL",
+        activityId: stage.activityId,
+        unlockRule: index === 0 ? "IMMEDIATE" : stage.unlockRule,
+        completionRule: stage.completionRule,
         sectionId: stage.sectionId ?? undefined,
         sectionTitle: stage.sectionTitle ?? undefined,
-        itemType: "CONTENT",
+        itemType: stage.itemType ?? "CONTENT",
         learningResourceId: stage.learningResourceId ?? undefined,
       })),
     };
@@ -476,7 +476,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     if (!draft?.id || !textEditor || busy) return;
     setBusy(true);
     try {
-      const saved = await updateJourneyStageContent(draft.id, textEditor.content.stageId, textEditor.body);
+      const saved = await updateJourneyStageContent(draft.id, textEditor.content.stageId, textEditor.body, textEditor.content.updatedAt);
       // Only the text changed; unsaved edits to titles and order stay in the draft.
       setJourneys((current) => current.map((journey) => journey.id === saved.id ? saved : journey));
       setTextEditor(null);
@@ -497,7 +497,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       const published = await publishJourney(draft.id);
       setJourneys((current) => current.map((journey) => journey.id === published.id ? published : journey));
       setDraft(toDraft(published));
-      notify("Jornada publicada. Você ainda pode corrigir textos e acrescentar conteúdos sem apagar o progresso dos alunos.");
+      notify("Jornada publicada. As revisões vinculadas e o progresso dos alunos serão preservados.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível publicar a jornada.", "error");
     } finally { setBusy(false); }
@@ -832,7 +832,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       {textEditor && (
         <div className={styles.libraryBackdrop}>
           <section ref={textDialogRef} tabIndex={-1} className={`${styles.libraryPicker} ${styles.textEditor}`} role="dialog" aria-modal="true" aria-labelledby="stage-text-title">
-            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.libraryMaterial ? "Este texto vem de um material da Biblioteca. Salvar também atualiza o material na Biblioteca." : "Corrija ou melhore o texto. O progresso dos alunos é mantido."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={() => setTextEditor(null)} /></header>
+            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.readOnly ? "Conteúdo protegido. Para etapas com simuladores em rascunho, use o editor de composição." : "As alterações afetam apenas esta etapa. O original da Biblioteca e o progresso dos alunos são preservados."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={() => setTextEditor(null)} /></header>
             <textarea className={styles.textEditorBody} value={textEditor.body} readOnly={textEditor.content.readOnly} aria-label="Texto do conteúdo" onChange={(event) => setTextEditor((current) => current ? { ...current, body: event.target.value } : current)} />
             <div className={styles.textEditorActions}>
               <button className={styles.secondary} type="button" onClick={() => setTextEditor(null)}>Cancelar</button>

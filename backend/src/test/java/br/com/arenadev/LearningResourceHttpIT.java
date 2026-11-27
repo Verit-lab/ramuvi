@@ -282,7 +282,7 @@ class LearningResourceHttpIT {
         HttpResponse<String> refresh = send(
                 "POST",
                 "/api/journeys/" + journey.id() + "/stages/" + stageId + "/refresh-resource",
-                "{}",
+                "{\"expectedRevision\":2,\"confirmReplacement\":true}",
                 true
         );
         assertThat(refresh.statusCode()).isEqualTo(200);

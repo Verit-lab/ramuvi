@@ -7,6 +7,7 @@ import {
   fetchContentLibrary,
   fetchLibraryFacets,
   fetchLibraryResourceUsage,
+  fetchLibraryResource,
   restoreLibraryResource,
   updateLibraryResource,
   type LibraryFacets,
@@ -33,6 +34,8 @@ import { MERMAID_TEMPLATE } from "@/lib/mermaid-source";
 import { ImageInsertDialog, selectedImage, type ImageDraft } from "./ImageInsertDialog";
 import LibraryImportPanel from "./LibraryImportPanel";
 import InteractiveLibraryPanel from "./InteractiveLibraryPanel";
+import JourneyCompositionDialog from "./JourneyCompositionDialog";
+import { fetchMaterialInteractiveComposition, readInteractiveRevision } from "@/lib/interactive-resource-api";
 import LibraryJourneyBuilder from "./LibraryJourneyBuilder";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import styles from "./LibraryWorkspace.module.css";
@@ -113,6 +116,9 @@ function sourceName(resource: LearningResource) {
 
 export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = false, interactiveEnabled = false }: Props) {
   const [interactiveOpen, setInteractiveOpen] = useState(false);
+  const [compositionOpen, setCompositionOpen] = useState(false);
+  const [materialPreview, setMaterialPreview] = useState<{ key: string; documents: ReadonlyMap<string,string> } | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [resources, setResources] = useState<LearningResource[]>([]);
   const [facets, setFacets] = useState<LibraryFacets>(EMPTY_FACETS);
@@ -214,6 +220,22 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       .catch(() => { if (alive) setUsage(null); });
     return () => { alive = false; };
   }, [selected]);
+
+  const hybrid = selected?.format === "MARKDOWN" && Boolean(selected.body?.includes("ramuvi-interactive"));
+  const previewKey = selected ? selected.id + ":" + selected.revision : "";
+  useEffect(() => {
+    if (!selected || !hybrid || !interactiveEnabled) return;
+    let active = true;
+    void fetchMaterialInteractiveComposition(selected.id).then(async view => {
+      if (view.revision !== selected.revision) throw new Error("O material mudou. Reabra-o para visualizar a nova composição.");
+      const rows = await Promise.all(view.bindings.map(async pin => {
+        const revision = await readInteractiveRevision(pin.resourceId,pin.revision);
+        return [pin.slot,revision.documentJson] as const;
+      }));
+      if (active) { setMaterialPreview({key:previewKey,documents:new Map(rows)}); setPreviewError(null); }
+    }).catch(() => { if (active) { setMaterialPreview(null); setPreviewError(previewKey); } });
+    return () => { active=false; };
+  }, [selected,hybrid,interactiveEnabled,previewKey]);
 
   const targetJourney = useMemo(
     () => journeys.find((item) => item.id === targetJourneyId),
@@ -377,9 +399,10 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
 
   async function refreshSnapshot(row: LibraryJourneyUsage) {
     if (!selected || busy || !row.refreshAllowed) return;
+    if (!window.confirm("Substituir o conteúdo desta etapa pela revisão atual da Biblioteca? Alterações locais serão substituídas.")) return;
     setBusy(true);
     try {
-      await refreshJourneyStageResource(row.journeyId, row.stageId);
+      await refreshJourneyStageResource(row.journeyId, row.stageId, row.currentRevision);
       setUsage(await fetchLibraryResourceUsage(selected.id));
       notify(`Snapshot atualizado para a revisão ${selected.revision}.`);
     } catch (error) {
@@ -554,6 +577,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
           )}>
             {!archived ? <>
               <MenuItem icon={<EditIcon />} onSelect={() => openEditor(selected)}>Editar material</MenuItem>
+              {interactiveEnabled && selected.format === "MARKDOWN" && <MenuItem icon={<EditIcon />} onSelect={() => setCompositionOpen(true)}>Compor simuladores</MenuItem>}
               <MenuSeparator />
               <MenuItem icon={<JourneyIcon />} disabled={classrooms.length === 0} onSelect={() => setJourneyBuilderOpen(true)}
                 description={classrooms.length === 0 ? "Crie uma turma primeiro" : undefined}>Criar Jornada</MenuItem>
@@ -563,7 +587,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               {sharingEnabled && <MenuItem icon={<ShareIcon />} testId="library-share-open" onSelect={() => setShareOpen(true)}>Compartilhar</MenuItem>}
               <MenuSeparator />
               <MenuItem icon={<InfoIcon />} onSelect={() => setDetailsOpen(true)}>Detalhes e revisão</MenuItem>
-              {selected.body && <MenuItem icon={<DownloadIcon />} onSelect={() => exportMarkdown(selected)}>Exportar Markdown</MenuItem>}
+              {selected.body && <MenuItem icon={<DownloadIcon />} disabled={hybrid} description={hybrid ? "O Markdown isolado perderia as revisões" : undefined} onSelect={() => exportMarkdown(selected)}>Exportar Markdown</MenuItem>}
               <MenuSeparator />
               <MenuItem icon={<ArchiveIcon />} danger onSelect={() => void archive(selected)}
                 description="Jornadas existentes preservam seus snapshots">Arquivar</MenuItem>
@@ -575,17 +599,19 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
         </header>
 
         {viewMode === "reading" && <article className={styles.reader}>
+          {hybrid && (!interactiveEnabled || previewError === previewKey) && <p role="status">Simuladores indisponíveis nesta visualização.</p>}
           {selected.format === "LINK" && selected.sourceUrl
             ? <div className={styles.externalResource}><strong>Recurso externo</strong><p>O conteúdo permanece na fonte original.</p>{safeExternalUrl(selected.sourceUrl)
               ? <a href={safeExternalUrl(selected.sourceUrl)!} target="_blank" rel="noopener noreferrer">Abrir fonte ↗</a>
               : <span>Endereço da fonte inválido.</span>}</div>
             : selected.body
-              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets}>{selected.body}</AnchoredMarkdown>
+              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets} interactive={materialPreview?.key === previewKey && interactiveEnabled ? materialPreview.documents : undefined}>{selected.body}</AnchoredMarkdown>
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
         {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}
         <div hidden={viewMode !== "map"} className={styles.explorerHost}><ContentExplorer key={`${selected.id}:${selected.revision}`} active={viewMode === "map"} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} /></div>
 
+        {compositionOpen && <JourneyCompositionDialog key={selected.id} materialId={selected.id} title={selected.title} onClose={() => setCompositionOpen(false)} onSaved={async () => { const updated = await fetchLibraryResource(selected.id); setSelected(updated); await loadLibrary(); }}/>}
         {usageOpen && <LibraryDialog eyebrow="REUTILIZAÇÃO" title="Uso em Jornadas" wide closeLabel="Fechar uso em Jornadas" onClose={() => setUsageOpen(false)}
           description="Snapshots só mudam quando o professor solicita explicitamente.">
           {updateCount > 0 && <strong className={styles.updateBadge}>{updateCount} {updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}</strong>}
@@ -593,11 +619,11 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
             ? <div className={styles.usageEmpty}>Este material ainda não foi usado em nenhuma Jornada.</div>
             : <div className={styles.usageList}>{usage.journeys.map((row) =>
               <article key={`${row.journeyId}:${row.stageId}`} className={styles.usageRow}>
-                <div><strong>{row.journeyTitle}</strong><span>{row.classroomName} · {row.stageTitle}{row.kind === "STRUCTURED" ? " · estruturada a partir deste material" : ""}</span></div>
+                <div><strong>{row.journeyTitle}</strong><span>{row.classroomName} · {row.stageTitle}{row.kind === "STRUCTURED" ? " · estruturada a partir deste material" : row.differsFromCurrentSource ? " · texto diferente do original atual" : ""}</span></div>
                 <div className={styles.usageRevision}><small>Snapshot</small><b>r{row.snapshotRevision ?? "—"}{row.updateAvailable ? ` → r${row.currentRevision}` : ""}</b></div>
                 {row.refreshAllowed
                   ? <button type="button" disabled={busy} onClick={() => void refreshSnapshot(row)}>Atualizar snapshot</button>
-                  : row.updateAvailable
+                  : row.updateAvailable || row.differsFromCurrentSource
                     ? <span className={styles.snapshotLocked} title={row.kind === "STRUCTURED" ? "Etapas estruturadas não são atualizadas no lugar: crie uma nova Jornada a partir da revisão atual." : undefined}>{row.kind === "STRUCTURED" ? "Nova revisão disponível" : "Snapshot preservado"}</span>
                     : <span className={styles.snapshotCurrent}>Atual</span>}
               </article>

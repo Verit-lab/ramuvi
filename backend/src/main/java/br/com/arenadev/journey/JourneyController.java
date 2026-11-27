@@ -52,9 +52,10 @@ public class JourneyController {
     @PostMapping("/{id}/stages/{stageId}/refresh-resource")
     public JourneyService.JourneyView refreshStageResource(
             @PathVariable UUID id,
-            @PathVariable UUID stageId
+            @PathVariable UUID stageId,
+            @RequestBody(required = false) JourneyService.RefreshInput input
     ) {
-        return service.refreshStageResource(id, stageId);
+        return service.refreshStageResource(id, stageId, input);
     }
 
     @GetMapping("/{id}/stages/{stageId}/content")

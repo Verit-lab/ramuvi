@@ -71,6 +71,16 @@ public class ApiExceptionHandler {
                 .body(body);
     }
 
+    @ExceptionHandler(br.com.arenadev.study.InteractiveUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> interactiveUnavailable(
+            br.com.arenadev.study.InteractiveUnavailableException exception) {
+        Map<String, Object> body = baseBody(HttpStatus.CONFLICT, exception.getMessage());
+        body.put("code", br.com.arenadev.study.InteractiveUnavailableException.CODE);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, private")
+                .body(body);
+    }
+
     @ExceptionHandler(DrawConflictException.class)
     public ResponseEntity<Map<String, Object>> drawConflict(DrawConflictException exception) {
         return response(HttpStatus.CONFLICT, exception.getMessage());

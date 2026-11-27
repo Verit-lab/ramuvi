@@ -101,7 +101,11 @@ app:
       # Minha Biblioteca por StudentAccount. Exige também OIDC e library.sharing.
       enabled: ${APP_LIBRARY_PERSONAL_ENABLED:false}
   interactive:
+    # Registers the teacher authoring endpoints. Alone, true means AUTHORING (never publication).
     enabled: ${APP_INTERACTIVE_ENABLED:false}
+    # ADR-0090: DISABLED | AUTHORING | ENABLED | DELIVERY_ONLY | DELIVERY_SUSPENDED.
+    # Empty = derived from enabled. Must agree with enabled or startup fails (fail closed).
+    mode: ${APP_INTERACTIVE_MODE:}
   media:
     # v0.13.0 (ADR-0081): content media volume. In Compose this is the dedicated ramuvi_media volume.
     root: ${APP_MEDIA_ROOT:./data/media}

@@ -4,7 +4,7 @@
   "decision": "NO-GO",
   "approvedBy": "",
   "approvedAt": "",
-  "notes": "V77, perfil declarativo. NO-GO até todos os gates e aprovação. HTML/JS arbitrário permanece desabilitado.",
+  "notes": "Baseline V81 em integração e stack sintética migrada de V79, restore V81 aprovado com mídia vazia. Perfil declarativo. NO-GO até critérios vigentes, CI exata, recuperação compatível e aprovação humana. HTML/JS arbitrário permanece desabilitado.",
   "gates": [
     {
       "id": "ios_safari_physical",

@@ -3,6 +3,7 @@ package br.com.arenadev.study;
 import br.com.arenadev.achievement.AchievementService;
 import br.com.arenadev.classroom.Enrollment;
 import br.com.arenadev.classroom.EnrollmentRepository;
+import br.com.arenadev.content.InteractiveSlots;
 import br.com.arenadev.content.LearningResource;
 import br.com.arenadev.journey.*;
 import jakarta.persistence.EntityManager;
@@ -31,7 +32,7 @@ public class JourneyStudyService {
     private final JdbcTemplate jdbc;
     private final EntityManager entityManager;
     private final JourneyInteractiveCompositionService composition;
-    private final boolean interactiveEnabled;
+    private final br.com.arenadev.content.interactive.InteractiveCapabilityPolicy capabilities;
 
     public JourneyStudyService(
             JourneyRepository journeys,
@@ -45,11 +46,11 @@ public class JourneyStudyService {
             EntityManager entityManager,
             br.com.arenadev.content.media.ContentAssetService assets,
             JourneyInteractiveCompositionService composition,
-            @org.springframework.beans.factory.annotation.Value("${app.interactive.enabled:false}") boolean interactiveEnabled
+            br.com.arenadev.content.interactive.InteractiveCapabilityPolicy capabilities
     ) {
         this.assets = assets;
         this.composition = composition;
-        this.interactiveEnabled = interactiveEnabled;
+        this.capabilities = capabilities;
         this.journeys = journeys;
         this.enrollments = enrollments;
         this.progress = progress;
@@ -105,7 +106,7 @@ public class JourneyStudyService {
     public JourneyContentDetailView previewContent(UUID journeyId, UUID contentId) {
         Journey journey = requireJourney(journeyId);
         JourneyStage stage = requireContent(journey, contentId);
-        return detail(stage, StudyState.CURRENT);
+        return detail(stage, StudyState.CURRENT, true);
     }
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
@@ -117,7 +118,7 @@ public class JourneyStudyService {
         if (state == StudyState.LOCKED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este conteúdo ainda está bloqueado.");
         }
-        return detail(stage, state);
+        return detail(stage, state, false);
     }
 
     /**
@@ -146,7 +147,7 @@ public class JourneyStudyService {
             for (JourneyContentView content : module.contents()) {
                 if (content.state() == StudyState.LOCKED) continue;
                 JourneyStage stage = requireContent(journey, content.id());
-                JourneyContentDetailView detail = detail(stage, content.state());
+                JourneyContentDetailView detail = detail(stage, content.state(), false);
                 // Text is embedded; managed media referenced by the chapter is listed (v0.13.0 I8,
                 // package v2) and fetched by the client through the chapter's authorized endpoint.
                 // External media, links and attachments are never fetched or cached.
@@ -186,13 +187,15 @@ public class JourneyStudyService {
 
     @Transactional
     public JourneyStudyView start(UUID journeyId, UUID contentId, StudyPrincipal principal) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = journeys.lockForOverwrite(journeyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Jornada não encontrada."));
         AccessContext access = requireAccess(journey, principal);
         JourneyStage stage = requireContent(journey, contentId);
         StudyState state = project(journey, access).states().get(stage.getId());
         if (state == StudyState.LOCKED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este conteúdo ainda está bloqueado.");
         }
+        requireInteractiveDeliverable(stage);
         if (state != StudyState.COMPLETED) {
             saveStart(stage, access);
         }
@@ -201,13 +204,15 @@ public class JourneyStudyService {
 
     @Transactional
     public JourneyStudyView complete(UUID journeyId, UUID contentId, StudyPrincipal principal) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = journeys.lockForOverwrite(journeyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Jornada não encontrada."));
         AccessContext access = requireAccess(journey, principal);
         JourneyStage stage = requireContent(journey, contentId);
         StudyState state = project(journey, access).states().get(stage.getId());
         if (state == StudyState.LOCKED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este conteúdo ainda está bloqueado.");
         }
+        requireInteractiveDeliverable(stage);
         saveComplete(stage, access);
         List<AchievementService.AchievementView> unlocked = achievements.evaluate(principal.userId());
         return view(journey, access, unlocked);
@@ -368,7 +373,47 @@ public class JourneyStudyService {
                 resource == null ? null : resource.getId(), hasExternalSource);
     }
 
-    private JourneyContentDetailView detail(JourneyStage stage, StudyState state) {
+    /**
+     * ADR-0090 / I6b.0: a stage with interactive placements (or interactive markers) is
+     * never delivered as if it were empty. When delivery is not allowed, or the
+     * composition is incomplete, the detail says so explicitly and start/complete are
+     * refused, so no progress, XP or achievement derives from an unavailable stage.
+     * Inconsistent pinned revisions keep failing the whole request (409) as before.
+     */
+    private InteractiveDelivery interactiveDelivery(JourneyStage stage, boolean teacherPreview) {
+        boolean bound = composition.hasStageBindings(stage.getId());
+        boolean markers = hasInteractiveMarkers(stage);
+        if (!bound && !markers) return InteractiveDelivery.NONE;
+        String blocked = teacherPreview ? capabilities.teacherPreviewUnavailableReason()
+                : capabilities.deliveryUnavailableReason();
+        if (blocked != null) return InteractiveDelivery.unavailable(blocked);
+        if (!bound) return InteractiveDelivery.unavailable(
+                "Esta etapa contém posições interativas sem recurso associado. Avise o professor.");
+        return new InteractiveDelivery(InteractiveStatus.AVAILABLE, null, composition.studyPlacements(stage));
+    }
+
+    private void requireInteractiveDeliverable(JourneyStage stage) {
+        InteractiveDelivery delivery = interactiveDelivery(stage, false);
+        if (delivery.status() == InteractiveStatus.UNAVAILABLE) {
+            throw new InteractiveUnavailableException(delivery.notice());
+        }
+    }
+
+    private static boolean hasInteractiveMarkers(JourneyStage stage) {
+        LearningResource resource = stage.getLearningResource();
+        boolean snapshot = stage.getResourceSnapshotFormat() != null;
+        String format = snapshot ? stage.getResourceSnapshotFormat() : resource == null ? null : resource.getFormat().name();
+        String body = snapshot ? stage.getResourceSnapshotBody() : resource == null ? null : resource.getBody();
+        if (!"MARKDOWN".equals(format) || body == null || !body.contains(InteractiveSlots.FENCE)) return false;
+        try {
+            return !InteractiveSlots.extract(body).isEmpty();
+        } catch (IllegalArgumentException invalidMarker) {
+            return true; // malformed marker: explicit unavailability, never rendered as success
+        }
+    }
+
+    private JourneyContentDetailView detail(JourneyStage stage, StudyState state, boolean teacherPreview) {
+        InteractiveDelivery interactive = interactiveDelivery(stage, teacherPreview);
         LearningResource resource = stage.getLearningResource();
         return new JourneyContentDetailView(
                 stage.getId(), stage.getTitle(), stage.getDescription(), state,
@@ -378,7 +423,7 @@ public class JourneyStudyService {
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceUrl() : resource == null ? null : resource.getSourceUrl(),
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceLabel() : resource == null ? null : resource.getSourceLabel(),
                 stage.getJourney().isCopyProtected() || (resource != null && resource.isCopyProtected()),
-                interactiveEnabled ? composition.studyPlacements(stage) : List.of()
+                interactive.placements(), interactive.status(), interactive.notice()
         );
     }
 
@@ -421,7 +466,17 @@ public class JourneyStudyService {
     public record JourneyModuleView(UUID id, String title, String description, List<JourneyContentView> contents) {}
     public record JourneyContentView(UUID id, String title, String description, StudyState state, UUID resourceId, boolean hasExternalSource) {}
     /** copyProtected: the Journey or the linked material forbids copying in the reader. */
-    public record JourneyContentDetailView(UUID id, String title, String description, StudyState state, UUID resourceId, String body, String format, String sourceUrl, String sourceLabel, boolean copyProtected, List<JourneyInteractiveCompositionService.StudyPlacement> interactive) {}
+    public record JourneyContentDetailView(UUID id, String title, String description, StudyState state, UUID resourceId, String body, String format, String sourceUrl, String sourceLabel, boolean copyProtected, List<JourneyInteractiveCompositionService.StudyPlacement> interactive,
+                                           InteractiveStatus interactiveStatus, String interactiveNotice) {}
+    /** NONE: conventional stage. UNAVAILABLE: explicit notice; start/complete refused (ADR-0090). */
+    public enum InteractiveStatus { NONE, AVAILABLE, UNAVAILABLE }
+    private record InteractiveDelivery(InteractiveStatus status, String notice,
+                                       List<JourneyInteractiveCompositionService.StudyPlacement> placements) {
+        static final InteractiveDelivery NONE = new InteractiveDelivery(InteractiveStatus.NONE, null, List.of());
+        static InteractiveDelivery unavailable(String notice) {
+            return new InteractiveDelivery(InteractiveStatus.UNAVAILABLE, notice, List.of());
+        }
+    }
     private record Projection(Map<UUID, StudyState> states, JourneyProgressSummary progress, boolean started, Instant lastStudiedAt) {}
     private record ProgressState(Instant completedAt, Instant updatedAt) {}
     private record AccessContext(Enrollment enrollment, StudentJourneyAccess redeemed) {

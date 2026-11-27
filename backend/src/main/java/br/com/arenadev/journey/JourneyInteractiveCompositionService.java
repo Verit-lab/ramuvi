@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
-/** I5 draft-only placements. Never resolves student access or publishes a Journey. */
+/** Contextual placements, immutable revision validation and publication compatibility. Student authorization stays in study service. */
 @Service
 public class JourneyInteractiveCompositionService {
     private static final int MAX_JOURNEY_SLOTS = 64;
@@ -21,8 +21,11 @@ public class JourneyInteractiveCompositionService {
     private final InteractiveResourceService resources;
     private final JdbcTemplate jdbc;
     private final ContentCanonicalizer canonicalizer;
+    private final br.com.arenadev.content.interactive.InteractiveCapabilityPolicy capabilities;
 
-    public JourneyInteractiveCompositionService(JourneyRepository journeys, InteractiveResourceService resources, JdbcTemplate jdbc, ContentCanonicalizer canonicalizer) {
+    public JourneyInteractiveCompositionService(JourneyRepository journeys, InteractiveResourceService resources, JdbcTemplate jdbc, ContentCanonicalizer canonicalizer,
+                                                br.com.arenadev.content.interactive.InteractiveCapabilityPolicy capabilities) {
+        this.capabilities = capabilities;
         this.journeys = journeys;
         this.resources = resources;
         this.jdbc = jdbc;
@@ -54,7 +57,7 @@ public class JourneyInteractiveCompositionService {
         Journey journey = journeys.lockForOverwrite(journeyId).orElseThrow(JourneyInteractiveCompositionService::notFound);
         JourneyStage stage = stage(journey, stageId);
         if (journey.getStatus() != JourneyStatus.DRAFT)
-            throw new IllegalStateException("Vínculos interativos só podem ser editados em rascunhos.");
+            throw new IllegalStateException("Vínculos publicados permanecem fixados. Reutilize o material em uma nova Jornada em rascunho para editar a composição.");
         if (input == null || input.expectedUpdatedAt() == null || !input.expectedUpdatedAt().equals(journey.getUpdatedAt()))
             throw new IllegalStateException("A jornada mudou. Reabra o conteúdo antes de salvar.");
         List<Binding> bindings = input.bindings();
@@ -227,9 +230,42 @@ public class JourneyInteractiveCompositionService {
             throw new IllegalStateException("Desvincule os recursos interativos antes de alterar a estrutura ou o texto desta Jornada.");
     }
 
+    public boolean hasStageBindings(UUID stageId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from journey_interactive_bindings where stage_id=?)", Boolean.class, stageId));
+    }
+
+    /** Called only with the Journey locked, before publication in the same transaction. */
     public void requirePublishable(Journey journey) {
-        if (hasBindings(journey.getId()) || journey.getStages().stream().anyMatch(s -> !slots(s).isEmpty()))
-            throw new IllegalStateException("Jornadas interativas aguardam a entrega contextual do aluno antes da publicação.");
+        boolean bound = hasBindings(journey.getId());
+        boolean markers = journey.getStages().stream().anyMatch(s -> !effectiveSlots(s).isEmpty());
+        if (!bound && !markers) return;
+        if (!capabilities.publicationAllowed())
+            throw new IllegalStateException("A publicação de Jornadas com recursos interativos não está habilitada neste servidor.");
+        int total = 0;
+        for (JourneyStage stage : journey.getStages()) {
+            List<Binding> bindings = readBindings(stage.getId());
+            List<String> expected = effectiveSlots(stage);
+            if (bindings.isEmpty()) {
+                if (!expected.isEmpty()) throw new IllegalStateException("Associe os recursos de todas as posições interativas antes de publicar.");
+                continue;
+            }
+            if (stage.getLearningResource() == null && stage.getResourceSnapshotFormat() != null)
+                throw new IllegalStateException("Snapshot interativo inconsistente.");
+            // Also verifies modality, exact slot order, immutable revision, hash and declarative contract.
+            studyPlacements(stage);
+            total += bindings.size();
+            if (total > MAX_JOURNEY_SLOTS) throw new IllegalStateException("Limite de 64 vínculos por Jornada.");
+        }
+        // Acknowledgement applies only to this journey and transaction; no permanent session flag.
+        jdbc.queryForObject("select set_config('ramuvi.interactive_publication_v1', ?, true)", String.class, journey.getId().toString());
+    }
+
+    private static List<String> effectiveSlots(JourneyStage stage) {
+        if (stage.getResourceSnapshotFormat() != null) return slots(stage);
+        var source = stage.getLearningResource();
+        return source != null && source.getFormat() == LearningResourceFormat.MARKDOWN
+                ? InteractiveSlots.extract(source.getBody()) : List.of();
     }
 
     private View view(Journey journey, JourneyStage stage) {
@@ -243,7 +279,7 @@ public class JourneyInteractiveCompositionService {
                     && (stage.getLearningResource() == null || "MARKDOWN".equals(stage.getResourceSnapshotFormat())));
     }
 
-    private List<Binding> readBindings(UUID stageId) {
+    public List<Binding> readBindings(UUID stageId) {
         return jdbc.query("""
                 select slot,resource_id,revision from journey_interactive_bindings
                 where stage_id=? order by position

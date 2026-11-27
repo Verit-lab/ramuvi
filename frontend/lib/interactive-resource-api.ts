@@ -31,3 +31,9 @@ export const fetchInteractiveComposition = (journeyId: string, stageId: string) 
 export const saveInteractiveComposition = (view: InteractiveComposition, bindings: InteractiveBinding[], markdown: string | null) =>
   apiRequest<InteractiveComposition>(stagePath(view.journeyId, view.stageId) + "/composition", { method: "PUT", body: JSON.stringify({ expectedUpdatedAt: view.updatedAt, bindings, markdown }) });
 export const readInteractiveRevision = (id: string, revision: number) => apiRequest<InteractiveRevision>(BASE + "/" + encodeURIComponent(id) + "/revisions/" + revision);
+
+export type MaterialInteractiveComposition = Omit<InteractiveComposition,"journeyId"|"stageId"> & { materialId: string; revision: number };
+const materialPath = (id: string) => "/api/library/resources/" + encodeURIComponent(id) + "/interactive";
+export const fetchMaterialInteractiveComposition = (id: string) => apiRequest<MaterialInteractiveComposition>(materialPath(id));
+export const saveMaterialInteractiveComposition = (view: MaterialInteractiveComposition, bindings: InteractiveBinding[], markdown: string) =>
+  apiRequest<MaterialInteractiveComposition>(materialPath(view.materialId), { method: "PUT", body: JSON.stringify({ expectedRevision: view.revision, bindings, markdown }) });

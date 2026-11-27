@@ -153,6 +153,12 @@ public class LearningResource {
         return contentChanged;
     }
 
+    /** A placement-only change is a new material revision even if Markdown is identical. */
+    public void advanceCompositionRevision() {
+        revision++;
+        updatedAt = Instant.now();
+    }
+
     public void updateSemanticMetadata(String subject, List<String> tags, String language) {
         this.subject = normalizeOptional(subject);
         this.language = normalizeOptional(language);

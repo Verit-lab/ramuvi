@@ -13,8 +13,11 @@ export default function JourneyContentReader({ content, resolveAsset }: {
   /** Media resolver of the credential that read this chapter (ADR-0081). */
   resolveAsset?: AssetResolver;
 }) {
-  const placements = content.interactive ?? [];
-  const interactive = placements.length ? new Map(placements.map(item => [item.slot, item.documentJson])) : undefined;
+  const unavailable = content.interactiveStatus === "UNAVAILABLE";
+  const placements = unavailable ? [] : content.interactive ?? [];
+  // When unavailable, an empty map makes every marker render as "indisponível", never as raw code.
+  const interactive = placements.length || unavailable
+    ? new Map(placements.map(item => [item.slot, item.documentJson])) : undefined;
   const externalUrl = safeExternalUrl(content.sourceUrl);
   const isPlainText = content.format === "TEXT" || content.format === "PLAIN_TEXT";
   const protection = content.copyProtected ? {
@@ -26,6 +29,9 @@ export default function JourneyContentReader({ content, resolveAsset }: {
   return <article className={`${styles.readerArticle} ${content.copyProtected ? styles.readerProtected : ""}`}
     data-copy-protected={content.copyProtected ? "true" : undefined} {...protection}>
     {content.copyProtected && <p className={styles.readerProtectedNote}>O professor desativou a cópia deste conteúdo.</p>}
+    {unavailable && <p id="interactive-unavailable-notice" role="status" className={styles.readerProtectedNote}>
+      {content.interactiveNotice || "Os recursos interativos desta etapa estão indisponíveis."} A conclusão desta etapa não pode ser registrada agora.
+    </p>}
     {content.body ? (isPlainText
       ? <div className={styles.readerPlainText}>{content.body}</div>
       : <div className={styles.readerMarkdown}><SegmentedMarkdown interactive={interactive} components={{

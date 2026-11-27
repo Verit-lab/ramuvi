@@ -1,6 +1,10 @@
 package br.com.arenadev.content.share;
 
 import br.com.arenadev.content.LearningResource;
+import br.com.arenadev.content.InteractiveSlots;
+import br.com.arenadev.content.interactive.LibraryInteractiveCompositionService;
+import br.com.arenadev.content.interactive.InteractiveResourceService;
+import br.com.arenadev.content.interactive.InteractiveCapabilityPolicy;
 import br.com.arenadev.content.LearningResourceFormat;
 import br.com.arenadev.content.LearningResourceRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
@@ -42,11 +46,17 @@ public class LibraryShareService {
 
     private final JdbcTemplate jdbc;
     private final LearningResourceRepository resources;
+    private final LibraryInteractiveCompositionService composition;
+    private final InteractiveResourceService simulations;
+    private final InteractiveCapabilityPolicy capabilities;
     private final SecureRandom random = new SecureRandom();
 
-    public LibraryShareService(JdbcTemplate jdbc, LearningResourceRepository resources) {
+    public LibraryShareService(JdbcTemplate jdbc, LearningResourceRepository resources,
+                               LibraryInteractiveCompositionService composition, InteractiveResourceService simulations,
+                               InteractiveCapabilityPolicy capabilities) {
         this.jdbc = jdbc;
         this.resources = resources;
+        this.composition=composition; this.simulations=simulations; this.capabilities=capabilities;
     }
 
     // ------------------------------------------------------------------ teacher
@@ -149,7 +159,8 @@ public class LibraryShareService {
                 select snapshot_id from student_library_items where account_id = ? and source_resource_id = ?
                 """, (rs, row) -> rs.getString("snapshot_id"), accountId, link.sourceResourceId())
                 .stream().findFirst().orElse(null);
-        return SharedContent.of(snapshot(link.snapshotId()), link.permission(), link.expiresAt(),
+        var snapshot=snapshot(link.snapshotId());
+        return SharedContent.of(snapshot, delivery(snapshot), link.permission(), link.expiresAt(),
                 savedSnapshot != null, savedSnapshot != null && !savedSnapshot.equals(link.snapshotId().toString()));
     }
 
@@ -172,6 +183,10 @@ public class LibraryShareService {
             throw new LibraryAccessException(HttpStatus.FORBIDDEN, LibraryAccessException.Code.VIEW_ONLY,
                     "Este link permite apenas visualizar o material.");
         }
+        // Refuse new saves when an interactive representation cannot be delivered.
+        var delivery=delivery(snapshot(link.snapshotId()));
+        if ("UNAVAILABLE".equals(delivery.status())) throw new LibraryAccessException(HttpStatus.CONFLICT,
+                LibraryAccessException.Code.RESOURCE_NOT_SHAREABLE,delivery.notice());
         int inserted = jdbc.update("""
                 insert into student_library_items (id, account_id, source_resource_id, snapshot_id, share_link_id)
                 values (?, ?, ?, ?, ?)
@@ -252,14 +267,20 @@ public class LibraryShareService {
                     LibraryAccessException.Code.RESOURCE_NOT_SHAREABLE,
                     "O recurso não tem conteúdo para compartilhar.");
         }
-        String sha = checksum(resource, url);
+        var pins=composition.bindings(resource.getId());
+        var slots=resource.getFormat()==LearningResourceFormat.MARKDOWN?InteractiveSlots.extract(resource.getBody()):List.<String>of();
+        if(!slots.equals(pins.stream().map(LibraryInteractiveCompositionService.Binding::slot).toList()))
+            throw new LibraryAccessException(HttpStatus.CONFLICT,LibraryAccessException.Code.RESOURCE_NOT_SHAREABLE,"Composição interativa incompleta.");
+        if(!pins.isEmpty() && !capabilities.publicationAllowed())
+            throw new LibraryAccessException(HttpStatus.CONFLICT,LibraryAccessException.Code.RESOURCE_NOT_SHAREABLE,"Compartilhamento interativo indisponível.");
+        String sha = checksum(resource, url, pins);
         var existing = jdbc.query("""
                 select id from learning_resource_snapshots
                  where source_resource_id = ? and revision = ? and content_sha256 = ?
                 """, (rs, row) -> rs.getObject("id", UUID.class), resource.getId(), resource.getRevision(), sha);
         if (!existing.isEmpty()) return existing.getFirst();
         UUID id = UUID.randomUUID();
-        jdbc.update("""
+        int inserted=jdbc.update("""
                 insert into learning_resource_snapshots
                     (id, resource_id, source_resource_id, revision, format, title, summary, body,
                      source_url, source_label, copy_protected, content_sha256)
@@ -268,10 +289,34 @@ public class LibraryShareService {
                 """, id, resource.getId(), resource.getId(), resource.getRevision(), resource.getFormat().name(),
                 resource.getTitle(), resource.getSummary(), resource.getBody(), url, resource.getSourceLabel(),
                 resource.isCopyProtected(), sha);
+        if(inserted==1) for(int i=0;i<pins.size();i++) {
+            var b=pins.get(i);
+            jdbc.update("insert into snapshot_interactive_bindings(snapshot_id,slot,position,resource_id,revision) values (?,?,?,?,?)",id,b.slot(),i,b.resourceId(),b.revision());
+        }
         return jdbc.queryForObject("""
                 select id from learning_resource_snapshots
                  where source_resource_id = ? and revision = ? and content_sha256 = ?
                 """, UUID.class, resource.getId(), resource.getRevision(), sha);
+    }
+
+    public record Placement(String slot,int revision,String documentJson) {}
+    public record Delivery(String status,String notice,List<Placement> placements) {}
+
+    /** Internal adapter only: called after the token/account has authorized this exact snapshot. */
+    Delivery delivery(SnapshotContent snapshot) {
+        var pins=jdbc.query("select slot,resource_id,revision from snapshot_interactive_bindings where snapshot_id=? order by position",
+                (rs,n)->new LibraryInteractiveCompositionService.Binding(rs.getString("slot"),rs.getObject("resource_id",UUID.class),rs.getInt("revision")),snapshot.id());
+        try {
+            var slots=snapshot.format()==LearningResourceFormat.MARKDOWN?InteractiveSlots.extract(snapshot.body()):List.<String>of();
+            if(pins.isEmpty() && slots.isEmpty()) return new Delivery("NONE",null,List.of());
+            if(!slots.equals(pins.stream().map(LibraryInteractiveCompositionService.Binding::slot).toList()))
+                return new Delivery("UNAVAILABLE","Composição interativa incompleta.",List.of());
+            if(!capabilities.deliveryAllowed()) return new Delivery("UNAVAILABLE",capabilities.deliveryUnavailableReason(),List.of());
+            var documents=pins.stream().map(b->new Placement(b.slot(),b.revision(),simulations.read(b.resourceId(),b.revision()).documentJson())).toList();
+            return new Delivery("AVAILABLE",null,documents);
+        } catch(IllegalArgumentException | IllegalStateException | ResourceNotFoundException invalid) {
+            return new Delivery("UNAVAILABLE","Não foi possível carregar a composição interativa.",List.of());
+        }
     }
 
     static String safeExternalUrl(String raw) {
@@ -287,10 +332,12 @@ public class LibraryShareService {
         }
     }
 
-    private static String checksum(LearningResource resource, String url) {
+    private String checksum(LearningResource resource, String url,List<LibraryInteractiveCompositionService.Binding> pins) {
         String canonical = String.join("\u0000",
                 resource.getFormat().name(), nz(resource.getTitle()), nz(resource.getSummary()), nz(resource.getBody()),
                 nz(url), nz(resource.getSourceLabel()), Boolean.toString(resource.isCopyProtected()));
+        // Preserve existing conventional snapshot identities byte for byte.
+        for(var pin:pins) canonical += "\u0000interactive-v1\u0000"+pin.slot()+"\u0000"+pin.resourceId()+"\u0000"+pin.revision()+"\u0000"+simulations.read(pin.resourceId(),pin.revision()).sha256();
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));
@@ -353,13 +400,14 @@ public class LibraryShareService {
     public record SharedContent(String title, String summary, LearningResourceFormat format, String body,
                                 String sourceUrl, String sourceLabel, int revision, boolean copyProtected,
                                 boolean externalReference, Permission permission, Instant expiresAt,
-                                boolean canSave, boolean alreadySaved, boolean savedVersionDiffers) {
-        static SharedContent of(SnapshotContent snapshot, Permission permission, Instant expiresAt,
+                                boolean canSave, boolean alreadySaved, boolean savedVersionDiffers,
+                                String interactiveStatus,String interactiveNotice,List<Placement> interactive) {
+        static SharedContent of(SnapshotContent snapshot, Delivery delivery, Permission permission, Instant expiresAt,
                                 boolean alreadySaved, boolean savedVersionDiffers) {
             return new SharedContent(snapshot.title(), snapshot.summary(), snapshot.format(), snapshot.body(),
                     snapshot.sourceUrl(), snapshot.sourceLabel(), snapshot.revision(), snapshot.copyProtected(),
-                    snapshot.sourceUrl() != null, permission, expiresAt, permission == Permission.SAVE,
-                    alreadySaved, savedVersionDiffers);
+                    snapshot.sourceUrl() != null, permission, expiresAt, permission == Permission.SAVE && !"UNAVAILABLE".equals(delivery.status()),
+                    alreadySaved, savedVersionDiffers,delivery.status(),delivery.notice(),delivery.placements());
         }
     }
 

@@ -94,6 +94,7 @@ export type LibraryJourneyUsage = {
   currentRevision: number;
   updateAvailable: boolean;
   refreshAllowed: boolean;
+  differsFromCurrentSource?: boolean;
   /** LINKED: snapshot of the material itself. STRUCTURED: stage built from one of its parts (v0.13.1). */
   kind?: "LINKED" | "STRUCTURED";
 };

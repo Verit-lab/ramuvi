@@ -36,7 +36,14 @@ public class VerifiedStudentStudyService {
         return study.get(journey, principal(issuer, subject));
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * ADR-0090 / I6b.2: this outer transaction is the one PostgreSQL actually uses
+     * (the inner service joins it and its own isolation is ignored), so it must carry
+     * REPEATABLE_READ itself: identity, enrollment, release state and pinned slots are read
+     * from one snapshot. Authorization point = this request; already delivered data is not
+     * retroactively revoked.
+     */
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public JourneyStudyService.JourneyContentDetailView content(UUID journey, UUID content,
                                                                  String issuer, String subject) {
         return study.content(journey, content, principal(issuer, subject));

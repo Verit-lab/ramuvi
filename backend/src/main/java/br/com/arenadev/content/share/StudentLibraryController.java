@@ -61,18 +61,18 @@ public class StudentLibraryController {
         var result = LibrarySharePreviewController.throttled(rateLimit, servletRequest,
                 () -> shares.save(request.token(), accountId, Boolean.TRUE.equals(request.replaceVersion())));
         HttpStatus status = "SAVED".equals(result.status()) ? HttpStatus.CREATED : HttpStatus.OK;
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(result);
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore().cachePrivate()).body(result);
     }
 
     @GetMapping
     public ResponseEntity<List<StudentLibraryService.ItemSummary>> list(@AuthenticationPrincipal OidcUser principal) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(library.list(requireAccount(principal)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(library.list(requireAccount(principal)));
     }
 
     @GetMapping("/{itemId}")
     public ResponseEntity<StudentLibraryService.ItemContent> get(@AuthenticationPrincipal OidcUser principal,
                                                                  @PathVariable UUID itemId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .header("X-Robots-Tag", LibrarySharePreviewController.NOINDEX)
                 .body(library.get(requireAccount(principal), itemId));
     }
@@ -87,7 +87,7 @@ public class StudentLibraryController {
     @DeleteMapping("/{itemId}")
     public ResponseEntity<Void> remove(@AuthenticationPrincipal OidcUser principal, @PathVariable UUID itemId) {
         library.remove(requireAccount(principal), itemId);
-        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore().cachePrivate()).build();
     }
 
     private UUID requireAccount(OidcUser principal) {

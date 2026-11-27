@@ -19,3 +19,7 @@ Esta fatia não é CAS físico global entre revisões: reverter ao conteúdo his
 ## Aceite
 
 Reutilização de importações concorrentes, no-op semântico, histórico preservado, atualização seletiva e atômica, conflito quando Biblioteca/Jornada muda, recurso arquivado protegido, autorização HTTP. UI de uso e atualização em Chromium/WebKit; entrega do aluno, seletor de composição, política de descarte e homologação continuam gates separados.
+
+## Revisão do planejamento
+
+ADR-0091 propõe estender as referências fixadas a materiais e snapshots da Biblioteca, manter atualização explícita e condicionar revisão de etapa publicada à prova de ausência de estudo e concorrência segura. Nenhuma alteração executável nesta revisão. Deduplicação global e descarte continuam fora do escopo.

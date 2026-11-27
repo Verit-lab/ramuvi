@@ -33,3 +33,7 @@ ADR-0088 evolui o vínculo único para posições ordenadas por etapa, sem dupli
 ## Política aprovada de reutilização e atualização
 
 A ADR-0089 refina a política dos simuladores: importação equivalente a recurso ativo reutiliza o original; edição equivalente não cria revisão; alterações geram alerta e atualização explícita das referências em rascunhos. Markdown não muda. Descarte de revisões continua condicionado a inventário e retenção aprovados.
+
+## Revisão do planejamento
+
+ADR-0090 propõe contrato de publicação/entrega e recuperação; ADR-0091 propõe ampliação das relações de composição. V77/V78 e autorização docente permanecem inalteradas; sem ativação.

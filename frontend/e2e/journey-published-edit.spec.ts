@@ -55,6 +55,7 @@ async function publishedJourney() {
     api,
     classroom,
     journey,
+    resource,
     dispose: async () => {
       await api.delete(`/api/classrooms/${classroom.id}`, { headers });
       await api.dispose();
@@ -86,7 +87,7 @@ test("the teacher corrects a published Journey's text and title without unpublis
 
     await page.getByRole("button", { name: "Editar texto" }).click();
     const editor = page.getByRole("dialog", { name: "Consultas básicas" });
-    await expect(editor.getByText("Salvar também atualiza o material na Biblioteca", { exact: false })).toBeVisible();
+    await expect(editor.getByText("As alterações afetam apenas esta etapa", { exact: false })).toBeVisible();
     const body = editor.getByLabel("Texto do conteúdo");
     await expect(body).toHaveValue(/SELEC com erro/);
     await body.fill("# SQL\n\nSELECT corrigido.");
@@ -107,6 +108,9 @@ test("the teacher corrects a published Journey's text and title without unpublis
     const content = await fixture.api.get(`/api/journeys/${fixture.journey.id}/stages/${view.stages[0].id}/content`);
     await expectOk(content, "Leitura do texto");
     expect(((await content.json()) as { body: string }).body).toContain("SELECT corrigido");
+    const original = await fixture.api.get("/api/library/resources/" + fixture.resource.id);
+    await expectOk(original, "Original preservado");
+    expect(((await original.json()) as { body: string }).body).toContain("SELEC com erro");
   } finally {
     await fixture.dispose();
   }

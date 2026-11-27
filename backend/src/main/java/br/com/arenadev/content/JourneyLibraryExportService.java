@@ -4,6 +4,7 @@ import br.com.arenadev.journey.Journey;
 import br.com.arenadev.journey.JourneyRepository;
 import br.com.arenadev.journey.JourneySection;
 import br.com.arenadev.journey.JourneyStage;
+import br.com.arenadev.journey.JourneyInteractiveCompositionService;
 import br.com.arenadev.content.ingestion.ContentIngestionLimits;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -36,13 +37,19 @@ public class JourneyLibraryExportService {
     private final LearningResourceRepository resources;
     private final LearningResourceService library;
     private final ContentCanonicalizer canonicalizer;
+    private final JourneyInteractiveCompositionService composition;
+    private final br.com.arenadev.content.interactive.LibraryInteractiveCompositionService hybrid;
 
     public JourneyLibraryExportService(JourneyRepository journeys, LearningResourceRepository resources,
-                                       LearningResourceService library, ContentCanonicalizer canonicalizer) {
+                                       LearningResourceService library, ContentCanonicalizer canonicalizer,
+                                       JourneyInteractiveCompositionService composition,
+                                       br.com.arenadev.content.interactive.LibraryInteractiveCompositionService hybrid) {
         this.journeys = journeys;
         this.resources = resources;
         this.library = library;
         this.canonicalizer = canonicalizer;
+        this.composition = composition;
+        this.hybrid = hybrid;
     }
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})(\\s+.*)$");
@@ -57,8 +64,9 @@ public class JourneyLibraryExportService {
 
     @Transactional
     public ExportResult saveJourneyToLibrary(UUID journeyId) {
-        Journey journey = journeys.findById(journeyId)
+        Journey journey = journeys.lockForOverwrite(journeyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Jornada não encontrada."));
+
         StringBuilder body = new StringBuilder("# ").append(journey.getTitle().strip()).append("\n\n");
         if (journey.getDescription() != null && !journey.getDescription().isBlank()) {
             body.append(journey.getDescription().strip()).append("\n\n");
@@ -70,9 +78,11 @@ public class JourneyLibraryExportService {
         Set<String> subjects = new LinkedHashSet<>();
         String language = null;
         JourneySection currentSection = null;
+        List<br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding> pins = new ArrayList<>();
         for (JourneyStage stage : journey.getStages()) {
             LearningResource source = stage.getLearningResource();
-            LearningResourceService.LibraryResourceInput content = copyOf(journey, stage, source);
+            var stagePins = pins(stage);
+            LearningResourceService.LibraryResourceInput content = copyWithPins(journey,stage,source,stagePins);
             if (content == null) {
                 withoutContent++;
                 continue;
@@ -87,7 +97,22 @@ public class JourneyLibraryExportService {
                     && stagesIn(journey, stage.getSection()) == 1
                     && stage.getTitle().strip().equalsIgnoreCase(stage.getSection().getTitle().strip());
             if (!soleNamesake) body.append("### ").append(stage.getTitle().strip()).append("\n\n");
-            body.append(sectionBody(stage.getTitle(), content)).append("\n\n");
+            String part=sectionBody(stage.getTitle(),content);
+            for(var pin:stagePins) {
+                if(pins.size()>=InteractiveSlots.MAX_SLOTS) throw new IllegalArgumentException("Material integral acima de oito simuladores. Salve os conteúdos separadamente.");
+                String slot="sim_"+(pins.size()+1);
+                // Remap exact canonical fences only; reject ambiguity rather than altering code examples.
+                String marker="```ramuvi-interactive\n"+pin.slot()+"\n```";
+                // Temporary unique placeholder prevents sequential rename collisions.
+                String placeholder="ramuvi_export_placeholder_"+pins.size()+"_"+stage.getId();
+                if(part.indexOf(marker)<0 || part.indexOf(marker)!=part.lastIndexOf(marker) || part.contains(placeholder))
+                    throw new IllegalArgumentException("Use os blocos canônicos do editor de composição antes de exportar.");
+                part=part.replace(marker,placeholder);
+                pins.add(new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding(slot,pin.resourceId(),pin.revision()));
+            }
+            int first=pins.size()-stagePins.size();
+            for(int i=first;i<pins.size();i++) part=part.replace("ramuvi_export_placeholder_"+i+"_"+stage.getId(),"```ramuvi-interactive\n"+pins.get(i).slot()+"\n```");
+            body.append(part).append("\n\n");
             included++;
             if (source != null) {
                 copyProtected |= source.isCopyProtected();
@@ -108,9 +133,29 @@ public class JourneyLibraryExportService {
                 LearningResourceSourceType.MANUAL, null, null,
                 subjects.size() == 1 ? subjects.iterator().next() : null,
                 List.copyOf(tags), language, copyProtected);
-        if (alreadyInLibrary(input)) return new ExportResult(0, 1, withoutContent, List.of());
+        if (alreadyInLibrary(input,pins)) return new ExportResult(0, 1, withoutContent, List.of());
         UUID created = library.createLibrary(input).id();
+        if(!pins.isEmpty()) hybrid.installExported(created,pins);
         return new ExportResult(1, 0, withoutContent, List.of(created));
+    }
+
+    private List<br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding> pins(JourneyStage stage) {
+        var pins=composition.readBindings(stage.getId()).stream()
+                .map(b->new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding(b.slot(),b.resourceId(),b.revision())).toList();
+        if("MARKDOWN".equals(stage.effectiveFormat()) &&
+                !InteractiveSlots.extract(stage.effectiveBody()).equals(pins.stream().map(b->b.slot()).toList()))
+            throw new IllegalStateException("Composição incompleta; associe todas as posições antes de exportar.");
+        if(!pins.isEmpty()) composition.studyPlacements(stage);
+        return pins;
+    }
+
+    private static LearningResourceService.LibraryResourceInput copyWithPins(Journey journey,JourneyStage stage,LearningResource source,
+            List<br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding> pins) {
+        var conventional=copyOf(journey,stage,source);
+        if(conventional!=null || pins.isEmpty()) return conventional;
+        String body=pins.stream().map(b->"```ramuvi-interactive\n"+b.slot()+"\n```").collect(java.util.stream.Collectors.joining("\n\n"));
+        return new LearningResourceService.LibraryResourceInput(stage.getTitle(),stage.getDescription(),body,LearningResourceFormat.MARKDOWN,
+                LearningResourceSourceType.MANUAL,null,null,null,List.of(),null,journey.isCopyProtected());
     }
 
     private static long stagesIn(Journey journey, JourneySection section) {
@@ -144,36 +189,42 @@ public class JourneyLibraryExportService {
         return out.toString().strip();
     }
 
-    private boolean alreadyInLibrary(LearningResourceService.LibraryResourceInput input) {
+    private boolean alreadyInLibrary(LearningResourceService.LibraryResourceInput input, List<br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding> pins) {
         String sha = canonicalizer.canonicalize(input.title(), input.body(), input.format(), input.sourceUrl(),
                 input.subject(), input.tags(), input.language()).contentSha256();
         return resources.findByLibraryVisibleTrueOrderByUpdatedAtDesc().stream()
-                .anyMatch(existing -> sha.equals(existing.getContentSha256()) && input.title().equals(existing.getTitle()));
+                .anyMatch(existing -> sha.equals(existing.getContentSha256()) && input.title().equals(existing.getTitle()) && hybrid.bindings(existing.getId()).equals(pins)
+                        && existing.isCopyProtected()==Boolean.TRUE.equals(input.copyProtected()));
     }
 
     @Transactional
     public ExportResult saveContentsToLibrary(UUID journeyId) {
-        Journey journey = journeys.findById(journeyId)
+        Journey journey = journeys.lockForOverwrite(journeyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Jornada não encontrada."));
+
         List<UUID> created = new ArrayList<>();
         int alreadyInLibrary = 0;
         int withoutContent = 0;
         for (JourneyStage stage : journey.getStages()) {
             LearningResource source = stage.getLearningResource();
-            if (source != null && source.isLibraryVisible()) {
+            var pins=pins(stage);
+            if (source != null && source.isLibraryVisible() && !stage.differsFromCurrentSource() && hybrid.bindings(source.getId()).equals(pins)
+                    && (pins.isEmpty() || !journey.isCopyProtected() || source.isCopyProtected())) {
                 alreadyInLibrary++;
                 continue;
             }
-            LearningResourceService.LibraryResourceInput input = copyOf(journey, stage, source);
+            LearningResourceService.LibraryResourceInput input = copyWithPins(journey, stage, source,pins);
             if (input == null) {
                 withoutContent++;
                 continue;
             }
-            if (alreadyInLibrary(input)) {
+            if (alreadyInLibrary(input,pins)) {
                 alreadyInLibrary++;
                 continue;
             }
-            created.add(library.createLibrary(input).id());
+            UUID id=library.createLibrary(input).id();
+            if(!pins.isEmpty()) hybrid.installExported(id,pins);
+            created.add(id);
         }
         return new ExportResult(created.size(), alreadyInLibrary, withoutContent, created);
     }

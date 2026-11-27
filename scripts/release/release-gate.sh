@@ -117,7 +117,19 @@ node_line="$(node --version)"
 # v0.12.7 (ADR-0079): V74/V75 used to fall into the V73 branch below, so a V75
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.
-if [[ -f backend/src/main/resources/db/migration/V78__journey_interactive_bindings.sql ]]; then
+if [[ -f backend/src/main/resources/db/migration/V81__shared_interactive_snapshots.sql ]]; then
+  [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "schema V81 exige artefatos 0.13.4"
+  "$SCRIPT_DIR/verify-v0.13.4-contract.sh"
+  expected_schema_version=81
+elif [[ -f backend/src/main/resources/db/migration/V80__library_interactive_bindings.sql ]]; then
+  [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "schema V80 exige artefatos 0.13.4"
+  "$SCRIPT_DIR/verify-v0.13.4-contract.sh"
+  expected_schema_version=80
+elif [[ -f backend/src/main/resources/db/migration/V79__interactive_journey_publication.sql ]]; then
+  [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "schema V79 exige artefatos 0.13.4"
+  "$SCRIPT_DIR/verify-v0.13.4-contract.sh"
+  expected_schema_version=79
+elif [[ -f backend/src/main/resources/db/migration/V78__journey_interactive_bindings.sql ]]; then
   [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "schema V78 exige artefatos 0.13.4"
   "$SCRIPT_DIR/verify-v0.13.4-contract.sh"
   expected_schema_version=78
@@ -201,7 +213,7 @@ printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -ge 77 ]]; then
-    [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "o gate final V78 exige versão 0.13.4"
+    [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "o gate final V81 exige versão 0.13.4"
   elif [[ "$expected_schema_version" -ge 76 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.0" || "$RELEASE_VERSION" == "0.13.1" || "$RELEASE_VERSION" == "0.13.2" || "$RELEASE_VERSION" == "0.13.3" ]] ||
       fail "o gate final V76 exige versão estável 0.13.0, 0.13.1, 0.13.2 ou 0.13.3; candidata $RELEASE_VERSION não pode ser publicada"
@@ -291,7 +303,7 @@ if [[ "$MODE" == "final" ]]; then
   # migrates its restored copy to V68 only after a separately evidenced rehearsal.
   source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-$expected_schema_version}"
   if [[ "$expected_schema_version" -ge 77 ]]; then
-    [[ "$source_schema_version" =~ ^(76|77|78)$ ]] || fail "backup V78 deve ter schema V76, V77 ou V78"
+    [[ "$source_schema_version" =~ ^(76|77|78|79|80|81)$ ]] || fail "backup V81 deve ter schema V76, V77, V78, V79, V80 ou V81"
   elif [[ "$expected_schema_version" -ge 76 ]]; then
     # Production may still be at V73 (last deployed) up to V76.
     [[ "$source_schema_version" =~ ^(73|74|75|76)$ ]] ||

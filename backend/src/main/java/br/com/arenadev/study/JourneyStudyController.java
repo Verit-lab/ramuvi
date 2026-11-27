@@ -19,6 +19,16 @@ public class JourneyStudyController {
         this.principals = principals;
     }
 
+    /**
+     * ADR-0090 / I6b.2: study content and progress are per-credential data. Set before the
+     * handler runs, so error responses of these routes are also never stored by caches.
+     * Media keeps the Cache-Control chosen by its own ResponseEntity.
+     */
+    @ModelAttribute
+    void privateNoStore(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store, private");
+    }
+
     @GetMapping
     public List<JourneyStudyService.JourneyStudySummary> list(@RequestHeader("X-Study-Token") String token) {
         return study.list(principals.resolve(token));

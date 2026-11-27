@@ -33,7 +33,7 @@ public class VerifiedStudentStudyController {
     public ResponseEntity<List<JourneyStudyService.JourneyStudySummary>> list(
             @AuthenticationPrincipal OidcUser principal) {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(study.list(id.issuer(), id.subject()));
     }
 
@@ -41,7 +41,7 @@ public class VerifiedStudentStudyController {
     public ResponseEntity<JourneyStudyService.JourneyStudyView> get(
             @PathVariable UUID journeyId, @AuthenticationPrincipal OidcUser principal) {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(study.get(journeyId, id.issuer(), id.subject()));
     }
 
@@ -50,7 +50,7 @@ public class VerifiedStudentStudyController {
             @PathVariable UUID journeyId, @PathVariable UUID contentId,
             @AuthenticationPrincipal OidcUser principal) {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(study.content(journeyId, contentId, id.issuer(), id.subject()));
     }
 
@@ -68,7 +68,7 @@ public class VerifiedStudentStudyController {
             @PathVariable UUID journeyId, @PathVariable UUID contentId,
             @AuthenticationPrincipal OidcUser principal) {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(study.start(journeyId, contentId, id.issuer(), id.subject()));
     }
 
@@ -77,7 +77,7 @@ public class VerifiedStudentStudyController {
             @PathVariable UUID journeyId, @PathVariable UUID contentId,
             @AuthenticationPrincipal OidcUser principal) {
         var id = StudentEnrollmentClaimController.requireOidc(principal);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
                 .body(study.complete(journeyId, contentId, id.issuer(), id.subject()));
     }
 }
