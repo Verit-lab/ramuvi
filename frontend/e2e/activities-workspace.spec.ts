@@ -100,7 +100,8 @@ test("Atividades: editor na página e importação JSON validada sem modal de cr
     });
     const editor = page.getByRole("region", { name: "Criação de atividade" });
     await expect(editor).toBeVisible();
-    await expect(editor.getByText(/questão importada do arquivo/)).toBeVisible();
+    await expect(editor.getByRole("status")).toContainText("1 questão importada de questoes.json.");
+    await expect(editor.getByText("Explique a primeira forma normal.", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: /Dados da atividade/ }).click();
     await expect(editor.getByLabel("Título")).toHaveValue("Revisão SQL");
     await editor.getByRole("button", { name: /Conferir e salvar/ }).click();
