@@ -678,7 +678,8 @@ class JourneyCoreIT {
                 new JourneyService.StageContentInput("# SQL\nSELECT corrigido."));
 
         assertThat(corrected.stages().getFirst().id()).isEqualTo(stageId);
-        assertThat(corrected.stages().getFirst().resourceSnapshotRevision()).isEqualTo(2);
+        assertThat(corrected.stages().getFirst().resourceSnapshotRevision()).isEqualTo(1);
+        assertThat(learningResourceRepository.findById(resource.getId()).orElseThrow().getBody()).contains("SELEC com erro");
         assertThat(journeyStudyService.content(published.id(), stageId, principal).body()).contains("SELECT corrigido");
         assertThat(journeyStudyService.get(published.id(), principal).progress().percent()).isEqualTo(100);
 

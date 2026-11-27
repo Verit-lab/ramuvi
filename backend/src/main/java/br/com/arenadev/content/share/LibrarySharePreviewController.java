@@ -52,7 +52,7 @@ public class LibrarySharePreviewController {
                                                                      HttpServletRequest servletRequest) {
         UUID accountId = verifiedAccountId(accounts, principal);
         var content = throttled(rateLimit, servletRequest, () -> shares.preview(request.token(), accountId));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Robots-Tag", NOINDEX).body(content);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).header("X-Robots-Tag", NOINDEX).body(content);
     }
 
     /** Media of the shared snapshot (ADR-0081). Token in the body, never in the URL; no view is counted. */

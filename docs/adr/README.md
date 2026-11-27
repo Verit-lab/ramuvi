@@ -116,3 +116,21 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0082 — HTML estático por bloco explícito (`html-static`)](ADR-0082-static-html-opt-in-blocks.md) — **Aceito**.
 - [ADR-0083 — Leitor offline com o renderizador compartilhado e pacote v2 com mídia](ADR-0083-offline-reader-shared-renderer-and-media-package.md) — **Aceito**; offline Safari/iOS depende de homologação física.
 - [ADR-0084 — Reuso de materiais da Biblioteca em novas Jornadas](ADR-0084-library-reuse-into-journeys.md) — **Aceito** (com a revisão pontual).
+
+### Decisões propostas para v0.13.4
+
+- [ADR-0085 — Isolamento de recursos interativos](ADR-0085-interactive-content-isolation.md) — **Proposto**; inspeção inicial implementada, execução não autorizada antes dos gates de isolamento.
+
+- [ADR-0086 — Recursos interativos declarativos (perfil v1)](ADR-0086-declarative-interactive-resources.md) — **Proposto**; escopo declarativo aprovado; ativação pendente.
+
+- [ADR-0087 — Persistência e autorização dos recursos interativos](ADR-0087-interactive-resource-revisions.md) — **Proposto**; I3/I4 em implementação; entrega aluno condicionada a I5/I6.
+
+- [ADR-0088 — Composição de recursos educacionais](ADR-0088-educational-content-composition.md) — composição aprovada, backend I5 inicial implementado, ativação pendente.
+
+- [ADR-0089 — Reutilização e atualização explícita de simuladores](ADR-0089-interactive-reuse-and-explicit-updates.md) — decisão de escopo aprovada, ativação pendente.
+
+- [ADR-0090 — Publicação, entrega contextual e recuperação de Jornadas interativas](ADR-0090-interactive-publication-and-contextual-delivery.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
+
+- [ADR-0091 — Autonomia das Jornadas e Biblioteca multimodal](ADR-0091-journey-autonomy-and-multimodal-library.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
+
+- [ADR-0092 — Disponibilidade offline seletiva de conteúdo interativo](ADR-0092-selective-offline-interactive-content.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.

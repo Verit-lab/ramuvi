@@ -127,6 +127,39 @@ public class JourneyStage {
         this.updatedAt = Instant.now();
     }
 
+    /** Stage-local composition; source provenance remains the original Library revision. */
+    void editInteractiveMarkdown(String body) {
+        if (learningResource == null || !"MARKDOWN".equals(resourceSnapshotFormat))
+            throw new IllegalStateException("Etapa sem snapshot Markdown.");
+        resourceSnapshotBody = body;
+        updatedAt = Instant.now();
+    }
+
+    /** Read the effective stage, never silently substitute a newer source for a snapshot. */
+    public String effectiveBody() {
+        return resourceSnapshotFormat != null ? resourceSnapshotBody : learningResource == null ? null : learningResource.getBody();
+    }
+
+    public String effectiveFormat() {
+        return resourceSnapshotFormat != null ? resourceSnapshotFormat : learningResource == null ? null : learningResource.getFormat().name();
+    }
+
+    /** This is a comparison with the CURRENT source, not a claim about historical edits. */
+    public boolean differsFromCurrentSource() {
+        return learningResource != null && resourceSnapshotFormat != null
+                && (!java.util.Objects.equals(resourceSnapshotBody, learningResource.getBody())
+                || !java.util.Objects.equals(resourceSnapshotFormat, learningResource.getFormat().name())
+                || !java.util.Objects.equals(resourceSnapshotSourceUrl, learningResource.getSourceUrl())
+                || !java.util.Objects.equals(resourceSnapshotSourceLabel, learningResource.getSourceLabel()));
+    }
+
+    void editLocalBody(String body) {
+        if (learningResource == null) throw new IllegalStateException("Etapa sem material de origem.");
+        if (resourceSnapshotFormat == null) materializeResource(learningResource);
+        resourceSnapshotBody = body;
+        updatedAt = Instant.now();
+    }
+
     public void detachLearningResource() {
         this.learningResource = null;
         clearResourceSnapshot();

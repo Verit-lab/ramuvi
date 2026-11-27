@@ -28,7 +28,7 @@ class JourneyReconstructionServiceTest {
     private final JourneyService journeyService = mock(JourneyService.class);
     private final JourneyOverwriteSnapshotService snapshots = mock(JourneyOverwriteSnapshotService.class);
     private final JourneyReconstructionService service =
-            new JourneyReconstructionService(journeys, progress, stages, resources, ingestion, journeyService, snapshots);
+            new JourneyReconstructionService(journeys, progress, stages, resources, ingestion, journeyService, snapshots, mock(JourneyInteractiveCompositionService.class));
 
     private final UUID journeyId = UUID.randomUUID();
     private final Classroom classroom = mock(Classroom.class);

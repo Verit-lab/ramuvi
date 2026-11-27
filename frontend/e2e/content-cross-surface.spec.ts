@@ -148,7 +148,7 @@ test("v0.13 / I9: um material rico na Biblioteca, Jornada, Learn, Arena e Projet
     await expect(projected.getByText("Texto novo da revisão.")).toHaveCount(0);
     await learn.reload();
     await expect(reader.getByText("Texto novo da revisão.")).toHaveCount(0);
-    await ok(await api.post(`/api/journeys/${journey.id}/stages/${stageId}/refresh-resource`, { headers }), "Atualizar Jornada");
+    await ok(await api.post(`/api/journeys/${journey.id}/stages/${stageId}/refresh-resource`, { headers, data: { confirmReplacement: true } }), "Atualizar Jornada");
     await learn.reload();
     await expect(reader.getByText("Texto novo da revisão.")).toBeVisible();
     await loaded(reader, "Figura 1", "Foto PNG");

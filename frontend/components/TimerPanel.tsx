@@ -30,6 +30,7 @@ type Props = {
   state: TimerState;
   onStateChange: (state: TimerState) => void;
   notify: Notify;
+  sound: { enabled: boolean; toggle: () => void; unlock: (arm?: boolean) => void };
 };
 
 type DurationPart = "hours" | "minutes" | "seconds";
@@ -38,7 +39,7 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação do Timer.";
 }
 
-export default function TimerPanel({ sessionId, state, onStateChange, notify }: Props) {
+export default function TimerPanel({ sessionId, state, onStateChange, notify, sound }: Props) {
   const [title, setTitle] = useState("Atividade cronometrada");
   const [instructions, setInstructions] = useState("");
   const [durationSeconds, setDurationSeconds] = useState(600);
@@ -156,10 +157,11 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
     options: { openFocus?: boolean; closeFocus?: boolean } = {},
   ) {
     if (busy) return;
+    sound.unlock(true);
     setBusy(true);
     try {
       const next = await action();
-      onStateChange({ ...state, timer: next });
+      onStateChange({ timer: next });
       setNowMs(Date.now());
       if (options.openFocus) setFocusOpen(true);
       if (options.closeFocus) setFocusOpen(false);
@@ -179,7 +181,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
         instructions: instructions.trim() || undefined,
         durationSeconds,
       });
-      onStateChange({ ...state, timer: created });
+      onStateChange({ timer: created });
       setNowMs(Date.now());
       notify(`Timer de ${formatTimer(durationSeconds)} preparado.`);
     } catch (error) {
@@ -191,6 +193,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
 
   async function createAndStartTimer() {
     if (busy || durationSeconds < 1) return;
+    sound.unlock(true);
     setBusy(true);
     try {
       const created = await createTimer(sessionId, {
@@ -199,7 +202,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
         durationSeconds,
       });
       const running = await startTimer(sessionId, created.id);
-      onStateChange({ ...state, timer: running });
+      onStateChange({ timer: running });
       setNowMs(Date.now());
       if (openFocusOnStart) setFocusOpen(true);
     } catch (error) {
@@ -220,6 +223,17 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
         [part]: Number.isFinite(value) ? value : 0,
       }),
     );
+  }
+
+  function soundControl() {
+    return <button type="button" className="button ghost timer-sound-toggle" aria-pressed={sound.enabled}
+      aria-label="Som do temporizador" title={sound.enabled ? "Desativar som" : "Ativar som"} onClick={sound.toggle}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 9h4l5-4v14l-5-4H3z"/>
+        {sound.enabled ? <><path d="M16 8a6 6 0 0 1 0 8"/><path d="M19 5a10 10 0 0 1 0 14"/></> : <path d="m16 9 5 6m0-6-5 6"/>}
+      </svg>
+      <span>{sound.enabled ? "Som ativo" : "Sem som"}</span>
+    </button>;
   }
 
   function renderTimerControls(inFocus = false) {
@@ -337,6 +351,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
               )}
             </div>
             <div className="timer-active-toolbar-actions">
+              {soundControl()}
               <button
                 type="button"
                 className="button ghost timer-preview-toggle"
@@ -491,6 +506,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
                 <div className="timer-config-section-heading">
                   <div>
                     <h4>Alertas locais</h4>
+                    {soundControl()}
                   </div>
                 </div>
                 <div className="timer-alert-options">
@@ -565,14 +581,14 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify }: 
                 <small>Tempo da atividade</small>
               </div>
             </div>
-            <button
+            <div className="timer-focus-header-actions">{soundControl()}<button
               type="button"
               className="button ghost"
               onClick={() => setFocusOpen(false)}
               aria-label="Minimizar temporizador"
             >
               Minimizar ×
-            </button>
+            </button></div>
           </header>
 
           <main className="timer-focus-main">

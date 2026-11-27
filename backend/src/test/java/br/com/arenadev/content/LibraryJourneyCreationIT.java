@@ -223,7 +223,7 @@ class LibraryJourneyCreationIT {
         assertThatThrownBy(() -> materialize(classroom.getId(), staleDraft))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("Gere a prévia novamente");
         // Explicit refresh is the only way the linked Journey changes.
-        journeyService.refreshStageResource(whole.id(), published.getId());
+        journeyService.refreshStageResource(whole.id(), published.getId(), new JourneyService.RefreshInput(null, true));
         assertThat(firstStage(whole.id()).getResourceSnapshotBody())
                 .contains("Novo parágrafo.");
     }

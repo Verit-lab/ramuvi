@@ -117,10 +117,10 @@ export function archiveJourney(id: string) {
   return journeyRequest<Journey>(`/api/journeys/${encodeURIComponent(id)}/archive`, { method: "POST", body: "{}" });
 }
 
-export function refreshJourneyStageResource(journeyId: string, stageId: string) {
+export function refreshJourneyStageResource(journeyId: string, stageId: string, expectedRevision: number) {
   return journeyRequest<Journey>(
     `/api/journeys/${encodeURIComponent(journeyId)}/stages/${encodeURIComponent(stageId)}/refresh-resource`,
-    { method: "POST", body: "{}" },
+    { method: "POST", body: JSON.stringify({ expectedRevision, confirmReplacement: true }) },
   );
 }
 
@@ -199,9 +199,11 @@ export type JourneyStageContent = {
   title: string;
   body: string | null;
   format: string;
-  /** The text belongs to a Library material: saving it also updates the Library. */
+  /** The stage originated from a Library material; editing never changes that original. */
   libraryMaterial: boolean;
   readOnly: boolean;
+  updatedAt?: string;
+  differsFromCurrentSource?: boolean;
 };
 
 export function fetchJourneyStageContent(journeyId: string, stageId: string) {
@@ -211,10 +213,10 @@ export function fetchJourneyStageContent(journeyId: string, stageId: string) {
 }
 
 /** Corrects a stage's text in place; also on a published Journey, keeping student progress. */
-export function updateJourneyStageContent(journeyId: string, stageId: string, body: string) {
+export function updateJourneyStageContent(journeyId: string, stageId: string, body: string, expectedUpdatedAt?: string) {
   return journeyRequest<Journey>(
     `/api/journeys/${encodeURIComponent(journeyId)}/stages/${encodeURIComponent(stageId)}/content`,
-    { method: "PUT", body: JSON.stringify({ body }) },
+    { method: "PUT", body: JSON.stringify({ body, expectedUpdatedAt }) },
   );
 }
 

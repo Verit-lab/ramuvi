@@ -310,3 +310,13 @@ test("runner usa toda a largura disponível sem alargar excessivamente o enuncia
   assert.match(panelCss, /\.runnerOptions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 
 });
+
+
+test("copied JSON preserves code indentation and escaped quotes", () => {
+  const code = "if True:\n    print(\"Olá\")\n\t# tab preserved";
+  const raw=JSON.stringify({version:"1.0",questions:[{type:"ANALYSIS",difficulty:"EASY",points:1,statement:"Analise o código abaixo.",code,language:"python",expectedAnswer:"Resposta"}]});
+  const parsed=parseQuestionPackage("```json\n"+raw+"\n```");
+  assert.equal(parsed.errors.length,0);
+  assert.equal(parsed.package?.questions[0].code,code);
+  assert.ok(parseQuestionPackage(raw.replace("\\n","\n")).errors.length);
+});

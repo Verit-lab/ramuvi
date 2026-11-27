@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import JourneyContentReader from "@/components/study/JourneyContentReader";
-import { completeStudyContent, fetchStudyContent, fetchStudyJourney, fetchTeacherContentPreview, fetchTeacherStudyPreview, startStudyContent, studyDeviceClaims, type JourneyContentDetailView, type JourneyStudyView } from "@/lib/study-api";
+import { completeStudyContent, fetchStudyContent, fetchStudyJourney, fetchTeacherContentPreview, fetchTeacherStudyPreview, isInteractiveUnavailable, shouldStartStudy, startStudyContent, studyDeviceClaims, type JourneyContentDetailView, type JourneyStudyView } from "@/lib/study-api";
 import { completeVerifiedContent, fetchVerifiedContent, fetchVerifiedJourney, startVerifiedContent, verifiedStudyAccess } from "@/lib/verified-study-api";
 import styles from "@/components/study/study.module.css";
 import { journeyAccountAssets, journeyDeviceAssets, teacherAssets } from "@/lib/content-media";
@@ -26,7 +26,7 @@ export default function ContentReaderPage() {
       : data.mode === "ACCOUNT" ? journeyAccountAssets(journeyId, contentId)
         : journeyDeviceAssets(journeyId, contentId, data.token),
   [data, journeyId, contentId]);
-  useEffect(() => { let active = true; (async () => {
+  useEffect(() => { let active = true; setData(null); setError(""); setCompleting(false); (async () => {
     if (teacherPreview) {
       try {
         const [journey, content] = await Promise.all([fetchTeacherStudyPreview(journeyId), fetchTeacherContentPreview(journeyId, contentId)]);
@@ -41,7 +41,7 @@ export default function ContentReaderPage() {
           fetchVerifiedJourney(journeyId),
           fetchVerifiedContent(journeyId, contentId),
         ]);
-        if (content.state === "CURRENT") await startVerifiedContent(journeyId, contentId);
+        if (shouldStartStudy(content)) await startVerifiedContent(journeyId, contentId);
         if (active) setData({ mode: "ACCOUNT", token: "", journey, content });
         return;
       }
@@ -53,7 +53,7 @@ export default function ContentReaderPage() {
     for (const claim of studyDeviceClaims()) {
       try {
         const [journey, content] = await Promise.all([fetchStudyJourney(journeyId, claim.token), fetchStudyContent(journeyId, contentId, claim.token)]);
-        if (content.state === "CURRENT") await startStudyContent(journeyId, contentId, claim.token);
+        if (shouldStartStudy(content)) await startStudyContent(journeyId, contentId, claim.token);
         if (active) setData({ mode: "DEVICE", token: claim.token, journey, content });
         return;
       } catch {}
@@ -104,7 +104,7 @@ export default function ContentReaderPage() {
   }
 
   if (error && !data) return <div className={styles.error}>{error}<div className={styles.readerErrorAction}><Link href={`/learn/journeys/${journeyId}`}>Voltar à jornada</Link></div></div>;
-  if (!data) return <div className={styles.empty}>Carregando conteúdo…</div>;
+  if (!data || data.journey.id !== journeyId || data.content.id !== contentId || (data.mode === "TEACHER") !== teacherPreview) return <div className={styles.empty}>Carregando conteúdo…</div>;
 
   return <div className={styles.readerView}>
     {teacherPreview && <div className={styles.teacherPreviewBar}><span><strong>Prévia do professor</strong> · leitura sem registrar progresso</span><a href={`/teach?journey=${encodeURIComponent(journeyId)}`}>Editar jornada</a></div>}
@@ -128,7 +128,7 @@ export default function ContentReaderPage() {
     </header>
     <div className={styles.readerScaled}>
       <div className={styles.readerHeading}><h1>{data.content.title}</h1>{studyExcerpt(data.content.description, 220) && !isExcerptOfBody(data.content.description, data.content.body) && <p>{studyExcerpt(data.content.description, 220)}</p>}</div>
-      <JourneyContentReader content={data.content} resolveAsset={resolveAsset} />
+      <JourneyContentReader key={journeyId + ":" + contentId + ":" + data.mode} content={data.content} resolveAsset={resolveAsset} />
     </div>
     {error && <div className={styles.error}>{error}</div>}
     <footer className={styles.readerFooter} aria-label="Navegação entre conteúdos">
@@ -152,6 +152,11 @@ export default function ContentReaderPage() {
             ? (navigation.next && navigation.next.state !== "LOCKED"
               ? <Link className={styles.readerPrimary} href={"/learn/journeys/" + journeyId + "/content/" + navigation.next.id} aria-keyshortcuts="ArrowRight">Próximo conteúdo <span aria-hidden="true">→</span></Link>
               : <Link className={styles.readerPrimary} href={"/learn/journeys/" + journeyId}>Voltar à Jornada</Link>)
+            : isInteractiveUnavailable(data.content)
+            // ADR-0090: the server refuses start/complete; never offer a completion that cannot count.
+            ? <button type="button" className={styles.readerPrimary} disabled aria-describedby="interactive-unavailable-notice">
+              Conclusão indisponível
+            </button>
             : <button type="button" className={styles.readerPrimary} disabled={completing} onClick={conclude}>
               {completing ? "Concluindo…" : navigation.next && navigation.next.state !== "LOCKED" ? "Concluir e continuar" : "Concluir conteúdo"}
               {!completing && navigation.next && navigation.next.state !== "LOCKED" && <span aria-hidden="true">→</span>}

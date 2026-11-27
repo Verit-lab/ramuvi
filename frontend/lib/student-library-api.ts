@@ -7,7 +7,9 @@ import { apiFetch } from "./auth-api";
 
 export type LibraryFormat = "MARKDOWN" | "PLAIN_TEXT" | "LINK";
 
-export type SharedMaterial = {
+export type SnapshotInteractive = { interactiveStatus?: "NONE" | "AVAILABLE" | "UNAVAILABLE"; interactiveNotice?: string | null; interactive?: {slot:string; revision:number; documentJson:string}[] };
+
+export type SharedMaterial = SnapshotInteractive & {
   title: string;
   summary: string | null;
   format: LibraryFormat;
@@ -37,7 +39,7 @@ export type LibraryItemSummary = {
   updatedAt: string;
 };
 
-export type LibraryItemContent = {
+export type LibraryItemContent = SnapshotInteractive & {
   id: string;
   title: string;
   summary: string | null;

@@ -14,19 +14,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class TeacherCapabilitiesController {
     private final boolean classroomHub;
     private final boolean librarySharing;
+    private final boolean interactive;
 
     public TeacherCapabilitiesController(
             @Value("${app.classroom-hub.enabled:false}") boolean classroomHub,
-            @Value("${app.library.sharing.enabled:false}") boolean librarySharing) {
+            @Value("${app.library.sharing.enabled:false}") boolean librarySharing,
+            @Value("${app.interactive.enabled:false}") boolean interactive) {
         this.classroomHub = classroomHub;
         this.librarySharing = librarySharing;
+        this.interactive = interactive;
     }
 
     @GetMapping("/api/teacher/capabilities")
     public ResponseEntity<Capabilities> capabilities() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new Capabilities(classroomHub, librarySharing));
+                .body(new Capabilities(classroomHub, librarySharing, interactive));
     }
 
-    public record Capabilities(boolean classroomHub, boolean librarySharing) { }
+    public record Capabilities(boolean classroomHub, boolean librarySharing, boolean interactive) { }
 }

@@ -138,7 +138,10 @@ public class ContentIngestionService {
                     resource.getBody(), null, label));
             List<DraftSection> sections = mapNormalizedMarkdown(document);
             int items = sections.stream().mapToInt(section -> section.items().size()).sum();
-            if (items >= 2 && items <= 40) {
+            var slots=br.com.arenadev.content.InteractiveSlots.extract(resource.getBody());
+            var partition=sections.stream().flatMap(section->section.items().stream())
+                    .flatMap(item->br.com.arenadev.content.InteractiveSlots.extract(item.body()).stream()).toList();
+            if (items >= 2 && items <= 40 && slots.equals(partition)) {
                 return new DraftView(
                         valueOr(request.title(), valueOr(document.title(), resource.getTitle())), description,
                         ContentIngestionSource.LIBRARY, label, sections,

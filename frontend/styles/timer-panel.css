@@ -423,3 +423,6 @@
   .timer-active-toolbar-actions { justify-content: flex-start; }
   .timer-active-toolbar-actions .button { flex: 1 1 auto; }
 }
+
+.timer-sound-toggle,.timer-focus-header-actions { display:inline-flex; align-items:center; gap:.5rem; }
+.timer-focus-header-actions { flex-wrap:wrap; justify-content:flex-end; }

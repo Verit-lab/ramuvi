@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
+import JourneyCompositionDialog from "./JourneyCompositionDialog";
 import JourneyCreationWizard from "@/components/JourneyCreationWizard";
 import {
   archiveJourney,
   changeJourneyRelease,
   createJourney,
   fetchJourneys,
+  fetchJourney,
   publishJourney,
   saveJourneyToLibrary, updateJourney,
   fetchJourneyRedemption,
@@ -36,6 +38,7 @@ import type { Notify } from "@/components/ui";
 type Props = {
   classroomId: string;
   classroomName: string;
+  interactiveEnabled?: boolean;
   notify: Notify;
   /** Opened for editing once the list loads (deep link from the study preview). */
   initialJourneyId?: string;
@@ -94,7 +97,7 @@ function statusLabel(status: Journey["status"]) {
   return "RASCUNHO";
 }
 
-export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation }: Props) {
+export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation, interactiveEnabled = false }: Props) {
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,6 +120,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   const markdownCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(Boolean(markdownEditor));
   useModalKeyboard(Boolean(markdownEditor), () => setMarkdownEditor(null), markdownDialogRef, markdownCloseRef);
+  const [compositionStage, setCompositionStage] = useState<{ id: string; title: string } | null>(null);
   const [textEditor, setTextEditor] = useState<{ content: JourneyStageContent; body: string } | null>(null);
   const textDialogRef = useRef<HTMLElement>(null);
   const textCloseRef = useRef<HTMLButtonElement>(null);
@@ -306,12 +310,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
         id: stage.id,
         title: stage.title.trim(),
         description: stage.description?.trim() || undefined,
-        activityId: undefined,
-        unlockRule: index === 0 ? "IMMEDIATE" : "PREVIOUS_STAGE_COMPLETED",
-        completionRule: "MANUAL",
+        activityId: stage.activityId,
+        unlockRule: index === 0 ? "IMMEDIATE" : stage.unlockRule,
+        completionRule: stage.completionRule,
         sectionId: stage.sectionId ?? undefined,
         sectionTitle: stage.sectionTitle ?? undefined,
-        itemType: "CONTENT",
+        itemType: stage.itemType ?? "CONTENT",
         learningResourceId: stage.learningResourceId ?? undefined,
       })),
     };
@@ -472,7 +476,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     if (!draft?.id || !textEditor || busy) return;
     setBusy(true);
     try {
-      const saved = await updateJourneyStageContent(draft.id, textEditor.content.stageId, textEditor.body);
+      const saved = await updateJourneyStageContent(draft.id, textEditor.content.stageId, textEditor.body, textEditor.content.updatedAt);
       // Only the text changed; unsaved edits to titles and order stay in the draft.
       setJourneys((current) => current.map((journey) => journey.id === saved.id ? saved : journey));
       setTextEditor(null);
@@ -493,7 +497,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       const published = await publishJourney(draft.id);
       setJourneys((current) => current.map((journey) => journey.id === published.id ? published : journey));
       setDraft(toDraft(published));
-      notify("Jornada publicada. Você ainda pode corrigir textos e acrescentar conteúdos sem apagar o progresso dos alunos.");
+      notify("Jornada publicada. As revisões vinculadas e o progresso dos alunos serão preservados.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível publicar a jornada.", "error");
     } finally { setBusy(false); }
@@ -721,6 +725,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                                     />
                                   </div>
                                   <div className={styles.itemActions} aria-label={`Organizar conteúdo ${index + 1}`}>
+                                    {interactiveEnabled && draft.status === "DRAFT" && stage.id && selected?.stages.some(row => row.id === stage.id) && (
+                                      <button type="button" className={styles.editText} disabled={busy} onClick={() => {
+                                        if (!selected || JSON.stringify(toDraft(selected)) !== JSON.stringify(draft)) { notify("Salve as alterações da Jornada antes de compor."); return; }
+                                        setCompositionStage({ id: stage.id!, title: stage.title });
+                                      }}>Simuladores</button>
+                                    )}
                                     {stage.id && stage.learningResourceId && (
                                       <button type="button" className={styles.editText} disabled={busy} onClick={() => void openTextEditor(stage.id!)}>Editar texto</button>
                                     )}
@@ -816,10 +826,13 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
           </section>
         </div>
       )}
+      {compositionStage && draft?.id && interactiveEnabled && <JourneyCompositionDialog key={draft.id + ":" + compositionStage.id}
+        journeyId={draft.id} stageId={compositionStage.id} title={compositionStage.title} onClose={() => setCompositionStage(null)}
+        onSaved={async () => { const saved = await fetchJourney(draft.id!); setJourneys(rows => rows.map(row => row.id === saved.id ? saved : row)); setDraft(toDraft(saved)); }}/>}
       {textEditor && (
         <div className={styles.libraryBackdrop}>
           <section ref={textDialogRef} tabIndex={-1} className={`${styles.libraryPicker} ${styles.textEditor}`} role="dialog" aria-modal="true" aria-labelledby="stage-text-title">
-            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.libraryMaterial ? "Este texto vem de um material da Biblioteca. Salvar também atualiza o material na Biblioteca." : "Corrija ou melhore o texto. O progresso dos alunos é mantido."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={() => setTextEditor(null)} /></header>
+            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.readOnly ? "Conteúdo protegido. Para etapas com simuladores em rascunho, use o editor de composição." : "As alterações afetam apenas esta etapa. O original da Biblioteca e o progresso dos alunos são preservados."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={() => setTextEditor(null)} /></header>
             <textarea className={styles.textEditorBody} value={textEditor.body} readOnly={textEditor.content.readOnly} aria-label="Texto do conteúdo" onChange={(event) => setTextEditor((current) => current ? { ...current, body: event.target.value } : current)} />
             <div className={styles.textEditorActions}>
               <button className={styles.secondary} type="button" onClick={() => setTextEditor(null)}>Cancelar</button>

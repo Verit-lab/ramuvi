@@ -66,7 +66,7 @@ public class MaterialPublicationService {
         if (linked.isEmpty() || !linked.getFirst().equals(input.resourceId())) {
             throw conflict("Vincule o material antes de apresentá-lo.");
         }
-        var resource = resources.findById(input.resourceId()).orElseThrow(MaterialPublicationService::notFound);
+        var resource = resources.findByIdForShare(input.resourceId()).orElseThrow(MaterialPublicationService::notFound);
         if (!resource.isLibraryVisible() || resource.getArchivedAt() != null || resource.getClassroom() != null) {
             throw notFound();
         }
@@ -79,6 +79,9 @@ public class MaterialPublicationService {
             throw new MaterialPresentationValidationException(
                     "Este material está vazio. Adicione conteúdo antes de apresentá-lo.");
         }
+        if (resource.getFormat()==LearningResourceFormat.MARKDOWN
+                && !br.com.arenadev.content.InteractiveSlots.extract(body).isEmpty())
+            throw new MaterialPresentationValidationException("Materiais híbridos ainda não estão disponíveis na projeção.");
         if (body.length() > MAX_BODY_LENGTH) {
             throw new MaterialPresentationValidationException(
                     "O conteúdo excede 120.000 caracteres. Divida-o em materiais menores.");

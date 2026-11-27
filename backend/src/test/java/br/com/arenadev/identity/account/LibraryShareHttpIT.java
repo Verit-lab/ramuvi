@@ -34,6 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.library.sharing.enabled=true",
+        "app.interactive.enabled=true",
+        "app.interactive.mode=ENABLED",
         "app.library.personal.enabled=true",
         "app.student-identity.oidc.enabled=true",
         "app.student-identity.enrollment-claim-enabled=true",
@@ -60,6 +62,8 @@ class LibraryShareHttpIT extends OidcHttpSupport {
     @Autowired private StudentService students;
     @Autowired private StudentAnonymizationService anonymization;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private br.com.arenadev.content.interactive.InteractiveResourceService simulations;
+    @Autowired private br.com.arenadev.content.interactive.LibraryInteractiveCompositionService composition;
     @Autowired private br.com.arenadev.content.media.ContentAssetService assets;
 
     @Override int port() { return port; }
@@ -413,6 +417,51 @@ class LibraryShareHttpIT extends OidcHttpSupport {
         return new LearningResourceService.LibraryResourceInput(title, null, body, format,
                 url == null ? LearningResourceSourceType.MANUAL : LearningResourceSourceType.URL, url, null,
                 null, List.of(), null);
+    }
+
+    @Test
+    void hybridLinksAndPersonalItemsKeepPinnedRevisions() throws Exception {
+        var teacher=teacher();
+        var owner=student("google",sub(),null,null,"Titular");
+        var outsider=student("google",sub(),null,null,"Outra conta");
+        UUID material=libraryResource("Híbrido", "# Teoria", LearningResourceFormat.MARKDOWN,null);
+        var json=tools.jackson.databind.json.JsonMapper.builder().build();
+        var simulation=simulations.create(json.writeValueAsBytes(java.util.Map.of("version",1,"title","Original fixado","states",List.of(),"components",List.of(java.util.Map.of("id","text","kind","text","text","Versão antiga")))));
+        String body="# Teoria\n\n```ramuvi-interactive\nmain\n```";
+        var pin=new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding("main",simulation.resourceId(),1);
+        composition.edit(material,new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Input(1,body,List.of(pin)));
+        String view=share(teacher,material,"VIEW"), save=share(teacher,material,"SAVE");
+        var anonymous=new Browser(client(),null);
+        String viewRequest=json.writeValueAsString(java.util.Map.of("token",view));
+        String saveRequest=json.writeValueAsString(java.util.Map.of("token",save));
+        var preview=send(anonymous.client(),"POST",PREVIEW,viewRequest,null);
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.body()).contains("Original fixado","AVAILABLE").doesNotContain(simulation.resourceId().toString());
+        assertThat(preview.headers().firstValue("Cache-Control").orElse("")).contains("no-store","private");
+        assertThat(send(anonymous.client(),"POST",PREVIEW,saveRequest,null).statusCode()).isEqualTo(401);
+        assertThat(post(owner,ITEMS,viewRequest).statusCode()).isEqualTo(403);
+        int scores=count("score_events");
+        var saved=post(owner,ITEMS,saveRequest);
+        assertThat(saved.statusCode()).isEqualTo(201);
+        String item=field(saved.body(),"itemId");
+        assertThat(get(outsider,ITEMS+"/"+item).statusCode()).isEqualTo(404);
+        simulations.revise(simulation.resourceId(),1,json.writeValueAsBytes(java.util.Map.of("version",1,"title","Revisão nova","states",List.of(),"components",List.of(java.util.Map.of("id","text","kind","text","text","Versão nova")))));
+        composition.edit(material,new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Input(2,body,List.of(new br.com.arenadev.content.interactive.LibraryInteractiveCompositionService.Binding("main",simulation.resourceId(),2))));
+        String newer=share(teacher,material,"VIEW");
+        assertThat(send(anonymous.client(),"POST",PREVIEW,json.writeValueAsString(java.util.Map.of("token",newer)),null).body()).contains("Revisão nova").doesNotContain("Original fixado");
+        assertThat(get(owner,ITEMS+"/"+item).body()).contains("Original fixado").doesNotContain("Revisão nova");
+        assertThat(send(anonymous.client(),"POST",PREVIEW,viewRequest,null).body()).contains("Original fixado");
+        assertThat(jdbc.queryForObject("select count(*) from learning_resource_snapshots where source_resource_id=?",Integer.class,material)).isEqualTo(2);
+        jdbc.update("update library_share_links set revoked_at=now() where source_resource_id=? and permission='SAVE'",material);
+        assertThat(post(owner,PREVIEW,saveRequest).statusCode()).isEqualTo(404);
+        assertThat(get(owner,ITEMS+"/"+item).body()).contains("Original fixado");
+        assertThat(count("score_events")).isEqualTo(scores);
+        assertThatThrownBySql(material);
+    }
+
+    private void assertThatThrownBySql(UUID material){
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->jdbc.update("delete from snapshot_interactive_bindings where snapshot_id in (select id from learning_resource_snapshots where source_resource_id=?)",material))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     private String share(Browser teacher, UUID resource, String permission) throws Exception {

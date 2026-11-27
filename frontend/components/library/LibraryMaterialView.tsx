@@ -1,13 +1,15 @@
 "use client";
 
-import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
+import { useMemo } from "react";
+import type { SnapshotInteractive } from "@/lib/student-library-api";
 import type { AssetResolver } from "@/lib/content-media";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import { safeExternalUrl } from "@/lib/content-links";
 import { formatLabel, type LibraryFormat } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
 
-type Material = {
+type Material = SnapshotInteractive & {
   title: string;
   summary: string | null;
   format: LibraryFormat;
@@ -25,6 +27,7 @@ type Material = {
  * destination may change. Copy restriction is a UI deterrent, not DRM.
  */
 export default function LibraryMaterialView({ material, resolveAsset }: { material: Material; resolveAsset?: AssetResolver }) {
+  const interactive=useMemo(()=>new Map((material.interactiveStatus === "AVAILABLE" ? material.interactive ?? [] : []).map(p=>[p.slot,p.documentJson])),[material.interactiveStatus,material.interactive]);
   const external = safeExternalUrl(material.sourceUrl);
   const protection = material.copyProtected ? {
     onCopy: blockOutsideEditable,
@@ -40,7 +43,8 @@ export default function LibraryMaterialView({ material, resolveAsset }: { materi
       {material.summary && <p>{material.summary}</p>}
     </header>
     {material.copyProtected && <p className={styles.readerProtectedNote}>A cópia deste material foi desativada por quem o compartilhou.</p>}
-    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SafeMarkdown resolveAsset={resolveAsset}>{material.body}</SafeMarkdown></div>}
+    {material.interactiveStatus === "UNAVAILABLE" && <p role="status">{material.interactiveNotice ?? "Simuladores indisponíveis."}</p>}
+    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SegmentedMarkdown resolveAsset={resolveAsset} interactive={interactive}>{material.body}</SegmentedMarkdown></div>}
     {material.body && material.format !== "MARKDOWN" && <div className={styles.readerPlainText} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{material.body}</div>}
     {external && <div className={styles.readerSource}>
       <div><span>Referência externa</span><strong>{material.sourceLabel || new URL(external).hostname}</strong>

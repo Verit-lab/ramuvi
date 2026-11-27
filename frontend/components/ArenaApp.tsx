@@ -59,7 +59,7 @@ export default function ArenaApp() {
   const [apiError, setApiError] = useState("");
   const [arenaActivityId, setArenaActivityId] = useState<string | undefined>();
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>("system");
-  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false });
+  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false });
 
   useEffect(() => {
     if (!teacherSession) return;
@@ -497,7 +497,7 @@ export default function ArenaApp() {
           {apiError && <div className="api-alert" role="alert" aria-live="assertive"><strong>API indisponível.</strong><span>{apiError}</span><button className="text-button" onClick={() => { void refreshClassroomDomain(); }}>Tentar novamente</button></div>}
 
           {view === "library" && (
-            <LibraryWorkspace classrooms={data.classrooms} notify={notify}  sharingEnabled={capabilities.librarySharing} />
+            <LibraryWorkspace classrooms={data.classrooms} notify={notify}  sharingEnabled={capabilities.librarySharing} interactiveEnabled={capabilities.interactive} />
           )}
 
           {view === "dashboard" && (
@@ -564,6 +564,7 @@ export default function ArenaApp() {
                     <JourneyManager
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
+                    interactiveEnabled={capabilities.interactive}
                     notify={notify}
                     initialJourneyId={editJourneyId}
                     creating={creatingJourney}

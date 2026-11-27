@@ -47,7 +47,20 @@ export type JourneyContentDetailView = JourneyContentView & {
   sourceLabel: string | null;
   /** The Journey or the linked material forbids copying in the reader. */
   copyProtected: boolean;
+  interactive?: { slot: string; revision: number; documentJson: string }[];
+  /** ADR-0090: absent on older servers. UNAVAILABLE is explicit, never an empty success. */
+  interactiveStatus?: "NONE" | "AVAILABLE" | "UNAVAILABLE";
+  interactiveNotice?: string | null;
 };
+
+export function isInteractiveUnavailable(content: Pick<JourneyContentDetailView, "interactiveStatus">): boolean {
+  return content.interactiveStatus === "UNAVAILABLE";
+}
+
+/** Opening a CURRENT stage records "started", except when the server would refuse it. */
+export function shouldStartStudy(content: Pick<JourneyContentDetailView, "state" | "interactiveStatus">): boolean {
+  return content.state === "CURRENT" && !isInteractiveUnavailable(content);
+}
 
 export class StudyApiError extends HttpApiError {
   constructor(message: string, status: number, fields?: Record<string, string>) {

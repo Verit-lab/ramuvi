@@ -166,6 +166,9 @@ public class LearningResourceService {
         if (!resource.isLibraryVisible()) {
             throw new ResourceNotFoundException("Conteúdo da Biblioteca não encontrado.");
         }
+        if (resource.getFormat()==LearningResourceFormat.MARKDOWN && !InteractiveSlots.extract(resource.getBody()).isEmpty()
+                && (!java.util.Objects.equals(resource.getBody(), cleanBody(input.body())) || (input.format()!=null && input.format()!=resource.getFormat())))
+            throw new IllegalStateException("Edite o texto de um material híbrido pelo editor de composição.");
         applyLibraryInput(resource, input);
         return view(resource);
     }

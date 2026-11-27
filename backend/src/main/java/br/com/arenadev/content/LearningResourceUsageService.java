@@ -18,13 +18,16 @@ import java.util.UUID;
 public class LearningResourceUsageService {
     private final LearningResourceRepository resources;
     private final JourneyRepository journeys;
+    private final br.com.arenadev.journey.JourneyInteractiveCompositionService composition;
 
     public LearningResourceUsageService(
             LearningResourceRepository resources,
-            JourneyRepository journeys
+            JourneyRepository journeys,
+            br.com.arenadev.journey.JourneyInteractiveCompositionService composition
     ) {
         this.resources = resources;
         this.journeys = journeys;
+        this.composition = composition;
     }
 
     @Transactional(readOnly = true)
@@ -53,8 +56,10 @@ public class LearningResourceUsageService {
                         snapshotRevision,
                         resource.getRevision(),
                         updateAvailable,
-                        updateAvailable && journey.getStatus() != JourneyStatus.ARCHIVED,
-                        UsageKind.LINKED
+                        (updateAvailable || stage.differsFromCurrentSource()) && journey.getStatus() != JourneyStatus.ARCHIVED
+                                && !composition.hasStageBindings(stage.getId())
+                                && !(resource.getFormat()==LearningResourceFormat.MARKDOWN && resource.getBody()!=null && resource.getBody().contains(InteractiveSlots.FENCE)),
+                        UsageKind.LINKED, stage.differsFromCurrentSource()
                 ));
             }
         }
@@ -73,7 +78,7 @@ public class LearningResourceUsageService {
                             journey.getClassroom().getId(), journey.getClassroom().getName(),
                             stage.getId(), stage.getTitle(), derivedRevision, resource.getRevision(),
                             derivedRevision != null && resource.getRevision() > derivedRevision,
-                            false, UsageKind.STRUCTURED));
+                            false, UsageKind.STRUCTURED, false));
                 }
             }
         }
@@ -99,7 +104,8 @@ public class LearningResourceUsageService {
             int currentRevision,
             boolean updateAvailable,
             boolean refreshAllowed,
-            UsageKind kind
+            UsageKind kind,
+            boolean differsFromCurrentSource
     ) {}
 
     /** LINKED: the stage snapshots the material itself. STRUCTURED: a stage built from one of its parts. */

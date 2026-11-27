@@ -14,10 +14,11 @@ type Navigate = (anchor: string) => void;
  * Library/Arena reader. Heading ids are the backend's canonical anchors (ADR-0080);
  * without an outline (e.g. an unsaved draft preview) headings simply have no id.
  */
-export function AnchoredMarkdown({ children, outline, resolveAsset }: {
+export function AnchoredMarkdown({ children, outline, resolveAsset, interactive }: {
   children: string;
   outline?: ContentOutlineNode[] | null;
   resolveAsset?: AssetResolver;
+  interactive?: ReadonlyMap<string,string>;
 }) {
   const segments = useMemo(() => splitNotionAsides(children), [children]);
   const plan = useMemo(
@@ -28,7 +29,7 @@ export function AnchoredMarkdown({ children, outline, resolveAsset }: {
     <div className={styles.markdown}>
       {segments.map((segment, index) => {
         const formatted = (
-          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset}>
+          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset} interactive={interactive}>
             {segment.content}
           </SafeMarkdown>
         );

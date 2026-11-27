@@ -28,6 +28,7 @@ public class JourneyReconstructionService {
     private final ContentIngestionService ingestion;
     private final JourneyService journeyService;
     private final JourneyOverwriteSnapshotService snapshots;
+    private final JourneyInteractiveCompositionService composition;
 
     public JourneyReconstructionService(
             JourneyRepository journeys,
@@ -36,7 +37,8 @@ public class JourneyReconstructionService {
             LearningResourceRepository resources,
             ContentIngestionService ingestion,
             JourneyService journeyService,
-            JourneyOverwriteSnapshotService snapshots
+            JourneyOverwriteSnapshotService snapshots,
+            JourneyInteractiveCompositionService composition
     ) {
         this.journeys = journeys;
         this.progress = progress;
@@ -45,6 +47,7 @@ public class JourneyReconstructionService {
         this.ingestion = ingestion;
         this.journeyService = journeyService;
         this.snapshots = snapshots;
+        this.composition = composition;
     }
 
     public record ReconstructionPreview(
@@ -98,6 +101,7 @@ public class JourneyReconstructionService {
     public OverwriteResult overwrite(UUID journeyId, OverwriteInput input) {
         Journey journey = journeys.lockForOverwrite(journeyId).orElseThrow(
                 () -> new ResourceNotFoundException("Jornada não encontrada."));
+        composition.requireLegacyEditable(journeyId);
         if (input == null) throw new IllegalArgumentException("Solicitação de substituição obrigatória.");
         validateVersion(journey, new JourneyService.MarkdownInput(input.markdown(), input.expectedUpdatedAt()));
         if (!journey.getTitle().equals(input.confirmationTitle())) {
@@ -173,7 +177,8 @@ public class JourneyReconstructionService {
 
     @Transactional
     public JourneyService.JourneyView rebuild(UUID journeyId, JourneyService.MarkdownInput input) {
-        Journey journey = requireJourney(journeyId);
+        Journey journey = journeys.lockForOverwrite(journeyId).orElseThrow(() -> new ResourceNotFoundException("Jornada não encontrada."));
+        composition.requireLegacyEditable(journeyId);
         validateVersion(journey, input);
         Plan plan = buildPlan(journey, input.markdown());
         if (!plan.preview().canApply()) {
@@ -261,6 +266,7 @@ public class JourneyReconstructionService {
     }
 
     private Plan buildPlan(Journey journey, String markdown) {
+        composition.requireLegacyEditable(journey.getId());
         var draft = ingestion.preview(new ContentIngestionService.PreviewRequest(
                 journey.getClassroom().getId(), ContentIngestionSource.MARKDOWN,
                 journey.getTitle(), journey.getDescription(), null, markdown, null,

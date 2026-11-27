@@ -208,6 +208,33 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 81 )); then
+  shared_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.snapshot_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname='snapshot_interactive_binding_guard' and tgenabled='O')")"
+  [[ "$shared_contract" -eq 2 ]] || fail "restore V81 perdeu vínculos ou proteção do snapshot"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 80 )); then
+  library_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.library_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname in ('library_interactive_body_guard','library_interactive_placement_guard') and tgenabled='O')")"
+  [[ "$library_contract" -eq 3 ]] || fail "restore V80 perdeu vínculos da Biblioteca ou proteções"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 78 )); then
+  composition_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.journey_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname in ('interactive_draft_publication_guard','interactive_stage_snapshot_guard','interactive_binding_draft_guard') and tgenabled='O')")"
+  [[ "$composition_contract" -eq 4 ]] || fail "restore V78 perdeu vínculos ou proteções"
+  if (( EXPECTED_SCHEMA_VERSION == 78 )); then
+    published_bindings="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from journey_interactive_bindings b join journey_stages s on s.id=b.stage_id join journeys j on j.id=s.journey_id where j.status='PUBLISHED'")"
+    [[ "$published_bindings" -eq 0 ]] || fail "restore V78 contém publicação interativa prematura"
+  else
+    publication_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (select count(*) from information_schema.columns where table_schema='public' and table_name='journeys' and column_name='interactive_publication_version') + (select count(*) from pg_trigger where tgname='interactive_binding_delete_guard' and tgenabled='O')")"
+    [[ "$publication_contract" -eq 2 ]] || fail "restore V79 perdeu contrato de publicação"
+    invalid_publications="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from journeys j where j.status='PUBLISHED' and exists (select 1 from journey_interactive_bindings b join journey_stages s on s.id=b.stage_id where s.journey_id=j.id) and j.interactive_publication_version<>1")"
+    [[ "$invalid_publications" -eq 0 ]] || fail "restore V79 contém publicação sem contrato"
+  fi
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 77 )); then
+  interactive_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.interactive_resources') is not null)::int + (to_regclass('public.interactive_resource_revisions') is not null)::int + (select count(*) from pg_trigger where tgname='interactive_revision_immutable' and tgenabled='O')")"
+  [[ "$interactive_contract" -eq 3 ]] || fail "restore V77 perdeu tabelas ou imutabilidade das revisões"
+  invalid_revisions="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from interactive_resource_revisions where sha256 <> encode(sha256(convert_to(document_json,'UTF8')),'hex') or size_bytes <> octet_length(document_json)")"
+  [[ "$invalid_revisions" -eq 0 ]] || fail "restore V77 possui revisão interativa corrompida"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 76 )); then
   # v0.13.0 (ADR-0081): media metadata. File presence/hash is verified against the media
   # manifest by the media backup step (docs/v0.13.0/OPERATIONS.md); the dump alone is not a full backup.
