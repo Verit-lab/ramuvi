@@ -36,6 +36,7 @@ class JourneyInteractiveCompositionIT {
     @Autowired JourneyInteractiveCompositionService composition;
     @Autowired JourneyReconstructionService reconstruction;
     @Autowired JdbcTemplate jdbc;
+    @Autowired br.com.arenadev.study.JourneyStudyService study;
 
     private static byte[] doc(String title) {
         return ("{\"version\":1,\"title\":\"" + title + "\",\"states\":[],\"components\":[{\"id\":\"intro\",\"kind\":\"text\",\"text\":\"Teste\"}]}").getBytes(StandardCharsets.UTF_8);
@@ -61,6 +62,28 @@ class JourneyInteractiveCompositionIT {
     private JourneyInteractiveCompositionService.View replace(JourneyService.JourneyView journey, List<JourneyInteractiveCompositionService.Binding> bindings) {
         var current = composition.get(journey.id(), stage(journey));
         return composition.replace(journey.id(), stage(journey), new JourneyInteractiveCompositionService.Input(current.updatedAt(), bindings));
+    }
+
+    @Test
+    void contextualPreviewReturnsOnlyPinnedStageAndRejectsStudentDraftAccess() {
+        var original = resources.create(doc("Preview contextual"));
+        var other = resources.create(doc("Não vinculado"));
+        var journey = draft(null);
+        replace(journey, List.of(pin("main", original)));
+        resources.revise(original.resourceId(), original.revision(), doc("Nova revisão não vinculada"));
+        var preview = study.previewContent(journey.id(), stage(journey));
+        assertThat(preview.interactive()).hasSize(1);
+        assertThat(preview.interactive().getFirst().slot()).isEqualTo("main");
+        assertThat(preview.interactive().getFirst().revision()).isEqualTo(original.revision());
+        assertThat(preview.interactive().getFirst().documentJson()).contains("Preview contextual")
+                .doesNotContain("Nova revisão", "Não vinculado");
+        assertThatThrownBy(() -> study.content(journey.id(), stage(journey),
+                br.com.arenadev.study.StudyPrincipal.verifiedAccount(UUID.randomUUID())))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        var another = draft(null);
+        assertThatThrownBy(() -> study.previewContent(another.id(), stage(journey)))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThat(study.previewContent(another.id(), stage(another)).interactive()).isEmpty();
     }
 
     @Test

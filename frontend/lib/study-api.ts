@@ -47,6 +47,7 @@ export type JourneyContentDetailView = JourneyContentView & {
   sourceLabel: string | null;
   /** The Journey or the linked material forbids copying in the reader. */
   copyProtected: boolean;
+  interactive?: { slot: string; revision: number; documentJson: string }[];
 };
 
 export class StudyApiError extends HttpApiError {

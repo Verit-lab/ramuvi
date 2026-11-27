@@ -234,7 +234,7 @@ jobs:
         run: docker compose up --detach --build --wait
 
       - name: Test v0.12.2 end-to-end in both browsers
-        run: bash scripts/ci/run-playwright.sh e2e/v0122-classroom-library.spec.ts e2e/interactive-library.spec.ts
+        run: bash scripts/ci/run-playwright.sh e2e/v0122-classroom-library.spec.ts e2e/interactive-library.spec.ts e2e/arena-timer-import.spec.ts
 
       - name: Upload v0.12.2 Playwright evidence
         if: always()

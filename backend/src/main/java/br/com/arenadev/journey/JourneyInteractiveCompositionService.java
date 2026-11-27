@@ -122,6 +122,31 @@ public class JourneyInteractiveCompositionService {
         return view(journey, stage);
     }
 
+    public record StudyPlacement(String slot, int revision, String documentJson) {}
+
+    /**
+     * Internal delivery adapter. Caller must first authorize the actual Journey and stage.
+     * Never expose this method as an endpoint accepting a resource ID from a student.
+     */
+    @Transactional(readOnly = true)
+    public List<StudyPlacement> studyPlacements(JourneyStage stage) {
+        List<Binding> bindings = readBindings(stage.getId());
+        if (bindings.isEmpty()) return List.of();
+        if (bindings.size() > InteractiveSlots.MAX_SLOTS
+                || stage.getItemType() != JourneyItemType.CONTENT
+                || stage.getActivity() != null
+                || stage.getCompletionRule() != JourneyCompletionRule.MANUAL)
+            throw new IllegalStateException("Composição interativa inconsistente.");
+        if (stage.getLearningResource() != null &&
+                (!"MARKDOWN".equals(stage.getResourceSnapshotFormat())
+                || !slots(stage).equals(bindings.stream().map(Binding::slot).toList())))
+            throw new IllegalStateException("Composição interativa inconsistente.");
+        return bindings.stream().map(binding -> {
+            var revision = resources.read(binding.resourceId(), binding.revision());
+            return new StudyPlacement(binding.slot(), revision.revision(), revision.documentJson());
+        }).toList();
+    }
+
     public record Usage(UUID journeyId, String journeyTitle, UUID stageId, String stageTitle,
                         String slot, int revision, Instant updatedAt, String status) {}
     public record UsagePage(int latestRevision, boolean archived, List<Usage> usages, boolean hasMore) {}

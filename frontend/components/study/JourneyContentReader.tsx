@@ -1,5 +1,6 @@
 "use client";
 
+import DeclarativeInteractiveRenderer from "@/components/DeclarativeInteractiveRenderer";
 import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import { safeExternalUrl } from "@/lib/content-links";
@@ -12,6 +13,8 @@ export default function JourneyContentReader({ content, resolveAsset }: {
   /** Media resolver of the credential that read this chapter (ADR-0081). */
   resolveAsset?: AssetResolver;
 }) {
+  const placements = content.interactive ?? [];
+  const interactive = placements.length ? new Map(placements.map(item => [item.slot, item.documentJson])) : undefined;
   const externalUrl = safeExternalUrl(content.sourceUrl);
   const isPlainText = content.format === "TEXT" || content.format === "PLAIN_TEXT";
   const protection = content.copyProtected ? {
@@ -25,7 +28,7 @@ export default function JourneyContentReader({ content, resolveAsset }: {
     {content.copyProtected && <p className={styles.readerProtectedNote}>O professor desativou a cópia deste conteúdo.</p>}
     {content.body ? (isPlainText
       ? <div className={styles.readerPlainText}>{content.body}</div>
-      : <div className={styles.readerMarkdown}><SegmentedMarkdown components={{
+      : <div className={styles.readerMarkdown}><SegmentedMarkdown interactive={interactive} components={{
         table: ({ children }) => <div className={styles.readerTableFrame}>
           <p className={styles.readerTableHint} aria-hidden="true">Deslize para os lados para ver a tabela completa</p>
           <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material. Deslize horizontalmente para consultar todas as colunas" tabIndex={0}>
@@ -33,6 +36,7 @@ export default function JourneyContentReader({ content, resolveAsset }: {
           </div>
         </div>,
       }} resolveAsset={resolveAsset}>{content.body}</SegmentedMarkdown></div>)
+      : placements.length ? placements.map(item => <DeclarativeInteractiveRenderer key={item.slot} instanceKey={content.id + ":" + item.slot + ":" + item.revision} documentJson={item.documentJson}/>)
       : <div className={styles.readerEmpty}>Este conteúdo não possui texto incorporado.</div>}
 
     {externalUrl && <aside className={styles.readerSource}>

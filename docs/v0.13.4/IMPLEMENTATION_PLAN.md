@@ -80,3 +80,9 @@ ADR-0089: reutilizar importação JSON equivalente ativa, no-op em edição equi
 ## I5.2 — seletor e composição visual
 
 Implementado em rascunhos salvos, sob APP_INTERACTIVE_ENABLED. Seletor de revisões e prévia; edição conjunta do snapshot local e dos vínculos, sem alterar material original; múltiplas instâncias independentes, renderização inline em preview docente por mapa contextual explícito. V78 mantida. 13 unitários backend focados, 50 integrações, 641 unitários frontend, TypeScript/lint, builds Docker e quatro E2E (Chromium/WebKit mobile) aprovados. Restore sintético V78 com mídia pareada aprovado. Próxima fatia I6: entrega contextual, contratos de publicação, exportação/compartilhamento/offline e remoção dos bloqueios transitórios apenas após gates específicos.
+
+## I6a e correções Arena — 26/11/2026
+
+Leitura contextual incorporada ao DTO de etapa e ao leitor online, prévia autenticada e revisões fixadas. Entrega real a alunos continua bloqueada pelo gate V78. Offline recusado para Jornadas vinculadas. Próximo incremento: I6b (publicação segura, autorização contextual efetiva, compartilhamento e contratos de exportação).
+
+Arena: alerta Web Audio local ao professor, cinco segundos finais, sinal distinto no término, preferência de som no navegador e continuidade com a ferramenta fechada durante a sessão. Sem áudio remoto, dependência ou migration. Autoplay e saída física dependem do navegador/dispositivo. Importador de atividades/questões usa a mesma normalização limitada de transporte para arquivo e colagem (BOM, whitespace, fence JSON único), preservando strings e rejeitando sintaxe inválida; limite de 1 MiB em UTF-8. Colar JSON no catálogo importa metadados e questões como rascunho. Nenhuma avaliação ou gravação automática.

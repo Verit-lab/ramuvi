@@ -30,6 +30,8 @@ public class JourneyStudyService {
     private final AchievementService achievements;
     private final JdbcTemplate jdbc;
     private final EntityManager entityManager;
+    private final JourneyInteractiveCompositionService composition;
+    private final boolean interactiveEnabled;
 
     public JourneyStudyService(
             JourneyRepository journeys,
@@ -41,9 +43,13 @@ public class JourneyStudyService {
             AchievementService achievements,
             JdbcTemplate jdbc,
             EntityManager entityManager,
-            br.com.arenadev.content.media.ContentAssetService assets
+            br.com.arenadev.content.media.ContentAssetService assets,
+            JourneyInteractiveCompositionService composition,
+            @org.springframework.beans.factory.annotation.Value("${app.interactive.enabled:false}") boolean interactiveEnabled
     ) {
         this.assets = assets;
+        this.composition = composition;
+        this.interactiveEnabled = interactiveEnabled;
         this.journeys = journeys;
         this.enrollments = enrollments;
         this.progress = progress;
@@ -95,14 +101,14 @@ public class JourneyStudyService {
         return previewView(journey);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public JourneyContentDetailView previewContent(UUID journeyId, UUID contentId) {
         Journey journey = requireJourney(journeyId);
         JourneyStage stage = requireContent(journey, contentId);
         return detail(stage, StudyState.CURRENT);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public JourneyContentDetailView content(UUID journeyId, UUID contentId, StudyPrincipal principal) {
         Journey journey = requireJourney(journeyId);
         AccessContext access = requireAccess(journey, principal);
@@ -127,6 +133,9 @@ public class JourneyStudyService {
         }
         Journey journey = requireJourney(journeyId);
         AccessContext access = requireAccess(journey, principal);
+        if (composition.hasBindings(journeyId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Recursos interativos exigem acesso online nesta versão.");
+        }
         if (!journey.isOfflineAllowed()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Download offline indisponível.");
         }
@@ -368,7 +377,8 @@ public class JourneyStudyService {
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotFormat() : resource == null ? null : resource.getFormat().name(),
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceUrl() : resource == null ? null : resource.getSourceUrl(),
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceLabel() : resource == null ? null : resource.getSourceLabel(),
-                stage.getJourney().isCopyProtected() || (resource != null && resource.isCopyProtected())
+                stage.getJourney().isCopyProtected() || (resource != null && resource.isCopyProtected()),
+                interactiveEnabled ? composition.studyPlacements(stage) : List.of()
         );
     }
 
@@ -411,7 +421,7 @@ public class JourneyStudyService {
     public record JourneyModuleView(UUID id, String title, String description, List<JourneyContentView> contents) {}
     public record JourneyContentView(UUID id, String title, String description, StudyState state, UUID resourceId, boolean hasExternalSource) {}
     /** copyProtected: the Journey or the linked material forbids copying in the reader. */
-    public record JourneyContentDetailView(UUID id, String title, String description, StudyState state, UUID resourceId, String body, String format, String sourceUrl, String sourceLabel, boolean copyProtected) {}
+    public record JourneyContentDetailView(UUID id, String title, String description, StudyState state, UUID resourceId, String body, String format, String sourceUrl, String sourceLabel, boolean copyProtected, List<JourneyInteractiveCompositionService.StudyPlacement> interactive) {}
     private record Projection(Map<UUID, StudyState> states, JourneyProgressSummary progress, boolean started, Instant lastStudiedAt) {}
     private record ProgressState(Instant completedAt, Instant updatedAt) {}
     private record AccessContext(Enrollment enrollment, StudentJourneyAccess redeemed) {

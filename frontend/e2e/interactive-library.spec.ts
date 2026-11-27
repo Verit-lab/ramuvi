@@ -195,6 +195,14 @@ test("v0.13.4 I5.2: teacher composes independent and hybrid stages from the Libr
   expect(source.ok()).toBe(true);
   expect((await source.json()).body).toBe("# Teoria original");
   await dialog.getByRole("button",{name:"Fechar composição"}).click();
+  await page.goto("/learn/journeys/"+j.id+"/content/"+j.stages[1].id+"?preview=teacher");
+  await expect(page.getByText("Prévia do professor",{exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Teoria original"})).toBeVisible();
+  const contextualSliders=page.getByRole("slider");
+  await expect(contextualSliders).toHaveCount(2);
+  await page.getByRole("button",{name:"Aumentar"}).first().click();
+  await expect(contextualSliders.first()).toHaveValue("60");
+  await expect(contextualSliders.last()).toHaveValue("50");
   const publication=await page.request.post(api + "/api/journeys/"+j.id+"/publish",{headers});
   expect(publication.status()).toBe(409);
 });

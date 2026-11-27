@@ -31,6 +31,9 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const [modal, setModal] = useState<ActivityModal>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pasteImportOpen, setPasteImportOpen] = useState(false);
+  const [pasteImport, setPasteImport] = useState("");
+  const [pasteError, setPasteError] = useState("");
   const editorBaseline = useRef("");
   const [editorTab, setEditorTab] = useState<EditorTab>("general");
   const [importNotice, setImportNotice] = useState<string | null>(null);
@@ -183,25 +186,32 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       return;
     }
     try {
-      const result = parseActivityImport(await file.text(), file.name);
-      if (result.errors.length || !result.activity) {
-        notify(result.errors.slice(0, 2).join(" ") || "Não foi possível importar o JSON.", "error");
-        return;
-      }
-      resetDraft();
-      editorBaseline.current = JSON.stringify(baselineActivityInput());
-      setTitle(result.activity.title);
-      setTopic(result.activity.topic);
-      setQuestions(result.activity.questions);
-      setEditorTab("questions");
-      setImportNotice(`${result.activity.questions.length} ${result.activity.questions.length === 1 ? "questão importada" : "questões importadas"} do arquivo ${file.name}. Revise o conteúdo antes de salvar.${result.warnings.length ? ` ${result.warnings.length} aviso(s) na validação.` : ""}`);
-      setEditorOpen(true);
-      notify(result.warnings.length
-        ? "Importadas " + result.activity.questions.length + " questões como rascunho. Revise as respostas e " + result.warnings.length + " avisos antes de salvar."
-        : "Importadas " + result.activity.questions.length + " questões como rascunho. Revise e salve a atividade.");
+      applyImportedJson(await file.text(), file.name, file.name);
     } catch {
       notify("Não foi possível ler o arquivo. Verifique o JSON e tente novamente.", "error");
     }
+  }
+
+  function applyImportedJson(raw: string, filename: string, label: string) {
+    const result = parseActivityImport(raw, filename);
+    if (result.errors.length || !result.activity) {
+      const error = result.errors.slice(0, 2).join(" ") || "Não foi possível importar o JSON.";
+      if (pasteImportOpen) setPasteError(error); else notify(error, "error");
+      return false;
+    }
+    resetDraft();
+    editorBaseline.current = JSON.stringify(baselineActivityInput());
+    setTitle(result.activity.title);
+    setTopic(result.activity.topic);
+    setQuestions(result.activity.questions);
+    setEditorTab("questions");
+    setImportNotice(`${result.activity.questions.length} ${result.activity.questions.length === 1 ? "questão importada" : "questões importadas"} de ${label}. Revise o conteúdo antes de salvar.${result.warnings.length ? ` ${result.warnings.length} aviso(s) na validação.` : ""}`);
+    setEditorOpen(true);
+    setPasteImportOpen(false); setPasteImport(""); setPasteError("");
+    notify(result.warnings.length
+      ? "Importadas " + result.activity.questions.length + " questões como rascunho. Revise as respostas e " + result.warnings.length + " avisos antes de salvar."
+      : "Importadas " + result.activity.questions.length + " questões como rascunho. Revise e salve a atividade.");
+    return true;
   }
 
   function openActivity(activity: Activity, tab: EditorTab = "general") {
@@ -464,6 +474,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           <input ref={fileInputRef} type="file" accept=".json,application/json" hidden aria-label="Arquivo JSON para importar atividade"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void importQuestionFile(file); }} />
           <button type="button" className="button" title="Selecionar arquivo JSON versionado com questões para revisar e salvar" onClick={() => fileInputRef.current?.click()}>Importar questões (.json)</button>
+          <button type="button" className="button" onClick={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</button>
           <button type="button" className="button" onClick={openImport}>Copiar de outra turma</button>
           <button className="button primary" onClick={openNewActivity}>+ Nova atividade</button>
         </div>
@@ -698,6 +709,13 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
         onImported={handleExternalImported}
         notify={notify}
       />
+
+      <Modal open={pasteImportOpen} title="Colar JSON da atividade" subtitle="Cole o pacote da IA. Nenhuma atividade será salva automaticamente." size="medium" onClose={() => setPasteImportOpen(false)}>
+        <label>JSON da atividade<textarea className="input textarea json-area" rows={12} spellCheck={false} value={pasteImport} onChange={event => { setPasteImport(event.target.value); setPasteError(""); }} /></label>
+        {pasteError && <p role="alert">{pasteError}</p>}
+        <div className="inline-actions solid-actions"><button type="button" className="button" onClick={() => setPasteImportOpen(false)}>Cancelar</button>
+          <button type="button" className="button primary" disabled={!pasteImport.trim()} onClick={() => applyImportedJson(pasteImport, "Nova atividade.json", "JSON colado")}>Validar e importar</button></div>
+      </Modal>
 
       <Modal open={modal === "import"} title="Importar atividade de outra turma" subtitle={`Destino: ${classroomName}`} size="medium" onClose={() => setModal(null)}>
         {otherClassrooms.length ? (

@@ -26,7 +26,7 @@ export default function ContentReaderPage() {
       : data.mode === "ACCOUNT" ? journeyAccountAssets(journeyId, contentId)
         : journeyDeviceAssets(journeyId, contentId, data.token),
   [data, journeyId, contentId]);
-  useEffect(() => { let active = true; (async () => {
+  useEffect(() => { let active = true; setData(null); setError(""); setCompleting(false); (async () => {
     if (teacherPreview) {
       try {
         const [journey, content] = await Promise.all([fetchTeacherStudyPreview(journeyId), fetchTeacherContentPreview(journeyId, contentId)]);
@@ -104,7 +104,7 @@ export default function ContentReaderPage() {
   }
 
   if (error && !data) return <div className={styles.error}>{error}<div className={styles.readerErrorAction}><Link href={`/learn/journeys/${journeyId}`}>Voltar à jornada</Link></div></div>;
-  if (!data) return <div className={styles.empty}>Carregando conteúdo…</div>;
+  if (!data || data.journey.id !== journeyId || data.content.id !== contentId || (data.mode === "TEACHER") !== teacherPreview) return <div className={styles.empty}>Carregando conteúdo…</div>;
 
   return <div className={styles.readerView}>
     {teacherPreview && <div className={styles.teacherPreviewBar}><span><strong>Prévia do professor</strong> · leitura sem registrar progresso</span><a href={`/teach?journey=${encodeURIComponent(journeyId)}`}>Editar jornada</a></div>}
@@ -128,7 +128,7 @@ export default function ContentReaderPage() {
     </header>
     <div className={styles.readerScaled}>
       <div className={styles.readerHeading}><h1>{data.content.title}</h1>{studyExcerpt(data.content.description, 220) && !isExcerptOfBody(data.content.description, data.content.body) && <p>{studyExcerpt(data.content.description, 220)}</p>}</div>
-      <JourneyContentReader content={data.content} resolveAsset={resolveAsset} />
+      <JourneyContentReader key={journeyId + ":" + contentId + ":" + data.mode} content={data.content} resolveAsset={resolveAsset} />
     </div>
     {error && <div className={styles.error}>{error}</div>}
     <footer className={styles.readerFooter} aria-label="Navegação entre conteúdos">

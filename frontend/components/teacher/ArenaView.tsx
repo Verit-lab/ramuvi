@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
 import TimerPanel from "@/components/TimerPanel";
+import { useTimerSound } from "@/components/arena/live/useTimerSound";
 import ArenaToolDrawer from "@/components/ArenaToolDrawer";
 import ParticipantSelectionExperience from "@/components/arena/selection/ParticipantSelectionExperience";
 import DrawSettingsDrawer from "@/components/arena/selection/DrawSettingsDrawer";
@@ -160,6 +161,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     onParticipantsChanged: refreshRealtimeParticipants,
   });
 
+  const timerSound = useTimerSound(timerState, currentSession?.id);
   const projectorControl = useProjectorControl(joinCode?.code, notify);
 
   useEffect(() => {
@@ -1521,6 +1523,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           sessionId={currentSession.id}
           state={timerState}
           onStateChange={setTimerState}
+          sound={timerSound}
           notify={notify}
         />
       </ArenaToolDrawer>

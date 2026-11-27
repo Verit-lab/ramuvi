@@ -272,9 +272,13 @@ export function validateQuestionPackage(input: unknown): { package?: QuestionPac
 
   if (errors.length) return { errors, warnings };
 
-  const activity = root.activity && typeof root.activity === "object"
-    ? root.activity as QuestionPackage["activity"]
-    : undefined;
+  const metadata = root.activity && typeof root.activity === "object" && !Array.isArray(root.activity)
+    ? root.activity as Record<string, unknown> : undefined;
+  const activity = metadata ? {
+    title: isString(metadata.title) ? metadata.title : undefined,
+    topic: isString(metadata.topic) ? metadata.topic : undefined,
+    difficulty: ALLOWED_DIFFICULTIES.has(metadata.difficulty as QuestionDifficulty) ? metadata.difficulty as QuestionDifficulty : undefined,
+  } : undefined;
 
   return {
     errors,
@@ -287,11 +291,19 @@ export function validateQuestionPackage(input: unknown): { package?: QuestionPac
   };
 }
 
-export function parseQuestionPackage(raw: string) {
+/** Same transport normalization for files and clipboard. Never repair JSON strings or execute code. */
+export function parseQuestionPackage(raw: string): ReturnType<typeof validateQuestionPackage> {
+  if (raw.length > 1024 * 1024 || new TextEncoder().encode(raw).length > 1024 * 1024)
+    return { errors: ["O JSON excede 1 MB."], warnings: [] };
+  let source = raw.trim();
+  // Accept a single complete Markdown fence copied from an LLM, not arbitrary prose or fragments.
+  const fence = /^(`{3,}|~{3,})[ \t]*(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n([`~]{3,})[ \t]*$/i.exec(source);
+  if (fence && fence[3][0] === fence[1][0] && fence[3].length >= fence[1].length
+      && [...fence[3]].every(char => char === fence[1][0])) source = fence[2].trim();
   try {
-    return validateQuestionPackage(JSON.parse(raw));
+    return validateQuestionPackage(JSON.parse(source));
   } catch {
-    return { errors: ["JSON inválido. Verifique vírgulas, aspas e chaves antes de importar."], warnings: [] };
+    return { errors: ["JSON inválido. A indentação externa não importa. Confira aspas, vírgulas, chaves e quebras de linha dentro de strings. Cole somente o JSON ou um único bloco JSON."], warnings: [] };
   }
 }
 

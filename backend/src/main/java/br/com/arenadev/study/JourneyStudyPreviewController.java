@@ -1,6 +1,8 @@
 package br.com.arenadev.study;
 
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
 
@@ -20,10 +22,10 @@ public class JourneyStudyPreviewController {
     }
 
     @GetMapping("/contents/{contentId}")
-    public JourneyStudyService.JourneyContentDetailView content(
+    public ResponseEntity<JourneyStudyService.JourneyContentDetailView> content(
             @PathVariable UUID journeyId,
             @PathVariable UUID contentId
     ) {
-        return service.previewContent(journeyId, contentId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(service.previewContent(journeyId, contentId));
     }
 }

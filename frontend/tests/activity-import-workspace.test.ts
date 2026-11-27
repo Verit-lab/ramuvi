@@ -38,3 +38,24 @@ test("editor docente é página de trabalho, com importação JSON distinta da c
   assert.match(source, /closeEditor/);
   assert.match(source, /editorBaseline.current/);
 });
+
+
+test("clipboard and file accept the same compact, indented, BOM and single fenced JSON", () => {
+  const payload = {version:"1.0",activity:{title:"SQL",topic:"Consultas"},questions};
+  const compact = JSON.stringify(payload);
+  for (const text of [compact, JSON.stringify(payload,null,2), "\uFEFF \n"+compact, "```json\n"+compact+"\n```", "~~~JSON\n"+compact+"\n~~~", "````json\r\n"+compact+"\r\n````"]) {
+    const result=parseActivityImport(text,"x.json");
+    assert.equal(result.errors.length,0,text);
+    assert.equal(result.activity?.title,"SQL");
+    assert.equal(result.activity?.questions.length,questions.length);
+  }
+});
+test("malformed JSON and ambiguous wrappers fail closed without changing questions", () => {
+  const compact=JSON.stringify({version:"1.0",questions});
+  for (const text of ["Aqui está:\n"+compact,compact+compact,"```json\n"+compact+"\n~~~", "```js\n"+compact+"\n```",compact.replace('"version"','version')]) {
+    const result=parseActivityImport(text,"x.json");
+    assert.ok(result.errors.length);
+    assert.equal(result.activity,undefined);
+  }
+  assert.match(parseActivityImport("é".repeat(600000),"x.json").errors[0],/1 MB/);
+});
