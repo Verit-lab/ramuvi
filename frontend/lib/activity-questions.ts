@@ -291,14 +291,18 @@ export function validateQuestionPackage(input: unknown): { package?: QuestionPac
   };
 }
 
-/** Recover only transport artifacts outside JSON strings (rich-text clipboard). */
+export const CLIPBOARD_FORMATTING_WARNING = "Formatação externa da colagem removida; confira as questões antes de salvar.";
+
+/** Only recognize indentation entities and Markdown hard breaks on physical
+ * lines. Never decode HTML, repair strings, join tokens, or remove a suffix. */
 function recoverClipboardFormatting(source: string): string {
-  if (!/^[ \t]*(?:&#x20;|&#32;|&nbsp;)/im.test(source) &&
-      (source.match(/\\[ \t]*\r?$/gm)?.length ?? 0) < 2) return source;
-  let inString = false;
-  let escaped = false;
-  return source.split(/\r?\n/).map(line => {
-    if (!inString) line = line.replace(/^[ \t]*(?:(?:&#x20;|&#32;|&nbsp;)[ \t]*)+/i, "");
+  const lines = source.split("\n");
+  let changed = false;
+  for (let index = 0; index < lines.length; index++) {
+    const original = lines[index];
+    const line = original.replace(/^[ \t]*(?:(?:&#x20;|&#32;|&nbsp;|&#160;|&#xa0;)[ \t]*)+/i, " ");
+    let inString = false;
+    let escaped = false;
     for (const char of line) {
       if (inString) {
         if (escaped) escaped = false;
@@ -306,8 +310,17 @@ function recoverClipboardFormatting(source: string): string {
         else if (char === '"') inString = false;
       } else if (char === '"') inString = true;
     }
-    return inString ? line : line.replace(/\\[ \t]*$/, "");
-  }).join("\n");
+    // JSON strings cannot contain physical newlines, even after a backslash.
+    if (inString) return source;
+    // A single backslash after a token and before an actual newline is a
+    // transport marker. Leave standalone, doubled and final suffixes invalid.
+    const recovered = index < lines.length - 1
+      ? line.replace(/([^\s\\])([ \t]*)\\[ \t]*(\r?)$/, "$1$2$3")
+      : line;
+    changed ||= recovered !== original;
+    lines[index] = recovered;
+  }
+  return changed ? lines.join("\n") : source;
 }
 
 /** Same transport normalization for files and clipboard. Never repair JSON strings or execute code. */
@@ -326,7 +339,7 @@ export function parseQuestionPackage(raw: string): ReturnType<typeof validateQue
     if (recovered !== source) {
       try {
         const result = validateQuestionPackage(JSON.parse(recovered));
-        return { ...result, warnings: [...result.warnings, "Formatação externa da colagem removida; confira as questões antes de salvar."] };
+        return { ...result, warnings: [...result.warnings, CLIPBOARD_FORMATTING_WARNING] };
       } catch { /* keep the strict error below */ }
     }
     return { errors: ["JSON inválido. A indentação externa não importa. Confira aspas, vírgulas, chaves e quebras de linha dentro de strings. Cole somente o JSON ou um único bloco JSON."], warnings: [] };
