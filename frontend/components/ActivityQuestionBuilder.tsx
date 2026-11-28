@@ -236,7 +236,7 @@ export default function ActivityQuestionBuilder({
         <div className="question-tool-body">
           <p className="tool-note">Cole o JSON da IA, compacto, formatado ou em um único bloco de código, ou selecione um arquivo <b>.json</b>. A Ramuvi valida o pacote antes de adicionar as questões ao rascunho.</p>
           <textarea className="input textarea json-area" aria-label="JSON das questões" spellCheck={false} rows={12} value={jsonInput} onChange={(event) => { setJsonInput(event.target.value); setImportErrors([]); setImportWarnings([]); setLastImportedCount(0); }} placeholder={'{\n  "version": "1.0",\n  "questions": [...]\n}'} />
-          {importErrors.length > 0 && <div className="validation-box"><strong>Revise antes de importar</strong>{importErrors.map((error) => <span key={error}>{error}</span>)}</div>}
+          {importErrors.length > 0 && <div className="validation-box" role="alert"><strong>Revise antes de importar</strong>{importErrors.map((error) => <span key={error}>{error}</span>)}</div>}
           {importWarnings.length > 0 && <div className="validation-box" role="status"><strong>{lastImportedCount > 0 ? "Importado com avisos" : "Avisos"}</strong>{importWarnings.map((warning) => <span key={warning}>{warning}</span>)}</div>}
           {lastImportedCount > 0 && (
             <div className="inline-note">

@@ -94,13 +94,31 @@ test("Atividades: editor na página e importação JSON validada sem modal de cr
         { type: "OPEN", difficulty: "INTERMEDIATE", points: 2,
           statement: "Explique a primeira forma normal.", expectedAnswer: "Valores atômicos." },
       ],
-    });
+    }, null, 2);
+    // Exercise the same transport recovery for a pasted package in the
+    // question builder, then for a .json file in the activity workspace.
+    const decorated = packageJson.split("\n").map((line, i, lines) =>
+      line.replace(/^ +/, "&#x20; ") + (i < lines.length - 1 ? "\\" : "")
+    ).join("\n");
+    await page.getByRole("button", { name: "+ Nova atividade" }).click();
+    await newEditor.getByLabel("Título").fill("Rascunho de recuperação");
+    await newEditor.getByRole("button", { name: /Continuar para questões/ }).click();
+    await newEditor.getByRole("button", { name: /Adicionar via JSON/ }).click();
+    const jsonInput = newEditor.getByRole("textbox", { name: "JSON das questões" });
+    await jsonInput.fill(decorated);
+    await newEditor.getByRole("button", { name: "Validar e importar" }).click();
+    await expect(newEditor.getByText("Formatação externa da colagem removida; confira as questões antes de salvar.", { exact: true })).toBeVisible();
+    await expect(newEditor.getByText("Explique a primeira forma normal.", { exact: true })).toBeVisible();
+    page.once("dialog", dialog => dialog.accept());
+    await newEditor.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByRole("heading", { name: "Atividades da turma" })).toBeVisible();
     await page.locator('input[type="file"][accept*=".json"]').setInputFiles({
-      name: "questoes.json", mimeType: "application/json", buffer: Buffer.from(packageJson),
+      name: "questoes.json", mimeType: "application/json", buffer: Buffer.from(decorated),
     });
     const editor = page.getByRole("region", { name: "Criação de atividade" });
     await expect(editor).toBeVisible();
     await expect(editor.getByRole("status")).toContainText("1 questão importada de questoes.json.");
+    await expect(editor.getByRole("status")).toContainText("Formatação externa da colagem removida");
     await expect(editor.getByText("Explique a primeira forma normal.", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: /Dados da atividade/ }).click();
     await expect(editor.getByLabel("Título")).toHaveValue("Revisão SQL");

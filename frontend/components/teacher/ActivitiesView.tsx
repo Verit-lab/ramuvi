@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ActivityQuestionBuilder from "@/components/ActivityQuestionBuilder";
 import { parseActivityImport } from "@/lib/activity-import";
+import { CLIPBOARD_FORMATTING_WARNING } from "@/lib/activity-questions";
 import ActivityStepEditor from "@/components/ActivityStepEditor";
 import ActivitySubmissionDashboard from "@/components/ActivitySubmissionDashboard";
 import ExternalResultImportModal from "@/components/ExternalResultImportModal";
@@ -205,7 +206,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
     setTopic(result.activity.topic);
     setQuestions(result.activity.questions);
     setEditorTab("questions");
-    setImportNotice(`${result.activity.questions.length} ${result.activity.questions.length === 1 ? "questão importada" : "questões importadas"} de ${label}. Revise o conteúdo antes de salvar.${result.warnings.length ? ` ${result.warnings.length} aviso(s) na validação.` : ""}`);
+    setImportNotice(`${result.activity.questions.length} ${result.activity.questions.length === 1 ? "questão importada" : "questões importadas"} de ${label}. Revise o conteúdo antes de salvar.${result.warnings.length ? ` ${result.warnings.length} aviso(s) na validação.` : ""}${result.warnings.includes(CLIPBOARD_FORMATTING_WARNING) ? ` ${CLIPBOARD_FORMATTING_WARNING}` : ""}`);
     setEditorOpen(true);
     setPasteImportOpen(false); setPasteImport(""); setPasteError("");
     notify(result.warnings.length
