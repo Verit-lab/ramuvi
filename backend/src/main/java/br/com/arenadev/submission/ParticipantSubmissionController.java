@@ -217,7 +217,8 @@ public class ParticipantSubmissionController {
         Object content = readJson(item.getContentJson());
         UUID questionId = item.getQuestion() == null ? null : item.getQuestion().getId();
         ActivityQuestion question = questionId == null ? null : questionById.get(questionId);
-        if (question != null && content instanceof Map<?, ?> map && map.get("value") instanceof String value) {
+        if (question != null && content instanceof Map<?, ?> map && (map.get("value") instanceof String || (question.getType() == QuestionType.TRUE_FALSE && map.get("value") instanceof Boolean))) {
+            String value = String.valueOf(map.get("value"));
             boolean isOption = options(question).stream().anyMatch(option -> option.id().equals(value));
             if (isOption) {
                 Map<Object, Object> opaque = new LinkedHashMap<>(map);
@@ -259,11 +260,14 @@ public class ParticipantSubmissionController {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Alternativa não pertence a esta questão."));
         Map<Object, Object> content = new LinkedHashMap<>(map);
-        content.put("value", original);
+        content.put("value", question.getType() == QuestionType.TRUE_FALSE ? Boolean.valueOf(original) : original);
         return content;
     }
 
     private List<OptionView> options(ActivityQuestion question) {
+        if (question.getType() == QuestionType.TRUE_FALSE) {
+            return List.of(new OptionView("true", "Verdadeiro"), new OptionView("false", "Falso"));
+        }
         if (!(readJson(question.getOptionsJson()) instanceof List<?> raw)) return List.of();
         return raw.stream()
                 .filter(Map.class::isInstance)

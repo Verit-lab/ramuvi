@@ -121,7 +121,7 @@ class ActivityIndividualOrderIT {
             orders.add(expected);
         }
         assertThat(orders).as("ao menos uma questão sai fora da ordem original").anySatisfy(order -> assertThat(order).isNotEqualTo(TEXTS));
-        assertThat(trueFalse(first).get("options")).isNull();
+        assertThat(texts(trueFalse(first))).containsExactly("Verdadeiro", "Falso");
 
         Map<String, Object> again = card(list(fixture, fixture.tokens().getFirst()), fixture.activityId());
         assertThat(multipleChoice(again).stream().map(ActivityIndividualOrderIT::texts).toList())
@@ -146,6 +146,32 @@ class ActivityIndividualOrderIT {
         assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select content_json from submission_items where submission_id = ? and question_id = ?",
                 String.class, submissionId, questionId)).contains("\"value\":\"C\"");
+    }
+
+    @Test
+    void trueFalseUsesStableOpaqueOptionsAndStoresBoolean() throws Exception {
+        Fixture fixture = fixture(true, false);
+        String token = fixture.tokens().getFirst();
+        Map<String, Object> initial = start(fixture, token);
+        Map<String, Object> question = trueFalse(initial);
+        UUID submissionId = UUID.fromString((String) initial.get("submissionId"));
+        UUID questionId = UUID.fromString((String) question.get("id"));
+        String path = "/" + fixture.activityId() + "/submissions/" + submissionId + "/items/" + UUID.randomUUID();
+        assertThat(texts(question)).containsExactly("Verdadeiro", "Falso");
+        for (String label : List.of("Verdadeiro", "Falso")) {
+            String opaque = optionId(question, label);
+            HttpResponse<String> saved = participantSend(fixture, token, "PUT", path,
+                    json.writeValueAsString(Map.of("kind", "QUESTION_RESPONSE", "questionId", questionId,
+                            "position", 3, "content", Map.of("value", opaque))));
+            assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
+            assertThat(jdbc.queryForObject("select content_json from submission_items where submission_id = ? and question_id = ?",
+                    String.class, submissionId, questionId)).contains("\"value\":" + label.equals("Verdadeiro"));
+            assertThat(saved.body()).contains(opaque);
+        }
+        HttpResponse<String> invalid = participantSend(fixture, token, "PUT", path,
+                json.writeValueAsString(Map.of("kind", "QUESTION_RESPONSE", "questionId", questionId,
+                        "position", 3, "content", Map.of("value", "talvez"))));
+        assertThat(invalid.statusCode()).isEqualTo(400);
     }
 
     @Test

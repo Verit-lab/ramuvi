@@ -102,7 +102,9 @@ class ParticipantAnswerKeyIT {
         List<String> opaqueIds = optionIdsOf(multipleChoice);
         assertThat(opaqueIds).hasSize(4).doesNotHaveDuplicates()
                 .allSatisfy(id -> assertThat(id).hasSize(10).isNotIn(ORIGINAL_IDS));
-        assertThat(question(card, "TRUE_FALSE").get("options")).isNull();
+        List<String> booleanIds = optionIdsOf(question(card, "TRUE_FALSE"));
+        assertThat(booleanIds).hasSize(2).doesNotHaveDuplicates()
+                .allSatisfy(id -> assertThat(id).hasSize(10).isNotIn("true", "false"));
 
         assertThat(optionIdsOf(question(card(get(fixture, token), fixture.activityId()), "MULTIPLE_CHOICE")))
                 .as("a mesma tentativa recebe sempre os mesmos ids").isEqualTo(opaqueIds);

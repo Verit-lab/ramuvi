@@ -259,7 +259,7 @@ test("tela do aluno: bloco de código só existe quando a questão tem code, em 
 
   const statementAt = panel.indexOf("styles.runnerStatement");
   const codeAt = panel.indexOf("{question.code && <figure");
-  const optionsAt = panel.indexOf("{options.length ?", codeAt);
+  const optionsAt = panel.indexOf("styles.runnerOptions", codeAt);
   assert.ok(statementAt < codeAt && codeAt < optionsAt, "código fica entre o enunciado e as alternativas ou o campo de resposta");
 
   assert.match(panelCss, /\.runnerCode\{[^}]*font-family:var\(--font-family-mono\)[^}]*white-space:pre[;}]/);

@@ -256,6 +256,11 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
           answer: null, expectedAnswer: "Resumo",
           explanation: null, code: null, language: null,
           expectedOutcome: null, evaluationCriteria: [],
+        }, {
+          id: null, type: "TRUE_FALSE", statement: "Um smartphone é um computador.",
+          difficulty: "EASY", points: 1, options: [],
+          answer: true, expectedAnswer: null, explanation: null, code: null, language: null,
+          expectedOutcome: null, evaluationCriteria: [],
         }],
       },
     });
@@ -292,6 +297,20 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
       await expect(panel).not.toBeVisible();
       await expect(toggle).toBeFocused();
     }
+    await expect(participantPage.getByText("Questão 1 de 2", { exact: true })).toBeVisible();
+    await expect(participantPage.getByRole("dialog", { name: /Atividade Acessibilidade QA/ }).getByText("RAMUVI", { exact: true })).not.toBeVisible();
+    await participantPage.getByRole("button", { name: "Próxima →" }).click();
+    await expect(participantPage.getByText("Questão 2 de 2", { exact: true })).toBeVisible();
+    const truth = participantPage.getByRole("radio", { name: "Verdadeiro", exact: true });
+    const falsity = participantPage.getByRole("radio", { name: "Falso", exact: true });
+    await expect(truth).toBeAttached();
+    await expect(falsity).toBeAttached();
+    await expect(participantPage.getByPlaceholder("Digite sua resposta...")).toHaveCount(0);
+    await participantPage.getByText("Falso", { exact: true }).click();
+    await expect(falsity).toBeChecked();
+    await participantPage.getByRole("button", { name: "← Anterior" }).click();
+    await participantPage.getByRole("button", { name: "Próxima →" }).click();
+    await expect(falsity).toBeChecked();
     await toggle.click();
     await participantPage.getByRole("button", { name: "Fechar atividade" }).click();
     await expect(participantPage.getByRole("group", { name: "Opções de acessibilidade da atividade" })).not.toBeVisible();
