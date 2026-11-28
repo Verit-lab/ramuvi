@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { splitNotionAsides } from "@/lib/notion-callout";
-import type { PublicPresentedMaterial } from "@/lib/material-presentation-api";
+import type { PublicPresentedMaterial, PresentedInteractiveDelivery } from "@/lib/material-presentation-api";
 import styles from "./ProjectedMaterialReader.module.css";
 import { materialHeading } from "@/lib/material-section-sync";
 import { planHeadingAnchors } from "@/lib/content-anchors";
@@ -11,25 +11,29 @@ import type { AssetResolver } from "@/lib/content-media";
 import { materialBodyRepeatsTitle } from "@/lib/material-title-dedupe";
 
 /**
- * Public renderer: Markdown only. Raw HTML, embedded images, interactive form
- * controls and navigable external links are intentionally disallowed.
+ * Public renderer: Markdown with contextual declarative simulators only. Raw HTML,
+ * arbitrary form controls and navigable external links remain disallowed.
  * The Notion <aside> wrapper is structural, not executable HTML.
  */
-export function SafePresentationBody({ body, format, outline, resolveAsset }:
+export function SafePresentationBody({ body, format, outline, resolveAsset, interactive }:
   Pick<PublicPresentedMaterial, "body" | "format"> & {
     outline?: PublicPresentedMaterial["outline"];
     resolveAsset?: AssetResolver;
+    interactive?: PresentedInteractiveDelivery;
   }) {
   const segments = useMemo(() => format === "PLAIN_TEXT" ? [] : splitNotionAsides(body), [body, format]);
   const plan = useMemo(
     () => planHeadingAnchors(segments.map((segment) => segment.content), outline),
     [segments, outline],
   );
+  const documents = useMemo(() => new Map((interactive?.status === "AVAILABLE"
+    ? interactive.placements : []).map(pin => [pin.slot, pin.documentJson])), [interactive]);
   if (format === "PLAIN_TEXT") return <pre className={styles.plain}>{body}</pre>;
 
   return <div className={styles.markdown}>
+    {interactive?.status === "UNAVAILABLE" && <p role="status">{interactive.notice ?? "Recursos interativos indisponíveis."}</p>}
     {segments.map((segment, index) => {
-      const content = <SafeMarkdown linkMode="disabled" headingIds={plan[index]} resolveAsset={resolveAsset}>
+      const content = <SafeMarkdown linkMode="disabled" headingIds={plan[index]} resolveAsset={resolveAsset} interactive={documents}>
         {segment.content}
       </SafeMarkdown>;
       return segment.kind === "aside"
@@ -127,7 +131,7 @@ export default function ProjectedMaterialReader({ material, anchor, stageVersion
     </span>
     <section ref={bodyRef} className={styles.body} tabIndex={0}
       aria-label="Conteúdo publicado para o projetor">
-      <SafePresentationBody body={material.body} format={material.format} outline={material.outline} resolveAsset={resolveAsset} />
+      <SafePresentationBody key={material.publicationId} body={material.body} format={material.format} outline={material.outline} resolveAsset={resolveAsset} interactive={material.interactive} />
     </section>
   </article>;
 }

@@ -18,6 +18,18 @@ class InteractiveSlotsTest {
     }
 
     @Test
+    void distinguishesStandaloneSlotsFromReadableMarkdown() {
+        assertThat(InteractiveSlots.hasReadableContent(FENCE + "sim_a" + CLOSE)).isFalse();
+        assertThat(InteractiveSlots.hasReadableContent(" ")).isFalse();
+        assertThat(InteractiveSlots.hasReadableContent("# Teoria\n\n" + FENCE + "sim_a" + CLOSE)).isTrue();
+        assertThat(InteractiveSlots.hasReadableContent("<aside>\n" + FENCE + "sim_a" + CLOSE + "</aside>")).isFalse();
+        assertThat(InteractiveSlots.hasReadableContent("![Mapa](ramuvi-asset:abc)\n\n" + FENCE + "sim_a" + CLOSE)).isTrue();
+        assertThat(InteractiveSlots.hasReadableContent("````markdown\n" + FENCE + "example" + CLOSE + "````")).isTrue();
+        assertThatThrownBy(() -> InteractiveSlots.hasReadableContent(FENCE + "constructor" + CLOSE))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void rejectsAmbiguousNestedDuplicateAndMalformedSlots() {
         for (String invalid : new String[]{
                 FENCE + "sim_a" + CLOSE + "\n" + FENCE + "sim_a" + CLOSE,

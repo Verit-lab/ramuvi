@@ -24,6 +24,19 @@ public final class InteractiveSlots {
         return value != null && ID.matcher(value).matches() && !RESERVED.contains(value);
     }
 
+    /** Only real Markdown blocks other than reserved slots count as offline reading. */
+    public static boolean hasReadableContent(String body) {
+        extract(body); // malformed or nested slots fail closed
+        if (body == null || body.isBlank()) return false;
+        for (String segment : NotionAsides.segments(body)) {
+            for (var node = PARSER.parse(segment).getFirstChild(); node != null; node = node.getNext()) {
+                if (node instanceof FencedCodeBlock block && FENCE.equals(block.getInfo())) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Same Notion segment boundary as the canonical reader. Code examples remain inert. */
     public static List<String> extract(String body) {
         if (body == null || body.isBlank()) return List.of();

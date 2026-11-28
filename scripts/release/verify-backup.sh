@@ -208,6 +208,14 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 82 )); then
+  projection_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.arena_publication_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname in ('arena_publication_interactive_binding_guard','arena_publication_interactive_seal_guard','arena_publication_interactive_complete') and tgenabled='O') + (select count(*) from information_schema.columns where table_schema='public' and table_name='arena_material_publications' and column_name in ('interactive_count','interactive_sealed'))")"
+  [[ "$projection_contract" -eq 6 ]] || fail "restore V82 perdeu vínculos ou proteções da projeção"
+  invalid_projection="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from arena_material_publications p where not p.interactive_sealed or p.interactive_count<>(select count(*) from arena_publication_interactive_bindings b where b.publication_id=p.id)")"
+  [[ "$invalid_projection" -eq 0 ]] || fail "restore V82 contém publicação interativa incompleta"
+  orphan_projection="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from arena_publication_interactive_bindings b left join arena_material_publications p on p.id=b.publication_id left join interactive_resource_revisions r on r.resource_id=b.resource_id and r.revision=b.revision where p.id is null or r.resource_id is null or b.position>=p.interactive_count")"
+  [[ "$orphan_projection" -eq 0 ]] || fail "restore V82 contém referência inválida"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 81 )); then
   shared_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.snapshot_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname='snapshot_interactive_binding_guard' and tgenabled='O')")"
   [[ "$shared_contract" -eq 2 ]] || fail "restore V81 perdeu vínculos ou proteção do snapshot"

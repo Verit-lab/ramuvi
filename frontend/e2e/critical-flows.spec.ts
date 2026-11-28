@@ -196,7 +196,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     await expect(page.getByTitle("Trocar turma")).toContainText(
       fixture.classroomName,
     );
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
     await expect(
       page.locator("aside.arena-cockpit-nav").getByText("RAMUVI", { exact: true }),
@@ -865,7 +865,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -1164,7 +1164,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(

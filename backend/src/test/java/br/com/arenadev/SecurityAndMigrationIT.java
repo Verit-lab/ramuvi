@@ -152,7 +152,10 @@ class SecurityAndMigrationIT {
                     'content_assets',
                     'interactive_resources',
                     'interactive_resource_revisions',
-                    'journey_interactive_bindings'
+                    'journey_interactive_bindings',
+                    'library_interactive_bindings',
+                    'snapshot_interactive_bindings',
+                    'arena_publication_interactive_bindings'
                   )
                 """, Integer.class);
 
@@ -160,7 +163,7 @@ class SecurityAndMigrationIT {
                 "1", "2", "3", "4", "5", "6", "7", "8", "9",
                 "10", "11", "12", "13", "14", "15", "16", "17",
                 "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32",
-                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81"
+                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82"
         );
         // V75: recoverable ciphertext columns are nullable (legacy links) and paired with the kid.
         assertThat(jdbcTemplate.queryForList("""
@@ -181,7 +184,25 @@ class SecurityAndMigrationIT {
                 select count(*) from pg_constraint where conname = 'uq_content_assets_owner_sha'
                 """, Integer.class)).isEqualTo(1);
 
-        assertThat(expectedTables).isEqualTo(87);
+        // V82: the projection has a sealed manifest and relationally pinned revisions.
+        assertThat(jdbcTemplate.queryForList("""
+                select column_name || ':' || is_nullable from information_schema.columns
+                where table_name='arena_material_publications'
+                  and column_name in ('interactive_count','interactive_sealed')
+                order by column_name
+                """, String.class)).containsExactly("interactive_count:NO", "interactive_sealed:NO");
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from pg_trigger where not tgisinternal and tgenabled='O'
+                and tgname in ('arena_publication_interactive_binding_guard',
+                    'arena_publication_interactive_seal_guard', 'arena_publication_interactive_complete')
+                """, Integer.class)).isEqualTo(3);
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from pg_constraint where contype='f'
+                and conrelid='arena_publication_interactive_bindings'::regclass
+                and confrelid='interactive_resource_revisions'::regclass
+                and cardinality(conkey)=2
+                """, Integer.class)).isEqualTo(1);
+        assertThat(expectedTables).isEqualTo(90);
 
     }
 

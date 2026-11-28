@@ -16,6 +16,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
 }) {
   const resolveAsset = useMemo(() => projectorAssets(code), [code]);
   const [material, setMaterial] = useState<PublicPresentedMaterial | null>(null);
+  const [interactiveContext, setInteractiveContext] = useState<string | null>(null);
   const [following, setFollowing] = useState(true);
   const [localAnchor, setLocalAnchor] = useState<string | null>(null);
   const localNavigation = useRef(false);
@@ -24,10 +25,19 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
   const [retry, setRetry] = useState(0);
   const body = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!connected) return;
-    const controller = new AbortController();
+  // Invalidate the interactive authorization before the next render on any
+  // connection/context change. Conventional reading may continue offline.
+  const requestContext = connected ? code + ":" + publicationId + ":" + retry : null;
+  const [previousContext, setPreviousContext] = useState(requestContext);
+  if (previousContext !== requestContext) {
+    setPreviousContext(requestContext);
+    setInteractiveContext(null);
     setError("");
+  }
+
+  useEffect(() => {
+    if (!requestContext) return;
+    const controller = new AbortController();
     void fetchPublicPresentedMaterial(code, controller.signal).then(value => {
       if (controller.signal.aborted) return;
       if (value.publicationId !== publicationId) {
@@ -35,6 +45,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
         setError("A apresentação mudou. Aguarde a atualização da aula.");
       } else {
         setMaterial(value);
+        setInteractiveContext(requestContext);
       }
     }).catch(cause => {
       if (controller.signal.aborted) return;
@@ -42,7 +53,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
       setError(cause instanceof Error ? cause.message : "Material indisponível.");
     });
     return () => controller.abort();
-  }, [code, publicationId, connected, retry]);
+  }, [code, publicationId, requestContext]);
 
   const displayedAnchor = following ? anchor : localAnchor;
 
@@ -83,7 +94,9 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
     </div>
     <section ref={body} className={styles.content} aria-label="Conteúdo apresentado na aula"
       tabIndex={0}>
-      <SafePresentationBody body={material.body} format={material.format} outline={material.outline} resolveAsset={resolveAsset} />
+      <SafePresentationBody key={material.publicationId} body={material.body} format={material.format} outline={material.outline} resolveAsset={resolveAsset}
+        interactive={requestContext && interactiveContext === requestContext ? material.interactive : material.interactive?.status !== "NONE" && material.interactive
+          ? { status: "UNAVAILABLE", notice: "Reconecte-se à aula para interagir.", placements: [] } : undefined} />
     </section>
   </article>;
 }

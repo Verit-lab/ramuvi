@@ -17,6 +17,12 @@ export type MaterialPublication = {
   outline: ContentOutlineNode[];
 };
 
+export type PresentedInteractiveDelivery = {
+  status: "NONE" | "AVAILABLE" | "UNAVAILABLE";
+  notice: string | null;
+  placements: { slot: string; revision: number; documentJson: string }[];
+};
+
 export type PublicPresentedMaterial = {
   publicationId: string;
   title: string;
@@ -27,6 +33,7 @@ export type PublicPresentedMaterial = {
   parserVersion: string;
   contentHash: string;
   stageVersion: number;
+  interactive?: PresentedInteractiveDelivery;
 };
 
 const sessionPath = (sessionId: string) =>

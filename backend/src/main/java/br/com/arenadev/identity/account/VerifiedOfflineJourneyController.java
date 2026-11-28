@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,7 +34,7 @@ public class VerifiedOfflineJourneyController {
         StudentEnrollmentClaimController.requireOidc(principal);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(Map.of("enabled", true, "maxContents", 80, "maxCharacters", 2_000_000,
-                        "expiryDays", 7));
+                        "expiryDays", 7, "schemaVersions", java.util.List.of(2, 3)));
     }
 
     @GetMapping("/journeys/{journeyId}")
@@ -42,4 +44,23 @@ public class VerifiedOfflineJourneyController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(study.offline(journeyId, identity.issuer(), identity.subject()));
     }
+
+    @GetMapping("/journeys/{journeyId}/v3")
+    public ResponseEntity<JourneyStudyService.SelectiveOfflineSnapshot> selective(
+            @PathVariable UUID journeyId, @AuthenticationPrincipal OidcUser principal) {
+        var identity = StudentEnrollmentClaimController.requireOidc(principal);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+                .body(study.selectiveOffline(journeyId, identity.issuer(), identity.subject()));
+    }
+
+    @PostMapping("/journeys/{journeyId}/v3/contents/{contentId}/complete")
+    public ResponseEntity<JourneyStudyService.JourneyStudyView> complete(
+            @PathVariable UUID journeyId, @PathVariable UUID contentId,
+            @RequestBody OfflineCompletion input, @AuthenticationPrincipal OidcUser principal) {
+        var identity = StudentEnrollmentClaimController.requireOidc(principal);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+                .body(study.completeOffline(journeyId, contentId, input.revision(), identity.issuer(), identity.subject()));
+    }
+
+    public record OfflineCompletion(String revision) {}
 }

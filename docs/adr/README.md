@@ -134,3 +134,4 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0091 — Autonomia das Jornadas e Biblioteca multimodal](ADR-0091-journey-autonomy-and-multimodal-library.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
 
 - [ADR-0092 — Disponibilidade offline seletiva de conteúdo interativo](ADR-0092-selective-offline-interactive-content.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
+- [ADR-0093 — Publicação contextual de composição interativa na Arena](ADR-0093-arena-interactive-publication.md) — **Proposto**; V82 e leitores em validação.

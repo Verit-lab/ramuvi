@@ -108,7 +108,7 @@ jobs:
           # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
           # v0.13.1 shares schema head V76 with v0.13.0: the artifact version selects the contract.
           release_version="$(node -p "require('./frontend/package.json').version")"
-          if [[ -f backend/src/main/resources/db/migration/V81__shared_interactive_snapshots.sql && "$release_version" == "0.13.4" ]]; then
+          if [[ -f backend/src/main/resources/db/migration/V82__arena_publication_interactive_bindings.sql && "$release_version" == "0.13.4" ]]; then
             scripts/release/verify-v0.13.4-contract.sh
           elif [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.3" ]]; then
             scripts/release/verify-v0.13.3-contract.sh
@@ -169,12 +169,26 @@ jobs:
           test "$(docker compose exec -T backend id -un)" = "arena"
           test "$(docker compose exec -T frontend id -un)" = "arena"
 
+      - name: Set up Java 21 for the real OIDC browser fixture
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Validate offline reader with real HTTP, OIDC and PostgreSQL
+        working-directory: backend
+        env:
+          RAMUVI_OFFLINE_BROWSER_FRONTEND: http://127.0.0.1:3000
+        run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT verify
+
       - name: Run Chromium critical flows
         run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
 
       - name: Validate iOS-like WebKit mobile presentation and security
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit'
 
       - name: Upload Playwright evidence
         if: always()
@@ -243,7 +257,8 @@ jobs:
           E2E_INTERACTIVE_PUBLICATION_ENABLED: "true"
         run: |
           docker compose up --detach --no-deps --no-build --wait backend
-          bash scripts/ci/run-playwright.sh e2e/interactive-publication.spec.ts e2e/interactive-library-sharing.spec.ts
+          bash scripts/ci/run-playwright.sh e2e/interactive-publication.spec.ts e2e/interactive-library-sharing.spec.ts e2e/interactive-arena.spec.ts
+          bash scripts/ci/run-playwright.sh e2e/interactive-library.spec.ts --grep "I5.2:"
 
       - name: Upload v0.12.2 Playwright evidence
         if: always()

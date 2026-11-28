@@ -49,9 +49,20 @@ public class VerifiedStudentStudyService {
         return study.content(journey, content, principal(issuer, subject));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public JourneyStudyService.OfflineJourneySnapshot offline(UUID journey, String issuer, String subject) {
         return study.offlineSnapshot(journey, principal(issuer, subject));
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public JourneyStudyService.SelectiveOfflineSnapshot selectiveOffline(UUID journey, String issuer, String subject) {
+        return study.selectiveOfflineSnapshot(journey, principal(issuer, subject));
+    }
+
+    @Transactional
+    public JourneyStudyService.JourneyStudyView completeOffline(UUID journey, UUID content, String revision,
+                                                                 String issuer, String subject) {
+        return study.completeOffline(journey, content, revision, principal(issuer, subject));
     }
 
     @Transactional

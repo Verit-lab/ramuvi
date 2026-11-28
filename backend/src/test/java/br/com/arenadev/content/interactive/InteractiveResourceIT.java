@@ -21,6 +21,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -115,6 +116,37 @@ class InteractiveResourceIT {
         jdbc.update("insert into interactive_resource_revisions(resource_id,revision,contract_version,document_json,size_bytes,sha256) values (?,1,1,'{}',2,encode(sha256(convert_to('{}','UTF8')),'hex'))", invalid);
         assertThatThrownBy(() -> service.read(invalid, 1)).isInstanceOf(ResourceNotFoundException.class);
 
+    }
+
+    @Test
+    void stageBatchPreservesOrderRepeatedPinsAndFailsClosed() {
+        var a = service.create(bytes("Batch A"));
+        var b = service.create(bytes("Batch B"));
+        var revised = service.revise(a.resourceId(), 1, bytes("Batch A revised"));
+        service.archive(a.resourceId(), true);
+        var oldPin = new InteractiveResourceService.RevisionRef(a.resourceId(), 1);
+        var newPin = new InteractiveResourceService.RevisionRef(a.resourceId(), 2);
+        var otherPin = new InteractiveResourceService.RevisionRef(b.resourceId(), 1);
+        assertThat(service.readStageRevisions(List.of(otherPin, oldPin, newPin, oldPin)))
+                .extracting(InteractiveResourceService.RevisionView::documentJson)
+                .containsExactly(b.documentJson(), a.documentJson(), revised.documentJson(), a.documentJson());
+        assertThat(service.readStageRevisions(List.of())).isEmpty();
+        assertThatThrownBy(() -> service.readStageRevisions(List.of(oldPin,
+                new InteractiveResourceService.RevisionRef(UUID.randomUUID(), 1))))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.readStageRevisions(java.util.Collections.nCopies(9, oldPin)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        UUID foreign = UUID.randomUUID();
+        jdbc.update("insert into interactive_resources(id,owner_ref) values (?,'foreign-synthetic')", foreign);
+        jdbc.update("insert into interactive_resource_revisions(resource_id,revision,contract_version,document_json,size_bytes,sha256) values (?,1,1,?,?,?)",
+                foreign, b.documentJson(), b.sizeBytes(), b.sha256());
+        assertThatThrownBy(() -> service.readStageRevisions(List.of(otherPin,
+                new InteractiveResourceService.RevisionRef(foreign, 1)))).isInstanceOf(ResourceNotFoundException.class);
+        UUID corrupt = UUID.randomUUID();
+        jdbc.update("insert into interactive_resources(id,owner_ref) values (?,'teacher')", corrupt);
+        jdbc.update("insert into interactive_resource_revisions(resource_id,revision,contract_version,document_json,size_bytes,sha256) values (?,1,1,'{}',2,?)", corrupt, "0".repeat(64));
+        assertThatThrownBy(() -> service.readStageRevisions(List.of(oldPin,
+                new InteractiveResourceService.RevisionRef(corrupt, 1)))).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
