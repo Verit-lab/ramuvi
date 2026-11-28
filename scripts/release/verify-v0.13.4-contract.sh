@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# v0.13.4 — Declarative Interactive Learning; additive V77/V78/V79/V80/V81/V82, activation OFF.
+# v0.13.4 — Declarative Interactive Learning; additive V77/V78/V79/V80/V81/V82/V83, activation OFF.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/../.."
 source "$SCRIPT_DIR/release-lineage.sh"
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 VERSION=0.13.4
-[[ "$(ramuvi_heir_entry "$VERSION")" == "0.13.4|82|verify-v0.13.4-contract.sh" ]] || fail "release não registrada"
+[[ "$(ramuvi_heir_entry "$VERSION")" == "0.13.4|83|verify-v0.13.4-contract.sh" ]] || fail "release não registrada"
 ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
 RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.3-contract.sh" >/dev/null
 eval "$(awk '/^ramuvi_sql_has_destructive_statement\(\) \{/,/^\}/' "$SCRIPT_DIR/verify-v0.12.7-contract.sh")"
@@ -41,8 +41,13 @@ projection=("$MIGRATIONS"/V82__*.sql)
 grep -q 'create table arena_publication_interactive_bindings' "${projection[0]}" || fail "vínculos de projeção ausentes"
 grep -q 'arena_publication_interactive_binding_guard' "${projection[0]}" || fail "imutabilidade de projeção ausente"
 grep -q 'arena_publication_interactive_complete' "${projection[0]}" || fail "selagem de projeção ausente"
-beyond=("$MIGRATIONS"/V83__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V83 exige nova decisão"
+assessment=("$MIGRATIONS"/V83__*.sql)
+[[ "${#assessment[@]}" -eq 1 && -f "${assessment[0]}" ]] || fail "V83 ausente ou duplicada"
+! ramuvi_sql_has_destructive_statement "${assessment[0]}" || fail "V83 deve ser aditiva"
+grep -q 'ck_assessment_criterion_automatic_question' "${assessment[0]}" || fail "proteção de critério automático ausente"
+grep -q 'uk_assessment_criterion_question' "${assessment[0]}" || fail "unicidade de critério por questão ausente"
+beyond=("$MIGRATIONS"/V84__*.sql)
+[[ ! -e "${beyond[0]}" ]] || fail "V84 exige nova decisão"
 grep -q 'create table interactive_resource_revisions' "${found[0]}" || fail "revisões ausentes"
 grep -q 'interactive_revision_immutable' "${found[0]}" || fail "imutabilidade ausente"
 grep -q '^APP_INTERACTIVE_ENABLED=false$' .env.example || fail "flag deve iniciar OFF"
@@ -53,4 +58,4 @@ test -s frontend/tests/fixtures/declarative-interactive-v1.json || fail "vetores
 test -s docs/adr/ADR-0093-arena-interactive-publication.md || fail "ADR projeção ausente"
 test -s docs/adr/ADR-0087-interactive-resource-revisions.md || fail "ADR persistência ausente"
 python3 "$SCRIPT_DIR/v011-readiness.py" --attestation docs/v0.13.4/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version "$VERSION" --check-template >/dev/null
-printf 'Contrato v%s: V77/V78/V79/V80/V81/V82 aditivas, cadeia histórica completa e aceite NO-GO.\n' "$VERSION"
+printf 'Contrato v%s: V77/V78/V79/V80/V81/V82/V83 aditivas, cadeia histórica completa e aceite NO-GO.\n' "$VERSION"

@@ -1,6 +1,7 @@
 package br.com.arenadev.submission;
 
 import jakarta.persistence.*;
+import br.com.arenadev.activity.ActivityQuestion;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,6 +27,12 @@ public class AssessmentCriterion {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rubric_criterion_id")
     private ActivityRubricCriterion rubricCriterion;
+
+    @Column(name = "question_id")
+    private UUID questionId;
+
+    @Column(name = "automatic", nullable = false)
+    private boolean automatic;
 
     @Column(name = "title_snapshot", nullable = false, length = 160)
     private String titleSnapshot;
@@ -70,7 +77,23 @@ public class AssessmentCriterion {
         this.position = rubricCriterion.getPosition();
     }
 
+    /** Snapshot of a scored question when no teacher-defined rubric exists. */
+    public AssessmentCriterion(SubmissionAssessment assessment, ActivityQuestion question, Integer automaticPoints) {
+        this.assessment = assessment;
+        this.questionId = question.getId();
+        this.automatic = automaticPoints != null;
+        this.titleSnapshot = "Questão " + (question.getPosition() + 1);
+        this.descriptionSnapshot = question.getStatement();
+        this.maxPoints = BigDecimal.valueOf(question.getPoints());
+        this.position = question.getPosition();
+        if (automatic) {
+            this.awardedPoints = BigDecimal.valueOf(automaticPoints);
+            validatePoints(this.awardedPoints);
+        }
+    }
+
     public void score(BigDecimal awardedPoints, String teacherComment) {
+        if (automatic) throw new IllegalStateException("A pontuação objetiva é calculada automaticamente.");
         validatePoints(awardedPoints);
         this.awardedPoints = awardedPoints;
         this.teacherComment = normalize(teacherComment);
@@ -79,6 +102,7 @@ public class AssessmentCriterion {
     }
 
     public void applyAiSuggestion(BigDecimal awardedPoints, String teacherComment, AiAssessmentSuggestion suggestion) {
+        if (automatic) throw new IllegalStateException("A pontuação objetiva é calculada automaticamente.");
         validatePoints(awardedPoints);
         this.awardedPoints = awardedPoints;
         this.teacherComment = normalize(teacherComment);
@@ -109,4 +133,6 @@ public class AssessmentCriterion {
     public String getTeacherComment() { return teacherComment; }
     public AiAssessmentSuggestion getAppliedAiSuggestion() { return appliedAiSuggestion; }
     public int getPosition() { return position; }
+    public UUID getQuestionId() { return questionId; }
+    public boolean isAutomatic() { return automatic; }
 }

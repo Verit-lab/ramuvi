@@ -135,3 +135,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 
 - [ADR-0092 — Disponibilidade offline seletiva de conteúdo interativo](ADR-0092-selective-offline-interactive-content.md) — **Proposto**; planejamento revisado, implementação/ativação pendentes.
 - [ADR-0093 — Publicação contextual de composição interativa na Arena](ADR-0093-arena-interactive-publication.md) — **Proposto**; V82 e leitores em validação.
+
+- [ADR-0094 — Correção determinística e avaliação por questão](ADR-0094-question-based-objective-grading.md) — implementação local; integração com V82 e homologação pendentes.

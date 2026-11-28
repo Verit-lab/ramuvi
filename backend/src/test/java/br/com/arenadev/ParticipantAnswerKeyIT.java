@@ -74,6 +74,12 @@ class ParticipantAnswerKeyIT {
     private SubmissionReviewService reviewService;
 
     @Autowired
+    private br.com.arenadev.submission.AssessmentRubricService rubricService;
+
+    @Autowired
+    private br.com.arenadev.submission.AssessmentFeedbackService feedbackService;
+
+    @Autowired
     private OptionIdCipher optionIds;
 
     @Autowired
@@ -102,7 +108,9 @@ class ParticipantAnswerKeyIT {
         List<String> opaqueIds = optionIdsOf(multipleChoice);
         assertThat(opaqueIds).hasSize(4).doesNotHaveDuplicates()
                 .allSatisfy(id -> assertThat(id).hasSize(10).isNotIn(ORIGINAL_IDS));
-        assertThat(question(card, "TRUE_FALSE").get("options")).isNull();
+        List<String> booleanIds = optionIdsOf(question(card, "TRUE_FALSE"));
+        assertThat(booleanIds).hasSize(2).doesNotHaveDuplicates()
+                .allSatisfy(id -> assertThat(id).hasSize(10).isNotIn("true", "false"));
 
         assertThat(optionIdsOf(question(card(get(fixture, token), fixture.activityId()), "MULTIPLE_CHOICE")))
                 .as("a mesma tentativa recebe sempre os mesmos ids").isEqualTo(opaqueIds);
@@ -121,9 +129,13 @@ class ParticipantAnswerKeyIT {
 
         String submitted = post(fixture, token, "/" + fixture.activityId() + "/submissions/" + submissionId + "/submit");
         assertNoAnswerKey(submitted);
+        assertThat(parse(submitted).get("submissionStatus")).isEqualTo("SUBMITTED");
         assertThat(itemValue(parse(submitted), questionId)).isEqualTo(opaqueB);
 
         var review = reviewService.open(fixture.activityId(), submissionId);
+        assertThat(review.objectiveGrading().awardedPoints()).isEqualTo(2);
+        assertThat(review.objectiveGrading().maxPoints()).isEqualTo(3);
+        assertThat(review.objectiveGrading().pendingQuestions()).isEqualTo(2);
         Object teacherAnswer = review.items().stream()
                 .filter(item -> questionId.equals(item.questionId()))
                 .map(item -> ((Map<?, ?>) item.content()).get("value"))
@@ -173,6 +185,66 @@ class ParticipantAnswerKeyIT {
 
         String cleared = save(fixture, token, submissionId, questionId, "");
         assertThat(itemValue(parse(cleared), questionId)).isEqualTo("");
+    }
+
+    @Test
+    void mixedAttemptCombinesAutomaticAndManualPointsWithoutAllowingOverride() throws Exception {
+        Fixture fixture = fixture(1);
+        String token = fixture.tokens().getFirst();
+        Map<String, Object> started = parse(post(fixture, token, "/" + fixture.activityId() + "/start"));
+        UUID submissionId = UUID.fromString((String) started.get("submissionId"));
+        var mc = question(started, "MULTIPLE_CHOICE");
+        var tf = question(started, "TRUE_FALSE");
+        save(fixture, token, submissionId, UUID.fromString((String) mc.get("id")), opaqueIdFor(mc, "Alternativa B"));
+        save(fixture, token, submissionId, UUID.fromString((String) tf.get("id")), opaqueIdFor(tf, "Falso"));
+        Map<String, Object> submitted = parse(post(fixture, token, "/" + fixture.activityId() + "/submissions/" + submissionId + "/submit"));
+        assertThat(submitted.get("submissionStatus")).isEqualTo("SUBMITTED");
+        var assessment = rubricService.assessment(fixture.activityId(), submissionId);
+        assertThat(assessment.questionBased()).isTrue();
+        assertThat(assessment.criteria()).hasSize(4);
+        assertThat(assessment.awardedPoints()).isEqualByComparingTo("2");
+        assertThat(assessment.maxPoints()).isEqualByComparingTo("7");
+        assertThat(assessment.complete()).isFalse();
+        var automatic = assessment.criteria().stream().filter(c -> c.automatic()).toList();
+        assertThat(automatic).hasSize(2);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> rubricService.score(
+                fixture.activityId(), submissionId, automatic.getFirst().id(), java.math.BigDecimal.ZERO, "override"))
+                .isInstanceOf(IllegalStateException.class);
+        for (var criterion : assessment.criteria().stream().filter(c -> !c.automatic()).toList()) {
+            rubricService.score(fixture.activityId(), submissionId, criterion.id(), java.math.BigDecimal.ONE, "Revisado");
+        }
+        var graded = rubricService.grade(fixture.activityId(), submissionId);
+        assertThat(graded.submissionStatus().name()).isEqualTo("GRADED");
+        assertThat(graded.awardedPoints()).isEqualByComparingTo("4");
+        assertThat(graded.maxPoints()).isEqualByComparingTo("7");
+        assertThat(graded.complete()).isTrue();
+        var beforePublication = card(get(fixture, token), fixture.activityId());
+        assertThat(beforePublication.get("publishedScore")).isNull();
+        feedbackService.saveDraft(fixture.activityId(), submissionId, "Bom trabalho.");
+        feedbackService.publish(fixture.activityId(), submissionId);
+        String published = get(fixture, token);
+        assertNoAnswerKey(published);
+        Map<?, ?> score = (Map<?, ?>) card(published, fixture.activityId()).get("publishedScore");
+        assertThat(((Number) score.get("awardedPoints")).doubleValue()).isEqualTo(4.0);
+        assertThat(((Number) score.get("maxPoints")).doubleValue()).isEqualTo(7.0);
+    }
+
+    @Test
+    void configuredRubricRemainsIndependentOfQuestionPoints() throws Exception {
+        Fixture fixture = fixture(1);
+        rubricService.replaceRubric(fixture.activityId(), List.of(
+                new br.com.arenadev.submission.AssessmentRubricService.RubricCriterionInput("Rubrica global", null, java.math.BigDecimal.TEN)));
+        String token = fixture.tokens().getFirst();
+        var started = parse(post(fixture, token, "/" + fixture.activityId() + "/start"));
+        UUID submissionId = UUID.fromString((String) started.get("submissionId"));
+        post(fixture, token, "/" + fixture.activityId() + "/submissions/" + submissionId + "/submit");
+        var assessment = rubricService.assessment(fixture.activityId(), submissionId);
+        assertThat(assessment.questionBased()).isFalse();
+        assertThat(assessment.criteria()).hasSize(1);
+        assertThat(assessment.maxPoints()).isEqualByComparingTo("10");
+        assertThat(assessment.complete()).isFalse();
+        var review = reviewService.open(fixture.activityId(), submissionId);
+        assertThat(review.objectiveGrading().maxPoints()).isEqualTo(3);
     }
 
     private Fixture fixture(int students) {

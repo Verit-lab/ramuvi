@@ -111,3 +111,23 @@
 
 /* Indicador discreto e acessível de atualização posterior ao início da tentativa. */
 .updateDot{display:inline-block;vertical-align:middle;margin-left:8px;width:9px;height:9px;border-radius:50%;background:#e68b16;box-shadow:0 0 0 2px color-mix(in srgb,#e68b16 16%,transparent)}
+
+/* Compact mobile runner: preserve controls and timing, remove redundant chrome. */
+.mobileProgress{display:none}
+.booleanOption{grid-template-columns:minmax(0,1fr)}
+.booleanOption span{grid-column:1}
+.legacyResponse{font-size:14px;overflow-wrap:anywhere;color:var(--muted)}
+@media(max-width:720px){
+  .runnerTop{grid-template-columns:minmax(0,1fr) auto;gap:12px;min-height:0;padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+  .runnerBrand,.runnerTitle,.questionLabel{display:none}
+  .mobileProgress{display:grid;gap:8px;min-width:0}
+  .mobileProgress strong{font-size:14px;line-height:1.3}
+  .runnerMain{align-content:start;padding:16px max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
+  .runnerProgress{grid-template-columns:1fr;gap:4px;margin-bottom:10px}
+  .runnerProgress>div:first-child,.runnerProgress>.runnerTrack{display:none}
+  .runnerProgress .saveState{display:block;text-align:left;min-width:0}
+  .runnerProgress [role="timer"]{grid-column:1;min-height:24px}
+  .runnerQuestion{gap:12px}
+  .runnerOption{min-height:48px;padding:10px 12px}
+  .runnerFooter{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}

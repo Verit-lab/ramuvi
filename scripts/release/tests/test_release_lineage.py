@@ -72,7 +72,7 @@ class ReleaseLineageTests(unittest.TestCase):
     def test_heads_sharing_a_schema_are_told_apart_by_version(self):
         script = f'source "{RELEASE}/release-lineage.sh"; ramuvi_heir_entry 0.13.0; ramuvi_heir_entry 0.13.1; ramuvi_heir_entry 0.13.2; ramuvi_heir_entry 0.13.3; ramuvi_heir_entry 0.13.4'
         entries = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split()
-        self.assertEqual([e.split("|")[1] for e in entries], ["76", "76", "76", "76", "82"])
+        self.assertEqual([e.split("|")[1] for e in entries], ["76", "76", "76", "76", "83"])
         self.assertEqual([e.split("|")[2] for e in entries], ["verify-v0.13.0-contract.sh", "verify-v0.13.1-contract.sh", "verify-v0.13.2-contract.sh", "verify-v0.13.3-contract.sh", "verify-v0.13.4-contract.sh"])
         gate = (RELEASE / "release-gate.sh").read_text(encoding="utf-8")
         self.assertIn('0.13.2) "$SCRIPT_DIR/verify-v0.13.2-contract.sh" ;;', gate)

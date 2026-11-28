@@ -22,6 +22,8 @@ export type AssessmentCriterion = {
   awardedPoints: number | null;
   teacherComment: string | null;
   position: number;
+  questionId?: string | null;
+  automatic?: boolean;
 };
 
 export type StructuredAssessment = {
@@ -31,6 +33,7 @@ export type StructuredAssessment = {
   awardedPoints: number;
   maxPoints: number;
   complete: boolean;
+  questionBased?: boolean;
   criteria: AssessmentCriterion[];
 };
 
