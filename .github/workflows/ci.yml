@@ -188,7 +188,7 @@ jobs:
 
       - name: Validate iOS-like WebKit mobile presentation and security
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|atividade no celular:'
 
       - name: Upload Playwright evidence
         if: always()
