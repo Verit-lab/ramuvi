@@ -144,10 +144,14 @@ public class JourneyInteractiveCompositionService {
                 (!"MARKDOWN".equals(stage.getResourceSnapshotFormat())
                 || !slots(stage).equals(bindings.stream().map(Binding::slot).toList())))
             throw new IllegalStateException("Composição interativa inconsistente.");
-        return bindings.stream().map(binding -> {
-            var revision = resources.read(binding.resourceId(), binding.revision());
-            return new StudyPlacement(binding.slot(), revision.revision(), revision.documentJson());
-        }).toList();
+        var revisions = resources.readStageRevisions(bindings.stream()
+                .map(binding -> new InteractiveResourceService.RevisionRef(binding.resourceId(), binding.revision())).toList());
+        List<StudyPlacement> placements = new ArrayList<>(bindings.size());
+        for (int index = 0; index < bindings.size(); index++) {
+            var revision = revisions.get(index);
+            placements.add(new StudyPlacement(bindings.get(index).slot(), revision.revision(), revision.documentJson()));
+        }
+        return List.copyOf(placements);
     }
 
     public record Usage(UUID journeyId, String journeyTitle, UUID stageId, String stageTitle,

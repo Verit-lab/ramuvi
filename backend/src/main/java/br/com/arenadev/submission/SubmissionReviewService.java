@@ -19,24 +19,28 @@ public class SubmissionReviewService {
     private final SubmissionAssessmentRepository assessmentRepository;
     private final ActivityQuestionRepository questionRepository;
     private final JsonMapper json;
+    private final ObjectiveGradingService objectiveGrading;
 
     public SubmissionReviewService(
             ActivitySubmissionRepository submissionRepository,
             SubmissionItemRepository itemRepository,
             SubmissionAssessmentRepository assessmentRepository,
             ActivityQuestionRepository questionRepository,
+            ObjectiveGradingService objectiveGrading,
             JsonMapper json
     ) {
         this.submissionRepository = submissionRepository;
         this.itemRepository = itemRepository;
         this.assessmentRepository = assessmentRepository;
         this.questionRepository = questionRepository;
+        this.objectiveGrading = objectiveGrading;
             this.json = json;
 }
 
     @Transactional
     public ReviewView open(UUID activityId, UUID submissionId) {
         ActivitySubmission submission = getSubmission(activityId, submissionId);
+        objectiveGrading.prepareAssessment(submission, Instant.now());
         if (submission.getStatus() == ActivitySubmissionStatus.SUBMITTED) {
             submission.beginReview(Instant.now());
         }
@@ -63,7 +67,7 @@ public class SubmissionReviewService {
     }
 
     private ActivitySubmission getSubmission(UUID activityId, UUID submissionId) {
-        ActivitySubmission submission = submissionRepository.findById(submissionId)
+        ActivitySubmission submission = submissionRepository.findLocked(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Entrega não encontrada."));
         if (!submission.getActivity().getId().equals(activityId)) {
             throw new ResourceNotFoundException("Entrega não encontrada para esta atividade.");
@@ -111,7 +115,8 @@ public class SubmissionReviewService {
                 assessment.getTeacherNotes(),
                 assessment.getUpdatedAt(),
                 submission.getActivity().isIndividualOptionOrder(),
-                submission.getActivity().isIndividualQuestionOrder()
+                submission.getActivity().isIndividualQuestionOrder(),
+                objectiveGrading.evaluate(submission)
         );
     }
 
@@ -120,7 +125,9 @@ public class SubmissionReviewService {
                 question.getId(),
                 question.getType().name(),
                 question.getStatement(),
-                parse(question.getAnswerJson()),
+                question.getAnswerJson() != null && !"null".equals(question.getAnswerJson())
+                        ? parse(question.getAnswerJson())
+                        : question.getExpectedAnswer() != null ? question.getExpectedAnswer() : question.getExpectedOutcome(),
                 question.getExplanation(),
                 question.getEvaluationCriteriaJson(),
                 question.getCode(),
@@ -151,7 +158,8 @@ public class SubmissionReviewService {
             String teacherNotes,
             Instant assessmentUpdatedAt,
             boolean individualOptionOrder,
-            boolean individualQuestionOrder
+            boolean individualQuestionOrder,
+            ObjectiveGradingService.Result objectiveGrading
     ) {}
 
     public record ReviewItemView(UUID id, SubmissionItemKind kind, UUID questionId, int position, Object content) {}

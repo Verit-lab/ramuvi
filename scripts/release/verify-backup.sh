@@ -208,6 +208,20 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 83 )); then
+  assessment_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (select count(*) from information_schema.columns where table_schema='public' and table_name='assessment_criteria' and column_name in ('question_id','automatic')) + (select count(*) from pg_constraint where conname in ('ck_assessment_criterion_automatic_question','assessment_criteria_question_id_fkey') and convalidated) + (select count(*) from pg_indexes where schemaname='public' and indexname='uk_assessment_criterion_question')")"
+  [[ "$assessment_contract" -eq 5 ]] || fail "restore V83 perdeu contrato de critérios por questão"
+  invalid_assessment="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from assessment_criteria c join submission_assessments a on a.id=c.assessment_id join activity_submissions s on s.id=a.submission_id left join activity_questions q on q.id=c.question_id where (c.question_id is not null and (q.id is null or q.activity_id<>s.activity_id)) or (c.automatic and (c.awarded_points is null or q.type not in ('MULTIPLE_CHOICE','TRUE_FALSE')))")"
+  [[ "$invalid_assessment" -eq 0 ]] || fail "restore V83 possui critérios inconsistentes"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 82 )); then
+  projection_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.arena_publication_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname in ('arena_publication_interactive_binding_guard','arena_publication_interactive_seal_guard','arena_publication_interactive_complete') and tgenabled='O') + (select count(*) from information_schema.columns where table_schema='public' and table_name='arena_material_publications' and column_name in ('interactive_count','interactive_sealed'))")"
+  [[ "$projection_contract" -eq 6 ]] || fail "restore V82 perdeu vínculos ou proteções da projeção"
+  invalid_projection="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from arena_material_publications p where not p.interactive_sealed or p.interactive_count<>(select count(*) from arena_publication_interactive_bindings b where b.publication_id=p.id)")"
+  [[ "$invalid_projection" -eq 0 ]] || fail "restore V82 contém publicação interativa incompleta"
+  orphan_projection="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select count(*) from arena_publication_interactive_bindings b left join arena_material_publications p on p.id=b.publication_id left join interactive_resource_revisions r on r.resource_id=b.resource_id and r.revision=b.revision where p.id is null or r.resource_id is null or b.position>=p.interactive_count")"
+  [[ "$orphan_projection" -eq 0 ]] || fail "restore V82 contém referência inválida"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 81 )); then
   shared_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.snapshot_interactive_bindings') is not null)::int + (select count(*) from pg_trigger where tgname='snapshot_interactive_binding_guard' and tgenabled='O')")"
   [[ "$shared_contract" -eq 2 ]] || fail "restore V81 perdeu vínculos ou proteção do snapshot"

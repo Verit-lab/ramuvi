@@ -196,7 +196,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     await expect(page.getByTitle("Trocar turma")).toContainText(
       fixture.classroomName,
     );
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
     await expect(
       page.locator("aside.arena-cockpit-nav").getByText("RAMUVI", { exact: true }),
@@ -256,6 +256,11 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
           answer: null, expectedAnswer: "Resumo",
           explanation: null, code: null, language: null,
           expectedOutcome: null, evaluationCriteria: [],
+        }, {
+          id: null, type: "TRUE_FALSE", statement: "Um smartphone é um computador.",
+          difficulty: "EASY", points: 1, options: [],
+          answer: true, expectedAnswer: null, explanation: null, code: null, language: null,
+          expectedOutcome: null, evaluationCriteria: [],
         }],
       },
     });
@@ -292,6 +297,20 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
       await expect(panel).not.toBeVisible();
       await expect(toggle).toBeFocused();
     }
+    await expect(participantPage.getByText("Questão 1 de 2", { exact: true })).toBeVisible();
+    await expect(participantPage.getByRole("dialog", { name: /Atividade Acessibilidade QA/ }).getByText("RAMUVI", { exact: true })).not.toBeVisible();
+    await participantPage.getByRole("button", { name: "Próxima →" }).click();
+    await expect(participantPage.getByText("Questão 2 de 2", { exact: true })).toBeVisible();
+    const truth = participantPage.getByRole("radio", { name: "Verdadeiro", exact: true });
+    const falsity = participantPage.getByRole("radio", { name: "Falso", exact: true });
+    await expect(truth).toBeAttached();
+    await expect(falsity).toBeAttached();
+    await expect(participantPage.getByPlaceholder("Digite sua resposta...")).toHaveCount(0);
+    await participantPage.getByText("Falso", { exact: true }).click();
+    await expect(falsity).toBeChecked();
+    await participantPage.getByRole("button", { name: "← Anterior" }).click();
+    await participantPage.getByRole("button", { name: "Próxima →" }).click();
+    await expect(falsity).toBeChecked();
     await toggle.click();
     await participantPage.getByRole("button", { name: "Fechar atividade" }).click();
     await expect(participantPage.getByRole("group", { name: "Opções de acessibilidade da atividade" })).not.toBeVisible();
@@ -865,7 +884,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -1164,7 +1183,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -1297,4 +1316,60 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
     await secondContext.close().catch(() => {});
     await api.dispose();
   }
+});
+
+test("painel de integrações e rodapé de atividade respeitam a largura disponível", async ({ page }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  try {
+    const fixture = await createSessionFixture(api, csrfHeaders, "PROVIDER");
+    const activity = await api.post("/api/activities", {
+      headers: csrfHeaders,
+      data: {
+        classroomId: fixture.classroom.id, title: "Atividade QA layout " + fixture.suffix,
+        topic: "Layout", points: 10, onTimeBonus: 0,
+        resource: { kind: "INTERNAL", platform: null, url: null }, questions: [],
+      },
+    });
+    await expectOk(activity, "Atividade para painel de entregas");
+    await page.goto("/teach");
+    await page.getByLabel("Usuário").fill(teacherUsername);
+    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
+    await page.getByRole("tab", { name: "Atividades" }).click();
+    await page.getByRole("button", { name: "Entregas", exact: true }).click();
+    const panel = page.getByRole("region", { name: "Integrações externas" });
+    await expect(panel.getByText("Microsoft Teams", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Google Classroom", { exact: true })).toBeVisible();
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const provider = panel.getByText("Microsoft Teams", { exact: true }).locator("..");
+      const bounds = await provider.evaluate(el => ({ width: el.getBoundingClientRect().width, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+      expect(bounds.width).toBeGreaterThan(140);
+      expect(bounds.scrollWidth - bounds.clientWidth).toBeLessThanOrEqual(2);
+      const panelBounds = await panel.boundingBox();
+      expect(panelBounds).not.toBeNull();
+      expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width + 2);
+    }
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "+ Nova atividade", exact: true }).click();
+    const footer = page.locator(".activity-editor-footer");
+    await expect(footer.getByRole("button", { name: "Continuar para questões →" })).toBeVisible();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const bounds = await footer.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+        buttons: [...el.querySelectorAll("button")].map(button => {
+          const rect = button.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, height: rect.height, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+        })
+      }));
+      expect(bounds.scrollWidth - bounds.clientWidth).toBeLessThanOrEqual(2);
+      for (const button of bounds.buttons) {
+        expect(button.left).toBeGreaterThanOrEqual(-1);
+        expect(button.right).toBeLessThanOrEqual(width + 2);
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        expect(button.scrollWidth - button.clientWidth).toBeLessThanOrEqual(2);
+      }
+    }
+  } finally { await api.dispose(); }
 });

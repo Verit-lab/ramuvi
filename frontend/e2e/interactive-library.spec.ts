@@ -203,6 +203,19 @@ test("v0.13.4 I5.2: teacher composes independent and hybrid stages from the Libr
   await page.getByRole("button",{name:"Aumentar"}).first().click();
   await expect(contextualSliders.first()).toHaveValue("60");
   await expect(contextualSliders.last()).toHaveValue("50");
+  // Reset is scoped to one instance, including when both use the same pin.
+  await page.getByRole("button",{name:"Aumentar"}).last().click();
+  await expect(contextualSliders.last()).toHaveValue("60");
+  await page.getByRole("button",{name:"Reiniciar interação"}).first().click();
+  await expect(contextualSliders.first()).toHaveValue("50");
+  await expect(contextualSliders.last()).toHaveValue("60");
   const publication=await page.request.post(api + "/api/journeys/"+j.id+"/publish",{headers});
-  expect(publication.status()).toBe(409);
+  // CI runs this scenario in AUTHORING first. The isolated ENABLED run must
+  // instead publish successfully; never infer the expected status from the response.
+  if (process.env.E2E_INTERACTIVE_PUBLICATION_ENABLED === "true") {
+    expect(publication.status()).toBe(200);
+    expect((await publication.json()).status).toBe("PUBLISHED");
+  } else {
+    expect(publication.status()).toBe(409);
+  }
 });

@@ -183,8 +183,8 @@ function LearnEntry() {
     return <main role="status" aria-live="polite" className={styles.entryLoading}>Verificando seu acesso...</main>;
   }
 
-  const accountRequested = searchParams.get("account") === "1"
-    || (searchParams.get("connected") === "1" && (!session?.studentId || hasPendingJoinLink));
+  const accountRequested = hasPendingJoinLink || searchParams.get("account") === "1"
+    || (searchParams.get("connected") === "1" && !session?.studentId);
   if (status === "guest" || accountRequested || !session?.studentId || showAccountAfterClaim) {
     return <StudentAccountAccess
       session={session}
@@ -192,10 +192,15 @@ function LearnEntry() {
       signedOut={signedOut}
       sessionError={sessionError}
       oidcError={searchParams.get("error") === "oidc"}
-      onBackToStudies={() => setShowAccountAfterClaim(false)}
+      onBackToStudies={() => {
+        setHasPendingJoinLink(false);
+        setShowAccountAfterClaim(false);
+        router.replace("/learn");
+      }}
       onSessionChange={(updated) => {
         if (logoutInThisVisit.current) return;
         setSession(updated);
+        setHasPendingJoinLink(Boolean(updated && captureJoinLinkFromLocation()));
         setSignedOut(false);
         setStatus(updated ? "authenticated" : "guest");
         setShowAccountAfterClaim(true);

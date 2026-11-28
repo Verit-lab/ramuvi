@@ -1,6 +1,7 @@
 package br.com.arenadev.content.interactive;
 
 import br.com.arenadev.shared.ResourceNotFoundException;
+import br.com.arenadev.content.InteractiveSlots;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
@@ -82,18 +87,48 @@ public class InteractiveResourceService {
         return read(id, current.revision() + 1);
     }
 
-    @Transactional(readOnly = true)
+    public record RevisionRef(UUID resourceId, int revision) {}
+
+    // Contextual readers can convert a missing/corrupt immutable revision into an
+    // explicit unavailable response; a read-only miss must not poison their transaction.
+    @Transactional(readOnly = true, noRollbackFor = ResourceNotFoundException.class)
     public RevisionView read(UUID id, int revision) {
-        if (id == null || revision < 1 || revision > MAX_REVISIONS) throw notFound();
-        return jdbc.query("""
+        return readStageRevisions(List.of(new RevisionRef(id, revision))).getFirst();
+    }
+
+    /**
+     * Bounded, internal batch lookup for one authorized stage. Deduplicate reads,
+     * not placements: every requested position keeps its original order and pin.
+     * Never substitute latest, skip an invalid revision, or broaden owner scope.
+     */
+    @Transactional(readOnly = true, noRollbackFor = ResourceNotFoundException.class)
+    public List<RevisionView> readStageRevisions(List<RevisionRef> references) {
+        if (references == null || references.size() > InteractiveSlots.MAX_SLOTS
+                || references.stream().anyMatch(ref -> ref == null || ref.resourceId() == null
+                    || ref.revision() < 1 || ref.revision() > MAX_REVISIONS)) throw notFound();
+        if (references.isEmpty()) return List.of();
+        List<RevisionRef> distinct = references.stream().distinct().toList();
+        List<Object> args = new ArrayList<>();
+        args.add(OWNER);
+        for (RevisionRef ref : distinct) {
+            args.add(ref.resourceId());
+            args.add(ref.revision());
+        }
+        // Only the number of placeholders is dynamic (maximum eight); all IDs and
+        // revisions are bound parameters. Use the same integrity/contract validator.
+        String placeholders = String.join(",", Collections.nCopies(distinct.size(), "(?,?)"));
+        List<RevisionView> views = jdbc.query("""
                 select v.*, r.archived_at is not null as archived
                   from interactive_resource_revisions v join interactive_resources r on r.id=v.resource_id
-                 where r.owner_ref=? and r.id=? and v.revision=?
-                """, (rs, n) -> verified(new RevisionView(
+                 where r.owner_ref=? and (r.id,v.revision) in (
+                """ + placeholders + ")", (rs, n) -> verified(new RevisionView(
                 rs.getObject("resource_id", UUID.class), rs.getInt("revision"), rs.getInt("contract_version"),
                 rs.getString("document_json"), rs.getString("sha256"), rs.getInt("size_bytes"),
-                rs.getTimestamp("created_at").toInstant(), rs.getBoolean("archived"))), OWNER, id, revision)
-                .stream().findFirst().orElseThrow(InteractiveResourceService::notFound);
+                rs.getTimestamp("created_at").toInstant(), rs.getBoolean("archived"))), args.toArray());
+        Map<RevisionRef, RevisionView> byRef = new HashMap<>();
+        for (RevisionView view : views) byRef.put(new RevisionRef(view.resourceId(), view.revision()), view);
+        if (byRef.size() != distinct.size()) throw notFound();
+        return references.stream().map(byRef::get).toList();
     }
 
     /** Lock against archive until the caller commits a new contextual placement. */

@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
 // v0.12: Ramuvi identity; a new version and prefix invalidate the cached
 // pre-rebranding icons and offline page.
-const VERSION = "v0.13.4-offline-1";
+const VERSION = "v0.13.4-offline-3";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.
@@ -88,11 +88,33 @@ function isStaticAsset(url) {
     || url.pathname === "/manifest.webmanifest";
 }
 
+// Compatibility guard for old offline-reader tabs under the updated worker.
+// It is not an authorization boundary; unregistered/stale workers and arbitrary
+// API clients still rely on the server. The normal online study route is preserved.
+function isLegacyOfflineOperation(request, url) {
+  return (request.method === "GET" && /^\/api\/student-account\/study\/offline\/journeys\/[^/]+$/.test(url.pathname))
+    || (request.method === "POST" && /^\/api\/student-account\/study\/journeys\/[^/]+\/contents\/[^/]+\/complete$/.test(url.pathname));
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (event.clientId && isLegacyOfflineOperation(request, url)) {
+    event.respondWith((async () => {
+      const client = await self.clients.get(event.clientId);
+      if (client && OFFLINE_READERS.includes(new URL(client.url).pathname)) {
+        return new Response(JSON.stringify({ message: "Atualize a Ramuvi antes de sincronizar o pacote offline." }), {
+          status: 426,
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store, private" },
+        });
+      }
+      // Online study must continue to use its existing contract, without caching.
+      return fetch(request);
+    })());
+    return;
+  }
+  if (request.method !== "GET") return;
   // No caching of API, authentication, learner responses, presence, WS or score ledger.
   if (isDomainRequest(url)) return;
 
@@ -105,8 +127,11 @@ self.addEventListener("fetch", (event) => {
           // Keep the offline copy of the (static, data-free) reader on the current build.
           const copy = response.clone();
           event.waitUntil((async () => {
-            await precacheChunks(await copy.clone().text()).catch(() => undefined);
-            await (await caches.open(SHELL_CACHE)).put(OFFLINE_READER, copy);
+            // Keep the prior complete HTML if any required chunk fails.
+            try {
+              await precacheChunks(await copy.clone().text());
+              await (await caches.open(SHELL_CACHE)).put(OFFLINE_READER, copy);
+            } catch { /* retry on the next successful online navigation */ }
           })());
         }
         return response;

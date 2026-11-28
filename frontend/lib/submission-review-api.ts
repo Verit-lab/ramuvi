@@ -39,6 +39,13 @@ export type SubmissionReview = {
   assessmentUpdatedAt: string;
   individualOptionOrder?: boolean;
   individualQuestionOrder?: boolean;
+  objectiveGrading?: {
+    questions: { questionId: string; status: "CORRECT" | "INCORRECT" | "UNANSWERED" | "MANUAL_REVIEW"; awardedPoints: number | null; maxPoints: number }[];
+    awardedPoints: number;
+    maxPoints: number;
+    pendingQuestions: number;
+    complementary: boolean;
+  };
 };
 
 function submissionReviewRequest(path: string, init?: RequestInit): Promise<SubmissionReview> {

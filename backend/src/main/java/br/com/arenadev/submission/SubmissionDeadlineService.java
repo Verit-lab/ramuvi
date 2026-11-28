@@ -11,10 +11,12 @@ import java.util.UUID;
 public class SubmissionDeadlineService {
     private final ActivitySubmissionRepository submissions;
     private final SubmissionProcessEvidenceService evidence;
+    private final ObjectiveGradingService objectiveGrading;
 
-    public SubmissionDeadlineService(ActivitySubmissionRepository submissions, SubmissionProcessEvidenceService evidence) {
+    public SubmissionDeadlineService(ActivitySubmissionRepository submissions, SubmissionProcessEvidenceService evidence, ObjectiveGradingService objectiveGrading) {
         this.submissions = submissions;
         this.evidence = evidence;
+        this.objectiveGrading = objectiveGrading;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -23,6 +25,7 @@ public class SubmissionDeadlineService {
         Instant deadline = submission.getDeadlineAt();
         if (submission.isEditable() && deadline != null && !Instant.now().isBefore(deadline)) {
             submission.submit(deadline);
+            objectiveGrading.prepareAssessment(submission, deadline);
             ActivitySubmission saved = submissions.saveAndFlush(submission);
             evidence.recordSubmitted(saved);
             return saved;

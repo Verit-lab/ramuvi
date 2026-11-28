@@ -2,19 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   accountPrefix, decryptBytes, decryptPacket, encryptBytes, encryptPacket, expired, keyFor, packageKey,
-  randomBytes, requiredBytes, type OfflinePacket, type OfflineSnapshot,
+  randomBytes, requiredBytes, validSnapshot, queueCompletion, pendingRevision, replayable, removePending, retainsReading, samePackageVersion, type OfflinePacket, type OfflineSnapshot,
 } from "../lib/offline-store";
 
-const snapshot = (schemaVersion: 1 | 2): OfflineSnapshot => ({
+const snapshot = (schemaVersion: 1 | 2 | 3): OfflineSnapshot => ({
   schemaVersion,
   journey: { id: "j-1", title: "Jornada", modules: [{ id: "m", title: "Capítulo", contents: [{ id: "c-1" }] }] },
   contents: [{ id: "c-1", title: "Aula", description: null, state: "CURRENT", body: "# Aula\n\n![x](ramuvi-asset:a)",
-    format: "MARKDOWN", sourceUrl: null, sourceLabel: null, copyProtected: false }],
+    format: "MARKDOWN", sourceUrl: null, sourceLabel: null, copyProtected: false,
+    ...(schemaVersion === 3 ? { availability: "FULL" as const, completionAllowed: true, revision: "a".repeat(64) } : {}) }],
   expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
-  ...(schemaVersion === 2 ? { assets: [{ contentId: "c-1", assetId: "a", mimeType: "image/png", sizeBytes: 2048 }] } : {}),
+  ...(schemaVersion >= 2 ? { assets: [{ contentId: "c-1", assetId: "a", mimeType: "image/png", sizeBytes: 2048 }] } : {}),
 });
 
-async function sealed(schemaVersion: 1 | 2, password = "senha-offline-123") {
+async function sealed(schemaVersion: 1 | 2 | 3, password = "senha-offline-123") {
   const localKey = await packageKey("account-A", "j-1");
   const packet: OfflinePacket = { schemaVersion, localKey, ownerAccountId: "account-A", snapshot: snapshot(schemaVersion), pending: [] };
   const salt = randomBytes(16);
@@ -22,8 +23,8 @@ async function sealed(schemaVersion: 1 | 2, password = "senha-offline-123") {
   return { row: await encryptPacket(packet, key, salt), packet, key };
 }
 
-test("v1 packages (v0.12) and v2 packages (v0.13) both open with the offline password", async () => {
-  for (const version of [1, 2] as const) {
+test("v1, v2 and v3 packages open with the offline password", async () => {
+  for (const version of [1, 2, 3] as const) {
     const { row, packet } = await sealed(version);
     const opened = await decryptPacket(row, "senha-offline-123");
     assert.deepEqual(opened.packet, packet);
@@ -61,4 +62,90 @@ test("space estimate includes media and expiry follows the server deadline", () 
   assert.ok(requiredBytes(snapshot(2)) > requiredBytes(snapshot(1)));
   assert.equal(expired({ expiresAt: "2026-01-01T00:00:00Z" }, Date.parse("2026-01-02T00:00:00Z")), true);
   assert.equal(expired({ expiresAt: "2026-01-03T00:00:00Z" }, Date.parse("2026-01-02T00:00:00Z")), false);
+});
+
+
+test("v3 only queues eligible content and never substitutes a newer revision", async () => {
+  const { packet } = await sealed(3);
+  const queued = queueCompletion(packet, "c-1");
+  assert.equal(pendingRevision(queued, "c-1"), "a".repeat(64));
+  assert.equal(queueCompletion(queued, "c-1"), queued);
+  assert.equal(replayable(queued, packet.snapshot, "c-1"), true);
+  const newer = structuredClone(packet.snapshot);
+  newer.contents[0].revision = "b".repeat(64);
+  assert.equal(replayable(queued, newer, "c-1"), false);
+  const refreshed = { ...queued, snapshot: newer };
+  assert.equal(pendingRevision(refreshed, "c-1"), "a".repeat(64));
+  assert.deepEqual(removePending(refreshed, "c-1").pending, []);
+  for (const availability of ["PARTIAL", "ONLINE_ONLY"] as const) {
+    const partial = { ...packet, snapshot: { ...packet.snapshot, contents: [{ ...packet.snapshot.contents[0], availability, completionAllowed: false, revision: null }] } };
+    assert.equal(queueCompletion(partial, "c-1"), partial);
+    assert.equal(replayable(queued, partial.snapshot, "c-1"), false);
+  }
+});
+
+test("legacy pending IDs remain unverified after refresh and cannot queue new completion", async () => {
+  const { packet } = await sealed(2);
+  assert.equal(queueCompletion(packet, "c-1"), packet);
+  const legacy = { ...packet, pending: ["c-1"] };
+  assert.equal(replayable(legacy, snapshot(3), "c-1"), false);
+  const migrated: OfflinePacket = { ...legacy, schemaVersion: 3, snapshot: snapshot(3), pendingRevisions: {} };
+  assert.equal(replayable(migrated, migrated.snapshot, "c-1"), false);
+  assert.equal(queueCompletion(migrated, "c-1"), migrated);
+  assert.deepEqual(removePending(migrated, "c-1").pending, []);
+});
+
+test("v3 manifest rejects contradictory availability, payloads and invalid references", () => {
+  const valid = snapshot(3);
+  assert.equal(validSnapshot(valid, "j-1"), true);
+  for (const change of [
+    { availability: "PARTIAL" }, { availability: "ONLINE_ONLY" }, { revision: "bad" },
+    { state: "LOCKED" }, { interactive: [] }, { documentJson: "{}" }, { completionAllowed: false },
+  ]) {
+    assert.equal(validSnapshot({ ...valid, contents: [{ ...valid.contents[0], ...change }] }, "j-1"), false);
+  }
+  assert.equal(validSnapshot({ ...valid, assets: [{ ...valid.assets![0], contentId: "locked" }] }, "j-1"), false);
+  assert.equal(validSnapshot({ ...valid, contents: [...valid.contents, ...valid.contents] }, "j-1"), false);
+  assert.equal(validSnapshot({ ...valid, expiresAt: "bad" }, "j-1"), false);
+  assert.equal(expired({ expiresAt: "invalid" }), true);
+});
+
+test("decrypted pending map is validated and survives refresh and encryption", async () => {
+  const { row, packet, key } = await sealed(3);
+  const queued = queueCompletion(packet, "c-1");
+  const updated = { ...queued, snapshot: { ...queued.snapshot, contents: [{ ...queued.snapshot.contents[0], revision: "b".repeat(64) }] } };
+  const stored = await encryptPacket(updated, key, row.salt);
+  assert.equal(pendingRevision((await decryptPacket(stored, "senha-offline-123")).packet, "c-1"), "a".repeat(64));
+  const invalid = await encryptPacket({ ...updated, pendingRevisions: { "c-1": "bad" } }, key, row.salt);
+  await assert.rejects(decryptPacket(invalid, "senha-offline-123"), /pacote local danificado/);
+  await assert.rejects(decryptPacket({ ...stored, expiresAt: "2099-01-01" }, "senha-offline-123"), /pacote local danificado/);
+});
+
+
+test("manifest rejects missing identity and non-offline resource identifiers", () => {
+  const valid = snapshot(3);
+  assert.equal(validSnapshot({ ...valid, journey: { ...valid.journey, id: undefined } }, undefined as unknown as string), false);
+  assert.equal(validSnapshot({ ...valid, contents: [{ ...valid.contents[0], resourceId: "online-resource" }] }, "j-1"), false);
+});
+
+test("interrupted update retains reading only if old content and media are unchanged", () => {
+  const previous = snapshot(3);
+  assert.equal(retainsReading(previous, structuredClone(previous)), true);
+  for (const change of [{ body: "different" }, { copyProtected: true }, { availability: "ONLINE_ONLY" as const }]) {
+    assert.equal(retainsReading(previous, { ...previous, contents: [{ ...previous.contents[0], ...change }] }), false);
+  }
+  assert.equal(retainsReading(previous, { ...previous, contents: [] }), false);
+  assert.equal(retainsReading(previous, { ...previous, assets: [] }), false);
+  const newer = structuredClone(previous);
+  newer.contents[0].state = "COMPLETED";
+  assert.equal(retainsReading(previous, newer), true);
+});
+
+test("CAS compares the observed package version, not the wall clock", async () => {
+  const { row, packet, key } = await sealed(3);
+  const next = { ...await encryptPacket(packet, key, row.salt), savedAt: row.savedAt };
+  assert.equal(samePackageVersion(row, structuredClone(row)), true);
+  assert.equal(samePackageVersion(row, next), false);
+  assert.equal(samePackageVersion(row, undefined), false);
+  assert.equal(samePackageVersion(undefined, undefined), true);
 });

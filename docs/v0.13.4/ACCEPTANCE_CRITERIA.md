@@ -1,6 +1,6 @@
 # Aceite v0.13.4 — critérios vigentes e verificáveis
 
-Estado: NO-GO para produção. Baseline bed2f36 mais alterações locais, schema V81 validado em bancos de integração e stack persistente migrada de V79, com restore V81 aprovado; recuperação compatível pendente. Todos os itens abaixo são critérios a verificar no SHA correspondente; não constituem resultados. Evidências anteriores em RELEASE_CANDIDATE.md. Gates automatizados herdados e template NO-GO permanecem obrigatórios.
+Estado: NO-GO para produção. Baseline Git local 609837fe36c7c64c9dd5e355a0cf63af70842a79, com alterações I7–I8.3 não commitadas. V82 validada em integração e restore sintético populado; recuperação binária compatível, CI no SHA final e aceite físico pendentes. Critérios abaixo permanecem obrigatórios e desmarcados até evidência integral. Consultar seção 12 do IMPLEMENTATION_PLAN.md para sequência de fechamento e RELEASE_CANDIDATE.md para evidências. Estado atual da VPS não reconfirmado.
 
 ## Invariantes herdados
 

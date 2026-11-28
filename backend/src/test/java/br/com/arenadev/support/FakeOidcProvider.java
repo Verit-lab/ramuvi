@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -67,6 +69,41 @@ public final class FakeOidcProvider implements AutoCloseable {
         String code = "code-" + UUID.randomUUID();
         codes.put(code, claims);
         return code;
+    }
+
+    /** Opt-in browser fixture only. Use a single loopback callback and synthetic identity.
+     * Ordinary HTTP ITs still prepare codes directly and never expose this endpoint. */
+    public AutoCloseable browserAuthorization(String issuer, String subject, String email,
+                                               String name, String callback) {
+        server.createContext("/authorize", exchange -> {
+            try {
+                Map<String, String> query = new LinkedHashMap<>();
+                for (String pair : exchange.getRequestURI().getRawQuery().split("&")) {
+                    String[] parts = pair.split("=", 2);
+                    if (parts.length == 2) query.put(URLDecoder.decode(parts[0], StandardCharsets.UTF_8),
+                            URLDecoder.decode(parts[1], StandardCharsets.UTF_8));
+                }
+                URI redirect = URI.create(callback);
+                if (!"GET".equals(exchange.getRequestMethod()) || !"http".equals(redirect.getScheme())
+                        || !"127.0.0.1".equals(redirect.getHost())
+                        || !callback.equals(query.get("redirect_uri"))
+                        || !clientId.equals(query.get("client_id")) || !"code".equals(query.get("response_type"))
+                        || !query.containsKey("state") || !query.containsKey("nonce")
+                        || !query.containsKey("code_challenge")) {
+                    respond(exchange, 400, "{\"error\":\"invalid_request\"}");
+                    return;
+                }
+                String code = prepareCode(issuer, subject, query.get("nonce"), email, true, name);
+                exchange.getResponseHeaders().set("Location", callback + "?code=" + code + "&state="
+                        + URLEncoder.encode(query.get("state"), StandardCharsets.UTF_8));
+                exchange.sendResponseHeaders(302, -1);
+            } catch (RuntimeException error) {
+                respond(exchange, 400, "{\"error\":\"invalid_request\"}");
+            } finally {
+                exchange.close();
+            }
+        });
+        return () -> server.removeContext("/authorize");
     }
 
     private void jwks(HttpExchange exchange) throws IOException {

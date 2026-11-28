@@ -242,25 +242,30 @@ export default function ProjectorView() {
     let active = true;
     let finished = false;
     let authFailed = false;
+    let authenticated = false;
+    let receivedSnapshot = false;
+    let networkLost = false;
     let reconnectTimer: number | undefined;
 
     const socket = connectProjectorSocket(
       snapshot.sessionId,
       code,
       (event: SessionRealtimeEvent) => {
-        if (!active) return;
+        if (!active || networkLost || !navigator.onLine) return;
 
         if (event.type === "AUTH_OK") {
           // Do not show previously delivered material until server authorization
           // and a fresh runtime snapshot have been checked after reconnection.
+          authenticated = true;
           setPresentedMaterial(null);
           reconnectAttemptRef.current = 0;
-          setConnection("online");
           setError("");
+          if (receivedSnapshot) setConnection("online");
           return;
         }
 
         if (event.type === "RUNTIME_SNAPSHOT") {
+          receivedSnapshot = true;
           const runtime = event.payload as PublicRuntimeSnapshot;
           setLiveStage((previous) => stageFromEvent(previous, event));
           setBuzzerState(runtime.buzzer);
@@ -275,6 +280,7 @@ export default function ProjectorView() {
           setLearningCheckState(runtime.learningCheck ?? emptyLearningCheckProjectorState());
           setBossState(runtime.boss ?? null);
           setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshot.sessionId));
+          if (authenticated) setConnection("online");
           return;
         }
 
@@ -352,12 +358,16 @@ export default function ProjectorView() {
     );
 
     socket.onerror = () => {
-      if (active) { setPresentedMaterial(null); setConnection("offline"); }
+      if (active && !networkLost) { setPresentedMaterial(null); setConnection("offline"); }
     };
 
     socket.onclose = () => {
-      if (!active || finished || authFailed) return;
+      if (!active || finished || authFailed || networkLost) return;
       setPresentedMaterial(null);
+      if (!navigator.onLine) {
+        setConnection("offline");
+        return;
+      }
       setConnection("reconnecting");
       const delay = reconnectDelayMs(reconnectAttemptRef.current);
       reconnectAttemptRef.current += 1;
@@ -367,9 +377,31 @@ export default function ProjectorView() {
       );
     };
 
+    const onOffline = () => {
+      networkLost = true;
+      authenticated = false;
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      setPresentedMaterial(null);
+      setConnection("offline");
+      socket.close();
+    };
+    const onOnline = () => {
+      if (!active || finished || authFailed) return;
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      setPresentedMaterial(null);
+      setConnection("connecting");
+      reconnectAttemptRef.current = 0;
+      setRealtimeVersion(value => value + 1);
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    if (!navigator.onLine) onOffline();
+
     return () => {
       active = false;
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
       socket.close();
     };
   }, [snapshot?.sessionId, code, realtimeVersion, sessionFinished]);

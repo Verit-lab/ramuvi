@@ -22,7 +22,7 @@
 .footer{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:flex-start;border-top:1px solid var(--border,#d9e1e1);padding-top:16px;margin-top:6px}
 .footer a{font-size:13px;color:var(--ds-accent-text,#126c64);text-decoration:underline;text-underline-offset:3px}
 .primary:focus-visible,.secondary:focus-visible,.footer a:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
-@media(max-width:520px){.shell{padding:12px}.card{align-self:start;padding:24px 18px}.footer{display:grid;gap:16px}}
+@media(max-width:520px){.shell{padding:12px}.card{align-self:start;padding:24px 18px}.footer{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.footer a,.footer .linkButton{justify-self:start;text-align:left;max-width:100%;overflow-wrap:anywhere}}
 
 .subheading{font-size:17px;margin:18px 0 6px}
 .classroomList{list-style:none;margin:0;padding:0;display:grid;gap:8px}

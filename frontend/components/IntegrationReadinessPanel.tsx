@@ -1,10 +1,33 @@
-
 "use client";
+
 import { useEffect, useState } from "react";
 import { fetchIntegrationOverview, type IntegrationOverview } from "@/lib/learning-platform-integration-api";
-const LABEL={TEAMS:"Microsoft Teams",GOOGLE_CLASSROOM:"Google Classroom"} as const;
-export default function IntegrationReadinessPanel({activityId}:{activityId:string}){
- const [data,setData]=useState<IntegrationOverview|null>(null); const [error,setError]=useState("");
- useEffect(()=>{let active=true; void fetchIntegrationOverview(activityId).then(v=>{if(active)setData(v)}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Falha ao carregar integrações.")}); return()=>{active=false}},[activityId]);
- return <section className="classroom-settings-card stack-sm"><div><span className="eyebrow accent">INTEGRAÇÕES EXTERNAS</span><h4>Prontidão de providers</h4><p>Arquitetura preparada sem ativar sincronização externa nesta etapa.</p></div>{error&&<div className="validation-box">{error}</div>}{data?.providers.map(p=><div key={p.provider} className="question-preview-card"><div className="grow"><strong>{LABEL[p.provider]}</strong><p>{p.linked?`Vinculada ao item externo ${p.externalAssignmentId}`:"Nenhuma atividade externa vinculada."}</p><small>{p.adapterConfigured?"Adapter configurado":"Adapter ainda não configurado"}</small></div></div>)}{!data&&!error&&<p>Carregando integrações...</p>}<small>Nenhum dado é enviado ao Teams/Classroom no 14.10.</small></section>;
+import styles from "./IntegrationReadinessPanel.module.css";
+
+const LABEL = { TEAMS: "Microsoft Teams", GOOGLE_CLASSROOM: "Google Classroom" } as const;
+
+export default function IntegrationReadinessPanel({ activityId }: { activityId: string }) {
+  const [data, setData] = useState<IntegrationOverview | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void fetchIntegrationOverview(activityId)
+      .then(value => { if (active) setData(value); })
+      .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Falha ao carregar integrações."); });
+    return () => { active = false; };
+  }, [activityId]);
+
+  return <section className="classroom-settings-card stack-sm" aria-label="Integrações externas">
+    <div><span className="eyebrow accent">INTEGRAÇÕES EXTERNAS</span><h4>Integrações da atividade</h4></div>
+    {error && <div className="validation-box" role="alert">{error}</div>}
+    {data && <div className={styles.providers}>
+      {data.providers.map(provider => <div key={provider.provider} className={styles.provider}>
+        <strong>{LABEL[provider.provider]}</strong>
+        <p>{provider.linked ? "Vinculada ao item externo " + provider.externalAssignmentId : "Nenhuma atividade externa vinculada."}</p>
+        <small>{provider.adapterConfigured ? "Integração configurada" : "Integração não configurada"}</small>
+      </div>)}
+    </div>}
+    {!data && !error && <p role="status">Carregando integrações...</p>}
+    <small>A consulta não envia dados ao Teams ou Classroom.</small>
+  </section>;
 }

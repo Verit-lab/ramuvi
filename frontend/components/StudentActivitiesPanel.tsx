@@ -82,6 +82,8 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const itemIdsRef = useRef(new Map<string, string>());
   const accessibilityMenuRef = useRef<HTMLDetailsElement>(null);
+  const runnerMainRef = useRef<HTMLElement>(null);
+  useEffect(() => { runnerMainRef.current?.scrollTo({ top: 0 }); }, [openId, questionIndex]);
 
   useEffect(() => {
     // The native <details> trigger remains keyboard accessible. Close when
@@ -345,6 +347,10 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
             <header className={styles.runnerTop}>
               <div className={styles.runnerBrand}><span aria-hidden="true">R</span><div><strong>RAMUVI</strong><small>{access.classroomName}</small></div></div>
               <div className={styles.runnerTitle}><span>ATIVIDADE</span><strong>{open.title}</strong></div>
+              <div className={styles.mobileProgress}>
+                <strong>{total ? `Questão ${questionIndex + 1} de ${total}` : "Atividade"}</strong>
+                <div className={styles.runnerTrack} role="progressbar" aria-label="Progresso da atividade" aria-valuemin={0} aria-valuemax={total || 1} aria-valuenow={total ? questionIndex + 1 : 0}><span style={{ width: `${total ? ((questionIndex + 1) / total) * 100 : 0}%` }} /></div>
+              </div>
               <div className={styles.runnerActions}>
                 <details ref={accessibilityMenuRef} className={styles.runnerAccessibility}>
                   <summary aria-label="Acessibilidade" title="Ajustar acessibilidade">
@@ -362,7 +368,7 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
               </div>
             </header>
 
-            <main className={styles.runnerMain}>
+            <main ref={runnerMainRef} className={styles.runnerMain}>
               <div className={styles.runnerProgress}>
                 <div><strong>{questionIndex + 1}</strong><span>/ {total}</span></div>
                 <div className={styles.runnerTrack}><span style={{ width: `${total ? ((questionIndex + 1) / total) * 100 : 0}%` }} /></div>
@@ -375,6 +381,7 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
               {error && <div className={styles.runnerError} role="alert">{error} Sua atividade permanece aberta para tentar novamente.</div>}
               {review && <section className={styles.runnerReview} aria-label="Devolutiva da atividade">
                 <strong>{review.title}</strong>
+                {open.publishedScore && <p>Nota publicada: <strong>{open.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {open.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos</p>}
                 <p>Suas respostas foram registradas e podem ser consultadas abaixo, mas não podem mais ser alteradas.</p>
                 {review.publishedFeedback
                   ? <div className={styles.runnerPublishedFeedback}><strong>Feedback publicado pelo professor</strong><p>{review.publishedFeedback}</p></div>
@@ -387,11 +394,12 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
                 <div className={styles.questionLabel}>QUESTÃO {String(questionIndex + 1).padStart(2, "0")}</div>
                 <p className={styles.runnerStatement}>{question.statement}</p>
                 {question.code && <figure className={styles.runnerCodeBlock}>{question.language && <figcaption>{question.language}</figcaption>}<pre className={styles.runnerCode}><code data-language={question.language || undefined}>{question.code}</code></pre></figure>}
-                {options.length ? <div className={styles.runnerOptions} role="radiogroup" aria-label={`Alternativas da questão ${String(questionIndex + 1).padStart(2, "0")}`}>{options.map((option, index) => <label className={`${styles.runnerOption} ${(drafts[questionKey] ?? "") === option.id ? styles.selectedOption : ""}`} key={option.id}><input type="radio" name={questionKey} value={option.id} checked={(drafts[questionKey] ?? "") === option.id} disabled={!editable || busy} onChange={(event) => { const value = event.target.value; setDrafts((current) => ({ ...current, [questionKey]: value })); void queueQuestionSave(question, value).catch(() => undefined); }} /><b>{String.fromCharCode(65 + index)}</b><span>{option.text}</span></label>)}</div> : <label className={styles.runnerField}><span>Sua resposta</span><textarea value={drafts[questionKey] ?? ""} disabled={!editable || busy} onChange={(event) => setDrafts((current) => ({ ...current, [questionKey]: event.target.value }))} onBlur={() => {
+                {question.type === "TRUE_FALSE" && !options.length ? <p role="status">Não foi possível carregar as opções de verdadeiro ou falso. Atualize a atividade.</p> : options.length ? <div className={styles.runnerOptions} role="radiogroup" aria-label={`Alternativas da questão ${String(questionIndex + 1).padStart(2, "0")}`}>{options.map((option, index) => <label className={`${styles.runnerOption} ${question.type === "TRUE_FALSE" ? styles.booleanOption : ""} ${(drafts[questionKey] ?? "") === option.id ? styles.selectedOption : ""}`} key={option.id}><input type="radio" name={questionKey} value={option.id} checked={(drafts[questionKey] ?? "") === option.id} disabled={!editable || busy} onChange={(event) => { const value = event.target.value; setDrafts((current) => ({ ...current, [questionKey]: value })); void queueQuestionSave(question, value).catch(() => undefined); }} />{question.type !== "TRUE_FALSE" && <b aria-hidden="true">{String.fromCharCode(65 + index)}</b>}<span>{option.text}</span></label>)}</div> : <label className={styles.runnerField}><span>Sua resposta</span><textarea value={drafts[questionKey] ?? ""} disabled={!editable || busy} onChange={(event) => setDrafts((current) => ({ ...current, [questionKey]: event.target.value }))} onBlur={() => {
                   if (question && (drafts[questionKey] ?? "") !== existingValue(activeActivityRef.current ?? open, question.id)) {
                     void queueQuestionSave(question, drafts[questionKey] ?? "").catch(() => undefined);
                   }
                 }} onPaste={(event) => registerPaste(open.items.find((item) => item.questionId === question.id)?.id ?? null, event.clipboardData.getData("text").length)} placeholder="Digite sua resposta..." /></label>}
+                {question.type === "TRUE_FALSE" && drafts[questionKey] && !options.some(option => option.id === drafts[questionKey]) && <p className={styles.legacyResponse}>Resposta registrada anteriormente: {drafts[questionKey]}{editable ? " — selecione Verdadeiro ou Falso para atualizar." : ""}</p>}
               </section> : <div className={styles.empty}>Esta atividade não possui questões objetivas. Use a entrega complementar quando solicitada.</div>}
             </main>
 

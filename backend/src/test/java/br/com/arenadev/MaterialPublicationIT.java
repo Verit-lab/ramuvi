@@ -5,6 +5,8 @@ import br.com.arenadev.classroom.ClassroomService;
 import br.com.arenadev.content.LearningResourceFormat;
 import br.com.arenadev.content.LearningResourceService;
 import br.com.arenadev.content.LearningResourceSourceType;
+import br.com.arenadev.content.interactive.InteractiveResourceService;
+import br.com.arenadev.content.interactive.LibraryInteractiveCompositionService;
 import br.com.arenadev.learning.placement.ArenaResourcePlacementService;
 import br.com.arenadev.learning.presentation.MaterialPublicationService;
 import br.com.arenadev.session.SessionJoinService;
@@ -34,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "app.teacher.username=material-teacher", "app.teacher.password=material-password"
+        "app.teacher.username=material-teacher", "app.teacher.password=material-password",
+        "app.interactive.enabled=true", "app.interactive.mode=ENABLED"
 })
 class MaterialPublicationIT {
     @DynamicPropertySource
@@ -48,6 +51,8 @@ class MaterialPublicationIT {
     @Autowired ArenaResourcePlacementService placements;
     @Autowired MaterialPublicationService publications;
     @Autowired LiveStageService stage;
+    @Autowired InteractiveResourceService simulations;
+    @Autowired LibraryInteractiveCompositionService composition;
     @Autowired SessionJoinService join;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @LocalServerPort int port;
@@ -200,6 +205,74 @@ class MaterialPublicationIT {
         Scenario unsafe = scenario("<script>alert('XSS')</script>");
         assertThatThrownBy(()->publish(unsafe,0,UUID.randomUUID()))
                 .hasMessageContaining("422");
+    }
+
+    @Test
+    void unsupportedInteractiveMarkersCannotReplaceAnActiveSnapshot() throws Exception {
+        Scenario s = scenario("# SQL\nTexto convencional");
+        var original = publish(s, 0L, UUID.randomUUID());
+        // An unbound marker can exist in an ordinary imported Markdown material.
+        // Updating the origin must not change the snapshot currently on stage.
+        String hybrid = "# SQL\n\n```ramuvi-interactive\nsim_1\n```";
+        resources.updateLibrary(s.resourceId(), new LearningResourceService.LibraryResourceInput(
+                "SQL básico", "Revisão", hybrid, LearningResourceFormat.MARKDOWN,
+                LearningResourceSourceType.MANUAL, null, null, "Banco de Dados",
+                java.util.List.of("SQL"), "pt-BR"));
+        assertThatThrownBy(() -> publish(s, 1L, UUID.randomUUID()))
+                .hasMessageContaining("Materiais híbridos");
+        assertThat(stage.version(s.sessionId())).isEqualTo(1);
+        assertThat(publications.current(s.sessionId()).id()).isEqualTo(original.id());
+        assertThat(jdbc.queryForObject("select count(*) from arena_material_publications where session_id=?",
+                Integer.class, s.sessionId())).isEqualTo(1);
+        var response = request(HttpClient.newHttpClient(), "GET", "/api/projector/" + s.code() + "/material", null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(response.body()).contains("Texto convencional").doesNotContain("ramuvi-interactive", "sim_1");
+    }
+
+    private byte[] simulator(String title) {
+        return ("{\"version\":1,\"title\":\""+title+"\",\"states\":[],\"components\":[{\"id\":\"intro\",\"kind\":\"text\",\"text\":\"Teste\"}]}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void hybridPublicationPinsRevisionsAndRejectsMutation() throws Exception {
+        Scenario s = scenario("# SQL");
+        var original = simulations.create(simulator("Versao original"));
+        String body = "# SQL\n\n```ramuvi-interactive\nsim_1\n```\n\n```ramuvi-interactive\nsim_2\n```";
+        var bindings = java.util.List.of(
+                new LibraryInteractiveCompositionService.Binding("sim_1", original.resourceId(), 1),
+                new LibraryInteractiveCompositionService.Binding("sim_2", original.resourceId(), 1));
+        composition.edit(s.resourceId(), new LibraryInteractiveCompositionService.Input(1, body, bindings));
+        UUID requestId = UUID.randomUUID();
+        var publication = publish(s, 0, requestId);
+        assertThat(publish(s, 0, requestId).id()).isEqualTo(publication.id());
+        assertThat(jdbc.queryForObject("select interactive_count from arena_material_publications where id=? and interactive_sealed",
+                Integer.class, publication.id())).isEqualTo(2);
+        assertThatThrownBy(() -> jdbc.update("delete from arena_publication_interactive_bindings where publication_id=?", publication.id()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update arena_material_publications set interactive_sealed=false where id=?", publication.id()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        simulations.revise(original.resourceId(), 1, simulator("Versao nova"));
+        composition.edit(s.resourceId(), new LibraryInteractiveCompositionService.Input(2, body, java.util.List.of(
+                new LibraryInteractiveCompositionService.Binding("sim_1", original.resourceId(), 2), bindings.getLast())));
+        simulations.archive(original.resourceId(), true);
+        var delivered = publications.publicMaterial(s.code()).interactive();
+        assertThat(delivered.status()).isEqualTo("AVAILABLE");
+        assertThat(delivered.placements()).extracting(MaterialPublicationService.InteractivePlacement::revision).containsExactly(1, 1);
+        assertThat(delivered.placements()).allSatisfy(pin -> assertThat(pin.documentJson()).contains("Versao original").doesNotContain("Versao nova"));
+        var response = request(HttpClient.newHttpClient(), "GET", "/api/projector/"+s.code()+"/material", null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("Versao original").doesNotContain(original.resourceId().toString());
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        var other = scenario("# Outro");
+        assertThatThrownBy(() -> publications.publicMaterial(other.code())).hasMessageContaining("404");
+        var next = publish(s, 1, UUID.randomUUID());
+        assertThat(next.id()).isNotEqualTo(publication.id());
+        assertThat(publications.publicMaterial(s.code()).interactive().placements())
+                .extracting(MaterialPublicationService.InteractivePlacement::revision).containsExactly(2, 1);
+        publications.withdraw(s.sessionId(), new MaterialPublicationService.WithdrawCommand(next.id(), 2L, UUID.randomUUID()));
+        assertThatThrownBy(() -> publications.publicMaterial(s.code())).hasMessageContaining("404");
     }
 
     @Test

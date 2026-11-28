@@ -15,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.nio.ByteBuffer;
 import java.util.*;
 
 @Service
@@ -127,14 +131,14 @@ public class JourneyStudyService {
      * checked at the moment of download. Offline clients must revalidate before
      * replaying any progress: revocation is not instantaneous without a network.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public OfflineJourneySnapshot offlineSnapshot(UUID journeyId, StudyPrincipal principal) {
         if (!principal.verifiedAccount()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Conta verificada necessária.");
         }
         Journey journey = requireJourney(journeyId);
         AccessContext access = requireAccess(journey, principal);
-        if (composition.hasBindings(journeyId)) {
+        if (composition.hasBindings(journeyId) || journey.getStages().stream().anyMatch(JourneyStudyService::hasInteractiveMarkers)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Recursos interativos exigem acesso online nesta versão.");
         }
         if (!journey.isOfflineAllowed()) {
@@ -183,6 +187,147 @@ public class JourneyStudyService {
         }
         return new OfflineJourneySnapshot(OFFLINE_SCHEMA_VERSION, view, contents,
                 journey.getUpdatedAt(), Instant.now().plus(java.time.Duration.ofDays(7)), media);
+    }
+
+    /** I8: separate offline projection; never resolve or serialize simulator documents. */
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public SelectiveOfflineSnapshot selectiveOfflineSnapshot(UUID journeyId, StudyPrincipal principal) {
+        requireVerifiedOfflinePrincipal(principal);
+        Journey journey = requireJourney(journeyId);
+        AccessContext access = requireAccess(journey, principal);
+        requireOfflineOptIn(journey);
+        JourneyStudyView view = view(journey, access);
+        List<OfflineContent> contents = new ArrayList<>();
+        List<OfflineAsset> media = new ArrayList<>();
+        int totalChars = 0;
+        long mediaBytes = 0;
+        boolean readable = false;
+        for (JourneyModuleView module : view.modules()) {
+            for (JourneyContentView content : module.contents()) {
+                if (content.state() == StudyState.LOCKED) continue;
+                JourneyStage stage = requireContent(journey, content.id());
+                OfflineContent item = offlineContent(stage, content.state(), access);
+                if (contents.size() >= 80) throw offlineLimit();
+                contents.add(item);
+                if (item.body() == null) continue;
+                readable = true;
+                totalChars += item.body().length();
+                if (totalChars > 2_000_000) throw offlineLimit();
+                if (!"MARKDOWN".equals(item.format())) continue;
+                for (UUID assetId : br.com.arenadev.content.ContentCanonicalizer.assetReferences(item.body())) {
+                    var asset = assets.find(assetId).orElse(null);
+                    if (asset == null) continue;
+                    mediaBytes += asset.sizeBytes();
+                    if (mediaBytes > MAX_OFFLINE_MEDIA_BYTES) {
+                        throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                                "As imagens desta Jornada excedem o limite do download offline (50 MB).");
+                    }
+                    media.add(new OfflineAsset(item.id(), assetId, asset.mimeType(), asset.sizeBytes()));
+                }
+            }
+        }
+        if (!readable) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Não há conteúdo de texto liberado para baixar.");
+        return new SelectiveOfflineSnapshot(3, view, List.copyOf(contents), journey.getUpdatedAt(),
+                Instant.now().plus(java.time.Duration.ofDays(7)), List.copyOf(media));
+    }
+
+    /** Replay is a separate operation, not an alias for online self-declared completion. */
+    @Transactional
+    public JourneyStudyView completeOffline(UUID journeyId, UUID contentId, String revision, StudyPrincipal principal) {
+        requireVerifiedOfflinePrincipal(principal);
+        if (revision == null || !revision.matches("[0-9a-f]{64}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Revisão offline inválida.");
+        }
+        Journey journey = journeys.lockForOverwrite(journeyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Jornada não encontrada."));
+        AccessContext access = requireAccess(journey, principal);
+        // Hold the enrollment and mutable source stable until the completion commits.
+        entityManager.refresh(access.enrollment(), LockModeType.PESSIMISTIC_READ);
+        if (!access.enrollment().isActive() || !accessPolicy.canAccessVerifiedAccountStudy(access.enrollment())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Jornada não encontrada.");
+        }
+        requireOfflineOptIn(journey);
+        JourneyStage stage = requireContent(journey, contentId);
+        if (stage.getLearningResource() != null) {
+            entityManager.refresh(stage.getLearningResource(), LockModeType.PESSIMISTIC_READ);
+        }
+        StudyState state = project(journey, access).states().get(stage.getId());
+        if (state == StudyState.LOCKED) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Este conteúdo ainda está bloqueado.");
+        OfflineContent item = offlineContent(stage, state, access);
+        if (!item.completionAllowed() || !revision.equals(item.revision())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Conteúdo alterado ou não concluível offline. Revise a etapa online.");
+        }
+        if (state == StudyState.COMPLETED) return view(journey, access);
+        saveComplete(stage, access);
+        return view(journey, access, achievements.evaluate(principal.userId()));
+    }
+
+    private static void requireVerifiedOfflinePrincipal(StudyPrincipal principal) {
+        if (!principal.verifiedAccount()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Conta verificada necessária.");
+    }
+
+    private static void requireOfflineOptIn(Journey journey) {
+        if (!journey.isOfflineAllowed()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Download offline indisponível.");
+    }
+
+    private static ResponseStatusException offlineLimit() {
+        return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Jornada excede o limite de conteúdo offline.");
+    }
+
+    private OfflineContent offlineContent(JourneyStage stage, StudyState state, AccessContext access) {
+        LearningResource resource = stage.getLearningResource();
+        String body = stage.effectiveBody(), format = stage.effectiveFormat();
+        boolean snapshot = stage.getResourceSnapshotFormat() != null;
+        String sourceUrl = snapshot ? stage.getResourceSnapshotSourceUrl() : resource == null ? null : resource.getSourceUrl();
+        String sourceLabel = snapshot ? stage.getResourceSnapshotSourceLabel() : resource == null ? null : resource.getSourceLabel();
+        boolean protectedCopy = stage.getJourney().isCopyProtected() || (resource != null && resource.isCopyProtected());
+        boolean interactive = composition.hasStageBindings(stage.getId()) || hasInteractiveMarkers(stage);
+        boolean readable = body != null && !body.isBlank() && format != null
+                && Set.of("MARKDOWN", "TEXT", "PLAIN_TEXT").contains(format);
+        if (interactive && readable) {
+            try { readable = "MARKDOWN".equals(format) && InteractiveSlots.hasReadableContent(body); }
+            catch (IllegalArgumentException invalid) { readable = false; }
+        }
+        OfflineAvailability availability = !readable ? OfflineAvailability.ONLINE_ONLY
+                : interactive ? OfflineAvailability.PARTIAL : OfflineAvailability.FULL;
+        boolean completionAllowed = availability == OfflineAvailability.FULL
+                && stage.getCompletionRule() == JourneyCompletionRule.MANUAL
+                && stage.getItemType() == JourneyItemType.CONTENT && stage.getActivity() == null;
+        String revision = completionAllowed ? offlineRevision(stage, access, body, format, sourceUrl, sourceLabel, protectedCopy) : null;
+        String notice = switch (availability) {
+            case FULL -> completionAllowed ? null : "Esta etapa exige conclusão online.";
+            case PARTIAL -> "Texto disponível offline. Conecte-se para interagir e concluir.";
+            case ONLINE_ONLY -> "Esta etapa exige conexão.";
+        };
+        return new OfflineContent(stage.getId(), stage.getTitle(), stage.getDescription(), state,
+                readable ? body : null, readable ? format : null, readable ? sourceUrl : null,
+                readable ? sourceLabel : null, protectedCopy, availability, completionAllowed, revision, notice);
+    }
+
+    /** Length-prefixed fields avoid ambiguous concatenation. This is a revision
+     * precondition, not an authentication token or proof of time spent offline. */
+    private static String offlineRevision(JourneyStage stage, AccessContext access, String body, String format,
+                                          String url, String label, boolean copyProtected) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            LearningResource resource = stage.getLearningResource();
+            Object[] fields = {"offline-v3", stage.getJourney().getId(), stage.getId(), access.enrollment().getId(),
+                    stage.getUpdatedAt(), stage.getPosition(), stage.getTitle(), stage.getDescription(), stage.getUnlockRule(),
+                    stage.getCompletionRule(), stage.getItemType(), resource == null ? null : resource.getId(),
+                    stage.getResourceSnapshotRevision(), stage.getResourceSnapshotFormat() == null && resource != null ? resource.getRevision() : null,
+                    body, format, url, label, copyProtected};
+            for (Object field : fields) {
+                byte[] bytes = field == null ? null : field.toString().getBytes(StandardCharsets.UTF_8);
+                digest.update(ByteBuffer.allocate(4).putInt(bytes == null ? -1 : bytes.length).array());
+                if (bytes != null) digest.update(bytes);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 indisponível.", impossible);
+        }
     }
 
     @Transactional
@@ -460,6 +605,15 @@ public class JourneyStudyService {
                                          List<JourneyContentDetailView> contents,
                                          Instant updatedAt, Instant expiresAt,
                                          List<OfflineAsset> assets) {}
+
+    public enum OfflineAvailability { FULL, PARTIAL, ONLINE_ONLY }
+    public record OfflineContent(UUID id, String title, String description, StudyState state,
+                                 String body, String format, String sourceUrl, String sourceLabel,
+                                 boolean copyProtected, OfflineAvailability availability,
+                                 boolean completionAllowed, String revision, String notice) {}
+    public record SelectiveOfflineSnapshot(int schemaVersion, JourneyStudyView journey,
+                                           List<OfflineContent> contents, Instant updatedAt,
+                                           Instant expiresAt, List<OfflineAsset> assets) {}
 
     /** Managed media of one chapter; bytes come from the chapter's authorized asset endpoint. */
     public record OfflineAsset(UUID contentId, UUID assetId, String mimeType, long sizeBytes) {}

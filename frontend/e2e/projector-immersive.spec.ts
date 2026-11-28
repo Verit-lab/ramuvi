@@ -126,7 +126,7 @@ function headingOffset(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium" && !testInfo.title.startsWith("v0.12.5: toque"), "Desktop scenarios use Chromium; the touch scenario also runs on WebKit.");
+  test.skip(testInfo.project.name !== "chromium" && !testInfo.title.startsWith("v0.12.5: toque") && !testInfo.title.startsWith("I7:"), "Desktop scenarios use Chromium; the touch scenario also runs on WebKit.");
   test.setTimeout(60_000);
   // Each test starts with default local preferences.
   await page.addInitScript(() => {
@@ -403,4 +403,55 @@ test("v0.12.5: toque: tocar na leitura não revela barras; tocar na borda revela
   } finally {
     await context.close();
   }
+});
+
+test("I7: simuladores independentes em dois projetores, navegação e retirada", async ({ page, browser }, testInfo) => {
+  // Independent browser contexts model distinct devices, not two tabs competing
+  // for the mobile WebKit accessibility tree.
+  const secondContext = await browser.newContext(testInfo.project.use);
+  const second = await secondContext.newPage();
+  try {
+    const documentJson = JSON.stringify({version: 1, title: "Simulador local", states: [
+      {id: "capacity", kind: "integer", min: 0, max: 100, initial: 50},
+    ], components: [
+      {id: "range", kind: "range", label: "Capacidade", state: "capacity"},
+      {id: "step", kind: "button", label: "Aumentar", action: {kind: "step", state: "capacity", delta: 10}},
+    ]});
+    const prepare = async (target: Page) => {
+      await target.bringToFront();
+      const mock = await mockProjector(target);
+      await target.route(`**/api/projector/${CODE}/material`, route => route.fulfill({
+        json: {publicationId: PUBLICATION_ID, title: TITLE, revision: 3, format: "MARKDOWN",
+          body: "# Aula\n\n```ramuvi-interactive\nfirst\n```\n\n## Seção 2\n\n```ramuvi-interactive\nsecond\n```",
+          outline: [{level: 1, title: "Aula", anchor: "aula", sectionPath: ["Aula"], children: []},
+            {level: 2, title: "Seção 2", anchor: "secao-2", sectionPath: ["Seção 2"], children: []}],
+          parserVersion: "e2e", contentHash: "e2e", stageVersion: 1,
+          interactive: {status: "AVAILABLE", notice: null, placements: ["first", "second"].map(slot => ({slot, revision: 1, documentJson}))}},
+        headers: {"cache-control": "no-store"},
+      }));
+      await target.goto(`/projector?code=${CODE}`);
+      await expect(target.getByRole("slider")).toHaveCount(2, { timeout: 15_000 });
+      return mock;
+    };
+    const firstMock = await prepare(page);
+    const secondMock = await prepare(second);
+    await page.bringToFront();
+    const sliders = page.getByRole("slider");
+    await page.getByRole("button", {name: "Aumentar", exact: true}).first().click();
+    await expect(sliders.first()).toHaveValue("60");
+    await expect(sliders.last()).toHaveValue("50");
+    await second.bringToFront();
+    await expect(second.getByRole("slider").first()).toHaveValue("50");
+    await page.bringToFront();
+    firstMock.send("LIVE_STAGE_STATE", stage("MATERIAL", 2, "secao-2"));
+    await expect(page.getByRole("heading", {name: "Seção 2"})).toBeInViewport();
+    await expect(sliders.first()).toHaveValue("60");
+    await page.getByRole("button", {name: "Reiniciar interação"}).first().click();
+    await expect(sliders.first()).toHaveValue("50");
+    firstMock.send("LIVE_STAGE_STATE", stage("IDLE", 3));
+    await expect(sliders).toHaveCount(0);
+    await second.bringToFront();
+    secondMock.send("SESSION_FINISHED", {});
+    await expect(second.getByRole("slider")).toHaveCount(0);
+  } finally { await secondContext.close(); }
 });
