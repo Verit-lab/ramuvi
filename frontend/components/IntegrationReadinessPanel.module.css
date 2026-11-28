@@ -1,0 +1,5 @@
+/* Provider cards are not numbered questions: use the available width. */
+.providers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}
+.provider{display:grid;align-content:start;gap:6px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
+.provider p{margin:0;line-height:1.5}
+.provider small{color:var(--muted);line-height:1.4}

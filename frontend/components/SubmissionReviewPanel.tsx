@@ -75,7 +75,7 @@ export default function SubmissionReviewPanel({
       <div className="page-action-buttons"><button className="button ghost" disabled={!previousId || busy} onClick={() => previousId && void load(previousId)}>← Anterior</button><button className="button ghost" disabled={!nextId || busy} onClick={() => nextId && void load(nextId)}>Próximo →</button><button className="button" onClick={onClose}>Fechar</button></div>
     </div>
     {error && <div className="validation-box">{error}</div>}
-    {!!objective?.questions.length && <section className="question-preview-card stack-sm" aria-label="Correção automática">
+    {!!objective?.questions.length && <section className="classroom-settings-card stack-sm" aria-label="Correção automática">
       <strong>Correção automática: {objective.awardedPoints} / {objective.maxPoints} pontos</strong>
       <p>{objective.pendingQuestions} questão(ões) de correção manual. A pontuação objetiva é independente de XP; a soma aparece na avaliação por questões, sem alterar rubricas próprias.</p>
       {objective.questions.map(result => <div key={result.questionId}>

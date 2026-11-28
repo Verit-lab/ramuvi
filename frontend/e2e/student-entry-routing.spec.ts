@@ -119,3 +119,44 @@ test("login Google com convite de outra turma mantém a confirmação explícita
   await expect(page.getByText("Entrar na turma Nova turma com esta conta?")).toBeVisible();
   await expect(page).toHaveURL(/\/learn\?connected=1$/);
 });
+
+
+for (const entry of ["direct", "oauth-return", "pasted"] as const) {
+  test("existing member reentry skips confirmation: " + entry, async ({ page }) => {
+    const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    if (entry !== "direct") await page.addInitScript(value => {
+      if (!sessionStorage.getItem("reentry-fixture-initialized")) {
+        sessionStorage.setItem("ramuvi:pending-join-link", value);
+        sessionStorage.setItem("reentry-fixture-initialized", "1");
+      }
+    }, token);
+    await page.route("**/api/student-account/session", route => route.fulfill({ status: 200, json: {
+      accountId: "11111111-1111-4111-8111-111111111111",
+      studentId: "22222222-2222-4222-8222-222222222222", role: "STUDENT",
+    }}));
+    await page.route("**/api/student-account/classrooms", route => route.fulfill({ status: 200, json: [] }));
+    await page.route("**/api/student-account/classroom-links/requests", route => route.fulfill({ status: 200, json: [] }));
+    await page.route("**/api/student-account/study/journeys", route => route.fulfill({ status: 200, json: [] }));
+    await page.route("**/api/student-account/capabilities", route => route.fulfill({ status: 200, json: { liveMemberJoin: false, personalLibrary: false } }));
+    await page.route("**/api/auth/csrf", route => route.fulfill({ status: 200, json: { token: "csrf-test" } }));
+    let previews = 0, accepts = 0;
+    await page.route("**/api/student-account/classroom-links/preview", route => {
+      previews++;
+      return route.fulfill({ status: 200, json: { classroomName: "Turma existente", expiresAt: "2026-12-30T00:00:00Z", requiresApproval: true, alreadyMember: true, pendingRequest: false } });
+    });
+    await page.route("**/api/student-account/classroom-links/accept", route => {
+      accepts++;
+      return route.fulfill({ status: 500 });
+    });
+    await page.goto(entry === "direct" ? "/learn#ingresso=" + token : entry === "oauth-return" ? "/learn?connected=1" : "/learn?account=1");
+    await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+    await expect(page).toHaveURL(/\/learn$/);
+    await expect(page.getByRole("heading", { name: "Confirme sua turma" })).toHaveCount(0);
+    expect(previews).toBeGreaterThan(0);
+    expect(accepts).toBe(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("ramuvi:pending-join-link"))).toBeNull();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+    expect(accepts).toBe(0);
+  });
+}

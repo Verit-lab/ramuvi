@@ -86,6 +86,8 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   const [linkPreview, setLinkPreview] = useState<ClassroomLinkPreview | null>(null);
   const [linkError, setLinkError] = useState<LinkFailure | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
+  const previewRequest = useRef(0);
+  const invalidatePreview = useCallback(() => { previewRequest.current++; }, []);
   const [joinStatus, setJoinStatus] = useState("");
 
   const handleApproved = useCallback(async (message: string, owner: string) => {
@@ -108,7 +110,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
 
   const view = studentAccessView({ session, pendingLink, requests: own.requests, claimSucceeded: Boolean(claimSuccess) });
   const linked = Boolean(session?.studentId);
-  const title = view.kind === "join-classroom" && linked ? "Entrar em outra turma" : TITLES[view.kind];
+  const title = view.kind === "confirm-join" && !linkPreview && !linkError
+    ? "Verificando sua turma"
+    : view.kind === "join-classroom" && linked ? "Entrar em outra turma" : TITLES[view.kind];
 
   // Keyboard and screen-reader users land on the new step when the screen changes.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -149,7 +153,8 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   useEffect(() => {
     if (!session || !pendingLink) return;
     void loadPreview(pendingLink);
-  }, [accountKey, pendingLink]); // eslint-disable-line react-hooks/exhaustive-deps
+    return invalidatePreview;
+  }, [accountKey, pendingLink, invalidatePreview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function linkFailure(caught: unknown) {
     setLinkError(caught instanceof ClassroomLinkError
@@ -158,25 +163,45 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   }
 
   async function loadPreview(token: string) {
+    const owner = session?.accountId;
+    if (!owner) return;
+    const request = ++previewRequest.current;
+    const isCurrent = () => previewRequest.current === request && accountRef.current === owner;
     setLinkBusy(true);
     setLinkError(null);
     setLinkPreview(null);
     try {
-      setLinkPreview(await previewClassroomLink(token));
+      const preview = await previewClassroomLink(token);
+      if (!isCurrent()) return;
+      // A verified existing membership is a read-only reentry, not a new enrollment.
+      if (preview.alreadyMember && session?.studentId) {
+        setLinkBusy(false);
+        discardLink();
+        onJoinedStudy(session, "");
+        return;
+      }
+      setLinkPreview(preview);
     } catch (caught) {
+      if (!isCurrent()) return;
       linkFailure(caught);
       // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
       if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
     } finally {
-      setLinkBusy(false);
+      if (isCurrent()) setLinkBusy(false);
     }
   }
 
   function discardLink() {
+    invalidatePreview();
     clearPendingJoinLink();
     setPendingLink(null);
     setLinkPreview(null);
     setLinkError(null);
+  }
+
+  function dismissJoin() {
+    discardLink();
+    if (session?.studentId) onJoinedStudy(session, "");
   }
 
   async function confirmJoin() {
@@ -221,6 +246,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   }
 
   function openPastedLink(token: string) {
+    invalidatePreview();
     rememberPendingJoinLink(token);
     setJoinStatus("");
     setPendingLink(token);
@@ -345,7 +371,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
               Tentar novamente
             </button>
           )}
-          <button type="button" className={styles.secondary} disabled={linkBusy} onClick={discardLink}>
+          <button type="button" className={styles.secondary} disabled={linkBusy} onClick={dismissJoin}>
             {dismissLabel}
           </button>
         </section>}
