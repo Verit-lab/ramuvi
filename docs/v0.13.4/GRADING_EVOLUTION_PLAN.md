@@ -1,7 +1,7 @@
 # Plano técnico — correção objetiva e revisão de gabarito
 
 Data: 2026-11-28. Baseline: main 6fa8e8b, schema V83. Branch feature/v0135-grading-revision (nome provisório, não implica promoção da versão).
-Estado: I1–I3 implementadas e verificadas localmente; I4–I6 planejadas, I7–I9 posteriores. Nenhuma alteração de produção autorizada por este documento.
+Estado: I1–I3 verificadas na primeira entrega; I4–I9 implementadas no candidato v0.13.5, validações registradas no documento da release. Nenhuma alteração de produção autorizada por este documento.
 
 ## Objetivo e limites
 O sistema calcula acertos, erros e ausência de resposta; professor avalia somente pendências não determinísticas. Nota pedagógica continua independente de XP. Preservar entrega, gabarito original, rubricas próprias, feedback, vínculos externos e tentativas históricas.
@@ -21,8 +21,8 @@ O sistema calcula acertos, erros e ausência de resposta; professor avalia somen
 - Notas publicadas: preservar feedback textual; mostrar aviso de revisão e data da nota corrigida; registrar histórico de pontuação e chave (incluindo notas que diminuem). Sem publicação de resultados privados; sem sync externa automática.
 - Testes de concorrência, autorização/CSRF, stale preview, idempotência, rollback, múltiplas questões, ausência de resposta, notas devolvidas/publicadas e isolamento de turmas.
 
-## I7–I9 — posterior
-Anulação e mudança de peso exigem decisão explícita da política de pontos. Estatísticas por questão sem expor dados indevidos. Compactar integrações externas e revisar a navegação da correção.
+## I7–I9 — extensão
+Anulação individual com crédito integral (inclusive sem resposta), prévia e histórico. Mudança de peso permanece bloqueada. Estatísticas sobre todas as tentativas internas enviadas. Integrações recolhidas e fila manual simplificada. Ver ADR-0095 e docs/v0.13.5.
 
 ## Gates
 Typecheck, lint, frontend/backend, testes de integração com PostgreSQL, E2E Chromium/WebKit, contratos de release/restore (na migration V84), smoke e homologação física. Merge/deploy são etapas distintas; exceção de CI anterior não é autorização permanente. Critério de aceite: nenhuma confirmação individual para correção objetiva, nenhuma alteração silenciosa de nota manual, recorreção auditável e sem alteração de resposta.

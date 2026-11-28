@@ -18,6 +18,7 @@ RAMUVI_RELEASE_HEIRS=(
   "0.13.2|76|verify-v0.13.2-contract.sh"
   "0.13.3|76|verify-v0.13.3-contract.sh"
   "0.13.4|83|verify-v0.13.4-contract.sh"
+  "0.13.5|84|verify-v0.13.5-contract.sh"
 )
 
 # ramuvi_heir_entry <version> -> prints the registry entry, or fails.

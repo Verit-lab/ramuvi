@@ -208,6 +208,12 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+if (( EXPECTED_SCHEMA_VERSION >= 84 )); then
+  grading_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.objective_key_revisions') is not null)::int + (to_regclass('public.objective_score_revisions') is not null)::int + (select count(*) from information_schema.columns where table_schema='public' and (table_name='activity_questions' and column_name in ('key_revision','individually_annulled') or table_name='quiz_rounds' and column_name='answer_key_snapshot' or table_name='submission_assessments' and column_name='score_revised_at'))")"
+  [[ "$grading_contract" -eq 6 ]] || fail "restore V84 perdeu contrato de revisão objetiva"
+  invalid_grading="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (select count(*) from objective_key_revisions r join activity_questions q on q.id=r.question_id where r.activity_id<>q.activity_id or r.revision>q.key_revision or r.affected<>(select count(*) from objective_score_revisions s where s.revision_id=r.id)) + (select count(*) from objective_score_revisions c join objective_key_revisions r on r.id=c.revision_id join activity_submissions s on s.id=c.submission_id where s.activity_id<>r.activity_id) + (select count(*) from activity_questions q where q.key_revision<>(select coalesce(max(r.revision),0) from objective_key_revisions r where r.question_id=q.id))")"
+  [[ "$invalid_grading" -eq 0 ]] || fail "restore V84 contém histórico de revisão inconsistente"
+fi
 if (( EXPECTED_SCHEMA_VERSION >= 83 )); then
   assessment_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (select count(*) from information_schema.columns where table_schema='public' and table_name='assessment_criteria' and column_name in ('question_id','automatic')) + (select count(*) from pg_constraint where conname in ('ck_assessment_criterion_automatic_question','assessment_criteria_question_id_fkey') and convalidated) + (select count(*) from pg_indexes where schemaname='public' and indexname='uk_assessment_criterion_question')")"
   [[ "$assessment_contract" -eq 5 ]] || fail "restore V83 perdeu contrato de critérios por questão"

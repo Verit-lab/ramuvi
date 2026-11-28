@@ -6,6 +6,7 @@ import { fetchSubmissionDashboard, prepareObjectiveSubmissions, type SubmissionD
 import SubmissionReviewPanel from "@/components/SubmissionReviewPanel";
 import BatchAssessmentToolbar from "@/components/BatchAssessmentToolbar";
 import IntegrationReadinessPanel from "@/components/IntegrationReadinessPanel";
+import { questionStatistics, type QuestionStats } from "@/lib/objective-key-api";
 import styles from "./ActivitySubmissionDashboard.module.css";
 
 type Filter = "ALL" | SubmissionDashboardStatus;
@@ -43,6 +44,9 @@ export default function ActivitySubmissionDashboard({ activityId, activityTitle,
   const [reviewQueue, setReviewQueue] = useState<string[]>([]);
   const [batchBusy, setBatchBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [statistics, setStatistics] = useState<QuestionStats[] | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [statsBusy, setStatsBusy] = useState(false);
 
   async function load() {
     setLoading(true); setError("");
@@ -73,6 +77,7 @@ export default function ActivitySubmissionDashboard({ activityId, activityTitle,
     try {
       const result = await prepareObjectiveSubmissions(activityId);
       setNotice(result.prepared + " entregas preparadas, " + result.completed + " concluídas automaticamente; " + result.preserved + " preservadas para revisão.");
+      setStatistics(null);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível corrigir as entregas anteriores.");
@@ -91,6 +96,20 @@ export default function ActivitySubmissionDashboard({ activityId, activityTitle,
       <button className={styles.button} type="button" disabled={!batchEligible.length || batchBusy} onClick={() => openReview(batchEligible[0])}>Corrigir pendências ({batchEligible.length})</button>
     </div>
     <BatchAssessmentToolbar activityId={activityId} selectedIds={selectedIds} onSelectSuggested={(ids)=>setSelectedIds(ids.filter(id=>batchEligible.includes(id)).slice(0,20))} onOpenSubmission={openReview} onChanged={load} />
+    <details><summary>Estatísticas por questão</summary>
+      <p>Considera todas as tentativas internas enviadas, conforme o gabarito vigente. Não substitui notas de rubricas próprias.</p>
+      <button type="button" className={styles.button} disabled={statsBusy} onClick={async () => {
+        setStatsBusy(true); setStatsError("");
+        try { setStatistics(await questionStatistics(activityId)); }
+        catch(e) { setStatsError(e instanceof Error ? e.message : "Falha ao consultar estatísticas."); }
+        finally { setStatsBusy(false); }
+      }}>{statsBusy ? "Calculando..." : "Calcular estatísticas"}</button>
+      {statsError && <p role="alert">{statsError}</p>}
+      {statistics?.map(row=><div key={row.questionId} className="classroom-settings-card stack-sm">
+        <strong>{row.position+1}. {row.statement}</strong><p>{row.correct} acertos · {row.incorrect} erros · {row.unanswered} sem resposta · {row.manualReview} revisão manual · {row.annulled} anuladas</p>
+      </div>)}
+      {statistics?.length===0 && <p>Nenhuma questão objetiva.</p>}
+    </details>
     <details><summary>Integrações externas</summary><IntegrationReadinessPanel activityId={activityId} /></details>
     {summary && <div className={styles.metrics}><div className={styles.metric}><span>Alunos</span><strong>{summary.total}</strong></div><div className={styles.metric}><span>Pendentes</span><strong>{summary.notStarted}</strong></div><div className={styles.metric}><span>Aguardando correção</span><strong>{summary.submitted + summary.underReview}</strong></div><div className={styles.metric}><span>Finalizados</span><strong>{summary.graded + summary.returned}</strong></div></div>}
     <div className={styles.filters} role="tablist" aria-label="Filtrar entregas por status">{FILTERS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={filter === item.id} className={`${styles.filter} ${filter === item.id ? styles.filterActive : ""}`} onClick={() => setFilter(item.id)}>{item.label} · {counts.get(item.id) ?? 0}</button>)}</div>

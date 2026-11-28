@@ -181,7 +181,7 @@ public class ParticipantSubmissionController {
         List<AssessmentCriterion> criteria = assessmentCriteria.findByAssessmentIdOrderByPositionAsc(assessment.getId());
         if (criteria.isEmpty() || criteria.stream().anyMatch(c -> c.getAwardedPoints() == null)) return null;
         return new PublishedScore(criteria.stream().map(AssessmentCriterion::getAwardedPoints).reduce(BigDecimal.ZERO, BigDecimal::add),
-                criteria.stream().map(AssessmentCriterion::getMaxPoints).reduce(BigDecimal.ZERO, BigDecimal::add));
+                criteria.stream().map(AssessmentCriterion::getMaxPoints).reduce(BigDecimal.ZERO, BigDecimal::add), assessment.getScoreRevisedAt());
     }
 
     /**
@@ -358,7 +358,7 @@ public class ParticipantSubmissionController {
             Instant serverNow
     ) {}
 
-    public record PublishedScore(BigDecimal awardedPoints, BigDecimal maxPoints) {}
+    public record PublishedScore(BigDecimal awardedPoints, BigDecimal maxPoints, Instant revisedAt) {}
 
     public record QuestionView(
             UUID id,

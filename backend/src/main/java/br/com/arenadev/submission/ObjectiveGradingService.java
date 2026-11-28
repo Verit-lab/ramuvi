@@ -31,6 +31,10 @@ public class ObjectiveGradingService {
     }
 
     public Result evaluate(ActivitySubmission submission) {
+        return evaluate(submission, null, null, false);
+    }
+
+    Result evaluate(ActivitySubmission submission, UUID revisedQuestion, Object revisedKey, boolean annulled) {
         if (submission.getSource() != SubmissionSource.ARENA) return new Result(List.of(), 0, 0, 0, false);
         List<ActivityQuestion> source = questions.findByActivityIdOrderByPositionAsc(submission.getActivity().getId());
         List<SubmissionItem> responses = items.findBySubmissionIdOrderByPositionAscCreatedAtAsc(submission.getId());
@@ -47,13 +51,16 @@ public class ObjectiveGradingService {
                 pending++;
                 continue;
             }
-            Object key = parse(question.getAnswerJson());
+            boolean revised = question.getId().equals(revisedQuestion);
+            Object key = revised ? revisedKey : parse(question.getAnswerJson());
+            boolean creditAll = revised ? annulled : question.isIndividuallyAnnulled();
             SubmissionItem item = byQuestion.get(question.getId());
             Object raw = item == null ? null : parse(item.getContentJson());
             Object value = raw instanceof Map<?, ?> map ? map.get("value") : raw;
             if (value instanceof String text && text.isBlank()) value = null;
             Status status;
-            if (question.getType() == QuestionType.TRUE_FALSE && key instanceof Boolean) {
+            if (creditAll) status = Status.ANNULLED;
+            else if (question.getType() == QuestionType.TRUE_FALSE && key instanceof Boolean) {
                 if (value instanceof String text) {
                     // The old text field admitted explanations; recognize only unambiguous tokens.
                     value = switch (text.strip().toLowerCase(Locale.ROOT)) {
@@ -70,7 +77,7 @@ public class ObjectiveGradingService {
             } else status = Status.MANUAL_REVIEW;
             if (status == Status.MANUAL_REVIEW) pending++;
             results.add(new QuestionResult(question.getId(), status,
-                    status == Status.MANUAL_REVIEW ? null : status == Status.CORRECT ? question.getPoints() : 0,
+                    status == Status.MANUAL_REVIEW ? null : (status == Status.CORRECT || status == Status.ANNULLED) ? question.getPoints() : 0,
                     question.getPoints()));
         }
         return new Result(List.copyOf(results), results.stream().filter(r -> r.awardedPoints() != null).mapToLong(QuestionResult::awardedPoints).sum(),
@@ -118,7 +125,7 @@ public class ObjectiveGradingService {
         catch (RuntimeException ignored) { return value; }
     }
 
-    public enum Status { CORRECT, INCORRECT, UNANSWERED, MANUAL_REVIEW }
+    public enum Status { CORRECT, INCORRECT, UNANSWERED, MANUAL_REVIEW, ANNULLED }
     public record QuestionResult(UUID questionId, Status status, Integer awardedPoints, int maxPoints) {}
     public record Result(List<QuestionResult> questions, long awardedPoints, long maxPoints, int pendingQuestions, boolean complementary) {}
 }

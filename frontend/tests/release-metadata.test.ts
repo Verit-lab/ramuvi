@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.13\.4$/);
+  assert.match(version, /^0\.13\.5$/);
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -226,6 +226,8 @@ test("V83 is checked before V82, V81, V79, V78 and V76 and requires the exact v0
   assert.match(gate, /V78__journey_interactive_bindings\.sql/);
   assert.match(gate, /verify-v0\.13\.4-contract\.sh/);
   assert.match(gate, /expected_schema_version=81/);
+  assert.ok(gate.indexOf("V84__") >= 0 && gate.indexOf("V84__") < gate.indexOf("V83__"));
+  assert.match(gate, /verify-v0\.13\.5-contract\.sh/);
   assert.ok(gate.indexOf("V83__") >= 0 && gate.indexOf("V83__") < gate.indexOf("V82__"));
   assert.ok(gate.indexOf("V82__") >= 0 && gate.indexOf("V82__") < gate.indexOf("V81__"));
   assert.ok(gate.indexOf("V81__") < gate.indexOf("V80__"));

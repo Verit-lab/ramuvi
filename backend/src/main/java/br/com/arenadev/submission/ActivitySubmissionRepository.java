@@ -23,6 +23,9 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
     List<UUID> findExpiredIds(@Param("status") ActivitySubmissionStatus status,
                              @Param("now") Instant now, Pageable pageable);
 
+    @Query("select s.id from ActivitySubmission s where s.activity.id=:activityId order by s.id")
+    List<UUID> findActivityAttemptIds(@Param("activityId") UUID activityId);
+
     @Query("select s.id from ActivitySubmission s where s.activity.id = :activityId and s.source = br.com.arenadev.submission.SubmissionSource.ARENA and s.status in (br.com.arenadev.submission.ActivitySubmissionStatus.SUBMITTED, br.com.arenadev.submission.ActivitySubmissionStatus.UNDER_REVIEW) order by s.id")
     List<UUID> findPendingInternalIds(@Param("activityId") UUID activityId);
 

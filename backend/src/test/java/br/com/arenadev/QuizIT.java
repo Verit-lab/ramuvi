@@ -31,6 +31,8 @@ class QuizIT {
     @Autowired private SessionParticipantRepository participantRepository;
     @Autowired private ActivityService activityService;
     @Autowired private QuizService quizService;
+    @Autowired private ActivityQuestionRepository questionRepository;
+    @Autowired private br.com.arenadev.submission.ObjectiveKeyRevisionService revisions;
 
     @Test
     void supportsLifecycleAnswerChangesAndProtectedReveal() {
@@ -93,6 +95,23 @@ class QuizIT {
 
         assertThat(quizService.close(scenario.sessionId(), prepared.round().id()).round().status())
                 .isEqualTo(QuizStatus.CLOSED);
+    }
+
+    @Test
+    void revisingKeyDoesNotChangePreparedRoundAndNewRoundUsesNewKey() {
+        Scenario scenario=scenario(QuestionType.MULTIPLE_CHOICE,1);
+        UUID activityId=questionRepository.findActivityId(scenario.questionId()).orElseThrow();
+        var prepared=quizService.prepare(scenario.sessionId(),scenario.questionId()).round();
+        var change=new br.com.arenadev.submission.ObjectiveKeyRevisionService.Change("b",false,0);
+        var impact=revisions.preview(activityId,scenario.questionId(),change);
+        revisions.apply(activityId,scenario.questionId(),change,impact.fingerprint(),"Ajustar questão","professor");
+        quizService.open(scenario.sessionId(),prepared.id());
+        quizService.answer(scenario.sessionId(),prepared.id(),scenario.participants().getFirst().getId(),"a");
+        quizService.lock(scenario.sessionId(),prepared.id());
+        quizService.reveal(scenario.sessionId(),prepared.id());
+        assertThat(quizService.publicState(scenario.sessionId()).round().correctAnswer()).isEqualTo("a");
+        quizService.close(scenario.sessionId(),prepared.id());
+        assertThat(quizService.prepare(scenario.sessionId(),scenario.questionId()).round().correctAnswer()).isEqualTo("b");
     }
 
     @Test

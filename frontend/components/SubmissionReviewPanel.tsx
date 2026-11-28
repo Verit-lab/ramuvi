@@ -69,7 +69,7 @@ export default function SubmissionReviewPanel({
   const objective = review.objectiveGrading;
   const automaticallyScored = new Set(objective?.questions.filter(row => row.status !== "MANUAL_REVIEW").map(row => row.questionId));
   const manualItems = review.items.filter(item => !item.questionId || !automaticallyScored.has(item.questionId));
-  const objectiveLabels = { CORRECT: "Correta", INCORRECT: "Incorreta", UNANSWERED: "Sem resposta", MANUAL_REVIEW: "Revisão manual necessária" } as const;
+  const objectiveLabels = { CORRECT: "Correta", INCORRECT: "Incorreta", UNANSWERED: "Sem resposta", MANUAL_REVIEW: "Revisão manual necessária", ANNULLED: "Anulada · crédito integral" } as const;
 
   return <section className="classroom-settings-card stack-lg">
     <div className="page-action-bar">

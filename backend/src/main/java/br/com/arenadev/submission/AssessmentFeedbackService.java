@@ -57,7 +57,8 @@ public class AssessmentFeedbackService {
 
     @Transactional
     public FeedbackView publish(UUID activityId, UUID submissionId) {
-        ActivitySubmission submission = requireSubmission(activityId, submissionId);
+        ActivitySubmission submission = submissionRepository.findLocked(submissionId).filter(s -> s.getActivity().getId().equals(activityId))
+                .orElseThrow(() -> new ResourceNotFoundException("Entrega não encontrada para esta atividade."));
         if (submission.getStatus() != ActivitySubmissionStatus.GRADED
                 && submission.getStatus() != ActivitySubmissionStatus.RETURNED) {
             throw new IllegalStateException("Conclua a correção antes de publicar o feedback.");

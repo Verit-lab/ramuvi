@@ -79,6 +79,10 @@ export async function fetchActivities(classroomId: string): Promise<Activity[]> 
   return rows.map(mapActivity);
 }
 
+export async function fetchActivity(id: string): Promise<Activity> {
+  return mapActivity(await activityRequest<ActivityView>("/api/activities/" + encodeURIComponent(id)));
+}
+
 export async function createActivity(input: ActivityUpsertInput): Promise<Activity> {
   const row = await activityRequest<ActivityView>("/api/activities", { method: "POST", body: JSON.stringify(input) });
   return mapActivity(row);

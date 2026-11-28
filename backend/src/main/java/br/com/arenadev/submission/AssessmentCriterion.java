@@ -92,6 +92,13 @@ public class AssessmentCriterion {
         }
     }
 
+    void recalculateObjective(BigDecimal points) {
+        if (!automatic) throw new IllegalStateException("Critério não automático.");
+        validatePoints(points);
+        this.awardedPoints = points;
+        this.updatedAt = Instant.now();
+    }
+
     public void score(BigDecimal awardedPoints, String teacherComment) {
         if (automatic) throw new IllegalStateException("A pontuação objetiva é calculada automaticamente.");
         validatePoints(awardedPoints);
