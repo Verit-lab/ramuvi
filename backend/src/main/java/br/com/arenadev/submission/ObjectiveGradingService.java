@@ -83,21 +83,21 @@ public class ObjectiveGradingService {
      * meaning; never add question points to it implicitly. Old ungraded attempts can be
      * materialized on first review without replacing existing criteria.
      */
-    public void prepareAssessment(ActivitySubmission submission, Instant when) {
+    public boolean prepareAssessment(ActivitySubmission submission, Instant when) {
         if (submission.getSource() != SubmissionSource.ARENA
                 || (submission.getStatus() != ActivitySubmissionStatus.SUBMITTED
-                && submission.getStatus() != ActivitySubmissionStatus.UNDER_REVIEW)) return;
+                && submission.getStatus() != ActivitySubmissionStatus.UNDER_REVIEW)) return false;
         Result result = evaluate(submission);
-        if (result.questions().isEmpty() || result.complementary()) return;
+        if (result.questions().isEmpty() || result.complementary()) return false;
         UUID activityId = submission.getActivity().getId();
-        if (!rubrics.findByActivityIdAndActiveTrueOrderByPositionAsc(activityId).isEmpty()) return;
+        if (!rubrics.findByActivityIdAndActiveTrueOrderByPositionAsc(activityId).isEmpty()) return false;
         List<ActivityQuestion> source = questions.findByActivityIdOrderByPositionAsc(activityId);
         // Historical imports could use points beyond the existing rubric's NUMERIC(8,2) contract.
         // Preserve their manual workflow instead of failing to submit.
-        if (source.stream().anyMatch(q -> q.getPoints() > 999999)) return;
+        if (source.stream().anyMatch(q -> q.getPoints() > 999999) || source.stream().noneMatch(q -> q.getPoints() > 0)) return false;
         SubmissionAssessment assessment = assessments.findBySubmissionId(submission.getId())
                 .orElseGet(() -> assessments.save(new SubmissionAssessment(submission)));
-        if (!criteria.findByAssessmentIdOrderByPositionAsc(assessment.getId()).isEmpty()) return;
+        if (!criteria.findByAssessmentIdOrderByPositionAsc(assessment.getId()).isEmpty()) return false;
         Map<UUID, QuestionResult> byId = new HashMap<>();
         result.questions().forEach(row -> byId.put(row.questionId(), row));
         for (ActivityQuestion question : source) {
@@ -109,6 +109,7 @@ public class ObjectiveGradingService {
             if (submission.getStatus() == ActivitySubmissionStatus.SUBMITTED) submission.beginReview(when);
             submission.grade(when);
         }
+        return true;
     }
 
     private Object parse(String value) {

@@ -205,6 +205,31 @@ class ActivityIndividualOrderIT {
     }
 
     @Test
+    void legacyObjectiveAttemptsFinalizeInBatchAndAreNotReprocessed() throws Exception {
+        Fixture fixture = fixture(true, false);
+        String token = fixture.tokens().getFirst();
+        Map<String, Object> initial = start(fixture, token);
+        UUID submissionId = UUID.fromString((String) initial.get("submissionId"));
+        String base = "/" + fixture.activityId() + "/submissions/" + submissionId;
+        var q = trueFalse(initial);
+        assertThat(participantSend(fixture, token, "PUT", base + "/items/" + UUID.randomUUID(),
+                json.writeValueAsString(Map.of("kind", "QUESTION_RESPONSE", "questionId", q.get("id"),
+                        "position", q.get("position"), "content", Map.of("value", optionId(q, "Verdadeiro"))))).statusCode()).isEqualTo(200);
+        assertThat(participantSend(fixture, token, "POST", base + "/submit", null).statusCode()).isEqualTo(200);
+        jdbc.update("delete from assessment_criteria where assessment_id in (select id from submission_assessments where submission_id = ?)", submissionId);
+        jdbc.update("delete from submission_assessments where submission_id = ?", submissionId);
+        jdbc.update("update activity_submissions set status='SUBMITTED' where id=?", submissionId);
+        String endpoint = "/api/activities/" + fixture.activityId() + "/submissions/objective/prepare";
+        var result = teacherSend("POST", endpoint, "{}");
+        assertThat(result.statusCode()).as(result.body()).isEqualTo(200);
+        assertThat(json.readValue(result.body(), Map.class)).containsEntry("completed", 1).containsEntry("prepared", 1);
+        assertThat(jdbc.queryForObject("select status from activity_submissions where id=?", String.class, submissionId)).isEqualTo("GRADED");
+        assertThat(jdbc.queryForObject("select count(*) from assessment_criteria c join submission_assessments a on a.id=c.assessment_id where a.submission_id=? and c.automatic", Integer.class, submissionId)).isEqualTo(4);
+        var repeated = teacherSend("POST", endpoint, "{}");
+        assertThat(json.readValue(repeated.body(), Map.class)).containsEntry("completed", 0).containsEntry("prepared", 0);
+    }
+
+    @Test
     void questionOrderShufflesQuestionsStablyPerAttempt() throws Exception {
         Fixture fixture = fixture(true, true);
         Map<String, Object> card = start(fixture, fixture.tokens().getFirst());

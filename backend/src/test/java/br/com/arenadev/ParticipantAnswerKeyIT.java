@@ -247,6 +247,38 @@ class ParticipantAnswerKeyIT {
         assertThat(review.objectiveGrading().maxPoints()).isEqualTo(3);
     }
 
+    @Autowired
+    private br.com.arenadev.submission.ObjectiveBatchService objectiveBatch;
+
+    @Test
+    void preparesLegacyMixedDeliveriesInBatchWithoutOverwritingExistingScores() throws Exception {
+        Fixture fixture = fixture(2);
+        String token = fixture.tokens().getFirst();
+        var started = parse(post(fixture, token, "/" + fixture.activityId() + "/start"));
+        UUID submissionId = UUID.fromString((String) started.get("submissionId"));
+        var mc = question(started, "MULTIPLE_CHOICE");
+        save(fixture, token, submissionId, UUID.fromString((String) mc.get("id")), opaqueIdFor(mc, "Alternativa B"));
+        post(fixture, token, "/" + fixture.activityId() + "/submissions/" + submissionId + "/submit");
+        // Recreate the pre-V83 shape: delivered, with no structured assessment.
+        jdbc.update("delete from assessment_criteria where assessment_id in (select id from submission_assessments where submission_id = ?)", submissionId);
+        jdbc.update("delete from submission_assessments where submission_id = ?", submissionId);
+        String other = fixture.tokens().get(1);
+        var inProgress = parse(post(fixture, other, "/" + fixture.activityId() + "/start"));
+        UUID inProgressId = UUID.fromString((String) inProgress.get("submissionId"));
+        var result = objectiveBatch.prepare(fixture.activityId());
+        assertThat(result.prepared()).isEqualTo(1);
+        assertThat(result.completed()).isZero();
+        var assessment = rubricService.assessment(fixture.activityId(), submissionId);
+        assertThat(assessment.awardedPoints()).isEqualByComparingTo("2");
+        var manual = assessment.criteria().stream().filter(c -> !c.automatic()).findFirst().orElseThrow();
+        rubricService.score(fixture.activityId(), submissionId, manual.id(), java.math.BigDecimal.ONE, "Manter");
+        var again = objectiveBatch.prepare(fixture.activityId());
+        assertThat(again.prepared()).isZero();
+        assertThat(again.preserved()).isEqualTo(1);
+        assertThat(rubricService.assessment(fixture.activityId(), submissionId).awardedPoints()).isEqualByComparingTo("3");
+        assertThat(jdbc.queryForObject("select count(*) from submission_assessments where submission_id = ?", Integer.class, inProgressId)).isZero();
+    }
+
     private Fixture fixture(int students) {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         var classroom = classroomService.create("Turma gabarito " + suffix, "G" + suffix);

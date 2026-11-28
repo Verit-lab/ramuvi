@@ -46,3 +46,11 @@ export function fetchSubmissionDashboard(activityId: string): Promise<Submission
     { errorMessage: (status) => `Falha ao carregar entregas (${status}).` },
   );
 }
+
+export function prepareObjectiveSubmissions(activityId: string) {
+  return apiRequest<{prepared: number; completed: number; preserved: number}>(
+    "/api/activities/" + encodeURIComponent(activityId) + "/submissions/objective/prepare",
+    { method: "POST", body: "{}" },
+    { errorMessage: "Não foi possível corrigir as entregas anteriores." },
+  );
+}
