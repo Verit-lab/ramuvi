@@ -18,19 +18,22 @@ public class AssessmentRubricService {
     private final SubmissionAssessmentRepository assessmentRepository;
     private final ActivityRubricCriterionRepository rubricRepository;
     private final AssessmentCriterionRepository criterionRepository;
+    private final ObjectiveGradingService objectiveGrading;
 
     public AssessmentRubricService(
             ActivityRepository activityRepository,
             ActivitySubmissionRepository submissionRepository,
             SubmissionAssessmentRepository assessmentRepository,
             ActivityRubricCriterionRepository rubricRepository,
-            AssessmentCriterionRepository criterionRepository
+            AssessmentCriterionRepository criterionRepository,
+            ObjectiveGradingService objectiveGrading
     ) {
         this.activityRepository = activityRepository;
         this.submissionRepository = submissionRepository;
         this.assessmentRepository = assessmentRepository;
         this.rubricRepository = rubricRepository;
         this.criterionRepository = criterionRepository;
+        this.objectiveGrading = objectiveGrading;
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +71,7 @@ public class AssessmentRubricService {
     @Transactional
     public AssessmentView assessment(UUID activityId, UUID submissionId) {
         ActivitySubmission submission = requireSubmission(activityId, submissionId);
+        objectiveGrading.prepareAssessment(submission, Instant.now());
         if (submission.getStatus() == ActivitySubmissionStatus.SUBMITTED) {
             submission.beginReview(Instant.now());
         }
@@ -75,7 +79,8 @@ public class AssessmentRubricService {
                 .orElseGet(() -> assessmentRepository.save(new SubmissionAssessment(submission)));
 
         List<AssessmentCriterion> criteria = criterionRepository.findByAssessmentIdOrderByPositionAsc(assessment.getId());
-        if (criteria.isEmpty()) {
+        if (criteria.isEmpty() && submission.getStatus() != ActivitySubmissionStatus.GRADED
+                && submission.getStatus() != ActivitySubmissionStatus.RETURNED) {
             List<ActivityRubricCriterion> rubric = rubricRepository
                     .findByActivityIdAndActiveTrueOrderByPositionAsc(activityId);
             for (ActivityRubricCriterion criterion : rubric) {
@@ -99,6 +104,9 @@ public class AssessmentRubricService {
                 .orElseThrow(() -> new ResourceNotFoundException("Avaliação não encontrada."));
         AssessmentCriterion criterion = criterionRepository.findByIdAndAssessmentId(criterionId, assessment.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Critério de avaliação não encontrado."));
+        if (submission.getStatus() != ActivitySubmissionStatus.UNDER_REVIEW) {
+            throw new IllegalStateException("Somente entregas em correção podem receber pontuação.");
+        }
         criterion.score(awardedPoints, teacherComment);
         return assessmentView(
                 submission,
@@ -129,7 +137,7 @@ public class AssessmentRubricService {
     }
 
     private ActivitySubmission requireSubmission(UUID activityId, UUID submissionId) {
-        ActivitySubmission submission = submissionRepository.findById(submissionId)
+        ActivitySubmission submission = submissionRepository.findLocked(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Entrega não encontrada."));
         if (!submission.getActivity().getId().equals(activityId)) {
             throw new ResourceNotFoundException("Entrega não encontrada para esta atividade.");
@@ -165,7 +173,8 @@ public class AssessmentRubricService {
         List<AssessmentCriterionView> views = criteria.stream()
                 .map(item -> new AssessmentCriterionView(
                         item.getId(), item.getTitleSnapshot(), item.getDescriptionSnapshot(),
-                        item.getMaxPoints(), item.getAwardedPoints(), item.getTeacherComment(), item.getPosition()
+                        item.getMaxPoints(), item.getAwardedPoints(), item.getTeacherComment(), item.getPosition(),
+                        item.getQuestionId(), item.isAutomatic()
                 ))
                 .toList();
         BigDecimal maxPoints = views.stream()
@@ -178,7 +187,8 @@ public class AssessmentRubricService {
         boolean complete = !views.isEmpty() && views.stream().allMatch(item -> item.awardedPoints() != null);
         return new AssessmentView(
                 assessment.getId(), submission.getId(), submission.getStatus(),
-                awardedPoints, maxPoints, complete, views
+                awardedPoints, maxPoints, complete, views,
+                views.stream().anyMatch(item -> item.questionId() != null)
         );
     }
 
@@ -187,11 +197,12 @@ public class AssessmentRubricService {
     public record RubricView(UUID activityId, BigDecimal maxPoints, List<RubricCriterionView> criteria) {}
     public record AssessmentCriterionView(
             UUID id, String title, String description, BigDecimal maxPoints,
-            BigDecimal awardedPoints, String teacherComment, int position
+            BigDecimal awardedPoints, String teacherComment, int position,
+            UUID questionId, boolean automatic
     ) {}
     public record AssessmentView(
             UUID assessmentId, UUID submissionId, ActivitySubmissionStatus submissionStatus,
             BigDecimal awardedPoints, BigDecimal maxPoints, boolean complete,
-            List<AssessmentCriterionView> criteria
+            List<AssessmentCriterionView> criteria, boolean questionBased
     ) {}
 }

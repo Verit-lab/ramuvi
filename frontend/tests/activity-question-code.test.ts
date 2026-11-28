@@ -320,3 +320,19 @@ test("copied JSON preserves code indentation and escaped quotes", () => {
   assert.equal(parsed.package?.questions[0].code,code);
   assert.ok(parseQuestionPackage(raw.replace("\\n","\n")).errors.length);
 });
+
+
+test("rich clipboard JSON removes indentation entities and external trailing slashes only", () => {
+  const code = "print('&#x20;')\n    print('\\\\')\n";
+  const payload = {version:"1.0",questions:[{type:"ANALYSIS",difficulty:"EASY",points:1,statement:"Analise o código abaixo.",code,language:"python",expectedAnswer:"Texto &#x20; literal"}]};
+  const raw = JSON.stringify(payload, null, 2);
+  const decorated = raw.split("\n").map((line, index, lines) =>
+    line.replace(/^ +/, spaces => "&#x20;".repeat(spaces.length)) + (index < lines.length - 1 ? "\\" : "")).join("\n");
+  const parsed = parseQuestionPackage(decorated);
+  assert.equal(parsed.errors.length, 0);
+  const withoutIds = (result: ReturnType<typeof parseQuestionPackage>) => result.package?.questions.map(({ id: _id, ...question }) => question);
+  assert.deepEqual(withoutIds(parsed), withoutIds(parseQuestionPackage(raw)));
+  assert.match(parsed.warnings.join(" "), /Formatação externa/);
+  assert.ok(parseQuestionPackage(decorated.replace('"points": 1', '"points": nope')).errors.length);
+  assert.ok(parseQuestionPackage(raw.replace("Texto &#x20; literal", "Texto\n&#x20; literal")).errors.length);
+});

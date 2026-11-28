@@ -66,12 +66,23 @@ export default function SubmissionReviewPanel({
 
   if (!review) return <section className="classroom-settings-card"><p>{busy ? "Abrindo entrega..." : error || "Entrega indisponível."}</p><button className="button ghost" onClick={onClose}>Fechar</button></section>;
 
+  const objective = review.objectiveGrading;
+  const objectiveLabels = { CORRECT: "Correta", INCORRECT: "Incorreta", UNANSWERED: "Sem resposta", MANUAL_REVIEW: "Revisão manual necessária" } as const;
+
   return <section className="classroom-settings-card stack-lg">
     <div className="page-action-bar">
       <div><span className="eyebrow accent">CORREÇÃO INDIVIDUAL</span><h2>{review.displayName}</h2><p>{review.activityTitle} · tentativa {review.attemptNumber}{review.individualOptionOrder ? ` · ${individualOrderLabel(review.individualQuestionOrder)}` : ""}</p></div>
       <div className="page-action-buttons"><button className="button ghost" disabled={!previousId || busy} onClick={() => previousId && void load(previousId)}>← Anterior</button><button className="button ghost" disabled={!nextId || busy} onClick={() => nextId && void load(nextId)}>Próximo →</button><button className="button" onClick={onClose}>Fechar</button></div>
     </div>
     {error && <div className="validation-box">{error}</div>}
+    {!!objective?.questions.length && <section className="question-preview-card stack-sm" aria-label="Correção automática">
+      <strong>Correção automática: {objective.awardedPoints} / {objective.maxPoints} pontos</strong>
+      <p>{objective.pendingQuestions} questão(ões) de correção manual. A pontuação objetiva é independente de XP; a soma aparece na avaliação por questões, sem alterar rubricas próprias.</p>
+      {objective.questions.map(result => <div key={result.questionId}>
+        <strong>{questionById.get(result.questionId)?.statement}</strong>
+        <p>{objectiveLabels[result.status]}{result.awardedPoints != null ? " · " + result.awardedPoints + " / " + result.maxPoints + " pontos" : ""}</p>
+      </div>)}
+    </section>}
     <div className="stack-lg">
       {review.items.map((item, i) => {
         const question = item.questionId ? questionById.get(item.questionId) : undefined;

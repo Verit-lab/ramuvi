@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ public class ParticipantSubmissionController {
     private final ActivitySubmissionService submissionService;
     private final SubmissionItemService itemService;
     private final SubmissionAssessmentRepository assessmentRepository;
+    private final AssessmentCriterionRepository assessmentCriteria;
     private final OptionIdCipher optionIds;
     private final JsonMapper json;
     private final SubmissionDeadlineService deadlineService;
@@ -46,6 +48,7 @@ public class ParticipantSubmissionController {
             ActivitySubmissionService submissionService,
             SubmissionItemService itemService,
             SubmissionAssessmentRepository assessmentRepository,
+            AssessmentCriterionRepository assessmentCriteria,
             OptionIdCipher optionIds,
             SubmissionDeadlineService deadlineService,
             JsonMapper json
@@ -58,6 +61,7 @@ public class ParticipantSubmissionController {
         this.submissionService = submissionService;
         this.itemService = itemService;
         this.assessmentRepository = assessmentRepository;
+        this.assessmentCriteria = assessmentCriteria;
         this.optionIds = optionIds;
         this.deadlineService = deadlineService;
         this.json = json;
@@ -162,10 +166,22 @@ public class ParticipantSubmissionController {
                 items,
                 assessment == null ? null : assessment.getPublishedFeedback(),
                 assessment == null ? null : assessment.getFeedbackPublishedAt(),
+                publishedScore(submission, assessment),
                 activity.getTimeLimitMinutes(),
                 submission == null ? null : submission.getDeadlineAt(),
                 Instant.now()
         );
+    }
+
+    /** Keep score visibility aligned with the existing explicit feedback publication. */
+    private PublishedScore publishedScore(ActivitySubmission submission, SubmissionAssessment assessment) {
+        if (submission == null || assessment == null || assessment.getFeedbackPublishedAt() == null
+                || (submission.getStatus() != ActivitySubmissionStatus.GRADED
+                && submission.getStatus() != ActivitySubmissionStatus.RETURNED)) return null;
+        List<AssessmentCriterion> criteria = assessmentCriteria.findByAssessmentIdOrderByPositionAsc(assessment.getId());
+        if (criteria.isEmpty() || criteria.stream().anyMatch(c -> c.getAwardedPoints() == null)) return null;
+        return new PublishedScore(criteria.stream().map(AssessmentCriterion::getAwardedPoints).reduce(BigDecimal.ZERO, BigDecimal::add),
+                criteria.stream().map(AssessmentCriterion::getMaxPoints).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     /**
@@ -336,10 +352,13 @@ public class ParticipantSubmissionController {
             List<SubmissionItemView> items,
             String publishedFeedback,
             Instant feedbackPublishedAt,
+            PublishedScore publishedScore,
             Integer timeLimitMinutes,
             Instant deadlineAt,
             Instant serverNow
     ) {}
+
+    public record PublishedScore(BigDecimal awardedPoints, BigDecimal maxPoints) {}
 
     public record QuestionView(
             UUID id,

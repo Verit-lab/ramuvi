@@ -175,6 +175,36 @@ class ActivityIndividualOrderIT {
     }
 
     @Test
+    void submitAutomaticallyGradesShuffledOptionsAndBooleanAndUnanswered() throws Exception {
+        Fixture fixture = fixture(true, false);
+        String token = fixture.tokens().getFirst();
+        Map<String, Object> initial = start(fixture, token);
+        UUID submissionId = UUID.fromString((String) initial.get("submissionId"));
+        String base = "/" + fixture.activityId() + "/submissions/" + submissionId;
+        List<Map<String, Object>> questions = multipleChoice(initial);
+        var selections = List.of(Map.entry(questions.get(0), "Alternativa B"),
+                Map.entry(questions.get(1), "Alternativa C"), Map.entry(trueFalse(initial), "Verdadeiro"));
+        for (var selection : selections) {
+            var question = selection.getKey();
+            var response = participantSend(fixture, token, "PUT", base + "/items/" + UUID.randomUUID(),
+                    json.writeValueAsString(Map.of("kind", "QUESTION_RESPONSE", "questionId", question.get("id"),
+                            "position", question.get("position"), "content", Map.of("value", optionId(question, selection.getValue())))));
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        }
+        var submitted = participantSend(fixture, token, "POST", base + "/submit", null);
+        assertThat(submitted.statusCode()).as(submitted.body()).isEqualTo(200);
+        assertThat(json.readValue(submitted.body(), Map.class).get("submissionStatus")).isEqualTo("GRADED");
+        var reviewed = teacherSend("POST", "/api/activities/" + fixture.activityId() + "/submissions/" + submissionId + "/review/open", "{}");
+        assertThat(reviewed.statusCode()).as(reviewed.body()).isEqualTo(200);
+        Map<?, ?> grading = (Map<?, ?>) json.readValue(reviewed.body(), Map.class).get("objectiveGrading");
+        assertThat(grading.get("awardedPoints")).isEqualTo(2);
+        assertThat(grading.get("maxPoints")).isEqualTo(4);
+        assertThat(grading.get("pendingQuestions")).isEqualTo(0);
+        assertThat(reviewed.body()).contains("CORRECT", "INCORRECT", "UNANSWERED");
+        assertThat(submitted.body()).doesNotContain("objectiveGrading", "expectedAnswer");
+    }
+
+    @Test
     void questionOrderShufflesQuestionsStablyPerAttempt() throws Exception {
         Fixture fixture = fixture(true, true);
         Map<String, Object> card = start(fixture, fixture.tokens().getFirst());
@@ -285,7 +315,7 @@ class ActivityIndividualOrderIT {
         assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id = ? and event_type = 'SUBMITTED'",
                 Long.class, UUID.fromString(submissionId))).isEqualTo(1L);
         Map<String, Object> expired = card(list(fixture, fixture.tokens().getFirst()), fixture.activityId());
-        assertThat(expired.get("submissionStatus")).isEqualTo("SUBMITTED");
+        assertThat(expired.get("submissionStatus")).isEqualTo("GRADED");
         assertThat(expired.get("submittedAt")).isNotNull();
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) expired.get("items");
@@ -299,7 +329,7 @@ class ActivityIndividualOrderIT {
         assertThat(jdbc.queryForObject("select count(*) from submission_items where submission_id = ?",
                 Long.class, UUID.fromString(submissionId))).isEqualTo(1);
         assertThat(jdbc.queryForObject("select status from activity_submissions where id = ?",
-                String.class, UUID.fromString(submissionId))).isEqualTo("SUBMITTED");
+                String.class, UUID.fromString(submissionId))).isEqualTo("GRADED");
     }
 
     @Test

@@ -21,6 +21,7 @@ public class SubmissionItemService {
     private final SubmissionProcessEvidenceService processEvidenceService;
     private final JsonMapper json;
     private final SubmissionDeadlineService deadlineService;
+    private final ObjectiveGradingService objectiveGrading;
 
     public SubmissionItemService(
             ActivitySubmissionRepository submissionRepository,
@@ -28,6 +29,7 @@ public class SubmissionItemService {
             ActivityQuestionRepository questionRepository,
             SubmissionProcessEvidenceService processEvidenceService,
             SubmissionDeadlineService deadlineService,
+            ObjectiveGradingService objectiveGrading,
             JsonMapper json
     ) {
         this.submissionRepository = submissionRepository;
@@ -35,6 +37,7 @@ public class SubmissionItemService {
         this.questionRepository = questionRepository;
         this.processEvidenceService = processEvidenceService;
         this.deadlineService = deadlineService;
+        this.objectiveGrading = objectiveGrading;
         this.json = json;
     }
 
@@ -137,6 +140,7 @@ public class SubmissionItemService {
 
         try {
             submission.submit(Instant.now());
+            objectiveGrading.prepareAssessment(submission, submission.getSubmittedAt());
         } catch (IllegalStateException error) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

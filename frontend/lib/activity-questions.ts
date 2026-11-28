@@ -291,6 +291,25 @@ export function validateQuestionPackage(input: unknown): { package?: QuestionPac
   };
 }
 
+/** Recover only transport artifacts outside JSON strings (rich-text clipboard). */
+function recoverClipboardFormatting(source: string): string {
+  if (!/^[ \t]*(?:&#x20;|&#32;|&nbsp;)/im.test(source) &&
+      (source.match(/\\[ \t]*\r?$/gm)?.length ?? 0) < 2) return source;
+  let inString = false;
+  let escaped = false;
+  return source.split(/\r?\n/).map(line => {
+    if (!inString) line = line.replace(/^[ \t]*(?:(?:&#x20;|&#32;|&nbsp;)[ \t]*)+/i, "");
+    for (const char of line) {
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+      } else if (char === '"') inString = true;
+    }
+    return inString ? line : line.replace(/\\[ \t]*$/, "");
+  }).join("\n");
+}
+
 /** Same transport normalization for files and clipboard. Never repair JSON strings or execute code. */
 export function parseQuestionPackage(raw: string): ReturnType<typeof validateQuestionPackage> {
   if (raw.length > 1024 * 1024 || new TextEncoder().encode(raw).length > 1024 * 1024)
@@ -303,6 +322,13 @@ export function parseQuestionPackage(raw: string): ReturnType<typeof validateQue
   try {
     return validateQuestionPackage(JSON.parse(source));
   } catch {
+    const recovered = recoverClipboardFormatting(source);
+    if (recovered !== source) {
+      try {
+        const result = validateQuestionPackage(JSON.parse(recovered));
+        return { ...result, warnings: [...result.warnings, "Formatação externa da colagem removida; confira as questões antes de salvar."] };
+      } catch { /* keep the strict error below */ }
+    }
     return { errors: ["JSON inválido. A indentação externa não importa. Confira aspas, vírgulas, chaves e quebras de linha dentro de strings. Cole somente o JSON ou um único bloco JSON."], warnings: [] };
   }
 }

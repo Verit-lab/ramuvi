@@ -112,15 +112,15 @@ export default function AssessmentRubricPanel({
 
   return <section className={styles.shell}>
     <div className={styles.head}>
-      <div><span className="eyebrow accent">RUBRICA</span><h3>Avaliação estruturada</h3><p>Nota pedagógica separada de XP. Cada critério fica auditável na entrega.</p></div>
-      <div className={styles.total}>{assessment ? `${assessment.awardedPoints} / ${assessment.maxPoints}` : "—"}</div>
+      <div><span className="eyebrow accent">{assessment?.questionBased ? "QUESTÕES" : "RUBRICA"}</span><h3>{assessment?.questionBased ? "Pontuação da atividade" : "Avaliação estruturada"}</h3><p>{assessment?.questionBased ? "Questões objetivas são corrigidas automaticamente; pontue apenas as demais. A soma é independente de XP." : "Nota pedagógica separada de XP. Cada critério fica auditável na entrega."}</p></div>
+      <div className={styles.total}>{assessment?.criteria.length ? `${assessment.awardedPoints} / ${assessment.maxPoints}` : "—"}</div>
     </div>
 
     {error && <div className={styles.error} role="alert">{error}</div>}
 
-    {assessment && assessment.criteria.length > 0 && <AiAssessmentAssistantPanel activityId={activityId} submissionId={submissionId} disabled={assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onApplied={load} />}
+    {assessment && assessment.criteria.some(criterion => !criterion.automatic) && <AiAssessmentAssistantPanel activityId={activityId} submissionId={submissionId} disabled={assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onApplied={load} />}
 
-    {(!rubricExists || editing) && (!assessment || assessment.criteria.length === 0) ? <div className={styles.editor}>
+    {(!rubricExists || editing) && (!assessment || (assessment.criteria.length === 0 && assessment.submissionStatus !== "GRADED" && assessment.submissionStatus !== "RETURNED")) ? <div className={styles.editor}>
       <div className={styles.hint}>Defina a rubrica antes de pontuar esta entrega. Ela será copiada como snapshot para a avaliação.</div>
       {draft.map((item, index) => <div className={styles.editorRow} key={index}>
         <input aria-label={`Título do critério ${index + 1}`} value={item.title} onChange={(e) => setDraft((current) => current.map((row, i) => i === index ? { ...row, title: e.target.value } : row))} placeholder="Ex.: Modelagem correta" />
@@ -138,8 +138,10 @@ export default function AssessmentRubricPanel({
       {assessment.criteria.map((criterion) => <div className={styles.criterion} key={criterion.id}>
         <div className={styles.criterionHead}><div><strong>{criterion.title}</strong>{criterion.description && <div className={styles.hint}>{criterion.description}</div>}</div><small>máx. {criterion.maxPoints}</small></div>
         <div className={styles.scoreRow}>
+          {criterion.automatic ? <p><strong>{criterion.awardedPoints} / {criterion.maxPoints}</strong> · Correção automática</p> : <>
           <label><span className={styles.hint}>Pontuação</span><input type="number" min="0" max={criterion.maxPoints} step="0.5" value={scores[criterion.id] ?? ""} disabled={busy || assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onChange={(e) => setScores((current) => ({ ...current, [criterion.id]: e.target.value }))} onBlur={() => void saveScore(criterion.id, criterion.maxPoints)} /></label>
           <label><span className={styles.hint}>Observação do critério</span><textarea value={comments[criterion.id] ?? ""} disabled={busy || assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onChange={(e) => setComments((current) => ({ ...current, [criterion.id]: e.target.value }))} onBlur={() => scores[criterion.id] !== "" && void saveScore(criterion.id, criterion.maxPoints)} /></label>
+          </>}
         </div>
       </div>)}
     </div>}
@@ -151,6 +153,6 @@ export default function AssessmentRubricPanel({
       <button type="button" className={`${styles.button} ${styles.primary}`} disabled={busy || !assessment.complete} onClick={() => void grade()}>{busy ? "Concluindo..." : "Concluir correção"}</button>
     </div>}
 
-    {assessment?.submissionStatus === "GRADED" && <div className={styles.hint}><strong>Correção concluída.</strong> Esta nota continua separada do XP.</div>}
+    {assessment?.submissionStatus === "GRADED" && <div className={styles.hint}><strong>Correção concluída.</strong> {assessment.criteria.length === 0 ? "Nenhuma rubrica manual registrada nesta entrega." : "Esta nota continua separada do XP."}</div>}
   </section>;
 }

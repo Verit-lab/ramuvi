@@ -59,7 +59,9 @@ public class AiAssessmentService {
 
         SubmissionAssessment assessment = assessmentRepository.findBySubmissionId(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Avaliação não encontrada."));
-        List<AssessmentCriterion> criteria = criterionRepository.findByAssessmentIdOrderByPositionAsc(assessment.getId());
+        List<AssessmentCriterion> criteria = criterionRepository.findByAssessmentIdOrderByPositionAsc(assessment.getId())
+                .stream().filter(item -> !item.isAutomatic()).toList();
+        if (criteria.isEmpty()) throw new IllegalStateException("Não há questões para correção assistida.");
         Map<UUID, AssessmentCriterion> criterionById = new LinkedHashMap<>();
         for (AssessmentCriterion criterion : criteria) criterionById.put(criterion.getId(), criterion);
 
@@ -122,7 +124,7 @@ public class AiAssessmentService {
         return view(suggestion, criteria);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<SuggestionView> latest(UUID activityId, UUID submissionId) {
         AssessmentRubricService.AssessmentView structured = rubricService.assessment(activityId, submissionId);
         SubmissionAssessment assessment = assessmentRepository.findBySubmissionId(submissionId)
