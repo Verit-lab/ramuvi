@@ -9,9 +9,10 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 OUTPUT_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
 REMOTE="${BACKUP_OFFSITE_REMOTE:-}"
 RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
-KEEP_LOCAL="${BACKUP_KEEP_LOCAL:-14}"
+KEEP_LOCAL="${BACKUP_KEEP_LOCAL:-0}"
 # v0.13.0 (ADR-0081): once the schema holds media, the dump alone is not a backup.
 MEDIA_DIR="${BACKUP_MEDIA_DIR:-}"   # tests only; production reads the backend volume
+MEDIA_MAX_BYTES="${BACKUP_MEDIA_STREAM_MAX_BYTES:-4294967296}" # 4 GiB, incl. TAR overhead
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 
@@ -19,11 +20,15 @@ fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
   fail "BACKUP_AGE_RECIPIENT obrigatório: não gerar cópia pessoal sem criptografia"
 [[ "$REMOTE" =~ ^[A-Za-z0-9_-]+:.+ ]] ||
   fail "BACKUP_OFFSITE_REMOTE obrigatório (exemplo: ramuvi-backups:producao)"
-[[ "$KEEP_LOCAL" =~ ^[0-9]+$ ]] ||
-  fail "BACKUP_KEEP_LOCAL deve ser inteiro >= 0"
+# Canonical decimal: avoid Bash interpreting leading zero as octal or overflowing.
+[[ "$KEEP_LOCAL" =~ ^(0|[1-9][0-9]{0,8})$ ]] ||
+  fail "BACKUP_KEEP_LOCAL deve ser decimal entre 0 e 999999999, sem zeros à esquerda"
 command -v age >/dev/null 2>&1 || fail "age não instalado"
 command -v rclone >/dev/null 2>&1 || fail "rclone não instalado"
 command -v flock >/dev/null 2>&1 || fail "flock não instalado"
+command -v python3 >/dev/null 2>&1 || fail "python3 não instalado"
+[[ "$MEDIA_MAX_BYTES" =~ ^[1-9][0-9]{0,12}$ ]] && (( MEDIA_MAX_BYTES >= 1024 && MEDIA_MAX_BYTES <= 1099511627776 )) ||
+  fail "BACKUP_MEDIA_STREAM_MAX_BYTES deve estar entre 1024 e 1099511627776"
 
 mkdir -p "$OUTPUT_DIR"
 chmod 700 "$OUTPUT_DIR"
@@ -46,27 +51,60 @@ rclone copyto "$backup_file" "$remote_root/$name" >&2
 rclone copyto "$checksum_file" "$remote_root/$name.sha256" >&2
 
 check_file="$(mktemp "$OUTPUT_DIR/.ramuvi-check.XXXXXXXX")"
-trap 'rm -f -- "$check_file"' EXIT
+media_stage=""
+cleanup() {
+  # Only remove paths owned by this invocation. Never scan old backups.
+  rm -f -- "$check_file"
+  if [[ -n "$media_stage" ]]; then
+    rm -rf -- "$media_stage"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 printf '%s\n%s\n' "$name" "$name.sha256" > "$check_file"
 # This reads the actual remote bytes; size-only checks are insufficient for PII.
 rclone check --one-way --download --files-from "$check_file" "$OUTPUT_DIR" "$remote_root" >&2 ||
   fail "verificação externa falhou: backup local preservado, sem rotação"
 
 media_name=""
+require_media=()
 if compgen -G "$PROJECT_ROOT/backend/src/main/resources/db/migration/V76__*.sql" >/dev/null; then
-  # Media AFTER the verified dump (immutable, never-deleted objects): every row of that dump
-  # has its object here. Encrypted like the dump; no plaintext archive is kept.
-  media_args=(--output-dir "$OUTPUT_DIR" --paired-dump "$backup_file")
-  [[ -n "$MEDIA_DIR" ]] && media_args+=(--media-dir "$MEDIA_DIR")
-  media_tar="$("$SCRIPT_DIR/backup-media.sh" "${media_args[@]}")" || fail "backup de mídia falhou"
-  "$SCRIPT_DIR/verify-media-backup.sh" "$media_tar" >&2 || fail "backup de mídia inválido"
-  age --recipient "$RECIPIENT" --output "$media_tar.age.partial" < "$media_tar" ||
-    { rm -f -- "$media_tar.age.partial"; fail "cifragem da mídia falhou"; }
-  mv -- "$media_tar.age.partial" "$media_tar.age"
-  rm -f -- "$media_tar" "$media_tar.sha256"
-  (cd "$OUTPUT_DIR" && sha256sum "$(basename "$media_tar.age")" > "$(basename "$media_tar.age").sha256")
-  media_name="$(basename "$media_tar.age")"
-  manifest_name="$(basename "${media_tar%.tar}.manifest")"
+  require_media=(--require-media)
+  # Hash and validate the exact TAR bytes while forwarding them to age.
+  # No clear TAR or extracted object is written to the backup host.
+  media_stage="$(mktemp -d "$OUTPUT_DIR/.ramuvi-media-stage.XXXXXXXX")"
+  media_base="ramuvi-media-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  media_name="$media_base.tar.age"
+  manifest_name="$media_base.manifest"
+  media_stream() {
+    if [[ -n "$MEDIA_DIR" ]]; then
+      tar -C "$MEDIA_DIR" -cf - objects
+    else
+      (cd "$PROJECT_ROOT" && docker compose exec -T backend sh -c \
+        'mkdir -p /var/lib/ramuvi/media/objects && tar -C /var/lib/ramuvi/media -cf - objects')
+    fi
+  }
+  if media_stream | python3 "$SCRIPT_DIR/validate-media-stream.py" \
+      --manifest "$media_stage/$manifest_name" --paired-dump "$name" --max-bytes "$MEDIA_MAX_BYTES" \
+      | age --recipient "$RECIPIENT" --output "$media_stage/$media_name.partial"; then
+    :
+  else
+    statuses=("${PIPESTATUS[@]}")
+    (( statuses[2] == 0 )) || fail "cifragem da mídia falhou"
+    (( statuses[1] == 0 )) || fail "backup de mídia falhou: backup de mídia inválido"
+    fail "backup de mídia falhou"
+  fi
+  [[ -s "$media_stage/$media_name.partial" && -s "$media_stage/$manifest_name" ]] ||
+    fail "backup de mídia inválido"
+  mv -- "$media_stage/$media_name.partial" "$media_stage/$media_name"
+  (cd "$media_stage" && sha256sum "$media_name" > "$media_name.sha256")
+  for file in "$media_name" "$media_name.sha256" "$manifest_name"; do
+    mv -- "$media_stage/$file" "$OUTPUT_DIR/$file"
+  done
+  rm -rf -- "$media_stage"
+  media_stage=""
   for file in "$media_name" "$media_name.sha256" "$manifest_name"; do
     rclone copyto "$OUTPUT_DIR/$file" "$remote_root/$file" >&2
   done
@@ -75,27 +113,44 @@ if compgen -G "$PROJECT_ROOT/backend/src/main/resources/db/migration/V76__*.sql"
     fail "verificação externa da mídia falhou: backup local preservado, sem rotação"
 fi
 
+# Publish the completeness marker LAST, after ciphertext + sidecars have been
+# checked by reading remote bytes. A failed run leaves only unmarked artifacts.
+# This marker is not proof of decryptability or dump/media referential integrity.
+marker_name="$name.recovery.json"
+media_stage="$(mktemp -d "$OUTPUT_DIR/.ramuvi-media-stage.XXXXXXXX")"
+python3 "$SCRIPT_DIR/recovery-point.py" create "$OUTPUT_DIR" "$name" "$media_name" "$media_stage/$marker_name" ||
+  fail "ponto de recuperação local inválido"
+rclone copyto "$media_stage/$marker_name" "$remote_root/$marker_name" >&2
+printf '%s\n' "$marker_name" > "$check_file"
+rclone check --one-way --download --files-from "$check_file" "$media_stage" "$remote_root" >&2 ||
+  fail "marcador remoto não comprovado; sem rotação"
+mv -- "$media_stage/$marker_name" "$OUTPUT_DIR/$marker_name"
+rm -rf -- "$media_stage"
+media_stage=""
+python3 "$SCRIPT_DIR/recovery-point.py" verify "$OUTPUT_DIR/$marker_name" "${require_media[@]}" >&2 ||
+  fail "ponto de recuperação local inválido"
+
 if (( KEEP_LOCAL > 0 )); then
-  shopt -s nullglob
-  # Media archives rotate under the same rule (only after the remote copy is proven).
-  for pattern in "ramuvi-*.dump.age" "ramuvi-media-*.tar.age"; do
-  archives=("$OUTPUT_DIR"/$pattern)
-  [[ "$pattern" == "ramuvi-*.dump.age" ]] && archives=("${archives[@]/*ramuvi-media-*/}")
-  mapfile -t archives < <(printf '%s\n' "${archives[@]}" | grep -v '^$' || true)
-  if (("${#archives[@]}" > KEEP_LOCAL)); then
-    # Newest-first; daily backups use timestamped names. Only delete an older
-    # backup after rechecking both remote ciphertext and its checksum.
-    mapfile -t sorted_archives < <(ls -1t -- "${archives[@]}")
-    for ((i=KEEP_LOCAL; i<${#sorted_archives[@]}; i++)); do
-      old="${sorted_archives[i]}"
-      [[ -f "$old" && -f "${old}.sha256" ]] || continue
-      printf '%s\n%s\n' "$(basename "$old")" "$(basename "$old").sha256" > "$check_file"
+  # Only complete, independently verified sets participate in rotation.
+  # Unmarked/legacy copies are never removed. Remove the local marker first
+  # so an interruption cannot advertise a partly deleted set as complete.
+  candidates="$(python3 "$SCRIPT_DIR/recovery-point.py" rotation-candidates "$OUTPUT_DIR" "$KEEP_LOCAL" "${require_media[@]}")" ||
+    fail "ponto antigo inválido: rotação local suspensa"
+  if [[ -n "$candidates" ]]; then
+    mapfile -t old_markers <<< "$candidates"
+    for old in "${old_markers[@]}"; do
+      files="$(python3 "$SCRIPT_DIR/recovery-point.py" verify "$OUTPUT_DIR/$old" "${require_media[@]}" --list-files)" ||
+        fail "ponto antigo inválido: rotação local suspensa"
+      printf '%s\n' "$files" > "$check_file"
       rclone check --one-way --download --files-from "$check_file" "$OUTPUT_DIR" "$remote_root" >&2 ||
         fail "cópia antiga não comprovada no destino: rotação local suspensa"
-      rm -f -- "$old" "${old}.sha256" "${old%.tar.age}.manifest"
+      mapfile -t artifacts <<< "$files"
+      rm -- "$OUTPUT_DIR/$old"
+      for file in "${artifacts[@]}"; do
+        [[ "$file" == "$old" ]] || rm -- "$OUTPUT_DIR/$file"
+      done
     done
   fi
-  done
 fi
 
 printf 'Backup cifrado, SHA-256 e cópia externa verificada: %s%s\n' "$name" "${media_name:+ + $media_name}" >&2
