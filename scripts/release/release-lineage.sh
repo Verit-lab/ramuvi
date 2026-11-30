@@ -18,6 +18,8 @@ RAMUVI_RELEASE_HEIRS=(
   "0.13.2|76|verify-v0.13.2-contract.sh"
   "0.13.3|76|verify-v0.13.3-contract.sh"
   "0.13.4|83|verify-v0.13.4-contract.sh"
+  "0.13.5|84|verify-v0.13.5-contract.sh"
+  "0.13.6|86|verify-v0.13.6-contract.sh"
 )
 
 # ramuvi_heir_entry <version> -> prints the registry entry, or fails.
@@ -42,4 +44,28 @@ ramuvi_inherited_version_ok() {
   contract="${entry##*|}"
   lineage_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   [[ -x "$lineage_dir/$contract" ]]
+}
+
+# ADR-0097: the explicitly requested four-hour age policy supersedes only
+# the timer prohibition of ADR-0076 for this registered successor.
+# Other schedulers remain prohibited; future heirs must register their policy.
+ramuvi_session_schedule_ok() {
+  local source="$1" artifact="$2" scheduled status
+  [[ -d "$source" ]] || return 1
+  if scheduled="$(grep -rl --include='*.java' '@Scheduled' "$source")"; then
+    :
+  else
+    status=$?
+    [[ "$status" == 1 ]] || return 1
+  fi
+  if [[ "${RAMUVI_CONTRACT_HEIR:-}" == "0.13.4" || "${RAMUVI_CONTRACT_HEIR:-}" == "0.13.6" ]] && ramuvi_inherited_version_ok "$artifact"; then
+    [[ "$scheduled" == "$source/LiveSessionExpirySweep.java" ]] &&
+      [[ "$(grep -c '@Scheduled' "$scheduled")" == 1 ]] &&
+      grep -Fq '@Scheduled(fixedDelay = 15_000, initialDelay = 15_000)' "$scheduled" &&
+      grep -Fq 'service.expireIfDue(id, now)' "$scheduled" &&
+      grep -Fq 'Duration.ofHours(4)' "$source/SessionService.java" &&
+      grep -Fq 'finishLocked(session, SessionEventActor.SYSTEM)' "$source/SessionService.java"
+  else
+    [[ -z "$scheduled" ]]
+  fi
 }

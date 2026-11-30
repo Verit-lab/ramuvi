@@ -1,6 +1,8 @@
 "use client";
 
 import styles from "./ActivityStepEditor.module.css";
+import WordCloudResponsePreview from "./WordCloudResponsePreview";
+import { WORD_CLOUD_RESPONSE_COUNTS } from "@/lib/word-cloud-limits";
 import {
   ACTIVITY_STEP_DESCRIPTION,
   ACTIVITY_STEP_LABEL,
@@ -277,7 +279,7 @@ export default function ActivityStepEditor({
                           })
                         }
                       >
-                        {[1, 2, 3, 4, 5].map((value) => (
+                        {WORD_CLOUD_RESPONSE_COUNTS.map((value) => (
                           <option key={value} value={value}>
                             {value}
                           </option>
@@ -306,6 +308,9 @@ export default function ActivityStepEditor({
                         <small>Desligada = coletar primeiro e revelar depois.</small>
                       </span>
                     </label>
+                    <div className={styles.spanTwo}>
+                      <WordCloudResponsePreview count={step.wordCloud?.maxWordsPerParticipant ?? 1} />
+                    </div>
                   </div>
                 )}
 

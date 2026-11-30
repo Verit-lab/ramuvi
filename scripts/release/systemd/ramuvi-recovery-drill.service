@@ -6,8 +6,9 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/ramuvi
+WorkingDirectory=/opt/ramuvi/app
 EnvironmentFile=/etc/ramuvi/recovery.env
-ExecStart=/opt/ramuvi/scripts/release/run-periodic-recovery.sh
+ExecStart=/opt/ramuvi/app/scripts/release/run-periodic-recovery.sh
 UMask=0077
+LimitCORE=0
 TimeoutStartSec=600

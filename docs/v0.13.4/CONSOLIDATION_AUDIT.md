@@ -1,0 +1,63 @@
+# Consolidação técnica v0.13 — I9 e triagem I10
+
+Data: 2026-11-28. Baseline imutável: `1b0e2e3b7fa8564eb27791c05eef92e3e0ed340d` (origin/main, merge PR #190). Worktree isolada de consolidação, branch `audit/v013-consolidation`. A0/A1: leitura de código, logs, PRs e VPS, testes locais; A2 apenas documentação de plano. Sem commit, push, merge, alteração de flags, serviços, dados, segredos ou deploy nesta auditoria. Skill architecture-evolution 0.2.0. Parecer: GO para fechar lacunas e auditar; NO-GO para encerramento formal/ativação de flags; produção existente não foi suspensa.
+
+## 1. Autoridade e baseline
+
+- GitHub: [main exata](https://github.com/Verit-lab/ramuvi/commit/1b0e2e3b7fa8564eb27791c05eef92e3e0ed340d), [PR #190](https://github.com/Verit-lab/ramuvi/pull/190), [CI do SHA](https://github.com/Verit-lab/ramuvi/actions/runs/46182334311). Jobs 0 etapas; anotação de cobrança/limite. Não falha de teste. Última CI verde anterior: [46146479703](https://github.com/Verit-lab/ramuvi/actions/runs/46146479703) em 6fa8e8b, não neste SHA. A dispensa específica da CI/E2E do hotfix não equivale a aprovação geral.
+- Notion Memory e página interna Arena Dev/Ramuvi consultados; status de release datado 16/11, v0.11.1, divergente do estado técnico atual. Preservar histórico e governança (GitHub código/ADRs, Notion decisões, Figma visual aprovado); corrigir status do produto sem reescrever ADRs no Notion. Catálogo de recursos localizado; nenhuma nova ferramenta/skill necessária além de architecture-evolution.
+- Última verificação de produção: v0.13.4/V83, com smoke HTTP e restauração local de banco aprovada. O hotfix não alterou backend ou schema. As capacidades de entrega interativa/offline ainda não têm aceite operacional. Detalhes de infraestrutura e evidências privadas permanecem no registro local, não no repositório público. Recuperação externa, RPO/RTO e ativação permanecem pendentes.
+- Tags locais listadas: v0.13.1-rc.1 (não demonstra release formal das versões posteriores; verificar tags remotas antes de publicar).
+
+## 2. I9 — reconciliação de evidência
+
+| Gate | Evidência | Estado |
+|---|---|---|
+| I9-A | Matriz histórica B01–H04 no RELEASE_CANDIDATE; V83/ADR-0094 acrescentados; atualizações de estado precisam distinguir implementação/ativação/aceite. | Parcial reconciliado |
+| I9-B | No SHA auditado: 659/659 frontend unitários, 82/82 Python operacionais, typecheck, lint 0 erros/91 avisos, format:check (escopo configurado), check-metadata, verify-v0.13.4-contract V77–V83, diff check. npm audit --omit=dev --audit-level=high retorna 0 achados reportados. Build Docker e smoke do hotfix anteriores no mesmo conteúdo; backend verify integral e ITs focal anteriores não constituem nova execução nesta rodada. | Parcial; CI exata bloqueada |
+| I9-C | Log integral /tmp/ramuvi-i9c-residual.log: 131 PASS, 11 FAIL, 142 totais no candidato antigo. 3 Chromium + 3 WebKit esperavam botão Continuar Arena; 3 WebKit locator de turma hidden; 2 WebKit erro interno de navegação PWA. Seletores corrigidos no código posterior, outras causas não demonstradas. E2E de importação do PR #190 não executado. | Aberto |
+| I9-D | Baseline HTTP no /tmp/ramuvi-i9d-benchmark.json: 320 GETs + 80 concorrentes. Índice 9 SQL/req; detalhe 10/12/19 SQL para 0/1/8 slots; longo 8 slots 633639 bytes raw, ~318 KB gzip; p95 23,37 ms (8) / 34,27 ms (64). Lote de revisões agora integrado (InteractiveResourceService.java:105–131, JourneyInteractiveCompositionService.java:134–154). 42 ITs selecionados anteriores aprovados; sem medição HTTP comparável após lote, heap/render, mídia limite e SLO. | Aberto |
+| I9-E | Referência de auditoria SHA exato fixada, branch de trabalho separada; sem freeze de aceite, pois C/D, CI e C04 pendentes. | Bloqueado |
+
+Logs desta rodada: /tmp/ramuvi-consolidation-unit.log, -ops.log, -typecheck.log, -lint.log, -format.log, -npm-audit.json. Regressão integral Java, análise CVE Maven, E2E e benchmark pós-lote não repetidos nesta rodada. Não converter checks formais em PASS por inferência.
+
+## 3. PRs e decisões recomendadas
+
+**#151**: head 8fe480f, draft. `git diff main...8fe480f --stat`: somente .env.example, docs/ops/BACKUP_RECOVERY.md e docs/ops/GOOGLE_DRIVE_GMAIL.md (69 inserções). Scripts cifrados/offsite, mídia e systemd já presentes na main. Head 174 commits atrás/1 à frente na comparação atual. Não mesclar o ramo antigo como se fosse toda a implementação. Recuperar apenas configuração/documentação atualizada; adaptar WorkingDirectory, ExecStart e COMPOSE_FILE ao symlink /opt/ramuvi/app e três overrides efetivos. Validar testes de falha, recuperação de par completo e credenciais. Exige chave pública age, custódia da privada fora da VPS, autorização OAuth do destino externo e política de retenção/alertas. Nada disso configurado automaticamente. Prioridade P1.
+
+**#189**: head 5271f0f, draft; 2 commits divergentes de cada lado; V84, ADR-0095, 58 arquivos, 1457 adições/86 remoções. O PR relata 657 frontend, 34 backend focal, 82 operacionais, 4 E2E e restore V84 sintético. Não reexecutados no head atualizado. Lock, prévia vinculada ao impacto, snapshot de gabarito, recorreção auditável, preservação de nota manual e limites de 2.000 tentativas; contrato exclui recalcular XP e peso. Backfill não reconstrói chaves históricas desconhecidas. V83 binário não é rollback semântico após uso de revisão V84. Separar v0.13.5, atualizar contra main, testar concorrência e migração representativa, recuperação compatível e autorização antes de merge/deploy. Não tratar como hotfix.
+
+**C04**: JourneyInteractiveCompositionService.edit:59–60 rejeita edição de qualquer jornada não DRAFT, alternativa novo rascunho. Critério C04 exige edição publicada apenas sem estudo e serializada. É desvio conservador, não vulnerabilidade. Propor aceite explícito da alternativa simplificada (manter pins fixados) ou implementar serialização; não relaxar guardas por conveniência. Decisão humana pendente.
+
+## 4. I10-A/B — triagem de achados
+
+Severidades de engenharia propostas: P1 bloqueia aceite formal/ativação; P2 dívida/risco com mitigação e aceite; P3 organização. Nenhum P0 demonstrado nesta inspeção limitada; não significa ausência de vulnerabilidades. Não houve pentest em produção.
+
+| ID | Prioridade / confiança | Evidência / impacto | Próxima ação / aceite |
+|---|---|---|---|
+| SEC-01 | P1 alta | Recuperação externa e rotina automatizada ainda não homologadas; restore local V83 confirmado. Validar resiliência à perda do host. | Configuração e teste isolados, par PG+mídia cifrado, download/verificação e restauração externa, RPO/RTO aprovados; sem remover backups anteriores. |
+| SEC-02 | P1 alta | backup-offsite.sh:61–66 cria .tar claro, falha do age remove apenas .partial; verificação e cifragem podem deixar mídia clara local. Mesmo em sucesso, há janela em disco. | Caracterizar falha de age/verifier/interrupção com mídia sintética; streaming cifrado ou staging restrito com limpeza robusta, documentar resíduo/crash. Não apagar única recuperação válida. |
+| SEC-03 | P1 média | backup-offsite.sh:61–75 verifica .tar e ciphertext; não prova referência do dump cifrado ao manifesto na mesma execução. Rotação por tipo 78–98 revalida arquivo/checksum, não o manifesto/par inteiro. | Teste de dump órfão, manifesto ausente e interrupção; manifestos de recovery point e retenção atômica por conjunto; restore externo completo no destino isolado. |
+| SEC-04 | P2 alta | frontend/lib/security-headers.ts:55 permite unsafe-inline em script; dívida explícita linhas 4–8; não há XSS demonstrado. | Nonce/hash em experimento separado, impacto no shell estático/PWA, teste de injeção e render/hydration. Não substituir CSP às cegas. |
+| SEC-05 | P2 alta | Inconsistência de headers HSTS observada no ensaio operacional anterior. Evidência detalhada permanece local. | Revisar Nginx/TLS e validar HSTS nos hosts/rotas esperados sem habilitar preload indiscriminadamente. |
+| SEC-06 | P1 para ativação, alta | frontend/public/sw.js:91–119 intercepta cliente offline legado controlado; não é autorização de servidor. Replay antigo e conclusão online compartilham contrato histórico. Flags offline/interativo OFF. | Definir compatibilidade de upgrade e comportamento de clientes antigos; provar replay/autorizações no servidor em ensaio, manter flags OFF até aceite. |
+| SEC-07 | P1 para comercial institucional, alta | InteractiveResourceService.java:28 OWNER fixo teacher, SecurityConfig.java:129–130 papéis globais. Fronteira mono-docente, não provar multitenancy. | Registrar modelo atual; se instituição multi-docente, requisitos de tenancy, identidade, escopo de autorização e isolamento antes de oferta. Não incluir grande reescrita na série atual. |
+| QA-01 | P1 alta | CI exata com 0 etapas, E2E 11 falhas históricas e importação nova não executada. | Recuperar Actions, corrigir causas comprovadas, rerun em Chromium/WebKit; não suprimir testes. |
+| ARC-01 | P2 alta | C04: bloqueio de composição publicada, ver seção 3. | Decisão de contrato e testes antes de editar; manter fail-closed por ora. |
+| ARC-02 | P2 alta | N+1 de revisões mitigado por lote limitado, não medir benefício por inferência. | Repetição no fixture e schema representativo; consulta/payload/latência/heap, orçamento. Não cachear globalmente por antecipação. |
+| ARC-03 | P2 média | Triagem de complexidade: ArenaView 1731 linhas, ProjectorView 1233, StudentJoinFlow 957, MechanicsService 1072, JourneyService 780. Lint 91 avisos. Contagem não prova violação SOLID. | Mapear responsabilidade, acoplamento e alterações recorrentes; testes de caracterização; selecionar somente recortes com custo observável; não reescrever arquivos por tamanho. |
+| DOC-01 | P2 alta | ADR-0090–0094 descrevem implementação/aceite desatualizados; Notion v0.11.1; plano ainda menciona V82 e publicação futura. | Separar decisão, código integrado, deploy, flags e aceite; atualizar documentos datados sem fabricar aprovação. |
+
+**Controles positivos vistos em código**: SecurityConfig usa CSRF cookie e roles STUDENT/TEACHER; rotas tokenizadas /learn usam StudyPrincipalResolver e no-store/private, controlador offline exige OIDC/flags. Importador SafeMediaFetcher possui HTTPS/allowlist, valida DNS público no resolver de conexão, revalida redirects e limita bytes/tempo; nenhum teste SSRF adversarial novo nesta rodada. Lote SQL usa parâmetros, chave composta e validação SHA/contrato, preserva pin/ordem. Parser JSON normaliza somente transporte, conserva strings e schema. Não há justificativa demonstrada para redesenhar essas partes. Testes adicionais de IDOR, CSRF, rate limiting, dependências Maven, WebSocket, OIDC real, conteúdo ativo e logs/PII permanecem escopo I10 independente.
+
+## 5. Sequência proposta, dependências e gates
+
+1. I9-C residual: rodar regressões exatas dos três grupos de falhas, importação arquivo/colagem, fixture legado real v1/v2, rotas Teach/Learn/Join e piloto; testar local isolado; sem ações de escrita em produção para smoke. Diferenciar limitação WebKit/ambiente de defeito de produto.
+2. I9-D: repetir benchmark comparável no banco sintético, 0/1/8/64, índice/detalhe, SQL, payload raw/gzip, mídia próxima ao limite e heap/concorrência. Definir orçamento aprovado e condições de regressão; não fixar latência de VPS por loopback.
+3. Em paralelo, trilha I12-A/SEC-01–03: reconciliar #151, criar testes de falha, revisar configuração real, preparar age e destino externo com autorização; provar recuperação de conjunto e alertas. Não ativar rotação nem remover backups locais antes de aceite.
+4. I9-E: resolver C04, reconciliar ADRs e riscos; SHA limpo, CI no SHA, sem P0/P1 funcional, congelamento explicitamente aceito. Referência atual serve para triagem I10; não substitui freeze.
+5. I10-A/B: auditoria independente completa do SHA final, matriz endpoints/roles/escopo, segurança de conteúdo e infraestrutura, dependências, domínio/transações, SOLID/DRY e acessibilidade. I11: correções autorizadas em fatias pequenas, revalidação focal/ampla, verificação independente.
+6. V0.13.5: #189 separada, gates V84; depois concluir I12, piloto físico Android/iOS, áudio real, dois projetores, CI, backups/restauração externa, aceite e release. Não habilitar flags sem autorização própria.
+7. V0.14: Figma-first, escopo congelado e decisões revisadas. Nenhuma nova funcionalidade necessária para completar este diagnóstico.
+
+Próximo trabalho técnico recomendado: fechar I9-C/D e SEC-02/03 antes de habilitar automação de backup ou iniciar V84; decisão de C04 em paralelo. O responsável deve regularizar GitHub Actions e aprovar destino/custódia de chaves. Esta documentação não autoriza merge, deploy, exclusão de branches nem mudança de flags.

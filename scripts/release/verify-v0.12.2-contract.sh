@@ -30,8 +30,8 @@ grep -q 'uk_class_sessions_one_active_per_classroom' backend/src/main/resources/
   fail 'Índice único de sessão ativa por turma ausente'
 grep -q 'findByIdForUpdate' backend/src/main/java/br/com/arenadev/session/SessionService.java ||
   fail 'Início de aula deve serializar pela turma'
-! grep -rq '@Scheduled' backend/src/main/java/br/com/arenadev/session ||
-  fail 'Sessão nunca pode ser encerrada por temporizador'
+ramuvi_session_schedule_ok backend/src/main/java/br/com/arenadev/session "$(node -p 'require("./frontend/package.json").version')" ||
+  fail 'Política de expiração de sessão incompatível com o contrato histórico e o sucessor registrado'
 grep -q 'byte\[\] secret = new byte\[20\]' backend/src/main/java/br/com/arenadev/content/share/LibraryShareService.java ||
   fail 'Token de compartilhamento deve ter 160 bits'
 grep -q '"/api/library/shares/preview"' backend/src/main/java/br/com/arenadev/config/SecurityConfig.java ||

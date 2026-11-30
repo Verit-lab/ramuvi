@@ -1,6 +1,7 @@
 package br.com.arenadev.quiz;
 
 import br.com.arenadev.activity.ActivityQuestion;
+import br.com.arenadev.activity.ActivityRepository;
 import br.com.arenadev.activity.ActivityQuestionRepository;
 import br.com.arenadev.activity.QuestionType;
 import br.com.arenadev.interaction.QuizInteractionShadowBridge;
@@ -36,6 +37,7 @@ public class QuizService {
     private final ClassSessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
     private final ActivityQuestionRepository questionRepository;
+    private final ActivityRepository activityRepository;
     private final SessionRealtimeGateway realtimeGateway;
     private final LiveStageService liveStageService;
     private final ScoreEventService scoreEventService;
@@ -49,6 +51,7 @@ public class QuizService {
             ClassSessionRepository sessionRepository,
             SessionParticipantRepository participantRepository,
             ActivityQuestionRepository questionRepository,
+            ActivityRepository activityRepository,
             SessionRealtimeGateway realtimeGateway,
             LiveStageService liveStageService,
             ScoreEventService scoreEventService,
@@ -61,6 +64,7 @@ public class QuizService {
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
         this.questionRepository = questionRepository;
+        this.activityRepository = activityRepository;
         this.realtimeGateway = realtimeGateway;
         this.liveStageService = liveStageService;
         this.scoreEventService = scoreEventService;
@@ -79,6 +83,8 @@ public class QuizService {
             throw new IllegalArgumentException("Já existe um Quiz preparado ou em andamento nesta sessão.");
         }
 
+        UUID activityId = questionRepository.findActivityId(questionId).orElseThrow(() -> new ResourceNotFoundException("Questão não encontrada."));
+        activityRepository.findLocked(activityId).orElseThrow(() -> new ResourceNotFoundException("Atividade não encontrada."));
         ActivityQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Questão não encontrada."));
         ensureQuestionBelongsToSessionClassroom(session, question);
@@ -270,7 +276,7 @@ public class QuizService {
 
     private EvaluationSummary evaluateLockedRound(QuizRound round) {
         ActivityQuestion question = round.getQuestion();
-        Object expected = readJsonValue(question.getAnswerJson());
+        Object expected = readJsonValue(round.getAnswerKeySnapshot());
         int evaluatedAnswers = 0;
         int correctAnswers = 0;
         int awardedXp = 0;
@@ -379,7 +385,7 @@ public class QuizService {
                 totalAnswers,
                 publicResultsVisible,
                 distribution,
-                exposeResults ? readJsonValue(question.getAnswerJson()) : null,
+                exposeResults ? readJsonValue(round.getAnswerKeySnapshot()) : null,
                 round.getOpenedAt(),
                 round.getLockedAt(),
                 round.getRevealedAt(),
@@ -401,7 +407,7 @@ public class QuizService {
                 answer != null,
                 answer == null ? null : readJsonValue(answer.getAnswerJson()),
                 resultsVisible,
-                resultsVisible ? readJsonValue(round.getQuestion().getAnswerJson()) : null,
+                resultsVisible ? readJsonValue(round.getAnswerKeySnapshot()) : null,
                 answer == null ? null : answer.getSubmittedAt(),
                 answer == null ? null : answer.getUpdatedAt()
         );

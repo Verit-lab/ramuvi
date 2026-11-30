@@ -625,3 +625,22 @@
 @media(max-width:720px) {
   .embeddedJoin :global(.student-join-card:has(.student-live-view)) { padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
 }
+
+/* Mobile: direct access to the three primary learning destinations, no redundant brand row. */
+.mobilePrimary { display: none; }
+@media (max-width:820px) {
+  .mobileHeader { position: relative; top: auto; height: auto; min-height: 52px; padding: 4px 8px; gap: 4px; backdrop-filter: none; }
+  .mobilePrimary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); flex: 1 1 0; min-width: 0; gap: 2px; }
+  .mobilePrimary a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px; color: var(--study-fg); text-decoration: none; font-size: .75rem; font-weight: 650; border-radius: 8px; }
+  .mobilePrimary a[aria-current=page] { color: var(--study-accent-ink); background: var(--study-tint); }
+  .mobilePrimary svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linejoin: round; }
+  .mobileHeaderActions { flex: 0 0 auto; margin: 0; }
+  .mobileMenuButton { width: auto; min-width: 44px; padding-inline: 8px; font-size: .75rem; font-weight: 650; }
+  .mobileNavigation { position: relative; top: auto; }
+  .studyWorkspace .main { padding-top: 20px; }
+}
+
+.studyQuickActions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; margin-top: 1rem; }
+.studyQuickActions a { display: grid; gap: .3rem; padding: .9rem; border: 1px solid var(--study-line); border-radius: 12px; color: var(--study-fg); background: var(--study-panel); text-decoration: none; }
+.studyQuickActions a span { font-size: .83rem; color: var(--study-ink-soft); line-height: 1.4; }
+@media (max-width:560px) { .studyQuickActions { grid-template-columns: minmax(0,1fr); } }

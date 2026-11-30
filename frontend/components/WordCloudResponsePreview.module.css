@@ -1,0 +1,8 @@
+.preview { display: grid; gap: .55rem; min-width: 0; width: 100%; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+.heading strong { font-size: .9rem; }
+.heading span, .preview small { color: var(--ds-text-secondary, var(--muted)); font-size: .8rem; line-height: 1.45; }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .45rem; }
+.slot { display: grid; gap: .25rem; min-width: 0; padding: .5rem .65rem; border: 1px solid var(--border); border-radius: .55rem; overflow-wrap: anywhere; }
+.slot span:first-child { font-size: .75rem; font-weight: 750; color: var(--ds-accent-text); }
+.slot span:last-child { color: var(--ds-text-secondary, var(--muted)); font-size: .8rem; }

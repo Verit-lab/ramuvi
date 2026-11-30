@@ -38,6 +38,24 @@ public class ActivityQuestion {
     @Column(name = "answer_json", columnDefinition = "text")
     private String answerJson;
 
+    @Column(name = "key_revision", nullable = false)
+    private int keyRevision;
+
+    @Column(name = "individually_annulled", nullable = false)
+    private boolean individuallyAnnulled;
+
+    public void reviseObjectiveKey(String newKey, boolean annulled) {
+        if (type != QuestionType.MULTIPLE_CHOICE && type != QuestionType.TRUE_FALSE) {
+            throw new IllegalStateException("A questão não é objetiva.");
+        }
+        this.answerJson = java.util.Objects.requireNonNull(newKey);
+        this.individuallyAnnulled = annulled;
+        this.keyRevision = Math.incrementExact(keyRevision);
+    }
+
+    public int getKeyRevision() { return keyRevision; }
+    public boolean isIndividuallyAnnulled() { return individuallyAnnulled; }
+
     @Column(name = "expected_answer", columnDefinition = "text")
     private String expectedAnswer;
 

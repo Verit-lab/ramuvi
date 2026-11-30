@@ -6,7 +6,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,14 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     boolean existsByClassroomId(UUID classroomId);
 
     Optional<ClassSession> findFirstByClassroomIdAndStatus(UUID classroomId, SessionStatus status);
+
+    @Query("""
+            select session.id from ClassSession session
+            where session.status = :status and session.startedAt <= :cutoff
+            order by session.startedAt, session.id
+            """)
+    List<UUID> findExpiredIds(@Param("status") SessionStatus status,
+                              @Param("cutoff") Instant cutoff, Pageable page);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

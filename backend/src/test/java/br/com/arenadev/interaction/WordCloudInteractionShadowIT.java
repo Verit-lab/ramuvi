@@ -43,6 +43,18 @@ class WordCloudInteractionShadowIT {
     @Autowired private InteractionShadowObservationRepository observationRepository;
 
     @Test
+    void expandedCapacityRemainsEquivalentInInteractionCore() {
+        Scenario scenario = scenario(1);
+        var round = wordCloudService.create(scenario.sessionId(),
+                new WordCloudService.CreateCommand("Dez respostas", true, 10)).round();
+        var terms = java.util.stream.IntStream.rangeClosed(1, 10).mapToObj(i -> "Termo " + i).toList();
+        wordCloudService.submit(scenario.sessionId(), scenario.participants().getFirst().getId(), terms);
+        var comparison = shadowService.compare(round.id());
+        assertThat(comparison.equivalent()).isTrue();
+        assertThat(comparison.legacy().submissionCount()).isEqualTo(10);
+    }
+
+    @Test
     void shadowPreservesParticipantListsAndNormalizedFrequency() {
         Scenario scenario = scenario(2);
         UUID firstParticipant = scenario.participants().get(0).getId();

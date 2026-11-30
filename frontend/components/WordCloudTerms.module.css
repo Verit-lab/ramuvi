@@ -1,0 +1,36 @@
+.cloud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: baseline;
+  gap: .65rem 1.15rem;
+  list-style: none;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 3rem);
+  min-height: clamp(12rem, 32vh, 24rem);
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+}
+.cloud li {
+  display: inline;
+  max-width: 100%;
+  font-size: calc(var(--term-size) * .0625rem);
+  font-weight: 750;
+  line-height: 1.18;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cloud small {
+  margin-inline-start: .3em;
+  color: var(--ds-accent-text);
+  font-size: .55em;
+  white-space: nowrap;
+}
+.cloud .highlight { color: var(--ds-accent-text); font-weight: 900; }
+@media (max-width: 560px) {
+  .cloud { gap: .55rem .85rem; padding: 1rem; }
+  .cloud li { font-size: max(1rem, calc(var(--term-size) * .045rem)); }
+}

@@ -23,6 +23,10 @@ public class QuizInteractionAdapter {
     }
 
     public InteractionDefinition toDefinition(ActivityQuestion question) {
+        return toDefinition(question, Objects.requireNonNull(question, "A questão é obrigatória.").getAnswerJson());
+    }
+
+    public InteractionDefinition toDefinition(ActivityQuestion question, String answerKey) {
         Objects.requireNonNull(question, "A questão é obrigatória.");
         if (question.getId() == null) {
             throw new IllegalArgumentException("A questão precisa estar persistida antes da adaptação.");
@@ -68,7 +72,7 @@ public class QuizInteractionAdapter {
             }
         }
 
-        String correctKey = correctOptionKey(question);
+        String correctKey = correctOptionKey(question, answerKey);
         definition.configureEvaluation(
                 writeJson(Map.of("correctOptionKeys", List.of(correctKey)))
         );
@@ -103,7 +107,11 @@ public class QuizInteractionAdapter {
     }
 
     public String correctOptionKey(ActivityQuestion question) {
-        Object expected = readJsonValue(question.getAnswerJson());
+        return correctOptionKey(question, question.getAnswerJson());
+    }
+
+    private String correctOptionKey(ActivityQuestion question, String answerKey) {
+        Object expected = readJsonValue(answerKey);
         String key = switch (question.getType()) {
             case MULTIPLE_CHOICE -> {
                 if (!(expected instanceof String selected) || selected.isBlank()) {

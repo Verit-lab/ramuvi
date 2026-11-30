@@ -1,6 +1,6 @@
 {
   "name": "ramuvi-web",
-  "version": "0.13.4",
+  "version": "0.13.6",
   "private": true,
   "scripts": {
     "dev": "next dev",

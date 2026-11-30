@@ -1593,6 +1593,63 @@ test("v0.10 Spotlight: uma ação primária confirma sem XP ou com XP explicitam
   } finally { await api.dispose(); }
 });
 
+test("materiais da aula: liberar e retirar consulta sem modificar o palco", async ({ page, browser }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const student = await studentContext.newPage();
+  try {
+    const fixture = await createArenaFixture(api, csrfHeaders, 1);
+    const title = `Consulta independente ${fixture.session.id.slice(0,8)}`;
+    const body = "Conteúdo autorizado somente para esta aula.";
+    const created = await api.post("/api/library/resources", {
+      headers: csrfHeaders,
+      data: { title, summary: "Material de apoio", body: "# Consulta\n\n" + body,
+        format: "MARKDOWN", sourceType: "MANUAL", subject: "Estudo", tags: [], language: "pt-BR" },
+    });
+    await expectOk(created, "Material da aula");
+    const codeResponse = await api.get(`/api/sessions/${fixture.session.id}/join-code`);
+    await expectOk(codeResponse, "Código de sessão");
+    const { code } = await codeResponse.json() as { code: string };
+    const stagePath = `/api/sessions/${fixture.session.id}/stage`;
+    const beforeResponse = await api.get(stagePath);
+    await expectOk(beforeResponse, "Palco inicial");
+    const before = await beforeResponse.json();
+
+    await student.goto(`/join?code=${code}`);
+    await student.getByPlaceholder("Matrícula, e-mail ou nome").fill("Aluno Shell 01");
+    await student.getByRole("button", { name: "Entrar na sessão" }).click();
+    await student.getByRole("navigation", { name: "Seções da aula" }).getByRole("button", { name: "Materiais" }).click();
+    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+
+    await openArena(page, fixture.classroomName, fixture.sessionTitle);
+    await openArenaMaterial(page);
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
+    await dialog.getByRole("button", { name: new RegExp(title) }).click();
+    await expect(dialog.getByRole("button", { name: "Liberar para os alunos" })).toBeEnabled();
+    await student.getByRole("button", { name: "Atualizar materiais" }).click();
+    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Liberar para os alunos" }).click();
+    await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toBeVisible();
+    await student.getByRole("button", { name: "Atualizar materiais" }).click();
+    await student.getByRole("button", { name: new RegExp(title) }).click();
+    await expect(student.getByTestId("library-material").getByText(body)).toBeVisible();
+    expect(await student.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    expect(await (await api.get(stagePath)).json()).toEqual(before);
+
+    await dialog.getByRole("button", { name: `Retirar acesso a ${title}` }).click();
+    await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toHaveCount(0);
+    await student.getByRole("button", { name: "Atualizar materiais" }).click();
+    await expect(student.getByTestId("library-material")).toHaveCount(0);
+    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    expect(await (await api.get(stagePath)).json()).toEqual(before);
+  } finally {
+    await studentContext.close();
+    await api.dispose();
+  }
+});
+
 test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente snapshot ativo", async ({ page, browser }) => {
   test.setTimeout(110_000);
   const { api, csrfHeaders } = await authenticatedApi();

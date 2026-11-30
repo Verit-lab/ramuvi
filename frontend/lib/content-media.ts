@@ -58,6 +58,13 @@ export function projectorAssets(code: string): AssetResolver {
   return (id) => blobFrom(`/api/projector/${segment(code)}/material/assets/${segment(id)}`, undefined, "omit");
 }
 
+/** Independent material grant in a live lesson: token never travels in the URL. */
+export function lessonMaterialAssets(code: string, grantId: string, token: string): AssetResolver {
+  return (id) => blobFrom(
+    `/api/join/${segment(code)}/lesson-materials/${segment(grantId)}/assets/${segment(id)}`,
+    { cache: "no-store", headers: { "X-Participant-Token": token } }, "omit");
+}
+
 /** Journey chapter read with a device study claim (header credential). */
 export function journeyDeviceAssets(journeyId: string, contentId: string, token: string): AssetResolver {
   return (id) => blobFrom(

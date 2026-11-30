@@ -608,3 +608,9 @@
   .headerRevealControl { grid-column: 1 / -1; width: 100%; }
   .headerRevealControl > label { width: 100%; }
 }
+
+/* Round controls stay at the top, independent of the height of the cloud. */
+.roundSummary { margin: 0; color: var(--ds-text-secondary, var(--muted)); font-size: .82rem; line-height: 1.45; }
+.roundSummary span { color: var(--ds-text-secondary, var(--muted)); }
+.participationCard > small { font-size: .78rem; }
+.liveShell .primary, .liveShell .danger { min-height: 44px; }

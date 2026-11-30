@@ -17,5 +17,6 @@ test("student mobile navigation exposes the same five destinations as desktop", 
   assert.match(shell, /aria-controls="student-mobile-navigation"/);
   assert.match(shell, /setMobileMenuOpen\(false\)/);
   assert.match(css, /@media\(max-width:820px\)/);
-  assert.match(css, /\.mobileNavigation\{position:sticky/);
+  assert.match(shell, /aria-label="Navegação principal"/);
+  assert.match(css, /\.mobileHeader \{ position: relative/);
 });

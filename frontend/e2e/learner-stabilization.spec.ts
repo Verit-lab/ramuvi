@@ -173,7 +173,7 @@ test("/learn/live isola conta OIDC de tokens locais e mantém ingresso de convid
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
   });
   await page.goto("/learn/live");
-  await expect(page.getByRole("heading", { name: "Aulas das minhas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aulas ao vivo" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Suas aulas ao vivo" })).toContainText("Turma da conta B");
   await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
   await expect(page.getByText("Turma A")).toHaveCount(0);

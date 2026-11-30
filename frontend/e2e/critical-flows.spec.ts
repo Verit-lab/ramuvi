@@ -152,7 +152,11 @@ async function openProjector(
   code: string,
   classroomName: string,
 ) {
-  const context = await browser.newContext();
+  // The projector is a room display, independent of the teacher/participant
+  // viewport. Preserve its desktop header assertions in both browser engines.
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false,
+  });
   const page = await context.newPage();
   await page.goto(`/projector?code=${encodeURIComponent(code)}`);
   await expect(page.getByText(classroomName, { exact: true })).toBeVisible();
@@ -165,6 +169,42 @@ async function openProjector(
   });
   return { context, page };
 }
+
+test("nuvem: prévia docente acompanha o limite configurado em desktop e celular", async ({ page }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  try {
+    const fixture = await createSessionFixture(api, csrfHeaders, "CLOUD-PREVIEW");
+    await page.goto("/teach");
+    await page.getByLabel("Usuário").fill(teacherUsername);
+    await page.getByLabel("Senha").fill(teacherPassword);
+    const [login] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
+      page.getByRole("button", { name: "Entrar", exact: true }).click(),
+    ]);
+    expect(login.status(), await login.text()).toBe(200);
+    await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
+    const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
+    const limit = page.getByRole("combobox", { name: "Respostas por aluno" });
+    const preview = page.getByRole("group", { name: "Prévia das respostas do aluno" });
+    await expect(preview).toBeVisible();
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const count of [1, 5, 6, 10]) {
+        await limit.selectOption(String(count));
+        await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(count);
+      }
+      const bounds = await preview.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    }
+  } finally {
+    await api.dispose();
+  }
+});
 
 test("professor entra na Arena e participante reconecta à sessão", async ({
   browser,
@@ -198,9 +238,18 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     );
     await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
-    await expect(
-      page.locator("aside.arena-cockpit-nav").getByText("RAMUVI", { exact: true }),
-    ).toBeVisible();
+    const arenaNav = page.getByRole("complementary", { name: "Ferramentas da Arena" });
+    await expect(arenaNav.getByRole("button", { name: "Voltar para Turmas" })).toBeVisible();
+    const mobileMenu = arenaNav.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) {
+      await mobileMenu.click();
+      const menu = page.getByRole("dialog", { name: "Menu da Arena" });
+      await expect(menu.getByRole("button", { name: "Roteiro da aula" })).toBeVisible();
+      await menu.getByRole("button", { name: "Fechar menu da Arena" }).click();
+      await expect(menu).toHaveCount(0);
+    } else {
+      await expect(arenaNav.getByText("RAMUVI", { exact: true })).toBeVisible();
+    }
     await expect(
       page.getByRole("navigation", { name: "Turma atual" })
         .getByRole("button", { name: `Voltar para a turma ${fixture.classroomName}` }),
@@ -266,6 +315,7 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
     });
     await expectOk(activity, "Atividade para teste mobile");
     await joinParticipant(participantPage, fixture.joinCode.code, fixture.classroomName, fixture.registration, fixture.studentNickname);
+    await participantPage.getByRole("button", { name: "Atividades", exact: true }).click();
     await participantPage.getByRole("button", { name: "Iniciar atividade" }).click();
     await expect(participantPage.getByRole("dialog", { name: /Atividade Acessibilidade QA/ })).toBeVisible();
     const toggle = participantPage.locator('summary[aria-label="Acessibilidade"]');
@@ -412,7 +462,7 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
             slideContent: null,
             wordCloud: {
               prompt: cloudPrompt,
-              maxWordsPerParticipant: 1,
+              maxWordsPerParticipant: 10,
               liveReveal: false,
             },
             poll: null,
@@ -498,13 +548,31 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(
       projector.page.getByText(cloudPrompt, { exact: true }),
     ).toBeVisible();
-    await participantPage
-      .getByPlaceholder("Sua palavra ou expressão")
-      .fill(cloudWord);
-    await participantPage.getByRole("button", { name: "Enviar" }).click();
-    await expect(
-      participantPage.getByText(cloudWord, { exact: true }),
-    ).toBeVisible();
+    await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10)$/ })).toHaveCount(10);
+    await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
+    await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
+    const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
+    await liveSections.getByRole("button", { name: "Materiais" }).click();
+    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await liveSections.getByRole("button", { name: "Atividades" }).click();
+    await expect(participantPage.getByRole("heading", { name: "Entregas da turma" })).toBeVisible();
+    await liveSections.getByRole("button", { name: "Dinâmica" }).click();
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 1", exact: true })).toHaveValue(cloudWord);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 2", exact: true })).toHaveValue("Deep fake");
+    await participantPage.getByRole("textbox", { name: "Resposta 3", exact: true }).fill("Deepfake");
+    await participantPage.getByRole("button", { name: "Enviar respostas (3)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: /Resposta [1-2] · registrada/ })).toHaveCount(2);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 1 · registrada", exact: true })).toHaveValue(cloudWord);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 3", exact: true })).toHaveValue("Deepfake");
+    await participantPage.getByRole("textbox", { name: "Resposta 3", exact: true }).fill("Phishing");
+    await participantPage.getByRole("button", { name: "Enviar respostas (1)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 3 · registrada", exact: true })).toHaveValue("Phishing");
+    for (let i = 4; i <= 10; i++) {
+      await participantPage.getByRole("textbox", { name: `Resposta ${i}`, exact: true }).fill(`Termo ${i}`);
+    }
+    await participantPage.getByRole("button", { name: "Enviar respostas (7)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10) · registrada$/ })).toHaveCount(10);
+    await expect(participantPage.getByText("Envio concluído. Aguarde o professor.")).toBeVisible();
 
     const cloudStateResponse = await api.get(
       `/api/sessions/${fixture.session.id}/word-cloud`,
@@ -896,6 +964,8 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(
@@ -1133,6 +1203,9 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     const linkedMaterial = await api.get(`/api/sessions/${fixture.session.id}/contextual-material`);
     await expectOk(linkedMaterial, "Vínculo após recuperação");
     expect((await linkedMaterial.json()) as { resourceId: string }).toMatchObject({ resourceId: materialId });
+    // The contextual material action lives inside the collapsed Arena menu on mobile.
+    const materialMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await materialMenu.isVisible()) await materialMenu.click();
     await page.getByRole("button", { name: "Abrir material" }).click();
     await expect(page.getByRole("dialog", { name: "Biblioteca nesta aula" })
       .getByRole("heading", { name: targetTitle })).toBeVisible();
@@ -1202,6 +1275,8 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(page.getByRole("heading", { name: "Verificar aprendizagem" })).toBeVisible();
@@ -1338,6 +1413,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();
     await page.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByText("Integrações externas", { exact: true }).first().click();
     const panel = page.getByRole("region", { name: "Integrações externas" });
     await expect(panel.getByText("Microsoft Teams", { exact: true })).toBeVisible();
     await expect(panel.getByText("Google Classroom", { exact: true })).toBeVisible();
@@ -1372,4 +1448,107 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
       }
     }
   } finally { await api.dispose(); }
+});
+
+
+test("correção objetiva não ocupa a fila manual e mantém consulta recolhida", async ({ page }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  const participant = await request.newContext({ baseURL: apiBaseUrl });
+  try {
+    const fixture = await createSessionFixture(api, csrfHeaders, "GRADING");
+    const truth = { id: null, type: "TRUE_FALSE", statement: "Um smartphone é um computador.", difficulty: "EASY", points: 3, answer: true };
+    const open = { id: null, type: "OPEN", statement: "Explique seu raciocínio.", difficulty: "EASY", points: 2, expectedAnswer: "Explicação coerente" };
+    const joined = await participant.post("/api/join/" + fixture.joinCode.code, { data: { identity: fixture.registration, rememberDevice: false } });
+    await expectOk(joined, "Ingresso QA de avaliação");
+    const { access: { token } } = await joined.json();
+    const headers = { "X-Participant-Token": token };
+    for (const mixed of [false, true]) {
+      const created = await api.post("/api/activities", {
+        headers: csrfHeaders,
+        data: { classroomId: fixture.classroom.id, title: (mixed ? "Mista" : "Objetiva") + " QA " + fixture.suffix,
+          topic: "Avaliação", points: 10, onTimeBonus: 0, questions: mixed ? [truth, open] : [truth] },
+      });
+      await expectOk(created, "Atividade QA de avaliação");
+      const activity = await created.json();
+      const base = "/api/join/" + fixture.joinCode.code + "/activities/" + activity.id;
+      const started = await participant.post(base + "/start", { headers });
+      await expectOk(started, "Iniciar atividade");
+      const card = await started.json();
+      const question = card.questions.find((q: { type: string }) => q.type === "TRUE_FALSE");
+      const option = question.options.find((o: { text: string }) => o.text === "Verdadeiro");
+      const path = base + "/submissions/" + card.submissionId;
+      const item = await participant.put(path + "/items/" + activity.questions[0].id, {
+        headers, data: { kind: "QUESTION_RESPONSE", questionId: question.id, position: 0, content: { value: option.id } },
+      });
+      await expectOk(item, "Salvar resposta objetiva");
+      if (mixed) {
+        const manual = card.questions.find((q: { type: string }) => q.type === "OPEN");
+        await expectOk(await participant.put(path + "/items/" + manual.id, {
+          headers, data: { kind: "QUESTION_RESPONSE", questionId: manual.id, position: 1, content: { value: "Minha explicação" } },
+        }), "Salvar resposta aberta");
+      }
+      const submitted = await participant.post(path + "/submit", { headers });
+      await expectOk(submitted, "Enviar atividade");
+      expect((await submitted.json()).submissionStatus).toBe(mixed ? "SUBMITTED" : "GRADED");
+    }
+    await page.goto("/teach");
+    await page.getByLabel("Usuário").fill(teacherUsername);
+    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
+    await page.getByRole("tab", { name: "Atividades" }).click();
+    const objective = page.locator("article").filter({ has: page.getByText("Objetiva QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
+    await objective.getByRole("button", { name: "Entregas", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Consultar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corrigir", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Consultar", exact: true }).click();
+    await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
+    await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
+    await page.getByText("Consultar respostas objetivas (1)", { exact: true }).click();
+    await expect(page.getByText(truth.statement, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    const mixed = page.locator("article").filter({ has: page.getByText("Mista QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
+    await mixed.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByRole("button", { name: "Corrigir pendências (1)", exact: true }).click();
+    await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
+    await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
+    await expect(page.getByText(open.statement, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("1 critérios objetivos já pontuados automaticamente.")).toBeVisible();
+    await expect(page.getByRole("spinbutton")).toHaveCount(1);
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    const refreshed = page.waitForResponse(response => response.request().method() === "GET" && /\/api\/activities\/[0-9a-f-]+$/.test(response.url()));
+    await objective.getByRole("button", { name: "Abrir / editar", exact: true }).click();
+    const freshActivity = await (await refreshed).json();
+    expect(freshActivity.orderLocked).toBe(true);
+    await page.getByRole("button", { name: /Preparar questões/ }).click();
+    const panel = page.getByRole("region", { name: "Revisar gabarito e recorrigir turma" });
+    await expect(panel).toBeVisible();
+    await panel.getByLabel("Questão objetiva").selectOption({ label: "1. " + truth.statement });
+    await panel.getByRole("radio", { name: "Falso", exact: true }).check();
+    await panel.getByRole("button", { name: "Visualizar impacto" }).click();
+    const impact=panel.getByRole("region", { name: "Impacto da recorreção" });
+    await expect(impact.getByText("1 notas alteradas: 0 aumentam, 1 diminuem. 0 já publicadas.")).toBeVisible();
+    await impact.getByLabel("Justificativa obrigatória").fill("Revisão sintética do gabarito.");
+    await impact.getByRole("button", { name: "Salvar gabarito e recorrigir turma" }).click();
+    await expect(panel.getByRole("status")).toContainText("1 notas atualizadas");
+    await panel.getByText("Histórico de revisões (1)").click();
+    await panel.getByRole("button", { name: "Consultar notas alteradas" }).click();
+    await expect(panel.getByText(/3 → 0 pontos nesta questão/)).toBeVisible();
+    await panel.getByRole("checkbox", { name: /Anular para atividades individuais/ }).check();
+    await panel.getByRole("button", { name: "Visualizar impacto" }).click();
+    await expect(impact.getByText("1 notas alteradas: 1 aumentam, 0 diminuem. 0 já publicadas.")).toBeVisible();
+    await impact.getByLabel("Justificativa obrigatória").fill("Anulação sintética.");
+    await impact.getByRole("button", { name: "Salvar gabarito e recorrigir turma" }).click();
+    await expect(panel.getByText("Histórico de revisões (2)")).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await objective.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByText("Estatísticas por questão", { exact: true }).click();
+    await page.getByRole("button", { name: "Calcular estatísticas" }).click();
+    await expect(page.getByText("0 acertos · 0 erros · 0 sem resposta · 0 revisão manual · 1 anuladas")).toBeVisible();
+  } finally {
+    await participant.dispose();
+    await api.dispose();
+  }
 });

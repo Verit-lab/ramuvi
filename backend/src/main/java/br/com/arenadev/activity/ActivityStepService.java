@@ -1,5 +1,7 @@
 package br.com.arenadev.activity;
 
+import br.com.arenadev.wordcloud.WordCloudLimits;
+
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,8 +135,8 @@ public class ActivityStepService {
         if (config.prompt().trim().length() > 280) {
             throw new IllegalArgumentException("Bloco " + position + ": pergunta da Nuvem excede 280 caracteres.");
         }
-        if (config.maxWordsPerParticipant() < 1 || config.maxWordsPerParticipant() > 5) {
-            throw new IllegalArgumentException("Bloco " + position + ": máximo de palavras deve ficar entre 1 e 5.");
+        if (!WordCloudLimits.validResponseCount(config.maxWordsPerParticipant())) {
+            throw new IllegalArgumentException("Bloco " + position + ": máximo de palavras deve ficar entre " + WordCloudLimits.responseRange() + ".");
         }
     }
 

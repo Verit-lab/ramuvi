@@ -59,7 +59,7 @@ public class ActivityService {
     @Transactional
     public ActivityView update(UUID id, ActivityInput input) {
         validateInput(input);
-        Activity activity = requireActivity(id);
+        Activity activity = activityRepository.findLocked(id).orElseThrow(() -> new ResourceNotFoundException("Atividade não encontrada."));
         if (!activity.getClassroom().getId().equals(input.classroomId())) {
             throw new IllegalArgumentException("A atividade não pode ser movida para outra turma. Use a cópia entre turmas.");
         }
@@ -67,22 +67,22 @@ public class ActivityService {
         boolean questions = input.individualQuestionOrder() == null ? activity.isIndividualQuestionOrder() : input.individualQuestionOrder();
         validateIndividualOrder(options, questions);
         boolean orderChanged = options != activity.isIndividualOptionOrder() || questions != activity.isIndividualQuestionOrder();
-        if (orderChanged && activityRepository.hasSubmissions(activity.getId())) {
+        if (orderChanged && activityRepository.hasLockedQuestions(activity.getId())) {
             throw new IllegalStateException("A ordem individual não pode mudar depois que um aluno iniciou a atividade.");
         }
         Integer limit = input.timeLimitMinutes() == null ? activity.getTimeLimitMinutes() : normalizeLimit(input.timeLimitMinutes());
-        if (!Objects.equals(limit, activity.getTimeLimitMinutes()) && activityRepository.hasSubmissions(activity.getId())) {
+        if (!Objects.equals(limit, activity.getTimeLimitMinutes()) && activityRepository.hasLockedQuestions(activity.getId())) {
             throw new IllegalStateException("O tempo da atividade não pode mudar depois que um aluno iniciou a tentativa.");
         }
         // Question IDs and their answer keys are referenced by existing submissions.
         // Until per-attempt immutable snapshots exist, only metadata can be revised safely.
-        if (activityRepository.hasSubmissions(activity.getId()) && !sameQuestions(activity, input.questions())) {
+        if (activityRepository.hasLockedQuestions(activity.getId()) && !sameQuestions(activity, input.questions())) {
             throw new IllegalStateException("Esta atividade já possui tentativas. Questões e gabaritos não podem ser alterados sem versionamento das tentativas; revise apenas os dados gerais.");
         }
         apply(activity, input);
         activity.configureIndividualOrder(options, questions);
         activity.configureTimeLimit(limit);
-        if (!activityRepository.hasSubmissions(activity.getId())) applyQuestions(activity, input.questions());
+        if (!activityRepository.hasLockedQuestions(activity.getId())) applyQuestions(activity, input.questions());
         return toView(activity);
     }
 
@@ -298,14 +298,14 @@ public class ActivityService {
 
     private List<ActivityView> toViews(List<Activity> activities) {
         if (activities.isEmpty()) return List.of();
-        Set<UUID> locked = new HashSet<>(activityRepository.findIdsWithSubmissions(
+        Set<UUID> locked = new HashSet<>(activityRepository.findIdsWithLockedQuestions(
                 activities.stream().map(Activity::getId).toList()
         ));
         return activities.stream().map(activity -> toView(activity, locked.contains(activity.getId()))).toList();
     }
 
     private ActivityView toView(Activity activity) {
-        return toView(activity, activity.getId() != null && activityRepository.hasSubmissions(activity.getId()));
+        return toView(activity, activity.getId() != null && activityRepository.hasLockedQuestions(activity.getId()));
     }
 
     private ActivityView toView(Activity activity, boolean orderLocked) {
@@ -314,7 +314,8 @@ public class ActivityService {
                 readJson(question.getOptionsJson(), new TypeReference<List<QuestionOptionView>>() {}, null),
                 readAnswer(question.getAnswerJson()), question.getExpectedAnswer(), question.getExplanation(), question.getCode(),
                 question.getLanguage(), question.getExpectedOutcome(),
-                readJson(question.getEvaluationCriteriaJson(), new TypeReference<List<String>>() {}, null)
+                readJson(question.getEvaluationCriteriaJson(), new TypeReference<List<String>>() {}, null),
+                question.getKeyRevision(), question.isIndividuallyAnnulled()
         )).toList();
         return new ActivityView(
                 activity.getId(), activity.getClassroom().getId(), activity.getTitle(), activity.getTopic(), activity.getPoints(),
@@ -377,7 +378,8 @@ public class ActivityService {
     public record QuestionView(
             String id, QuestionType type, String statement, QuestionDifficulty difficulty, int points,
             List<QuestionOptionView> options, Object answer, String expectedAnswer, String explanation,
-            String code, String language, String expectedOutcome, List<String> evaluationCriteria
+            String code, String language, String expectedOutcome, List<String> evaluationCriteria,
+            int keyRevision, boolean individuallyAnnulled
     ) {}
     public record QuestionOptionView(String id, String text) {}
 }

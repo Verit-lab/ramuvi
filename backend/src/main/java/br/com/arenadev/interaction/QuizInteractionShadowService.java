@@ -153,7 +153,7 @@ public class QuizInteractionShadowService {
                 .orElse(1);
 
         InteractionDefinition definition =
-                definitionRepository.save(adapter.toDefinition(round.getQuestion()));
+                definitionRepository.save(adapter.toDefinition(round.getQuestion(), round.getAnswerKeySnapshot()));
         InteractionRun run = runRepository.save(
                 new InteractionRun(session, definition, sequence)
         );

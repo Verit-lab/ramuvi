@@ -74,3 +74,12 @@ test("picks the next available poll option identifier", () => {
     "C",
   );
 });
+
+test("word cloud authoring accepts integer counts from one through ten", () => {
+  for (const count of [1, 5, 6, 10, 0, 11, 5.5, NaN]) {
+    const step: ActivityStep = { position: 0, type: "WORD_CLOUD",
+      wordCloud: { prompt: "Síntese", maxWordsPerParticipant: count, liveReveal: false } };
+    const valid = Number.isInteger(count) && count >= 1 && count <= 10;
+    assert.equal(validateActivitySteps([step], []).length === 0, valid);
+  }
+});

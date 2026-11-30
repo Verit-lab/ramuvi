@@ -8,9 +8,16 @@ import java.util.UUID;
 @RequestMapping("/api/activities/{activityId}/submissions")
 public class SubmissionDashboardController {
     private final SubmissionDashboardService service;
+    private final ObjectiveBatchService objectiveBatch;
 
-    public SubmissionDashboardController(SubmissionDashboardService service) {
+    public SubmissionDashboardController(SubmissionDashboardService service, ObjectiveBatchService objectiveBatch) {
         this.service = service;
+        this.objectiveBatch = objectiveBatch;
+    }
+
+    @PostMapping("/objective/prepare")
+    public ObjectiveBatchService.Result prepareObjective(@PathVariable UUID activityId) {
+        return objectiveBatch.prepare(activityId);
     }
 
     @GetMapping("/dashboard")

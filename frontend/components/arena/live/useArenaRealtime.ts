@@ -9,6 +9,7 @@ import {
   type JoinCode,
   type SessionRealtimeEvent,
 } from "@/lib/realtime-api";
+import { fetchSessionStatus, type SessionView } from "@/lib/session-api";
 import type { TimerState } from "@/lib/timer-api";
 import { fetchWordCloudState, type WordCloudState } from "@/lib/word-cloud-api";
 import { fetchPollState, type PollState } from "@/lib/poll-api";
@@ -25,6 +26,7 @@ type UseArenaRealtimeInput = {
   notify: Notify;
   onSelectedStudent: (studentId: string) => void;
   onParticipantsChanged: (sessionId: string) => void;
+  onSessionFinished: (session: SessionView) => void;
 };
 
 function messageOf(error: unknown) {
@@ -36,6 +38,7 @@ export function useArenaRealtime({
   notify,
   onSelectedStudent,
   onParticipantsChanged,
+  onSessionFinished,
 }: UseArenaRealtimeInput) {
   const [joinCode, setJoinCode] = useState<JoinCode | null>(null);
   const [buzzerState, setBuzzerState] = useState<BuzzerState>({ status: "IDLE", presses: [] });
@@ -52,12 +55,14 @@ export function useArenaRealtime({
   const notifyRef = useRef(notify);
   const selectedStudentRef = useRef(onSelectedStudent);
   const participantsChangedRef = useRef(onParticipantsChanged);
+  const sessionFinishedRef = useRef(onSessionFinished);
 
   useEffect(() => {
     notifyRef.current = notify;
     selectedStudentRef.current = onSelectedStudent;
     participantsChangedRef.current = onParticipantsChanged;
-  }, [notify, onSelectedStudent, onParticipantsChanged]);
+    sessionFinishedRef.current = onSessionFinished;
+  }, [notify, onSelectedStudent, onParticipantsChanged, onSessionFinished]);
 
   useEffect(() => {
     if (previousSessionRef.current !== sessionId) {
@@ -107,6 +112,10 @@ export function useArenaRealtime({
       };
     }
     setStatus("connecting");
+    // Catch up when a disconnected teacher missed the authoritative finish event.
+    void fetchSessionStatus(sessionId).then((session) => {
+      if (active && session.status === "FINISHED") sessionFinishedRef.current(session);
+    }).catch(() => { /* The realtime reconnect path will retry. */ });
 
     void Promise.all([
       fetchJoinCode(sessionId),
@@ -161,7 +170,10 @@ export function useArenaRealtime({
       if (event.type === "PARTICIPANT_CONNECTED" || event.type === "PARTICIPANT_DISCONNECTED") {
         participantsChangedRef.current(sessionId);
       }
-      if (event.type === "SESSION_FINISHED") setStatus("offline");
+      if (event.type === "SESSION_FINISHED") {
+        setStatus("offline");
+        sessionFinishedRef.current(event.payload as SessionView);
+      }
     });
 
     socketHolder.current = socket;

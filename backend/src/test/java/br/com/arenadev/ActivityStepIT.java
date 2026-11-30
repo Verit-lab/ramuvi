@@ -118,6 +118,25 @@ class ActivityStepIT {
     }
 
     @Test
+    void authoringAcceptsExpandedRangeAndRejectsInvalidCounts() {
+        Fixture fixture = fixture("Capacidade", "STEP-CAPACITY");
+        for (int count : List.of(1, 5, 6, 10, 0, 11)) {
+            var step = new ActivityStepService.StepInput(null, ActivityStepType.WORD_CLOUD,
+                    "Síntese", null, null, null,
+                    new ActivityStepService.WordCloudConfigInput("Respostas da turma", count, false), null);
+            if (count >= 1 && count <= 10) {
+                assertThat(stepService.replace(fixture.activity().getId(), List.of(step))
+                        .getFirst().wordCloud().maxWordsPerParticipant()).isEqualTo(count);
+            } else {
+                assertThatThrownBy(() -> stepService.replace(fixture.activity().getId(), List.of(step)))
+                        .hasMessageContaining("entre 1 e 10");
+                assertThat(stepService.list(fixture.activity().getId()).getFirst().wordCloud().maxWordsPerParticipant())
+                        .isEqualTo(10);
+            }
+        }
+    }
+
+    @Test
     void rejectsQuestionFromAnotherActivity() {
         Fixture source = fixture("Turma A", "STEP-A");
         Fixture other = fixture("Turma B", "STEP-B");
@@ -165,8 +184,8 @@ class ActivityStepIT {
                                 null,
                                 null,
                                 new ActivityStepService.WordCloudConfigInput(
-                                        "Resuma a aula em uma palavra",
-                                        1,
+                                        "Resuma a aula",
+                                        10,
                                         true
                                 ),
                                 null
@@ -187,6 +206,7 @@ class ActivityStepIT {
                 .isNotNull()
                 .isNotEqualTo(source.question().getId());
         assertThat(copiedSteps.get(1).wordCloud().liveReveal()).isTrue();
+        assertThat(copiedSteps.get(1).wordCloud().maxWordsPerParticipant()).isEqualTo(10);
     }
 
     private Fixture fixture(String classroomName, String classroomCode) {

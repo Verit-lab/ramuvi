@@ -238,10 +238,12 @@ public class SessionSocketHandler extends TextWebSocketHandler {
             throw new IllegalArgumentException("Envie a resposta no formato de lista.");
         }
 
-        List<String> words = values.stream()
-                .filter(String.class::isInstance)
-                .map(String.class::cast)
-                .toList();
+        if (values.size() > WordCloudService.MAX_WORDS_PER_PARTICIPANT
+                || values.stream().anyMatch(value -> !(value instanceof String))) {
+            throw new IllegalArgumentException("Envie até " + WordCloudService.MAX_WORDS_PER_PARTICIPANT
+                    + " respostas de texto por lote.");
+        }
+        List<String> words = values.stream().map(String.class::cast).toList();
 
         WordCloudService.ParticipantStateView participantState =
                 wordCloudService.submit(sessionId, participantId, words);

@@ -108,7 +108,11 @@ jobs:
           # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
           # v0.13.1 shares schema head V76 with v0.13.0: the artifact version selects the contract.
           release_version="$(node -p "require('./frontend/package.json').version")"
-          if [[ -f backend/src/main/resources/db/migration/V82__arena_publication_interactive_bindings.sql && "$release_version" == "0.13.4" ]]; then
+          if [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql && "$release_version" == "0.13.6" ]]; then
+            scripts/release/verify-v0.13.6-contract.sh
+          elif [[ -f backend/src/main/resources/db/migration/V84__objective_answer_key_revisions.sql && "$release_version" == "0.13.5" ]]; then
+            scripts/release/verify-v0.13.5-contract.sh
+          elif [[ -f backend/src/main/resources/db/migration/V82__arena_publication_interactive_bindings.sql && "$release_version" == "0.13.4" ]]; then
             scripts/release/verify-v0.13.4-contract.sh
           elif [[ -f backend/src/main/resources/db/migration/V76__content_assets.sql && "$release_version" == "0.13.3" ]]; then
             scripts/release/verify-v0.13.3-contract.sh
@@ -137,6 +141,8 @@ jobs:
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.2/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.2 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.3/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.3 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.4/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.4 --check-template
+          python3 scripts/release/v011-readiness.py --attestation docs/v0.13.5/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.5 --check-template
+          python3 scripts/release/v011-readiness.py --attestation docs/v0.13.6/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.6 --check-template
 
       - name: Install locked frontend dependencies
         working-directory: frontend
@@ -188,7 +194,11 @@ jobs:
 
       - name: Validate iOS-like WebKit mobile presentation and security
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|Atividades: editor na página|atividade no celular:|existing member reentry|login Google com|painel de integrações'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar'
+
+      - name: Run WebKit critical flows and PWA recovery
+        run: |
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile e2e/activities-workspace.spec.ts e2e/arena-timer-import.spec.ts e2e/critical-flows.spec.ts e2e/pwa-upgrade-recovery.spec.ts --output=test-results/webkit-critical
 
       - name: Upload Playwright evidence
         if: always()

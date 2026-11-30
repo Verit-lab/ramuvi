@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
+import StudentLessonMaterials from "@/components/student/StudentLessonMaterials";
 import StudentActivitiesPanel from "@/components/StudentActivitiesPanel";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
 import { recordSelfConfidence, type SelfConfidence } from "@/lib/learner-confidence-api";
@@ -29,6 +30,7 @@ import {
   type WordCloudState,
 } from "@/lib/word-cloud-api";
 import wordStyles from "./student-join/word-cloud.module.css";
+import WordCloudResponseForm from "./student-join/WordCloudResponseForm";
 import pollStyles from "./student-join/poll.module.css";
 import quizStyles from "./student-join/quiz.module.css";
 import learningCheckStyles from "./student-join/learning-check.module.css";
@@ -67,12 +69,12 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   const [selfConfidenceSubmitting, setSelfConfidenceSubmitting] = useState(false);
   const [quizDraftAnswer, setQuizDraftAnswer] = useState<string | boolean | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
-  const [wordDraft, setWordDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socketState, setSocketState] = useState<"offline" | "connecting" | "reconnecting" | "online">("offline");
   const [browserOnline, setBrowserOnline] = useState(true);
   const [sessionFinished, setSessionFinished] = useState(false);
+  const [liveSection, setLiveSection] = useState<"dynamic" | "materials" | "activities">("dynamic");
   const [reconnectVersion, setReconnectVersion] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectAttemptRef = useRef(0);
@@ -388,6 +390,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
     setError("");
     setCode("");
     setSessionFinished(false);
+    setLiveSection("dynamic");
     if (!embedded) window.history.replaceState(null, "", "/join");
   }
 
@@ -405,16 +408,13 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
     socket.send(JSON.stringify({ type: "BUZZER_PRESS" }));
   }
 
-  function submitWord(event: FormEvent) {
-    event.preventDefault();
+  function submitWords(words: string[]) {
     const socket = socketRef.current;
-    const value = wordDraft.trim();
-    if (!socket || !value || !wordCloud.round || wordCloud.round.status !== "COLLECTING") return;
-    if (!sendWordCloudSubmission(socket, [value])) {
+    if (!socket || !wordCloud.round || wordCloud.round.status !== "COLLECTING") return;
+    if (!sendWordCloudSubmission(socket, words)) {
       setError("A conexão em tempo real ainda não está pronta.");
-      return;
     }
-    setWordDraft("");
+    // Keep typed values until the authoritative participant state acknowledges new words.
   }
 
   function votePoll(optionId: string) {
@@ -494,7 +494,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   return (
     <main className="student-join-shell" style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
       <section className="student-join-card">
-        {!embedded && <div className="student-brand"><span aria-hidden="true">R</span><div><strong>RAMUVI</strong><small>Participação ao vivo</small></div></div>}
+        {!embedded && !access && <div className="student-brand"><span aria-hidden="true">R</span><div><strong>RAMUVI</strong><small>Participação ao vivo</small></div></div>}
 
         {!embedded && !session && hasRememberedClassroom && !code.trim() && (
           <section className="student-return-access" aria-label="Voltar para minhas turmas">
@@ -572,16 +572,30 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               </a>
             )}
 
-            <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} />
 
-            {!sessionFinished && liveStage.sessionId === access.sessionId
-              && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
-              <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
-                code={session.code} publicationId={liveStage.primary.sourceId}
-                anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
-                reducedMotion={reducedMotion} />
-            )}
+            <nav className="student-live-sections" aria-label="Seções da aula">
+              {([["dynamic", "Dinâmica"], ["materials", "Materiais"], ["activities", "Atividades"]] as const).map(([id, label]) => (
+                <button type="button" key={id} aria-pressed={liveSection === id}
+                  onClick={() => setLiveSection(id)}>{label}</button>
+              ))}
+            </nav>
 
+            <div className="student-live-section" hidden={liveSection !== "dynamic" || liveStage.primary.type !== "MATERIAL"}>
+              {!sessionFinished && liveStage.sessionId === access.sessionId
+                && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
+                <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
+                  code={session.code} publicationId={liveStage.primary.sourceId}
+                  anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
+                  reducedMotion={reducedMotion} />
+              )}
+            </div>
+
+            {liveSection === "materials" && (sessionFinished
+              ? <p role="status">A aula foi encerrada. Os materiais desta sessão não estão mais disponíveis.</p>
+              : !browserOnline ? <p role="status">Conecte-se à internet para consultar os materiais da aula.</p>
+              : <StudentLessonMaterials key={access.sessionId + ":" + access.token} code={access.code} token={access.token} />)}
+
+            <div className="student-live-section" hidden={liveSection !== "dynamic"}>
             {!sessionFinished && liveStage.primary.type === "QUESTION" && liveStage.primary.step?.question && (
               <section className={stepStyles.card}>
                 <div className={stepStyles.heading}>
@@ -828,33 +842,13 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
                 {wordCloud.round.status === "COLLECTING" ? (
                   <>
-                    <p className={wordStyles.hint}>
-                      Envie uma palavra ou expressão por vez. Você pode participar até {wordCloud.round.maxWordsPerParticipant} vez(es).
-                    </p>
-                    {wordCloudParticipant.roundId === wordCloud.round.id && wordCloudParticipant.submittedWords.length > 0 && (
-                      <div className={wordStyles.sentWords}>
-                        {wordCloudParticipant.submittedWords.map((word) => <span key={word}>{word}</span>)}
-                      </div>
-                    )}
-                    {(wordCloudParticipant.roundId !== wordCloud.round.id || wordCloudParticipant.canSubmit) ? (
-                      <form className={wordStyles.form} onSubmit={submitWord}>
-                        <input
-                          value={wordDraft}
-                          onChange={(event) => setWordDraft(event.target.value)}
-                          maxLength={60}
-                          placeholder="Sua palavra ou expressão"
-                          disabled={socketState !== "online"}
-                        />
-                        <button disabled={!wordDraft.trim() || socketState !== "online"}>Enviar</button>
-                      </form>
-                    ) : (
-                      <div className={wordStyles.done}>Envio concluído. Aguarde o professor revelar ou encerrar a rodada.</div>
-                    )}
-                    <small className={wordStyles.remaining}>
-                      {wordCloudParticipant.roundId === wordCloud.round.id
-                        ? `${wordCloudParticipant.remainingWords} envio(s) restante(s)`
-                        : `${wordCloud.round.maxWordsPerParticipant} envio(s) disponível(is)`}
-                    </small>
+                    <WordCloudResponseForm
+                      key={wordCloud.round.id}
+                      maxWords={wordCloud.round.maxWordsPerParticipant}
+                      submittedWords={wordCloudParticipant.roundId === wordCloud.round.id ? wordCloudParticipant.submittedWords : []}
+                      disabled={socketState !== "online" || (wordCloudParticipant.roundId === wordCloud.round.id && !wordCloudParticipant.canSubmit)}
+                      onSubmit={submitWords}
+                    />
                   </>
                 ) : (
                   <>
@@ -898,7 +892,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             )}
 
             {sessionFinished ? (
-              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>O professor encerrou esta aula.</p></div>
+              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>Esta aula foi encerrada.</p></div>
             ) : liveStage.primary.type === "DRAW" ? (
               <div className="student-buzzer-state open">
                 <span className="student-buzzer-label">SORTEIO</span>
@@ -945,6 +939,11 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
                 <p>O celular acompanha o mesmo estado da aula, exibindo apenas as ações destinadas aos participantes.</p>
               </div>
             ) : null}
+
+            </div>
+            <div className="student-live-section" hidden={liveSection !== "activities"}>
+              <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} visible={liveSection === "activities"} />
+            </div>
 
             <div className="student-session-footer"><span>Sessão {access.code}</span><span>{access.present ? "Presença marcada" : "Presença sob controle do professor"}</span></div>
           </div>

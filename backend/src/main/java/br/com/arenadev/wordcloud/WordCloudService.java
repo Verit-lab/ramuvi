@@ -29,7 +29,7 @@ import java.util.UUID;
 public class WordCloudService {
     public static final int MAX_PROMPT_LENGTH = 280;
     public static final int MAX_WORD_LENGTH = 60;
-    public static final int MAX_WORDS_PER_PARTICIPANT = 5;
+    public static final int MAX_WORDS_PER_PARTICIPANT = WordCloudLimits.MAX_RESPONSES;
 
     private static final Set<WordCloudStatus> OPEN_STATUSES = Set.of(
             WordCloudStatus.COLLECTING,
@@ -225,7 +225,7 @@ public class WordCloudService {
 
         Map<String, NormalizedWord> requested = normalizeWords(rawWords);
         Set<String> existingNormalized = existing.stream()
-                .map(WordCloudSubmission::getNormalizedText)
+                .map(submission -> normalizeForFrequency(submission.getRawText()))
                 .collect(java.util.stream.Collectors.toSet());
 
         List<NormalizedWord> additions = requested.values().stream()
@@ -299,9 +299,9 @@ public class WordCloudService {
         for (WordCloudSubmission submission : submissions) {
             participantIds.add(submission.getParticipant().getId());
             aggregates.compute(
-                    submission.getNormalizedText(),
+                    normalizeForFrequency(submission.getRawText()),
                     (key, current) -> current == null
-                            ? new Aggregate(submission.getRawText(), 1)
+                            ? new Aggregate(WordCloudTextNormalizer.display(submission.getRawText(), key), 1)
                             : new Aggregate(current.displayText(), current.count() + 1)
             );
         }
@@ -435,9 +435,9 @@ public class WordCloudService {
     }
 
     private static void validateMaxWords(int maxWords) {
-        if (maxWords < 1 || maxWords > MAX_WORDS_PER_PARTICIPANT) {
+        if (!WordCloudLimits.validResponseCount(maxWords)) {
             throw new IllegalArgumentException(
-                    "Cada participante pode enviar entre 1 e 5 palavras."
+                    "Cada participante pode enviar entre " + WordCloudLimits.responseRange() + " palavras."
             );
         }
     }
@@ -447,6 +447,9 @@ public class WordCloudService {
             throw new IllegalArgumentException("Informe ao menos uma palavra.");
         }
 
+        if (rawWords.size() > MAX_WORDS_PER_PARTICIPANT) {
+            throw new IllegalArgumentException("Envie no máximo " + MAX_WORDS_PER_PARTICIPANT + " respostas por lote.");
+        }
         Map<String, NormalizedWord> normalized = new LinkedHashMap<>();
         for (String rawWord : rawWords) {
             if (rawWord == null) continue;

@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.13\.4$/);
+  assert.match(version, /^0\.13\.6$/);
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -226,6 +226,8 @@ test("V83 is checked before V82, V81, V79, V78 and V76 and requires the exact v0
   assert.match(gate, /V78__journey_interactive_bindings\.sql/);
   assert.match(gate, /verify-v0\.13\.4-contract\.sh/);
   assert.match(gate, /expected_schema_version=81/);
+  assert.ok(gate.indexOf("V84__") >= 0 && gate.indexOf("V84__") < gate.indexOf("V83__"));
+  assert.match(gate, /verify-v0\.13\.5-contract\.sh/);
   assert.ok(gate.indexOf("V83__") >= 0 && gate.indexOf("V83__") < gate.indexOf("V82__"));
   assert.ok(gate.indexOf("V82__") >= 0 && gate.indexOf("V82__") < gate.indexOf("V81__"));
   assert.ok(gate.indexOf("V81__") < gate.indexOf("V80__"));
@@ -235,4 +237,15 @@ test("V83 is checked before V82, V81, V79, V78 and V76 and requires the exact v0
   assert.match(gate, /expected_schema_version=78/);
   assert.ok(gate.indexOf("V79__") < gate.indexOf("V78__"));
   assert.ok(gate.indexOf("V78__") < gate.indexOf("V76__"));
+});
+
+test("V86 candidate checks the full predecessor chain and retains operational approval", () => {
+  assert.ok(gate.indexOf("V86__") >= 0 && gate.indexOf("V86__") < gate.indexOf("V84__"));
+  assert.match(gate, /expected_schema_version=86/);
+  assert.match(gate, /verify-v0\.13\.6-contract\.sh/);
+  const contract = readFileSync(resolve(root, "scripts/release/verify-v0.13.6-contract.sh"), "utf8");
+  assert.match(contract, /verify-v0\.13\.5-contract\.sh/);
+  assert.match(contract, /V85__live_lesson_material_grants/);
+  assert.match(contract, /V86__word_cloud_response_capacity/);
+  assert.match(contract, /--check-template/);
 });

@@ -138,3 +138,10 @@
 @media (prefers-reduced-motion:reduce) {
   .dialog,.preview,.list { scroll-behavior:auto; }
 }
+
+.lessonGrants { display: grid; gap: .55rem; padding: .8rem; border: 1px solid var(--ds-border); border-radius: .75rem; }
+.lessonGrants h3,.lessonGrants p { margin: 0; }
+.lessonGrants ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.lessonGrants li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; min-width: 0; }
+.lessonGrants li > div { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.lessonGrants li small { color: var(--ds-text-secondary); }

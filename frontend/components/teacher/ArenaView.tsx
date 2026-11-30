@@ -88,6 +88,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   const [bossName, setBossName] = useState("Spaghetti Code");
   const [bossHp, setBossHp] = useState(100);
   const [sessionBusy, setSessionBusy] = useState(false);
+  const finishedSessionRef = useRef<string | undefined>(undefined);
   const [presenceBusyId, setPresenceBusyId] = useState<string | undefined>();
   const [mechanicsBusy, setMechanicsBusy] = useState(false);
   const [publicBaseUrl, setPublicBaseUrl] = useState("");
@@ -159,6 +160,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     notify,
     onSelectedStudent: setSelectedId,
     onParticipantsChanged: refreshRealtimeParticipants,
+    onSessionFinished: (finished) => applyFinishedSession(finished, "Sessão encerrada."),
   });
 
   const timerSound = useTimerSound(timerState, currentSession?.id);
@@ -327,6 +329,27 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     }
   }
 
+  function applyFinishedSession(finished: { id: string; status?: "ACTIVE" | "FINISHED"; endedAt?: string | null }, message: string) {
+    if (finished.status !== "FINISHED" || finished.id !== currentSession?.id
+      || finishedSessionRef.current === finished.id) return;
+    finishedSessionRef.current = finished.id;
+    patch((current) => ({
+      ...current,
+      sessions: current.sessions.map((session) => session.id === finished.id ? {
+        ...session, status: finished.status, endedAt: finished.endedAt ?? undefined,
+      } : session),
+      currentSessionId: current.currentSessionId === finished.id ? undefined : current.currentSessionId,
+    }));
+    setSelectedId(undefined);
+    setGroups([]);
+    setGroupsDirty(false);
+    resetNavigation("draw");
+    setLiveFlowState(null);
+    onPreferredActivityChange(undefined);
+    notify(message);
+    window.setTimeout(onSessionEnded, 0);
+  }
+
   async function endSession() {
     if (!currentSession || sessionBusy) return;
     const confirmed = window.confirm(
@@ -337,27 +360,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     setSessionBusy(true);
     try {
       const finished = await finishSessionApi(currentSession.id);
-      patch((current) => ({
-        ...current,
-        sessions: current.sessions.map((session) => session.id === currentSession.id ? {
-          ...session,
-          status: finished.status,
-          endedAt: finished.endedAt,
-        } : session),
-        currentSessionId: undefined,
-      }));
-      setSelectedId(undefined);
-      setGroups([]);
-      setGroupsDirty(false);
-      resetNavigation("draw");
-      setLiveFlowState(null);
-      onPreferredActivityChange(undefined);
-      notify("Sessão encerrada e persistida.");
-
-      // Navega em uma nova task depois que o estado da sessão foi limpo.
-      window.setTimeout(() => {
-        onSessionEnded();
-      }, 0);
+      applyFinishedSession(finished, "Sessão encerrada e persistida.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -818,7 +821,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   if (!currentSession) {
     return (
       <div className="two-col uneven">
-        <Panel title="Abrir nova sessão" subtitle="A presença define quem participa dos sorteios">
+        <Panel title="Abrir nova sessão" subtitle="A sessão encerra automaticamente após 4 horas. A presença define quem participa dos sorteios.">
           <div className="form-grid">
             <label className="field-label">Título da sessão</label>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />

@@ -68,7 +68,7 @@ function statusLabel(status: ParticipantActivity["submissionStatus"]) {
   } as const)[status];
 }
 
-export default function StudentActivitiesPanel({ access, disabled }: { access: StudentJoinAccess; disabled?: boolean }) {
+export default function StudentActivitiesPanel({ access, disabled, visible = true }: { access: StudentJoinAccess; disabled?: boolean; visible?: boolean }) {
   const [activities, setActivities] = useState<ParticipantActivity[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -115,7 +115,7 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
     finally { setBusy(false); }
   }
 
-  useEffect(() => { void load(); }, [access.code, access.token]);
+  useEffect(() => { if (visible) void load(); }, [access.code, access.token, visible]);
 
   const refreshAfterDeadline = useCallback(async () => {
     try {
@@ -381,7 +381,7 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
               {error && <div className={styles.runnerError} role="alert">{error} Sua atividade permanece aberta para tentar novamente.</div>}
               {review && <section className={styles.runnerReview} aria-label="Devolutiva da atividade">
                 <strong>{review.title}</strong>
-                {open.publishedScore && <p>Nota publicada: <strong>{open.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {open.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos</p>}
+                {open.publishedScore && <p>Nota publicada: <strong>{open.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {open.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos{open.publishedScore.revisedAt && <small> · Nota atualizada após revisão do gabarito em {new Date(open.publishedScore.revisedAt).toLocaleDateString("pt-BR")}</small>}</p>}
                 <p>Suas respostas foram registradas e podem ser consultadas abaixo, mas não podem mais ser alteradas.</p>
                 {review.publishedFeedback
                   ? <div className={styles.runnerPublishedFeedback}><strong>Feedback publicado pelo professor</strong><p>{review.publishedFeedback}</p></div>

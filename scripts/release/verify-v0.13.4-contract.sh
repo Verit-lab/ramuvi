@@ -7,8 +7,10 @@ source "$SCRIPT_DIR/release-lineage.sh"
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 VERSION=0.13.4
 [[ "$(ramuvi_heir_entry "$VERSION")" == "0.13.4|83|verify-v0.13.4-contract.sh" ]] || fail "release não registrada"
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.3-contract.sh" >/dev/null
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+if [[ "$heir" != "$VERSION" ]]; then ramuvi_inherited_version_ok "$heir" || fail "herdeira não registrada"; fi
+ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
+RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.3-contract.sh" >/dev/null
 eval "$(awk '/^ramuvi_sql_has_destructive_statement\(\) \{/,/^\}/' "$SCRIPT_DIR/verify-v0.12.7-contract.sh")"
 MIGRATIONS=backend/src/main/resources/db/migration
 found=("$MIGRATIONS"/V77__*.sql)
@@ -46,8 +48,15 @@ assessment=("$MIGRATIONS"/V83__*.sql)
 ! ramuvi_sql_has_destructive_statement "${assessment[0]}" || fail "V83 deve ser aditiva"
 grep -q 'ck_assessment_criterion_automatic_question' "${assessment[0]}" || fail "proteção de critério automático ausente"
 grep -q 'uk_assessment_criterion_question' "${assessment[0]}" || fail "unicidade de critério por questão ausente"
-beyond=("$MIGRATIONS"/V84__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V84 exige nova decisão"
+if [[ "$heir" == "$VERSION" ]]; then
+# Reject any successor migration, including a gap (e.g. V85 without V84).
+for migration in "$MIGRATIONS"/V*__*.sql; do
+  name="${migration##*/}"
+  if [[ "$name" =~ ^V([0-9]+)__ ]] && (( 10#${BASH_REMATCH[1]} > 83 )); then
+    fail "$name exige nova linhagem de release; v0.13.4 termina em V83"
+  fi
+done
+fi
 grep -q 'create table interactive_resource_revisions' "${found[0]}" || fail "revisões ausentes"
 grep -q 'interactive_revision_immutable' "${found[0]}" || fail "imutabilidade ausente"
 grep -q '^APP_INTERACTIVE_ENABLED=false$' .env.example || fail "flag deve iniciar OFF"
@@ -57,5 +66,7 @@ grep -q 'ConditionalOnProperty(prefix = "app.interactive"' "$SRC/InteractiveReso
 test -s frontend/tests/fixtures/declarative-interactive-v1.json || fail "vetores compartilhados ausentes"
 test -s docs/adr/ADR-0093-arena-interactive-publication.md || fail "ADR projeção ausente"
 test -s docs/adr/ADR-0087-interactive-resource-revisions.md || fail "ADR persistência ausente"
+test -s docs/adr/ADR-0097-live-session-expiry.md || fail "ADR de expiração absoluta ausente"
+grep -q 'expiresAtFourHoursUsingNormalCleanupAndRecordsSystemEventOnlyOnce' backend/src/test/java/br/com/arenadev/WordCloudIT.java || fail "regressão de expiração ausente"
 python3 "$SCRIPT_DIR/v011-readiness.py" --attestation docs/v0.13.4/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version "$VERSION" --check-template >/dev/null
 printf 'Contrato v%s: V77/V78/V79/V80/V81/V82/V83 aditivas, cadeia histórica completa e aceite NO-GO.\n' "$VERSION"
