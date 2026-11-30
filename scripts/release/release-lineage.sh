@@ -19,6 +19,7 @@ RAMUVI_RELEASE_HEIRS=(
   "0.13.3|76|verify-v0.13.3-contract.sh"
   "0.13.4|83|verify-v0.13.4-contract.sh"
   "0.13.5|84|verify-v0.13.5-contract.sh"
+  "0.13.6|86|verify-v0.13.6-contract.sh"
 )
 
 # ramuvi_heir_entry <version> -> prints the registry entry, or fails.
@@ -57,7 +58,7 @@ ramuvi_session_schedule_ok() {
     status=$?
     [[ "$status" == 1 ]] || return 1
   fi
-  if [[ "${RAMUVI_CONTRACT_HEIR:-}" == "0.13.4" ]] && ramuvi_inherited_version_ok "$artifact"; then
+  if [[ "${RAMUVI_CONTRACT_HEIR:-}" == "0.13.4" || "${RAMUVI_CONTRACT_HEIR:-}" == "0.13.6" ]] && ramuvi_inherited_version_ok "$artifact"; then
     [[ "$scheduled" == "$source/LiveSessionExpirySweep.java" ]] &&
       [[ "$(grep -c '@Scheduled' "$scheduled")" == 1 ]] &&
       grep -Fq '@Scheduled(fixedDelay = 15_000, initialDelay = 15_000)' "$scheduled" &&

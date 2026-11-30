@@ -117,7 +117,11 @@ node_line="$(node --version)"
 # v0.12.7 (ADR-0079): V74/V75 used to fall into the V73 branch below, so a V75
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.
-if [[ -f backend/src/main/resources/db/migration/V84__objective_answer_key_revisions.sql ]]; then
+if [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql ]]; then
+  [[ "$RELEASE_VERSION" == "0.13.6" ]] || fail "schema V86 exige artefatos 0.13.6"
+  "$SCRIPT_DIR/verify-v0.13.6-contract.sh"
+  expected_schema_version=86
+elif [[ -f backend/src/main/resources/db/migration/V84__objective_answer_key_revisions.sql ]]; then
   [[ "$RELEASE_VERSION" == "0.13.5" ]] || fail "schema V84 exige artefatos 0.13.5"
   "$SCRIPT_DIR/verify-v0.13.5-contract.sh"
   expected_schema_version=84
@@ -224,7 +228,9 @@ printf 'Java: %s\n' "$java_line"
 printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
-  if [[ "$expected_schema_version" -eq 84 ]]; then
+  if [[ "$expected_schema_version" -eq 86 ]]; then
+    [[ "$RELEASE_VERSION" == "0.13.6" ]] || fail "o gate final V86 exige versão 0.13.6"
+  elif [[ "$expected_schema_version" -eq 84 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.5" ]] || fail "o gate final V84 exige versão 0.13.5"
   elif [[ "$expected_schema_version" -ge 77 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.4" ]] || fail "o gate final V83 exige versão 0.13.4"
@@ -316,7 +322,9 @@ if [[ "$MODE" == "final" ]]; then
   # The pre-upgrade production backup can be at V66/V67; the new release
   # migrates its restored copy to V68 only after a separately evidenced rehearsal.
   source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-$expected_schema_version}"
-  if [[ "$expected_schema_version" -eq 84 ]]; then
+  if [[ "$expected_schema_version" -eq 86 ]]; then
+    [[ "$source_schema_version" =~ ^(83|84|85|86)$ ]] || fail "backup V86 deve ter schema de V83 a V86"
+  elif [[ "$expected_schema_version" -eq 84 ]]; then
     [[ "$source_schema_version" =~ ^(76|77|78|79|80|81|82|83|84)$ ]] || fail "backup V84 deve ter schema de V76 a V84"
   elif [[ "$expected_schema_version" -ge 77 ]]; then
     [[ "$source_schema_version" =~ ^(76|77|78|79|80|81|82|83)$ ]] || fail "backup V83 deve ter schema de V76 a V83"

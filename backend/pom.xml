@@ -13,7 +13,7 @@
 
     <groupId>br.com.arenadev</groupId>
     <artifactId>ramuvi-api</artifactId>
-    <version>0.13.5</version>
+    <version>0.13.6</version>
     <name>Ramuvi API</name>
     <description>Backend da Ramuvi</description>
 

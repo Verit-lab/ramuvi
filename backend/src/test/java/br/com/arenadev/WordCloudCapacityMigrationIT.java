@@ -14,11 +14,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WordCloudCapacityMigrationIT {
     @Test
-    void widensBothChecksWithoutChangingExistingRoundsStepsOrResponses() {
+    void upgradesPopulatedV83ThroughV84V85V86WithoutChangingExistingRoundsStepsOrResponses() {
         var ds = new DriverManagerDataSource(
                 SharedPostgres.jdbcUrl(WordCloudCapacityMigrationIT.class),
                 SharedPostgres.username(), SharedPostgres.password());
-        Flyway.configure().dataSource(ds).target("85").load().migrate();
+        Flyway.configure().dataSource(ds).target("83").load().migrate();
         var jdbc = new JdbcTemplate(ds);
         UUID classroom = UUID.randomUUID(), student = UUID.randomUUID(), session = UUID.randomUUID();
         UUID participant = UUID.randomUUID(), activity = UUID.randomUUID(), step = UUID.randomUUID();
@@ -47,6 +47,8 @@ class WordCloudCapacityMigrationIT {
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         Flyway.configure().dataSource(ds).target("86").load().migrate();
+        assertThat(jdbc.queryForList("select version from flyway_schema_history where version in ('84','85','86') and success order by installed_rank", String.class))
+                .containsExactly("84", "85", "86");
         assertThat(jdbc.queryForObject("select max_words_per_participant from word_cloud_rounds where id=?", Integer.class, round)).isEqualTo(5);
         assertThat(jdbc.queryForObject("select word_cloud_max_words from activity_steps where id=?", Integer.class, step)).isEqualTo(5);
         assertThat(jdbc.queryForObject("select raw_text from word_cloud_submissions where id=?", String.class, submission)).isEqualTo("Deap fake");
