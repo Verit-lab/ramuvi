@@ -609,8 +609,8 @@
   .headerRevealControl > label { width: 100%; }
 }
 
-.responsePreview{display:grid;gap:.45rem;min-width:0;width:100%;margin-bottom:.7rem}
-.responsePreview>strong{font-size:.9rem}
-.responsePreviewSlot{display:flex;align-items:center;gap:.7rem;min-height:2.5rem;padding:.45rem .7rem;border:1px solid var(--border);border-radius:.55rem;color:var(--muted);font-size:.8rem}
-.responsePreviewSlot>span:first-child{font-weight:750;color:var(--ds-accent-text);min-width:1rem}
-.responsePreview>small{color:var(--muted);line-height:1.4}
+/* Round controls stay at the top, independent of the height of the cloud. */
+.roundSummary { margin: 0; color: var(--ds-text-secondary, var(--muted)); font-size: .82rem; line-height: 1.45; }
+.roundSummary span { color: var(--ds-text-secondary, var(--muted)); }
+.participationCard > small { font-size: .78rem; }
+.liveShell .primary, .liveShell .danger { min-height: 44px; }

@@ -1,3 +1,4 @@
+import { validWordCloudResponseCount, WORD_CLOUD_MIN_RESPONSES, WORD_CLOUD_MAX_RESPONSES } from "./word-cloud-limits";
 import type {
   ActivityQuestion,
   ActivityStep,
@@ -135,10 +136,9 @@ export function validateActivitySteps(
 
       if (
         !config
-        || config.maxWordsPerParticipant < 1
-        || config.maxWordsPerParticipant > 5
+        || !validWordCloudResponseCount(config.maxWordsPerParticipant)
       ) {
-        errors.push(`${label}: o máximo de palavras deve ficar entre 1 e 5.`);
+        errors.push(`${label}: o máximo de palavras deve ficar entre ${WORD_CLOUD_MIN_RESPONSES} e ${WORD_CLOUD_MAX_RESPONSES}.`);
       }
     }
 

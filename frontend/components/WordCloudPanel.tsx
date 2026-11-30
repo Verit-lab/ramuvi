@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import WordCloudTerms from "./WordCloudTerms";
+import WordCloudResponsePreview from "./WordCloudResponsePreview";
+import { WORD_CLOUD_RESPONSE_COUNTS } from "@/lib/word-cloud-limits";
 import SessionAccessCard from "@/components/SessionAccessCard";
 import type { JoinCode } from "@/lib/realtime-api";
 import { wordCloudParticipationMetrics } from "@/lib/word-cloud-metrics";
@@ -166,7 +168,7 @@ export default function WordCloudPanel({
                       value={maxWords}
                       onChange={(event) => setMaxWords(Number(event.target.value))}
                     >
-                      {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
+                      {WORD_CLOUD_RESPONSE_COUNTS.map((value) => <option key={value} value={value}>{value}</option>)}
                     </select>
                   </label>
                 )}
@@ -175,15 +177,7 @@ export default function WordCloudPanel({
                 maxLength={280}
                 placeholder="Ex.: Qual palavra melhor resume o conceito de API?"
               />
-              <div className={styles.responsePreview} role="group" aria-label="Prévia das respostas do aluno">
-                <strong>Como o aluno responderá</strong>
-                {Array.from({ length: maxWords }, (_, index) => (
-                  <div key={index} className={styles.responsePreviewSlot}>
-                    <span>{index + 1}</span><span>Uma palavra ou expressão</span>
-                  </div>
-                ))}
-                <small>Variações ortográficas conhecidas são agrupadas; as respostas originais são preservadas.</small>
-              </div>
+              <WordCloudResponsePreview count={maxWords} />
             </DynamicSection>
 
             <DynamicSection className={styles.stagePreviewCard} ariaLabel="Prévia da Nuvem de Palavras">
@@ -224,6 +218,25 @@ export default function WordCloudPanel({
           title="Nuvem de Palavras"
           description={round.prompt}
           status={wordCloudPhase(round.status)}
+          actions={(
+          <>
+          {round.status === "COLLECTING" && !round.liveReveal && (
+            <button className={styles.primary} disabled={busy} onClick={() => void reveal()}>
+              Revelar respostas
+            </button>
+          )}
+          {round.status !== "CLOSED" && (
+            <button className={styles.danger} disabled={busy} onClick={() => void endRound()}>
+              Encerrar rodada
+            </button>
+          )}
+          {round.status === "CLOSED" && (
+            <button className={styles.primary} onClick={() => setCreating(true)}>
+              Nova rodada
+            </button>
+          )}
+          </>
+          )}
         />
 
         <div className={styles.liveGrid}>
@@ -245,10 +258,10 @@ export default function WordCloudPanel({
               <div><strong>{participation.submissionCount}</strong><span>respostas</span></div>
             </div>
 
-            <div className={styles.roundPolicy}>
-              <span>{round.liveReveal ? "☁ Exibição ao vivo" : round.status === "REVEALED" ? "☁ Respostas reveladas" : "☁ Coleta protegida"}</span>
-              <small>Máximo de {round.maxWordsPerParticipant} resposta(s) por aluno.</small>
-            </div>
+            <p className={styles.roundSummary}>
+              {round.liveReveal ? "Exibição ao vivo" : round.status === "COLLECTING" ? "Coleta protegida" : "Respostas reveladas"}
+              <span> · Até {round.maxWordsPerParticipant} respostas por aluno</span>
+            </p>
           </section>
 
           <section className={styles.cloudStage}>
@@ -282,23 +295,6 @@ export default function WordCloudPanel({
           </section>
         </div>
 
-        <div className={styles.actions}>
-          {round.status === "COLLECTING" && !round.liveReveal && (
-            <button className={styles.primary} disabled={busy} onClick={() => void reveal()}>
-              Revelar respostas
-            </button>
-          )}
-          {round.status !== "CLOSED" && (
-            <button className={styles.danger} disabled={busy} onClick={() => void endRound()}>
-              Encerrar rodada
-            </button>
-          )}
-          {round.status === "CLOSED" && (
-            <button className={styles.primary} onClick={() => setCreating(true)}>
-              Nova rodada
-            </button>
-          )}
-        </div>
       </section>
     </div>
   );

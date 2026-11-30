@@ -190,10 +190,10 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     await expect(preview).toBeVisible();
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      await limit.selectOption("1");
-      await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(1);
-      await limit.selectOption("5");
-      await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(5);
+      for (const count of [1, 5, 6, 10]) {
+        await limit.selectOption(String(count));
+        await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(count);
+      }
       const bounds = await preview.boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -451,7 +451,7 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
             slideContent: null,
             wordCloud: {
               prompt: cloudPrompt,
-              maxWordsPerParticipant: 5,
+              maxWordsPerParticipant: 10,
               liveReveal: false,
             },
             poll: null,
@@ -537,7 +537,7 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(
       projector.page.getByText(cloudPrompt, { exact: true }),
     ).toBeVisible();
-    await expect(participantPage.getByRole("textbox", { name: /^Resposta [1-5]$/ })).toHaveCount(5);
+    await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10)$/ })).toHaveCount(10);
     await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
     await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
     const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
@@ -556,6 +556,12 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await participantPage.getByRole("textbox", { name: "Resposta 3", exact: true }).fill("Phishing");
     await participantPage.getByRole("button", { name: "Enviar respostas (1)", exact: true }).click();
     await expect(participantPage.getByRole("textbox", { name: "Resposta 3 · registrada", exact: true })).toHaveValue("Phishing");
+    for (let i = 4; i <= 10; i++) {
+      await participantPage.getByRole("textbox", { name: `Resposta ${i}`, exact: true }).fill(`Termo ${i}`);
+    }
+    await participantPage.getByRole("button", { name: "Enviar respostas (7)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10) · registrada$/ })).toHaveCount(10);
+    await expect(participantPage.getByText("Envio concluído. Aguarde o professor.")).toBeVisible();
 
     const cloudStateResponse = await api.get(
       `/api/sessions/${fixture.session.id}/word-cloud`,
