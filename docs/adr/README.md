@@ -143,3 +143,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0097 — Limite absoluto da sessão ao vivo](ADR-0097-live-session-expiry.md) — **Proposto**; limite de quatro horas solicitado, implementação candidata, aceite operacional pendente.
 
 - [ADR-0098 — Materiais independentes do palco](ADR-0098-live-lesson-material-grants.md) — **Proposto**; V85 candidata, dependente de V84 e novo contrato de release.
+
+- [ADR-0096 — Backup cifrado por streaming e pontos de recuperação pareados](ADR-0096-encrypted-recovery-points.md) — **Proposto**; implementação local, aceite operacional pendente.

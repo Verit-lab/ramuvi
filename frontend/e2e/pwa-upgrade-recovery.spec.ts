@@ -1,6 +1,7 @@
 import { expect, request, test } from "./fixtures";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createPwaNetwork } from "./support/pwa-network";
 
 const apiBaseUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:8080";
 const username = process.env.E2E_TEACHER_USERNAME ?? "professor";
@@ -33,8 +34,11 @@ test("avisos da PWA não bloqueiam a autenticação do professor no iPhone", asy
   })).toBe(true);
 });
 
-test("PWA instala shell seguro; offline não reutiliza HTML antigo nem dados da API", async ({ browser }) => {
-  const context = await browser.newContext({ serviceWorkers: "allow" });
+test("PWA instala shell seguro; offline não reutiliza HTML antigo nem dados da API", async ({ browser, browserName, baseURL, allowedBrowserErrors }) => {
+  const network = browserName === "webkit" ? await createPwaNetwork(baseURL!) : null;
+  const context = await browser.newContext({
+    serviceWorkers: "allow", ...(network ? { baseURL: network.origin } : {}),
+  });
   const page = await context.newPage();
   try {
     await page.goto("/join");
@@ -66,7 +70,15 @@ test("PWA instala shell seguro; offline não reutiliza HTML antigo nem dados da 
     expect(expectedVersion).toBeTruthy();
     expect(current).toBe(expectedVersion);
 
-    await context.setOffline(true);
+    if (network) {
+      // The API fetch below intentionally loses transport. Keep this exception
+      // local to this exact test origin, URL and browser network error.
+      allowedBrowserErrors.push(new RegExp(
+        "^console em " + network.origin.replaceAll(".", "\\.") +
+        "/join\\?code=OFFLINE: Failed to load resource: Connection terminated unexpectedly$",
+      ));
+      network.disconnect();
+    } else await context.setOffline(true);
     await page.goto("/join?code=OFFLINE");
     await expect(page.getByRole("heading", { name: "Ramuvi está sem conexão" })).toBeVisible();
     await expect(page.getByText("UNSAFE_OLD_JOIN_HTML")).toHaveCount(0);
@@ -75,10 +87,17 @@ test("PWA instala shell seguro; offline não reutiliza HTML antigo nem dados da 
       catch { return "NETWORK_UNAVAILABLE"; }
     });
     expect(status).toBe("NETWORK_UNAVAILABLE");
-    await context.setOffline(false);
+    if (network) {
+      expect(network.refusedRequest("/join?code=OFFLINE")).toBe(true);
+      expect(network.refusedRequest("/api/auth/session")).toBe(true);
+      network.reconnect();
+    } else await context.setOffline(false);
     await page.goto("/join");
     await expect(page.getByRole("heading", { name: "Código de acesso" })).toBeVisible();
-  } finally { await context.close(); }
+  } finally {
+    await context.close();
+    await network?.close();
+  }
 });
 
 test("participante reconecta após perda de rede sem criar nova presença ou novo XP", async ({ browser }) => {
@@ -135,9 +154,12 @@ test("participante reconecta após perda de rede sem criar nova presença ou nov
   } finally { await context.close(); await api.dispose(); }
 });
 
-test("PWA atualiza controlador sem recarregar resposta não enviada e descarta cache v0.9", async ({ browser }) => {
+test("PWA atualiza controlador sem recarregar resposta não enviada e descarta cache v0.9", async ({ browser, browserName, baseURL }) => {
   test.setTimeout(90_000);
-  const context = await browser.newContext({ serviceWorkers: "allow" });
+  const network = browserName === "webkit" ? await createPwaNetwork(baseURL!) : null;
+  const context = await browser.newContext({
+    serviceWorkers: "allow", ...(network ? { baseURL: network.origin } : {}),
+  });
   const page = await context.newPage();
   try {
     await page.goto("/join");
@@ -169,12 +191,19 @@ test("PWA atualiza controlador sem recarregar resposta não enviada e descarta c
     }), { timeout: 10_000 }).toBe(false);
     await page.getByRole("button", { name: "Depois" }).click();
     await expect(input).toHaveValue("RASCUNHO");
-    await context.setOffline(true);
+    if (network) network.disconnect();
+    else await context.setOffline(true);
     await page.goto("/join?code=NO_NETWORK");
     await expect(page.getByRole("heading", { name: "Ramuvi está sem conexão" })).toBeVisible();
     await expect(page.getByText("HTML_ANTIGO_PRIVADO")).toHaveCount(0);
-    await context.setOffline(false);
+    if (network) {
+      expect(network.refusedRequest("/join?code=NO_NETWORK")).toBe(true);
+      network.reconnect();
+    } else await context.setOffline(false);
     await page.goto("/join");
     await expect(page.getByRole("heading", { name: "Código de acesso" })).toBeVisible();
-  } finally { await context.close(); }
+  } finally {
+    await context.close();
+    await network?.close();
+  }
 });

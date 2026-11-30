@@ -185,7 +185,7 @@ test("R-19/R-20: Minha conta separa conta Google do nome acadêmico em várias t
 });
 
 test("colar link em Minha conta abre a confirmação sem token na URL nem no localStorage", async ({ page }) => {
-  await mockApi(page, { linked: true, classrooms: [classroom("1", "Banco de Dados")], requests: [] });
+  const calls = await mockApi(page, { linked: true, classrooms: [classroom("1", "Banco de Dados")], requests: [] });
   await page.goto("/learn/conta");
   await page.getByRole("textbox", { name: "Link ou código de ingresso da turma" })
     .fill("https://ramuvi.example/learn?account=1#ingresso=" + token.toLowerCase());
@@ -195,8 +195,16 @@ test("colar link em Minha conta abre a confirmação sem token na URL nem no loc
   expect(page.url()).not.toContain(token);
   expect(await page.evaluate((code) => JSON.stringify({ ...localStorage }).includes(code), token)).toBe(false);
   await page.getByRole("button", { name: "Cancelar" }).click();
-  await expect(page.getByRole("heading", { name: "Entrar em outra turma" })).toBeFocused();
-  await expect(page.getByRole("link", { name: "Voltar ao meu espaço de estudo" })).toBeVisible();
+  // c91e763: dismissing a new invitation with an existing membership
+  // returns directly to studies; no confirmation or enrollment is repeated.
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+  expect(calls["/api/student-account/classroom-links/accept"] ?? 0).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("ramuvi:pending-join-link"))).toBeNull();
+  expect(await page.evaluate((code) => JSON.stringify({ ...localStorage }).includes(code), token)).toBe(false);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+  expect(calls["/api/student-account/classroom-links/accept"] ?? 0).toBe(0);
 });
 
 test("sair em Minha conta encerra a sessão e mantém o bloqueio do token de dispositivo", async ({ page }) => {
