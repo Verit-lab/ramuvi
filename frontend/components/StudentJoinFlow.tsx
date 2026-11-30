@@ -29,6 +29,7 @@ import {
   type WordCloudState,
 } from "@/lib/word-cloud-api";
 import wordStyles from "./student-join/word-cloud.module.css";
+import WordCloudResponseForm from "./student-join/WordCloudResponseForm";
 import pollStyles from "./student-join/poll.module.css";
 import quizStyles from "./student-join/quiz.module.css";
 import learningCheckStyles from "./student-join/learning-check.module.css";
@@ -67,7 +68,6 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   const [selfConfidenceSubmitting, setSelfConfidenceSubmitting] = useState(false);
   const [quizDraftAnswer, setQuizDraftAnswer] = useState<string | boolean | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
-  const [wordDraft, setWordDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socketState, setSocketState] = useState<"offline" | "connecting" | "reconnecting" | "online">("offline");
@@ -405,16 +405,13 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
     socket.send(JSON.stringify({ type: "BUZZER_PRESS" }));
   }
 
-  function submitWord(event: FormEvent) {
-    event.preventDefault();
+  function submitWords(words: string[]) {
     const socket = socketRef.current;
-    const value = wordDraft.trim();
-    if (!socket || !value || !wordCloud.round || wordCloud.round.status !== "COLLECTING") return;
-    if (!sendWordCloudSubmission(socket, [value])) {
+    if (!socket || !wordCloud.round || wordCloud.round.status !== "COLLECTING") return;
+    if (!sendWordCloudSubmission(socket, words)) {
       setError("A conexão em tempo real ainda não está pronta.");
-      return;
     }
-    setWordDraft("");
+    // Keep typed values until the authoritative participant state acknowledges new words.
   }
 
   function votePoll(optionId: string) {
@@ -572,7 +569,6 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               </a>
             )}
 
-            <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} />
 
             {!sessionFinished && liveStage.sessionId === access.sessionId
               && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
@@ -828,33 +824,13 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
                 {wordCloud.round.status === "COLLECTING" ? (
                   <>
-                    <p className={wordStyles.hint}>
-                      Envie uma palavra ou expressão por vez. Você pode participar até {wordCloud.round.maxWordsPerParticipant} vez(es).
-                    </p>
-                    {wordCloudParticipant.roundId === wordCloud.round.id && wordCloudParticipant.submittedWords.length > 0 && (
-                      <div className={wordStyles.sentWords}>
-                        {wordCloudParticipant.submittedWords.map((word) => <span key={word}>{word}</span>)}
-                      </div>
-                    )}
-                    {(wordCloudParticipant.roundId !== wordCloud.round.id || wordCloudParticipant.canSubmit) ? (
-                      <form className={wordStyles.form} onSubmit={submitWord}>
-                        <input
-                          value={wordDraft}
-                          onChange={(event) => setWordDraft(event.target.value)}
-                          maxLength={60}
-                          placeholder="Sua palavra ou expressão"
-                          disabled={socketState !== "online"}
-                        />
-                        <button disabled={!wordDraft.trim() || socketState !== "online"}>Enviar</button>
-                      </form>
-                    ) : (
-                      <div className={wordStyles.done}>Envio concluído. Aguarde o professor revelar ou encerrar a rodada.</div>
-                    )}
-                    <small className={wordStyles.remaining}>
-                      {wordCloudParticipant.roundId === wordCloud.round.id
-                        ? `${wordCloudParticipant.remainingWords} envio(s) restante(s)`
-                        : `${wordCloud.round.maxWordsPerParticipant} envio(s) disponível(is)`}
-                    </small>
+                    <WordCloudResponseForm
+                      key={wordCloud.round.id + ":" + (wordCloudParticipant.roundId === wordCloud.round.id ? wordCloudParticipant.submittedWords.length : 0)}
+                      maxWords={wordCloud.round.maxWordsPerParticipant}
+                      submittedWords={wordCloudParticipant.roundId === wordCloud.round.id ? wordCloudParticipant.submittedWords : []}
+                      disabled={socketState !== "online" || (wordCloudParticipant.roundId === wordCloud.round.id && !wordCloudParticipant.canSubmit)}
+                      onSubmit={submitWords}
+                    />
                   </>
                 ) : (
                   <>
@@ -898,7 +874,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             )}
 
             {sessionFinished ? (
-              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>O professor encerrou esta aula.</p></div>
+              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>Esta aula foi encerrada.</p></div>
             ) : liveStage.primary.type === "DRAW" ? (
               <div className="student-buzzer-state open">
                 <span className="student-buzzer-label">SORTEIO</span>
@@ -945,6 +921,8 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
                 <p>O celular acompanha o mesmo estado da aula, exibindo apenas as ações destinadas aos participantes.</p>
               </div>
             ) : null}
+
+            <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} />
 
             <div className="student-session-footer"><span>Sessão {access.code}</span><span>{access.present ? "Presença marcada" : "Presença sob controle do professor"}</span></div>
           </div>

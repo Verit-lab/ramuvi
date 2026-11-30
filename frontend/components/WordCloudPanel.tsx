@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import WordCloudTerms from "./WordCloudTerms";
 import SessionAccessCard from "@/components/SessionAccessCard";
 import type { JoinCode } from "@/lib/realtime-api";
 import { wordCloudParticipationMetrics } from "@/lib/word-cloud-metrics";
@@ -252,17 +253,7 @@ export default function WordCloudPanel({
             </div>
 
             {round.terms.length > 0 ? (
-              <div className={styles.preview}>
-                {round.terms.slice(0, 30).map((term, index) => (
-                  <span
-                    key={term.normalizedText}
-                    className={index < 3 ? styles.topTerm : undefined}
-                    style={{ fontSize: `${Math.min(42, 15 + term.count * 4)}px` }}
-                  >
-                    {term.text}<b>×{term.count}</b>
-                  </span>
-                ))}
-              </div>
+              <WordCloudTerms terms={round.terms} />
             ) : (
               <div className={styles.empty}>
                 <span aria-hidden="true">☁</span>

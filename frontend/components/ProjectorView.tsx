@@ -22,7 +22,7 @@ import type { PollState } from "@/lib/poll-api";
 import { quizOptionMatchesAnswer, type QuizState } from "@/lib/quiz-api";
 import { emptyPublicRankingState, type PublicRankingState } from "@/lib/ranking-api";
 import { reconnectDelayMs, type PublicBossState, type PublicBuzzerState, type PublicRuntimeSnapshot } from "@/lib/runtime-snapshot";
-import { wordCloudFontSize } from "@/lib/word-cloud-visual";
+import WordCloudTerms from "./WordCloudTerms";
 import {
   effectiveTimerStatus,
   formatTimer,
@@ -490,10 +490,7 @@ export default function ProjectorView() {
   const showTimerOverlay = liveStage.overlays.timer && Boolean(
     timer && status && ["RUNNING", "PAUSED"].includes(status),
   );
-  const maxWordCount = wordCloudRound?.terms.reduce(
-    (current, term) => Math.max(current, term.count),
-    1,
-  ) ?? 1;
+
   // Mirrors the stage branches below: anything but the "waiting" placeholder.
   const stageActive = showMaterial || showRanking || showDraw || showSlide || showQuestion
     || showQuiz || showBoss || showBuzzer || showWordCloud || showPoll || showLearningCheck
@@ -1084,19 +1081,7 @@ export default function ProjectorView() {
 
             <div className={styles.wordCloudCanvas}>
               {wordCloudRound.terms.length > 0 ? (
-                wordCloudRound.terms.map((term) => (
-                  <span
-                    key={term.normalizedText}
-                    className={styles.wordCloudTerm}
-                    style={{
-                      fontSize: `${wordCloudFontSize(term.count, maxWordCount)}px`,
-                      fontWeight: term.count === maxWordCount ? 900 : 720,
-                    }}
-                    title={`${term.count} ocorrência(s)`}
-                  >
-                    {term.text}
-                  </span>
-                ))
+                <WordCloudTerms terms={wordCloudRound.terms} projector />
               ) : wordCloudRound.status === "COLLECTING" && !wordCloudRound.liveReveal ? (
                 <div className={styles.wordCloudCollecting}>
                   <strong>Respostas sendo coletadas</strong>

@@ -14,7 +14,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
+import br.com.arenadev.session.SessionStatus;
+import br.com.arenadev.session.LiveSessionExpirySweep;
+import br.com.arenadev.sessionevent.SessionEventActor;
+import br.com.arenadev.sessionevent.SessionEventType;
+import br.com.arenadev.sessionevent.SessionEventService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,6 +50,81 @@ class WordCloudIT {
 
     @Autowired
     private WordCloudService wordCloudService;
+
+    @Autowired
+    private SessionEventService events;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private LiveSessionExpirySweep expirySweep;
+
+    @Test
+    void spellingAliasesGroupHistoricalAndNewResponsesWithoutChangingRawText() {
+        Scenario scenario = scenario(2);
+        var first = scenario.participants().get(0).getId();
+        var second = scenario.participants().get(1).getId();
+        var round = wordCloudService.create(scenario.sessionId(),
+                new WordCloudService.CreateCommand("Riscos da internet", true, 5)).round();
+        wordCloudService.submit(scenario.sessionId(), first,
+                List.of("Deap fake", "Cyber bullying", "Golpes e phishing"));
+        // Simulate a previously persisted legacy normalization, without changing raw text.
+        jdbc.update("update word_cloud_submissions set normalized_text = ? where round_id = ? and raw_text = ?",
+                "deap fake", round.id(), "Deap fake");
+        var duplicate = wordCloudService.submit(scenario.sessionId(), first, List.of("deepfake"));
+        assertThat(duplicate.submittedWords()).containsExactly("Deap fake", "Cyber bullying", "Golpes e phishing");
+        wordCloudService.submit(scenario.sessionId(), second,
+                List.of("deepfake", "Cyberbullying", "Golpes", "Phishing", "deepfake e fraude"));
+        var state = wordCloudService.state(scenario.sessionId()).round();
+        assertThat(state.participantCount()).isEqualTo(2);
+        assertThat(state.submissionCount()).isEqualTo(8);
+        assertThat(state.terms()).anySatisfy(term -> {
+            assertThat(term.normalizedText()).isEqualTo("deepfake");
+            assertThat(term.text()).isEqualTo("Deepfake");
+            assertThat(term.count()).isEqualTo(2);
+        });
+        assertThat(state.terms()).extracting(WordCloudService.TermView::normalizedText)
+                .contains("cyberbullying", "golpes", "phishing", "golpes e phishing", "deepfake e fraude");
+        assertThat(wordCloudService.participantState(scenario.sessionId(), first).submittedWords())
+                .containsExactly("Deap fake", "Cyber bullying", "Golpes e phishing");
+    }
+
+    @Test
+    void sweepFindsForgottenSessionWithoutClosingRecentSessions() {
+        Scenario forgotten = scenario(1);
+        Scenario recent = scenario(1);
+        jdbc.update("update class_sessions set started_at = ? where id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(Duration.ofHours(53))), forgotten.sessionId());
+        expirySweep.sweep();
+        assertThat(sessionService.get(forgotten.sessionId()).status()).isEqualTo(SessionStatus.FINISHED);
+        assertThat(sessionService.get(recent.sessionId()).status()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(events.listBySession(forgotten.sessionId()))
+                .filteredOn(e -> e.eventType() == SessionEventType.SESSION_FINISHED)
+                .singleElement().satisfies(event -> assertThat(event.actor()).isEqualTo(SessionEventActor.SYSTEM));
+    }
+
+    @Test
+    void expiresAtFourHoursUsingNormalCleanupAndRecordsSystemEventOnlyOnce() {
+        Scenario scenario = scenario(1);
+        UUID sessionId = scenario.sessionId();
+        var session = sessionService.get(sessionId);
+        var participant = scenario.participants().getFirst().getId();
+        wordCloudService.create(sessionId, new WordCloudService.CreateCommand("Aula", false, 5));
+        wordCloudService.submit(sessionId, participant, List.of("Java", "API"));
+        Instant deadline = session.startedAt().plus(Duration.ofHours(4));
+        assertThat(sessionService.expireIfDue(sessionId, deadline.minusMillis(1))).isFalse();
+        assertThat(sessionService.get(sessionId).status()).isEqualTo(SessionStatus.ACTIVE);
+        assertThat(sessionService.expireIfDue(sessionId, deadline)).isTrue();
+        assertThat(sessionService.expireIfDue(sessionId, deadline.plusSeconds(1))).isFalse();
+        assertThat(sessionService.get(sessionId).status()).isEqualTo(SessionStatus.FINISHED);
+        assertThat(wordCloudService.state(sessionId).round().status()).isEqualTo(WordCloudStatus.CLOSED);
+        assertThat(wordCloudService.state(sessionId).round().submissionCount()).isEqualTo(2);
+        assertThat(events.listBySession(sessionId)).filteredOn(e -> e.eventType() == SessionEventType.SESSION_FINISHED)
+                .singleElement().satisfies(event -> assertThat(event.actor()).isEqualTo(SessionEventActor.SYSTEM));
+        assertThatThrownBy(() -> wordCloudService.submit(sessionId, participant, List.of("Outro")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 
     @Test
     void collectsHiddenAnswersThenRevealsNormalizedFrequency() {

@@ -20,6 +20,7 @@ import br.com.arenadev.wordcloud.WordCloudService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +30,7 @@ import java.util.UUID;
 
 @Service
 public class SessionService {
+    static final Duration MAX_LIVE_DURATION = Duration.ofHours(4);
     private final ClassSessionRepository sessionRepository;
     private final SessionParticipantRepository participantRepository;
     private final ClassroomRepository classroomRepository;
@@ -224,7 +226,23 @@ public class SessionService {
         return finishLocked(getEntityForUpdate(sessionId));
     }
 
+    /** Idempotent expiration under the same lock and cleanup path as manual finish. */
+    @Transactional
+    public boolean expireIfDue(UUID sessionId, Instant now) {
+        ClassSession session = sessionRepository.findByIdForUpdate(sessionId).orElse(null);
+        if (session == null || session.getStatus() != SessionStatus.ACTIVE
+                || session.getStartedAt().plus(MAX_LIVE_DURATION).isAfter(now)) {
+            return false;
+        }
+        finishLocked(session, SessionEventActor.SYSTEM);
+        return true;
+    }
+
     private SessionView finishLocked(ClassSession session) {
+        return finishLocked(session, SessionEventActor.TEACHER);
+    }
+
+    private SessionView finishLocked(ClassSession session, SessionEventActor actor) {
         UUID sessionId = session.getId();
         ensureActive(session);
         session.finish();
@@ -238,8 +256,8 @@ public class SessionService {
         sessionEventService.record(
                 session,
                 SessionEventType.SESSION_FINISHED,
-                SessionEventActor.TEACHER,
-                "Sessão encerrada: " + session.getTitle(),
+                actor,
+                (actor == SessionEventActor.SYSTEM ? "Sessão encerrada automaticamente (limite de 4h): " : "Sessão encerrada: ") + session.getTitle(),
                 Map.of(
                         "startedAt", session.getStartedAt().toString(),
                         "endedAt", session.getEndedAt().toString()

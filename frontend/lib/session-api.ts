@@ -17,7 +17,7 @@ function sessionRequest<T>(path: string, init?: RequestInit): Promise<T> {
   });
 }
 
-type SessionView = {
+export type SessionView = {
   id: string;
   classroomId: string;
   classroomName: string;
@@ -73,6 +73,10 @@ function mapSession(item: SessionView, participants: SessionParticipant[], runti
     groups: runtime?.groups ?? [],
     groupSize: runtime?.groupSize ?? 2,
   };
+}
+
+export function fetchSessionStatus(sessionId: string): Promise<SessionView> {
+  return sessionRequest<SessionView>(`/api/sessions/${sessionId}`);
 }
 
 export async function fetchSessionParticipants(sessionId: string): Promise<SessionParticipant[]> {

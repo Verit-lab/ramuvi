@@ -147,3 +147,11 @@
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* All configured slots remain visible, including server-confirmed answers. */
+.form { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+.responseField { display: grid; gap: .3rem; min-width: 0; }
+.responseField > span { color: var(--ds-text-secondary); font-size: .82rem; font-weight: 650; }
+.responseField input { width: 100%; min-height: 44px; box-sizing: border-box; font-size: 1rem; }
+.responseField input[readonly] { background: var(--ds-surface-subtle); color: var(--ds-text-primary); }
+.form button { min-height: 44px; }

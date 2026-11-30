@@ -219,7 +219,7 @@ public class WordCloudInteractionShadowService {
         for (WordCloudSubmission submission : submissions) {
             participants.add(submission.getParticipant().getId());
             frequency.merge(
-                    submission.getNormalizedText(),
+                    WordCloudTextNormalizer.normalize(submission.getRawText()),
                     1L,
                     Long::sum
             );

@@ -1309,3 +1309,6 @@
   .tool,
   .tool[data-tooltip]::after { transition: none; }
 }
+
+/* The shared cloud owns the canvas when results are visible. */
+.wordCloudCanvas:has(> ul) { display: block; padding: 0; border: 0; background: none; min-height: 0; overflow: visible; }

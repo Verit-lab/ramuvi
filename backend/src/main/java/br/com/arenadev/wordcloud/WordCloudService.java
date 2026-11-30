@@ -225,7 +225,7 @@ public class WordCloudService {
 
         Map<String, NormalizedWord> requested = normalizeWords(rawWords);
         Set<String> existingNormalized = existing.stream()
-                .map(WordCloudSubmission::getNormalizedText)
+                .map(submission -> normalizeForFrequency(submission.getRawText()))
                 .collect(java.util.stream.Collectors.toSet());
 
         List<NormalizedWord> additions = requested.values().stream()
@@ -299,9 +299,9 @@ public class WordCloudService {
         for (WordCloudSubmission submission : submissions) {
             participantIds.add(submission.getParticipant().getId());
             aggregates.compute(
-                    submission.getNormalizedText(),
+                    normalizeForFrequency(submission.getRawText()),
                     (key, current) -> current == null
-                            ? new Aggregate(submission.getRawText(), 1)
+                            ? new Aggregate(WordCloudTextNormalizer.display(submission.getRawText(), key), 1)
                             : new Aggregate(current.displayText(), current.count() + 1)
             );
         }

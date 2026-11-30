@@ -412,7 +412,7 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
             slideContent: null,
             wordCloud: {
               prompt: cloudPrompt,
-              maxWordsPerParticipant: 1,
+              maxWordsPerParticipant: 5,
               liveReveal: false,
             },
             poll: null,
@@ -498,13 +498,13 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(
       projector.page.getByText(cloudPrompt, { exact: true }),
     ).toBeVisible();
-    await participantPage
-      .getByPlaceholder("Sua palavra ou expressão")
-      .fill(cloudWord);
-    await participantPage.getByRole("button", { name: "Enviar" }).click();
-    await expect(
-      participantPage.getByText(cloudWord, { exact: true }),
-    ).toBeVisible();
+    await expect(participantPage.getByRole("textbox", { name: /^Resposta [1-5]$/ })).toHaveCount(5);
+    await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
+    await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
+    await participantPage.getByRole("button", { name: "Enviar respostas (2)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: /Resposta [1-2] · registrada/ })).toHaveCount(2);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 1 · registrada", exact: true })).toHaveValue(cloudWord);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 3", exact: true })).toBeEnabled();
 
     const cloudStateResponse = await api.get(
       `/api/sessions/${fixture.session.id}/word-cloud`,
