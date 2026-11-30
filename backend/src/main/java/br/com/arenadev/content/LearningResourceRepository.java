@@ -26,6 +26,10 @@ public interface LearningResourceRepository extends JpaRepository<LearningResour
     @Query("select resource from LearningResource resource where resource.id = :id")
     java.util.Optional<LearningResource> findByIdForShare(@Param("id") UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select resource from LearningResource resource where resource.id = :id")
+    java.util.Optional<LearningResource> findByIdForUpdate(@Param("id") UUID id);
+
     @Query("""
             select resource from LearningResource resource
             where resource.libraryVisible = true

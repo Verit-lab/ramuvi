@@ -30,15 +30,19 @@ public class LearningResourceService {
     private final JsonMapper objectMapper;
     private final br.com.arenadev.stage.LiveStageService liveStage;
 
+    private final br.com.arenadev.content.share.LiveLessonMaterialGrantRepository lessonMaterials;
+
     public LearningResourceService(
             LearningResourceRepository resources,
             ClassroomRepository classrooms,
             ContentCanonicalizer canonicalizer,
             JsonMapper objectMapper,
             br.com.arenadev.stage.LiveStageService liveStage,
-            ContentAssetService assets
+            ContentAssetService assets,
+            br.com.arenadev.content.share.LiveLessonMaterialGrantRepository lessonMaterials
     ) {
         this.assets = assets;
+        this.lessonMaterials = lessonMaterials;
         this.resources = resources;
         this.classrooms = classrooms;
         this.canonicalizer = canonicalizer;
@@ -180,6 +184,9 @@ public class LearningResourceService {
             throw new ResourceNotFoundException("Conteúdo da Biblioteca não encontrado.");
         }
         liveStage.revokeForResource(resource.getId());
+        // Lock after the stage/session locks, matching the grant order.
+        resources.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("Conteúdo não encontrado."));
+        lessonMaterials.revokeForArchivedResource(id);
         resource.archiveFromLibrary();
     }
 

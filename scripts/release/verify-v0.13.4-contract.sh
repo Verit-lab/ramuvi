@@ -46,8 +46,13 @@ assessment=("$MIGRATIONS"/V83__*.sql)
 ! ramuvi_sql_has_destructive_statement "${assessment[0]}" || fail "V83 deve ser aditiva"
 grep -q 'ck_assessment_criterion_automatic_question' "${assessment[0]}" || fail "proteção de critério automático ausente"
 grep -q 'uk_assessment_criterion_question' "${assessment[0]}" || fail "unicidade de critério por questão ausente"
-beyond=("$MIGRATIONS"/V84__*.sql)
-[[ ! -e "${beyond[0]}" ]] || fail "V84 exige nova decisão"
+# Reject any successor migration, including a gap (e.g. V85 without V84).
+for migration in "$MIGRATIONS"/V*__*.sql; do
+  name="${migration##*/}"
+  if [[ "$name" =~ ^V([0-9]+)__ ]] && (( 10#${BASH_REMATCH[1]} > 83 )); then
+    fail "$name exige nova linhagem de release; v0.13.4 termina em V83"
+  fi
+done
 grep -q 'create table interactive_resource_revisions' "${found[0]}" || fail "revisões ausentes"
 grep -q 'interactive_revision_immutable' "${found[0]}" || fail "imutabilidade ausente"
 grep -q '^APP_INTERACTIVE_ENABLED=false$' .env.example || fail "flag deve iniciar OFF"
