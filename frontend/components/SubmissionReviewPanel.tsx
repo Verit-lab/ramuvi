@@ -67,7 +67,9 @@ export default function SubmissionReviewPanel({
   if (!review) return <section className="classroom-settings-card"><p>{busy ? "Abrindo entrega..." : error || "Entrega indisponível."}</p><button className="button ghost" onClick={onClose}>Fechar</button></section>;
 
   const objective = review.objectiveGrading;
-  const objectiveLabels = { CORRECT: "Correta", INCORRECT: "Incorreta", UNANSWERED: "Sem resposta", MANUAL_REVIEW: "Revisão manual necessária" } as const;
+  const automaticallyScored = new Set(objective?.questions.filter(row => row.status !== "MANUAL_REVIEW").map(row => row.questionId));
+  const manualItems = review.items.filter(item => !item.questionId || !automaticallyScored.has(item.questionId));
+  const objectiveLabels = { CORRECT: "Correta", INCORRECT: "Incorreta", UNANSWERED: "Sem resposta", MANUAL_REVIEW: "Revisão manual necessária", ANNULLED: "Anulada · crédito integral" } as const;
 
   return <section className="classroom-settings-card stack-lg">
     <div className="page-action-bar">
@@ -78,16 +80,19 @@ export default function SubmissionReviewPanel({
     {!!objective?.questions.length && <section className="classroom-settings-card stack-sm" aria-label="Correção automática">
       <strong>Correção automática: {objective.awardedPoints} / {objective.maxPoints} pontos</strong>
       <p>{objective.pendingQuestions} questão(ões) de correção manual. A pontuação objetiva é independente de XP; a soma aparece na avaliação por questões, sem alterar rubricas próprias.</p>
-      {objective.questions.map(result => <div key={result.questionId}>
+      <details><summary>Consultar respostas objetivas ({automaticallyScored.size})</summary>
+      {objective.questions.filter(result => automaticallyScored.has(result.questionId)).map(result => <div key={result.questionId}>
         <strong>{questionById.get(result.questionId)?.statement}</strong>
+        <small>Resposta registrada: {renderContent(review.items.find(item => item.questionId === result.questionId)?.content)}</small>
         <p>{objectiveLabels[result.status]}{result.awardedPoints != null ? " · " + result.awardedPoints + " / " + result.maxPoints + " pontos" : ""}</p>
       </div>)}
+      </details>
     </section>}
     <div className="stack-lg">
-      {review.items.map((item, i) => {
+      {manualItems.map((item, i) => {
         const question = item.questionId ? questionById.get(item.questionId) : undefined;
         return <article className="question-preview-card" key={item.id}>
-          <div className="question-order">{String(i + 1).padStart(2, "0")}</div>
+          <div className="question-order">{String((item.questionId ? review.questions.findIndex(q => q.id === item.questionId) : i) + 1).padStart(2, "0")}</div>
           <div className="grow stack-sm">
             <div className="question-meta"><span>{item.kind}</span>{question && <span>{question.type}</span>}</div>
             {question && <><strong>{question.statement}</strong>{question.code && <pre>{question.code}</pre>}</>}
@@ -97,7 +102,7 @@ export default function SubmissionReviewPanel({
           </div>
         </article>;
       })}
-      {!review.items.length && <div className="mini-empty">Esta entrega não possui itens persistidos.</div>}
+      {!manualItems.length && <div className="mini-empty">Nenhuma resposta manual registrada nesta entrega.</div>}
     </div>
     <SubmissionEvidencePanel activityId={activityId} submissionId={review.submissionId} />
     <AssessmentRubricPanel activityId={activityId} submissionId={review.submissionId} onGraded={async () => { await onChanged(); await load(review.submissionId); }} />

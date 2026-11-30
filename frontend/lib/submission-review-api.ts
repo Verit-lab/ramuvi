@@ -40,7 +40,7 @@ export type SubmissionReview = {
   individualOptionOrder?: boolean;
   individualQuestionOrder?: boolean;
   objectiveGrading?: {
-    questions: { questionId: string; status: "CORRECT" | "INCORRECT" | "UNANSWERED" | "MANUAL_REVIEW"; awardedPoints: number | null; maxPoints: number }[];
+    questions: { questionId: string; status: "CORRECT" | "INCORRECT" | "UNANSWERED" | "MANUAL_REVIEW" | "ANNULLED"; awardedPoints: number | null; maxPoints: number }[];
     awardedPoints: number;
     maxPoints: number;
     pendingQuestions: number;

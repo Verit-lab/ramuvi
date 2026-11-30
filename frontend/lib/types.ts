@@ -28,6 +28,8 @@ export interface QuestionOption {
 
 export interface ActivityQuestion {
   id: string;
+  keyRevision?: number;
+  individuallyAnnulled?: boolean;
   type: QuestionType;
   statement: string;
   difficulty: QuestionDifficulty;

@@ -27,7 +27,7 @@ public class ActivitySubmissionService {
 
     @Transactional
     public ActivitySubmission start(UUID activityId, UUID enrollmentId) {
-        Activity activity = activityRepository.findById(activityId)
+        Activity activity = activityRepository.findLocked(activityId)
                 .orElseThrow(() -> notFound("Atividade não encontrada."));
         Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> notFound("Matrícula não encontrada."));

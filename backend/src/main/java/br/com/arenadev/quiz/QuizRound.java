@@ -21,6 +21,9 @@ public class QuizRound {
     @JoinColumn(name = "question_id", nullable = false)
     private ActivityQuestion question;
 
+    @Column(name = "answer_key_snapshot", columnDefinition = "text")
+    private String answerKeySnapshot;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private QuizStatus status = QuizStatus.READY;
@@ -37,6 +40,7 @@ public class QuizRound {
     public QuizRound(ClassSession session, ActivityQuestion question) {
         this.session = session;
         this.question = question;
+        this.answerKeySnapshot = question.getAnswerJson();
     }
 
     public void open(Instant now) {
@@ -76,6 +80,7 @@ public class QuizRound {
     public UUID getId() { return id; }
     public ClassSession getSession() { return session; }
     public ActivityQuestion getQuestion() { return question; }
+    public String getAnswerKeySnapshot() { return answerKeySnapshot == null ? question.getAnswerJson() : answerKeySnapshot; }
     public QuizStatus getStatus() { return status; }
     public Instant getOpenedAt() { return openedAt; }
     public Instant getLockedAt() { return lockedAt; }

@@ -78,6 +78,7 @@ export default function AssessmentRubricPanel({
   }
 
   async function saveScore(criterionId: string, maxPoints: number) {
+    if ((scores[criterionId] ?? "").trim() === "") return;
     const value = Number(scores[criterionId]);
     if (!Number.isFinite(value) || value < 0 || value > maxPoints) {
       setError(`A pontuação deve ficar entre 0 e ${maxPoints}.`);
@@ -135,13 +136,12 @@ export default function AssessmentRubricPanel({
     </div> : null}
 
     {assessment && assessment.criteria.length > 0 && <div className={styles.criteria}>
-      {assessment.criteria.map((criterion) => <div className={styles.criterion} key={criterion.id}>
+      {assessment.criteria.some(c => c.automatic) && <p className={styles.hint}>{assessment.criteria.filter(c => c.automatic).length} critérios objetivos já pontuados automaticamente.</p>}
+      {assessment.criteria.filter(c => !c.automatic).map((criterion) => <div className={styles.criterion} key={criterion.id}>
         <div className={styles.criterionHead}><div><strong>{criterion.title}</strong>{criterion.description && <div className={styles.hint}>{criterion.description}</div>}</div><small>máx. {criterion.maxPoints}</small></div>
         <div className={styles.scoreRow}>
-          {criterion.automatic ? <p><strong>{criterion.awardedPoints} / {criterion.maxPoints}</strong> · Correção automática</p> : <>
           <label><span className={styles.hint}>Pontuação</span><input type="number" min="0" max={criterion.maxPoints} step="0.5" value={scores[criterion.id] ?? ""} disabled={busy || assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onChange={(e) => setScores((current) => ({ ...current, [criterion.id]: e.target.value }))} onBlur={() => void saveScore(criterion.id, criterion.maxPoints)} /></label>
           <label><span className={styles.hint}>Observação do critério</span><textarea value={comments[criterion.id] ?? ""} disabled={busy || assessment.submissionStatus === "GRADED" || assessment.submissionStatus === "RETURNED"} onChange={(e) => setComments((current) => ({ ...current, [criterion.id]: e.target.value }))} onBlur={() => scores[criterion.id] !== "" && void saveScore(criterion.id, criterion.maxPoints)} /></label>
-          </>}
         </div>
       </div>)}
     </div>}

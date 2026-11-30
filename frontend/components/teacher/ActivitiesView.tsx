@@ -4,9 +4,10 @@ import { parseActivityImport } from "@/lib/activity-import";
 import { CLIPBOARD_FORMATTING_WARNING } from "@/lib/activity-questions";
 import ActivityStepEditor from "@/components/ActivityStepEditor";
 import ActivitySubmissionDashboard from "@/components/ActivitySubmissionDashboard";
+import ObjectiveKeyRevisionPanel from "@/components/ObjectiveKeyRevisionPanel";
 import ExternalResultImportModal from "@/components/ExternalResultImportModal";
 import { type Notify } from "@/components/ui";
-import { copyActivity as copyActivityApi, createActivity as createActivityApi, updateActivity as updateActivityApi, type ActivityUpsertInput } from "@/lib/activity-api";
+import { copyActivity as copyActivityApi, createActivity as createActivityApi, fetchActivity, updateActivity as updateActivityApi, type ActivityUpsertInput } from "@/lib/activity-api";
 import { fetchActivitySteps, replaceActivitySteps } from "@/lib/activity-step-api";
 import { validateActivitySteps } from "@/lib/activity-steps";
 import { createScoreEvents as createScoreEventsApi, ScoreApiError, type CreateScoreEventInput } from "@/lib/score-api";
@@ -213,6 +214,21 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       ? "Importadas " + result.activity.questions.length + " questões como rascunho. Revise as respostas e " + result.warnings.length + " avisos antes de salvar."
       : "Importadas " + result.activity.questions.length + " questões como rascunho. Revise e salve a atividade.");
     return true;
+  }
+
+  async function openFreshActivity(activity: Activity) {
+    if (activityBusy) return;
+    setActivityBusy(true);
+    try {
+      const fresh = await fetchActivity(activity.id);
+      if (lastClassroomId.current !== activity.classroomId || fresh.classroomId !== activity.classroomId) return;
+      patch(current => ({...current, activities: current.activities.map(item => item.id === fresh.id ? fresh : item)}));
+      openActivity(fresh);
+    } catch (error) {
+      notify(errorMessage(error), "error");
+    } finally {
+      setActivityBusy(false);
+    }
   }
 
   function openActivity(activity: Activity, tab: EditorTab = "general") {
@@ -520,7 +536,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
                   </div>
                   {activity.resource?.kind === "EXTERNAL" && activity.resource.url && <a className="activity-resource-link" href={activity.resource.url} target="_blank" rel="noreferrer">Abrir recurso externo ↗</a>}
                   <div className="activity-card-actions">
-                    <button className="button ghost" onClick={() => openActivity(activity)}>Abrir / editar</button>
+                    <button className="button ghost" disabled={activityBusy} onClick={() => void openFreshActivity(activity)}>Abrir / editar</button>
                     <button className="button" onClick={() => setDashboardActivityId(activity.id)}>Entregas</button>
                     <button className="button" onClick={() => openDelivery(activity)}>Registrar XP manual</button>
                     {activity.resource?.kind === "EXTERNAL" && <button className="button" onClick={() => openExternalResults(activity)}>Importar resultados</button>}
@@ -655,8 +671,20 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
         ) : null}
         {/* Keep this mounted across steps so an unfinished manually typed question is not lost. */}
         <div hidden={editorTab !== "questions"} className="activity-editor-question-step">
+          {orderLocked && activityId && resourceKind === "INTERNAL" ? <>
+            <p>As questões já foram utilizadas. A estrutura permanece bloqueada; revise apenas o gabarito objetivo.</p>
+            <ObjectiveKeyRevisionPanel key={activityId} activityId={activityId} questions={questions} onRevised={(id, answer, individuallyAnnulled, keyRevision) => {
+              const next = questions.map(item => item.id === id ? {...item, answer, individuallyAnnulled, keyRevision} : item);
+              setQuestions(next);
+              patch(current => ({...current, activities: current.activities.map(item => item.id === activityId ? {...item, questions: next} : item)}));
+              const baseline = JSON.parse(editorBaseline.current) as ActivityUpsertInput;
+              editorBaseline.current = JSON.stringify({...baseline, questions: next});
+            }} />
+          </> : <>
           <div className="activity-editor-step-intro"><h3>Como você deseja preparar as questões?</h3><p>Você pode criá-las diretamente, importar um JSON validado ou preparar um prompt para IA. Tudo fica em rascunho até salvar.</p></div>
           <ActivityQuestionBuilder questions={questions} setQuestions={setQuestions} defaultTheme={topic || title} notify={notify} onPendingManualChange={setPendingManualQuestion} />
+          </>}
+
         </div>
         </div>
         <div className="modal-footer activity-editor-footer">

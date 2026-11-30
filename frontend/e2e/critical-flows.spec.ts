@@ -1395,6 +1395,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();
     await page.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByText("Integrações externas", { exact: true }).first().click();
     const panel = page.getByRole("region", { name: "Integrações externas" });
     await expect(panel.getByText("Microsoft Teams", { exact: true })).toBeVisible();
     await expect(panel.getByText("Google Classroom", { exact: true })).toBeVisible();
@@ -1429,4 +1430,107 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
       }
     }
   } finally { await api.dispose(); }
+});
+
+
+test("correção objetiva não ocupa a fila manual e mantém consulta recolhida", async ({ page }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  const participant = await request.newContext({ baseURL: apiBaseUrl });
+  try {
+    const fixture = await createSessionFixture(api, csrfHeaders, "GRADING");
+    const truth = { id: null, type: "TRUE_FALSE", statement: "Um smartphone é um computador.", difficulty: "EASY", points: 3, answer: true };
+    const open = { id: null, type: "OPEN", statement: "Explique seu raciocínio.", difficulty: "EASY", points: 2, expectedAnswer: "Explicação coerente" };
+    const joined = await participant.post("/api/join/" + fixture.joinCode.code, { data: { identity: fixture.registration, rememberDevice: false } });
+    await expectOk(joined, "Ingresso QA de avaliação");
+    const { access: { token } } = await joined.json();
+    const headers = { "X-Participant-Token": token };
+    for (const mixed of [false, true]) {
+      const created = await api.post("/api/activities", {
+        headers: csrfHeaders,
+        data: { classroomId: fixture.classroom.id, title: (mixed ? "Mista" : "Objetiva") + " QA " + fixture.suffix,
+          topic: "Avaliação", points: 10, onTimeBonus: 0, questions: mixed ? [truth, open] : [truth] },
+      });
+      await expectOk(created, "Atividade QA de avaliação");
+      const activity = await created.json();
+      const base = "/api/join/" + fixture.joinCode.code + "/activities/" + activity.id;
+      const started = await participant.post(base + "/start", { headers });
+      await expectOk(started, "Iniciar atividade");
+      const card = await started.json();
+      const question = card.questions.find((q: { type: string }) => q.type === "TRUE_FALSE");
+      const option = question.options.find((o: { text: string }) => o.text === "Verdadeiro");
+      const path = base + "/submissions/" + card.submissionId;
+      const item = await participant.put(path + "/items/" + activity.questions[0].id, {
+        headers, data: { kind: "QUESTION_RESPONSE", questionId: question.id, position: 0, content: { value: option.id } },
+      });
+      await expectOk(item, "Salvar resposta objetiva");
+      if (mixed) {
+        const manual = card.questions.find((q: { type: string }) => q.type === "OPEN");
+        await expectOk(await participant.put(path + "/items/" + manual.id, {
+          headers, data: { kind: "QUESTION_RESPONSE", questionId: manual.id, position: 1, content: { value: "Minha explicação" } },
+        }), "Salvar resposta aberta");
+      }
+      const submitted = await participant.post(path + "/submit", { headers });
+      await expectOk(submitted, "Enviar atividade");
+      expect((await submitted.json()).submissionStatus).toBe(mixed ? "SUBMITTED" : "GRADED");
+    }
+    await page.goto("/teach");
+    await page.getByLabel("Usuário").fill(teacherUsername);
+    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
+    await page.getByRole("tab", { name: "Atividades" }).click();
+    const objective = page.locator("article").filter({ has: page.getByText("Objetiva QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
+    await objective.getByRole("button", { name: "Entregas", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Consultar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corrigir", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Consultar", exact: true }).click();
+    await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
+    await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
+    await page.getByText("Consultar respostas objetivas (1)", { exact: true }).click();
+    await expect(page.getByText(truth.statement, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    const mixed = page.locator("article").filter({ has: page.getByText("Mista QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
+    await mixed.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByRole("button", { name: "Corrigir pendências (1)", exact: true }).click();
+    await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
+    await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
+    await expect(page.getByText(open.statement, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("1 critérios objetivos já pontuados automaticamente.")).toBeVisible();
+    await expect(page.getByRole("spinbutton")).toHaveCount(1);
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    const refreshed = page.waitForResponse(response => response.request().method() === "GET" && /\/api\/activities\/[0-9a-f-]+$/.test(response.url()));
+    await objective.getByRole("button", { name: "Abrir / editar", exact: true }).click();
+    const freshActivity = await (await refreshed).json();
+    expect(freshActivity.orderLocked).toBe(true);
+    await page.getByRole("button", { name: /Preparar questões/ }).click();
+    const panel = page.getByRole("region", { name: "Revisar gabarito e recorrigir turma" });
+    await expect(panel).toBeVisible();
+    await panel.getByLabel("Questão objetiva").selectOption({ label: "1. " + truth.statement });
+    await panel.getByRole("radio", { name: "Falso", exact: true }).check();
+    await panel.getByRole("button", { name: "Visualizar impacto" }).click();
+    const impact=panel.getByRole("region", { name: "Impacto da recorreção" });
+    await expect(impact.getByText("1 notas alteradas: 0 aumentam, 1 diminuem. 0 já publicadas.")).toBeVisible();
+    await impact.getByLabel("Justificativa obrigatória").fill("Revisão sintética do gabarito.");
+    await impact.getByRole("button", { name: "Salvar gabarito e recorrigir turma" }).click();
+    await expect(panel.getByRole("status")).toContainText("1 notas atualizadas");
+    await panel.getByText("Histórico de revisões (1)").click();
+    await panel.getByRole("button", { name: "Consultar notas alteradas" }).click();
+    await expect(panel.getByText(/3 → 0 pontos nesta questão/)).toBeVisible();
+    await panel.getByRole("checkbox", { name: /Anular para atividades individuais/ }).check();
+    await panel.getByRole("button", { name: "Visualizar impacto" }).click();
+    await expect(impact.getByText("1 notas alteradas: 1 aumentam, 0 diminuem. 0 já publicadas.")).toBeVisible();
+    await impact.getByLabel("Justificativa obrigatória").fill("Anulação sintética.");
+    await impact.getByRole("button", { name: "Salvar gabarito e recorrigir turma" }).click();
+    await expect(panel.getByText("Histórico de revisões (2)")).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await objective.getByRole("button", { name: "Entregas", exact: true }).click();
+    await page.getByText("Estatísticas por questão", { exact: true }).click();
+    await page.getByRole("button", { name: "Calcular estatísticas" }).click();
+    await expect(page.getByText("0 acertos · 0 erros · 0 sem resposta · 0 revisão manual · 1 anuladas")).toBeVisible();
+  } finally {
+    await participant.dispose();
+    await api.dispose();
+  }
 });

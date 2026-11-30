@@ -247,6 +247,105 @@ class ParticipantAnswerKeyIT {
         assertThat(review.objectiveGrading().maxPoints()).isEqualTo(3);
     }
 
+    @Autowired
+    private br.com.arenadev.submission.ObjectiveBatchService objectiveBatch;
+
+    @Test
+    void preparesLegacyMixedDeliveriesInBatchWithoutOverwritingExistingScores() throws Exception {
+        Fixture fixture = fixture(2);
+        String token = fixture.tokens().getFirst();
+        var started = parse(post(fixture, token, "/" + fixture.activityId() + "/start"));
+        UUID submissionId = UUID.fromString((String) started.get("submissionId"));
+        var mc = question(started, "MULTIPLE_CHOICE");
+        save(fixture, token, submissionId, UUID.fromString((String) mc.get("id")), opaqueIdFor(mc, "Alternativa B"));
+        post(fixture, token, "/" + fixture.activityId() + "/submissions/" + submissionId + "/submit");
+        // Recreate the pre-V83 shape: delivered, with no structured assessment.
+        jdbc.update("delete from assessment_criteria where assessment_id in (select id from submission_assessments where submission_id = ?)", submissionId);
+        jdbc.update("delete from submission_assessments where submission_id = ?", submissionId);
+        String other = fixture.tokens().get(1);
+        var inProgress = parse(post(fixture, other, "/" + fixture.activityId() + "/start"));
+        UUID inProgressId = UUID.fromString((String) inProgress.get("submissionId"));
+        var result = objectiveBatch.prepare(fixture.activityId());
+        assertThat(result.prepared()).isEqualTo(1);
+        assertThat(result.completed()).isZero();
+        var assessment = rubricService.assessment(fixture.activityId(), submissionId);
+        assertThat(assessment.awardedPoints()).isEqualByComparingTo("2");
+        var manual = assessment.criteria().stream().filter(c -> !c.automatic()).findFirst().orElseThrow();
+        rubricService.score(fixture.activityId(), submissionId, manual.id(), java.math.BigDecimal.ONE, "Manter");
+        var again = objectiveBatch.prepare(fixture.activityId());
+        assertThat(again.prepared()).isZero();
+        assertThat(again.preserved()).isEqualTo(1);
+        assertThat(rubricService.assessment(fixture.activityId(), submissionId).awardedPoints()).isEqualByComparingTo("3");
+        assertThat(jdbc.queryForObject("select count(*) from submission_assessments where submission_id = ?", Integer.class, inProgressId)).isZero();
+    }
+
+    @Autowired
+    private br.com.arenadev.submission.ObjectiveKeyRevisionService revisions;
+
+    @Test
+    void revisesKeysAtomicallyAndPreservesManualScoresAndPublishedFeedback() throws Exception {
+        Fixture f=fixture(2);
+        var submissions=new ArrayList<UUID>();
+        UUID qid=null;
+        for (int i=0;i<2;i++) {
+            String token=f.tokens().get(i);
+            var card=parse(post(f,token,"/"+f.activityId()+"/start"));
+            UUID sub=UUID.fromString((String)card.get("submissionId"));
+            submissions.add(sub);
+            var mc=question(card,"MULTIPLE_CHOICE");
+            qid=UUID.fromString((String)mc.get("id"));
+            save(f,token,sub,qid,opaqueIdFor(mc,i==0?"Alternativa B":"Alternativa C"));
+            post(f,token,"/"+f.activityId()+"/submissions/"+sub+"/submit");
+            var assessment=rubricService.assessment(f.activityId(),sub);
+            for(var c:assessment.criteria().stream().filter(c->!c.automatic()).toList())
+                rubricService.score(f.activityId(),sub,c.id(),java.math.BigDecimal.ONE,"Manual preservada");
+            rubricService.grade(f.activityId(),sub);
+            if(i==0) { feedbackService.saveDraft(f.activityId(),sub,"Bom trabalho."); feedbackService.publish(f.activityId(),sub); }
+        }
+        final UUID questionId=qid;
+        var change=new br.com.arenadev.submission.ObjectiveKeyRevisionService.Change("C",false,0);
+        var impact=revisions.preview(f.activityId(),questionId,change);
+        assertThat(impact.affected()).isEqualTo(2);
+        assertThat(impact.increased()).isEqualTo(1);
+        assertThat(impact.decreased()).isEqualTo(1);
+        assertThat(impact.published()).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->revisions.apply(f.activityId(),questionId,change,"invalid","Revisão","professor")).isInstanceOf(IllegalStateException.class);
+        assertThat(revisions.history(f.activityId())).isEmpty();
+        var applied=revisions.apply(f.activityId(),questionId,change,impact.fingerprint(),"Corrigir gabarito","professor");
+        assertThat(applied.revision()).isEqualTo(1);
+        assertThat(revisions.scoreHistory(f.activityId(),applied.revisionId())).hasSize(2);
+        assertThat(rubricService.assessment(f.activityId(),submissions.get(0)).awardedPoints()).isEqualByComparingTo("2");
+        assertThat(rubricService.assessment(f.activityId(),submissions.get(1)).awardedPoints()).isEqualByComparingTo("4");
+        assertThat(rubricService.assessment(f.activityId(),submissions.get(0)).criteria().stream().filter(c->!c.automatic())).allSatisfy(c->assertThat(c.teacherComment()).isEqualTo("Manual preservada"));
+        String published=get(f,f.tokens().get(0)); assertNoAnswerKey(published);
+        assertThat(card(published,f.activityId()).get("publishedFeedback")).isEqualTo("Bom trabalho.");
+        var score=(Map<?,?>)card(published,f.activityId()).get("publishedScore");
+        assertThat(((Number)score.get("awardedPoints")).intValue()).isEqualTo(2);
+        assertThat(score.get("revisedAt")).isNotNull();
+        assertThat(card(get(f,f.tokens().get(1)),f.activityId()).get("publishedScore")).isNull();
+        assertThat(((Map<?,?>)json.readValue(jdbc.queryForObject("select content_json from submission_items where submission_id=? and question_id=?",String.class,submissions.getFirst(),questionId),Map.class)).get("value")).isEqualTo("B");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->revisions.apply(f.activityId(),questionId,change,impact.fingerprint(),"Duplicada","professor")).isInstanceOf(IllegalStateException.class);
+        var annul=new br.com.arenadev.submission.ObjectiveKeyRevisionService.Change("C",true,1);
+        var annulImpact=revisions.preview(f.activityId(),questionId,annul);
+        assertThat(annulImpact.increased()).isEqualTo(1);
+        revisions.apply(f.activityId(),questionId,annul,annulImpact.fingerprint(),"Anular","professor");
+        assertThat(revisions.statistics(f.activityId()).stream().filter(r->r.questionId().equals(questionId)).findFirst().orElseThrow().annulled()).isEqualTo(2);
+        assertThat(rubricService.assessment(f.activityId(),submissions.getFirst()).awardedPoints()).isEqualByComparingTo("4");
+        assertThat(revisions.history(f.activityId())).hasSize(2);
+    }
+
+    @Test
+    void blocksInProgressAndRejectsInvalidKeysAndWrongActivity() throws Exception {
+        Fixture f=fixture(1);
+        var started=parse(post(f,f.tokens().getFirst(),"/"+f.activityId()+"/start"));
+        UUID q=UUID.fromString((String)question(started,"TRUE_FALSE").get("id"));
+        var change=new br.com.arenadev.submission.ObjectiveKeyRevisionService.Change(false,false,0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->revisions.preview(f.activityId(),q,change)).isInstanceOf(IllegalStateException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->revisions.preview(f.activityId(),q,new br.com.arenadev.submission.ObjectiveKeyRevisionService.Change("false",false,0))).isInstanceOf(IllegalArgumentException.class);
+        Fixture other=fixture(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->revisions.preview(other.activityId(),q,change)).isInstanceOf(br.com.arenadev.shared.ResourceNotFoundException.class);
+    }
+
     private Fixture fixture(int students) {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         var classroom = classroomService.create("Turma gabarito " + suffix, "G" + suffix);

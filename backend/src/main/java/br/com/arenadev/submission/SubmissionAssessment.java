@@ -29,6 +29,12 @@ public class SubmissionAssessment {
     @Column(name = "feedback_published_at")
     private Instant feedbackPublishedAt;
 
+    @Column(name = "score_revised_at")
+    private Instant scoreRevisedAt;
+
+    public void markScoreRevised(Instant when) { scoreRevisedAt = when; }
+    public Instant getScoreRevisedAt() { return scoreRevisedAt; }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
