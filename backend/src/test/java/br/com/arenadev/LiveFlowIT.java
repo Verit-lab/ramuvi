@@ -113,6 +113,7 @@ class LiveFlowIT {
         assertThat(cloud.stage().primary().type()).isEqualTo(LiveStageType.WORD_CLOUD);
         assertThat(wordCloudRoundRepository.count()).isEqualTo(1);
         var cloudRoundId = cloud.stage().primary().sourceId();
+        assertThat(wordCloudRoundRepository.findById(cloudRoundId).orElseThrow().getMaxWordsPerParticipant()).isEqualTo(6);
 
         MechanicsService.LiveFlowResult poll = mechanicsService.nextLiveFlow(
                 fixture.session().getId()
@@ -241,8 +242,8 @@ class LiveFlowIT {
                                 null,
                                 null,
                                 new ActivityStepService.WordCloudConfigInput(
-                                        "Uma palavra sobre API",
-                                        1,
+                                        "Palavras sobre API",
+                                        6,
                                         false
                                 ),
                                 null

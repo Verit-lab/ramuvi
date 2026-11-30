@@ -236,6 +236,39 @@ class WordCloudIT {
     }
 
     @Test
+    void acceptsSixAndTenSlotsPreservingOldRoundsAndRejectsOverflowAtomically() {
+        Scenario scenario = scenario(1);
+        UUID participant = scenario.participants().getFirst().getId();
+        UUID session = scenario.sessionId();
+        for (int invalid : List.of(0, 11)) {
+            assertThatThrownBy(() -> wordCloudService.create(session,
+                    new WordCloudService.CreateCommand("Limite", false, invalid)))
+                    .hasMessageContaining("entre 1 e 10");
+        }
+        for (int limit : List.of(1, 5, 6, 10)) {
+            var round = wordCloudService.create(session,
+                    new WordCloudService.CreateCommand("Capacidade " + limit, true, limit)).round();
+            var terms = java.util.stream.IntStream.rangeClosed(1, limit)
+                    .mapToObj(i -> "Termo " + i).toList();
+            if (limit == 10) {
+                assertThatThrownBy(() -> wordCloudService.submit(session, participant,
+                        java.util.Collections.nCopies(11, "Repetida")))
+                        .hasMessageContaining("por lote");
+            }
+            var state = wordCloudService.submit(session, participant, terms);
+            assertThat(state.submittedWords()).containsExactlyElementsOf(terms);
+            assertThat(state.remainingWords()).isZero();
+            assertThat(wordCloudService.submit(session, participant, List.of("Termo 1")).remainingWords()).isZero();
+            assertThatThrownBy(() -> wordCloudService.submit(session, participant, List.of("Excedente")))
+                    .hasMessageContaining("no máximo " + limit);
+            assertThat(wordCloudService.state(session).round().submissionCount()).isEqualTo(limit);
+            wordCloudService.close(session, round.id());
+        }
+        assertThat(jdbc.queryForList("select max_words_per_participant from word_cloud_rounds where session_id=?",
+                Integer.class, session)).containsExactlyInAnyOrder(1, 5, 6, 10);
+    }
+
+    @Test
     void closesOpenRoundWhenClassSessionFinishes() {
         Scenario scenario = scenario(1);
 
