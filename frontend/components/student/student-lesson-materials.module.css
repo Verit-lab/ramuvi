@@ -1,0 +1,14 @@
+.panel { display: grid; gap: .8rem; min-width: 0; }
+.heading { display: flex; justify-content: space-between; align-items: start; gap: .75rem; flex-wrap: wrap; }
+.heading h2 { margin: 0; font-size: 1.15rem; color: var(--ds-text-primary, var(--text)); }
+.heading p { margin: .3rem 0 0; max-width: 60ch; font-size: .87rem; line-height: 1.5; color: var(--ds-text-secondary, var(--muted)); }
+.heading button, .back, .list button {
+  min-height: 44px; padding: .65rem .8rem; border: 1px solid var(--border);
+  border-radius: .7rem; background: var(--ds-surface-raised, var(--surface)); color: var(--text);
+  font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere;
+}
+.heading button:focus-visible, .back:focus-visible, .list button:focus-visible { outline: 2px solid var(--ds-accent-text); outline-offset: 2px; }
+.list { display: grid; gap: .6rem; list-style: none; padding: 0; margin: 0; }
+.list button { width: 100%; display: grid; gap: .3rem; }
+.list span { color: var(--muted); font-size: .8rem; }
+.back { justify-self: start; }

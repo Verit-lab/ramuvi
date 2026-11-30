@@ -542,7 +542,7 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
     const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
     await liveSections.getByRole("button", { name: "Materiais" }).click();
-    await expect(participantPage.getByText("Nenhum material disponível agora")).toBeVisible();
+    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
     await liveSections.getByRole("button", { name: "Atividades" }).click();
     await expect(participantPage.getByRole("heading", { name: "Entregas da turma" })).toBeVisible();
     await liveSections.getByRole("button", { name: "Dinâmica" }).click();

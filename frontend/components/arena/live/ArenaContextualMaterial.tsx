@@ -18,6 +18,8 @@ import {
   fetchArenaContextMaterial, linkArenaContextMaterial, unlinkArenaContextMaterial,
   type ArenaContextMaterial,
 } from "@/lib/arena-context-material-api";
+import { grantLessonMaterial, listLessonMaterialGrants, revokeLessonMaterial,
+  type LessonMaterialGrant } from "@/lib/live-lesson-material-api";
 import styles from "./ArenaContextualMaterial.module.css";
 import { DialogCloseButton } from "@/components/ui";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
@@ -27,6 +29,7 @@ type Props = { sessionId: string; notify: Notify };
 
 /** Teacher-only placement. Does not publish material to student/projector or advance steps. */
 export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
+  const [grants, setGrants] = useState<LessonMaterialGrant[]>([]);
   const [placement, setPlacement] = useState<ArenaContextMaterial | null>(null);
   const [presentation, setPresentation] = useState<MaterialPublication | null>(null);
   const [sectionAnchor, setSectionAnchor] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
 
   useEffect(() => {
     let active = true;
+    setGrants([]);
     setPlacement(null);
     setPresentation(null);
     setSectionAnchor(null);
@@ -72,6 +76,8 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
   useEffect(() => {
     if (!open) return;
     let active = true;
+    void listLessonMaterialGrants(sessionId).then((value) => { if (active) setGrants(value); })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Falha ao consultar materiais liberados."); });
     const refresh = () => {
       void Promise.all([getMaterialPresentation(sessionId), fetchLiveStageState(sessionId)])
         .then(([current, state]) => {
@@ -157,6 +163,30 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
       notify("Vínculo removido. O material original permanece na Biblioteca e na Jornada.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Falha ao desvincular material.");
+    } finally { setBusy(false); }
+  }
+
+  async function releaseForLesson() {
+    if (busy || !selected || selected.id !== placement?.resourceId || !placement.available) return;
+    setBusy(true); setError(null);
+    try {
+      const saved = await grantLessonMaterial(sessionId, selected.id);
+      setGrants((current) => [...current.filter((grant) => grant.resourceId !== saved.resourceId), saved]);
+      notify("Material liberado na aba Materiais da aula. A dinâmica atual não mudou.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível liberar o material.");
+    } finally { setBusy(false); }
+  }
+
+  async function removeLessonGrant(id: string) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      await revokeLessonMaterial(sessionId, id);
+      setGrants((current) => current.filter((grant) => grant.id !== id));
+      notify("Acesso ao material retirado desta aula. A projeção não mudou.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível retirar o acesso.");
     } finally { setBusy(false); }
   }
 
@@ -250,7 +280,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
             <header className={styles.header}>
               <div>
                 <h2 id={headingId}>Biblioteca nesta aula</h2>
-                <p>Vincule um material da Biblioteca. A apresentação no projetor só acontece quando você confirmar.</p>
+                <p>Vincule um material para preparar a aula. Apresentar no palco e liberar para consulta dos alunos são ações independentes.</p>
               </div>
               <DialogCloseButton onClick={() => setOpen(false)} label="Fechar biblioteca" />
             </header>
@@ -275,9 +305,24 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                 )}
               </div>
               <div className={styles.preview}>
+                <section className={styles.lessonGrants} aria-label="Materiais liberados para a aula">
+                  <h3>Disponíveis para os alunos ({grants.length})</h3>
+                  <p className={styles.explanation}>Os materiais permanecem na aba Materiais até serem retirados ou a aula terminar.</p>
+                  {grants.length === 0 ? <p>Nenhum material liberado.</p> : <ul>
+                    {grants.map((grant) => <li key={grant.id}>
+                      <div><strong>{grant.title}</strong><small>Versão {grant.revision}</small></div>
+                      <button type="button" className={styles.withdrawAction} disabled={busy}
+                        aria-label={`Retirar acesso a ${grant.title}`} onClick={() => void removeLessonGrant(grant.id)}>Retirar acesso</button>
+                    </li>)}
+                  </ul>}
+                </section>
                 {selected && placement?.available ? (
                   <>
                     <h3>{selected.title}</h3>
+                    <button type="button" className={styles.withdrawAction} disabled={busy}
+                      onClick={() => void releaseForLesson()}>
+                      {grants.some((grant) => grant.resourceId === selected.id) ? "Atualizar material liberado" : "Liberar para os alunos"}
+                    </button>
                     <div className={styles.presentationBar} role="group" aria-label="Apresentação do material">
                       <p className={styles.presentationStatus} role="status" aria-live="polite">
                         {isPresented ? `Publicado no palco · revisão ${presentation?.resourceRevision}`
@@ -355,7 +400,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                       Desvincular desta aula
                     </button>
                   </>
-                ) : <p>Selecione um material publicado. O acesso aqui é apenas do professor; não o publica automaticamente para estudantes ou projetor.</p>}
+                ) : <p>Selecione um material publicado. Vincular não libera o acesso automaticamente. Use a ação explícita de liberar ou apresentar.</p>}
               </div>
             </div>
           </section>

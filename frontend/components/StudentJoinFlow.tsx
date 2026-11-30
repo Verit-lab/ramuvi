@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
+import StudentLessonMaterials from "@/components/student/StudentLessonMaterials";
 import StudentActivitiesPanel from "@/components/StudentActivitiesPanel";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
 import { recordSelfConfidence, type SelfConfidence } from "@/lib/learner-confidence-api";
@@ -579,21 +580,20 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               ))}
             </nav>
 
-            <div className="student-live-section" hidden={liveSection === "activities" || (liveSection === "dynamic" && liveStage.primary.type !== "MATERIAL")}>
-            {!sessionFinished && liveStage.sessionId === access.sessionId
-              && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
-              <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
-                code={session.code} publicationId={liveStage.primary.sourceId}
-                anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
-                reducedMotion={reducedMotion} />
-            )}
-
-              {liveSection === "materials" && (sessionFinished || liveStage.sessionId !== access.sessionId || liveStage.primary.type !== "MATERIAL" || !liveStage.primary.sourceId) && (
-                <div className={wordStyles.waiting}><strong>Nenhum material disponível agora</strong>
-                  <p>O material fica disponível enquanto o professor o apresenta. Volte à dinâmica para acompanhar a aula.</p>
-                </div>
+            <div className="student-live-section" hidden={liveSection !== "dynamic" || liveStage.primary.type !== "MATERIAL"}>
+              {!sessionFinished && liveStage.sessionId === access.sessionId
+                && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
+                <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
+                  code={session.code} publicationId={liveStage.primary.sourceId}
+                  anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
+                  reducedMotion={reducedMotion} />
               )}
             </div>
+
+            {liveSection === "materials" && (sessionFinished
+              ? <p role="status">A aula foi encerrada. Os materiais desta sessão não estão mais disponíveis.</p>
+              : !browserOnline ? <p role="status">Conecte-se à internet para consultar os materiais da aula.</p>
+              : <StudentLessonMaterials key={access.sessionId + ":" + access.token} code={access.code} token={access.token} />)}
 
             <div className="student-live-section" hidden={liveSection !== "dynamic"}>
             {!sessionFinished && liveStage.primary.type === "QUESTION" && liveStage.primary.step?.question && (
