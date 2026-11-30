@@ -57,5 +57,7 @@ grep -q 'ConditionalOnProperty(prefix = "app.interactive"' "$SRC/InteractiveReso
 test -s frontend/tests/fixtures/declarative-interactive-v1.json || fail "vetores compartilhados ausentes"
 test -s docs/adr/ADR-0093-arena-interactive-publication.md || fail "ADR projeção ausente"
 test -s docs/adr/ADR-0087-interactive-resource-revisions.md || fail "ADR persistência ausente"
+test -s docs/adr/ADR-0097-live-session-expiry.md || fail "ADR de expiração absoluta ausente"
+grep -q 'expiresAtFourHoursUsingNormalCleanupAndRecordsSystemEventOnlyOnce' backend/src/test/java/br/com/arenadev/WordCloudIT.java || fail "regressão de expiração ausente"
 python3 "$SCRIPT_DIR/v011-readiness.py" --attestation docs/v0.13.4/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version "$VERSION" --check-template >/dev/null
 printf 'Contrato v%s: V77/V78/V79/V80/V81/V82/V83 aditivas, cadeia histórica completa e aceite NO-GO.\n' "$VERSION"

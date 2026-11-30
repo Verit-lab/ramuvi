@@ -78,6 +78,38 @@ class ReleaseLineageTests(unittest.TestCase):
         self.assertIn('0.13.2) "$SCRIPT_DIR/verify-v0.13.2-contract.sh" ;;', gate)
         self.assertIn('0.13.1) "$SCRIPT_DIR/verify-v0.13.1-contract.sh"', gate)
 
+    def test_expiry_exception_is_scoped_to_registered_heir_and_exact_scheduler(self):
+        import shutil
+        import tempfile
+        source = ROOT / "backend/src/main/java/br/com/arenadev/session"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "session"
+            shutil.copytree(source, path)
+            def check(heir, version):
+                env = {k: v for k, v in os.environ.items() if k != "RAMUVI_CONTRACT_HEIR"}
+                if heir is not None:
+                    env["RAMUVI_CONTRACT_HEIR"] = heir
+                return subprocess.run(
+                    ["bash", "-c", 'source "$1"; ramuvi_session_schedule_ok "$2" "$3"',
+                     "test", str(RELEASE / "release-lineage.sh"), str(path), version],
+                    env=env, capture_output=True, text=True).returncode == 0
+            self.assertTrue(check("0.13.4", "0.13.4"))
+            self.assertFalse(check(None, "0.13.4"))
+            self.assertFalse(check("0.13.3", "0.13.3"))
+            self.assertFalse(check("0.13.4", "0.13.3"))
+            extra = path / "OtherJob.java"
+            extra.write_text("@Scheduled(fixedDelay = 1000)\n")
+            self.assertFalse(check("0.13.4", "0.13.4"))
+            extra.unlink()
+            service = path / "SessionService.java"
+            original = service.read_text()
+            service.write_text(original.replace("Duration.ofHours(4)", "Duration.ofHours(48)"))
+            self.assertFalse(check("0.13.4", "0.13.4"))
+            service.write_text(original)
+            (path / "LiveSessionExpirySweep.java").unlink()
+            self.assertFalse(check("0.13.4", "0.13.4"))
+            self.assertTrue(check(None, "0.12.2"))
+
     def test_additive_migration_check_flags_destructive_sql_but_not_comments(self):
         import tempfile
         contract = (RELEASE / "verify-v0.12.7-contract.sh").read_text(encoding="utf-8")
