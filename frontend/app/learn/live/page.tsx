@@ -42,9 +42,8 @@ function GuestLivePage() {
   </>;
 
   return <>
-    <p className={styles.eyebrow}>Arena ao vivo</p>
-    <h1 className={styles.title}>Entrar ao vivo</h1>
-    <p className={styles.lead}>Participe das aulas e atividades conduzidas pelo professor. Sessões das suas turmas aparecem aqui automaticamente.</p>
+    <h1 className={styles.title}>Aulas ao vivo</h1>
+    <p className={styles.lead}>Entre na aula para acompanhar a dinâmica, o material e as atividades liberadas pelo professor.</p>
 
     {loading && <p role="status" className={styles.liveLoadStatus}>Consultando aulas ao vivo...</p>}
     {!loading && loadError && <div role="alert" className={styles.liveLoadError}>
@@ -97,9 +96,8 @@ export default function LivePage() {
   </div>;
   if (access === "guest") return <GuestLivePage />;
   return <>
-    <p className={styles.eyebrow}>Arena ao vivo</p>
-    <h1 className={styles.title}>Aulas das minhas turmas</h1>
-    <p className={styles.lead}>Aulas disponíveis para a sua conta e suas matrículas ativas aparecem aqui quando o ingresso por conta está habilitado.</p>
+    <h1 className={styles.title}>Aulas ao vivo</h1>
+    <p className={styles.lead}>Entre na aula da sua turma para acompanhar materiais, atividades e dinâmicas em tempo real.</p>
     <MemberLiveClasses showEmptyState />
     <section className={styles.liveManual}>
       <p>Tem um código para participar como convidado?</p>

@@ -61,8 +61,8 @@ export default function StudyShell({ children }: { children: ReactNode }) {
       </div>
       <nav className={styles.nav} aria-label="Navegação de estudos">
         <Link href="/learn" className={homeActive ? styles.activeNav : undefined}><HomeIcon/><span>Início</span></Link>
-        <Link href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined}><JourneyIcon/><span>Jornadas</span></Link>
-        <Link href="/learn/live" className={liveActive ? styles.activeNav : undefined}><LiveIcon/><span>Entrar ao vivo</span></Link>
+        <Link href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Ao vivo</span></Link>
+        <Link href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined} aria-current={journeysActive ? "page" : undefined}><JourneyIcon/><span>Jornadas</span></Link>
         <Link href="/learn/achievements" className={achievementsActive ? styles.activeNav : undefined}><AchievementIcon/><span>Conquistas</span></Link>
         {personalLibrary && <Link href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
       </nav>
@@ -73,15 +73,16 @@ export default function StudyShell({ children }: { children: ReactNode }) {
     <div className={styles.studyWorkspace}>
       {sidebarHidden && <div className={styles.sidebarRevealBar}><button type="button" className={styles.sidebarReveal} onClick={() => toggleSidebar(false)} aria-label="Mostrar menu lateral" title="Mostrar menu lateral"><SidebarIcon/></button></div>}
       <header className={styles.mobileHeader}>
-        <Link href="/learn" className={styles.brand} aria-label="Ramuvi Learn — início dos estudos"><span className={styles.brandMark} aria-hidden="true">R</span><span className={styles.brandCopy}><strong>RAMUVI</strong><small>LEARN</small></span></Link>
+        <nav className={styles.mobilePrimary} aria-label="Navegação principal">
+          <Link href="/learn" aria-current={homeActive ? "page" : undefined}><HomeIcon/>Início</Link>
+          <Link href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Ao vivo</Link>
+          <Link href="/learn/journeys" aria-current={journeysActive ? "page" : undefined}><JourneyIcon/>Jornadas</Link>
+        </nav>
         <div className={styles.mobileHeaderActions}>
-          <button type="button" className={styles.mobileMenuButton} aria-label={mobileMenuOpen ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileMenuOpen} aria-controls="student-mobile-navigation" onClick={() => setMobileMenuOpen((value) => !value)}><SidebarIcon/></button>
+          <button type="button" className={styles.mobileMenuButton} aria-label={mobileMenuOpen ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileMenuOpen} aria-controls="student-mobile-navigation" onClick={() => setMobileMenuOpen((value) => !value)}>Mais</button>
         </div>
       </header>
       {mobileMenuOpen && <nav id="student-mobile-navigation" className={styles.mobileNavigation} aria-label="Navegação de estudos no celular">
-        <Link href="/learn" aria-current={homeActive ? "page" : undefined}><HomeIcon/>Início</Link>
-        <Link href="/learn/journeys" aria-current={journeysActive ? "page" : undefined}><JourneyIcon/>Jornadas</Link>
-        <Link href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Entrar ao vivo</Link>
         <Link href="/learn/achievements" aria-current={achievementsActive ? "page" : undefined}><AchievementIcon/>Conquistas</Link>
         {personalLibrary && <Link href="/learn/library" aria-current={libraryActive ? "page" : undefined}><LibraryIcon/>Minha Biblioteca</Link>}
         <Link href="/learn/conta" aria-current={accountActive ? "page" : undefined}><ProfileIcon/>Minha conta</Link>

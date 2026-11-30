@@ -94,6 +94,10 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
 
     {notice && <p className={styles.lead} role="status">{notice}</p>}
     <MemberLiveClasses />
+    <nav className={styles.studyQuickActions} aria-label="O que você quer fazer?">
+      <Link href="/learn/live"><strong>Participar da aula ao vivo</strong><span>Entre na aula e acompanhe materiais e atividades liberadas pelo professor.</span></Link>
+      <Link href="/learn/journeys"><strong>Estudar no meu ritmo</strong><span>Acesse as jornadas e continue de onde parou.</span></Link>
+    </nav>
     {loading && <div className={`${styles.hero} ${styles.skeleton}`}><h2>Carregando seus estudos…</h2><p className={styles.muted}>Recuperando jornadas e progresso.</p></div>}
     {!loading && error && <div className={styles.error} role="alert">
       <strong>Não foi possível abrir seu espaço de estudo.</strong>

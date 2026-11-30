@@ -43,7 +43,13 @@ test("verified learner sees their study dashboard and manages the account at /le
     await expect(accountLink).toHaveAttribute("href", "/learn/conta");
     await accountLink.click();
   } else {
-    // Mobile presents the account destination in its navigation drawer.
+    const primary = page.getByRole("navigation", { name: "Navegação principal" });
+    for (const name of ["Início", "Ao vivo", "Jornadas"]) {
+      await expect(primary.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await expect(primary.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    // Secondary destinations remain accessible through the compact More menu.
     await page.getByRole("button", { name: "Abrir navegação" }).click();
     const accountLink = page.getByRole("navigation", { name: "Navegação de estudos no celular" })
       .getByRole("link", { name: "Minha conta" });
@@ -56,8 +62,7 @@ test("verified learner sees their study dashboard and manages the account at /le
   if (await sidebar.isVisible()) {
     await sidebar.getByRole("link", { name: "Início", exact: true }).click();
   } else {
-    await page.getByRole("button", { name: "Abrir navegação" }).click();
-    await page.getByRole("navigation", { name: "Navegação de estudos no celular" }).getByRole("link", { name: "Início", exact: true }).click();
+    await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Início", exact: true }).click();
   }
   await expect(page).toHaveURL(/\/learn$/);
   await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
