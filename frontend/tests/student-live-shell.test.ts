@@ -15,7 +15,7 @@ test("student live shell discovers sessions but keeps the public join runtime sh
   assert.match(live, /if \(access === "guest"\) return <GuestLivePage \/>/);
   assert.match(live, /<StudentJoinFlow embedded/);
   assert.match(join, /initialCode/);
-  assert.match(join, /!embedded && <div className="student-brand"/);
+  assert.match(join, /!embedded && !access && <div className="student-brand"/);
 });
 
 test("study home surfaces live context without turning journeys into live access", () => {

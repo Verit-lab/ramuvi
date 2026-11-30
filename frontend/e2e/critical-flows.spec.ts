@@ -152,7 +152,9 @@ async function openProjector(
   code: string,
   classroomName: string,
 ) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false,
+  });
   const page = await context.newPage();
   await page.goto(`/projector?code=${encodeURIComponent(code)}`);
   await expect(page.getByText(classroomName, { exact: true })).toBeVisible();
@@ -165,6 +167,42 @@ async function openProjector(
   });
   return { context, page };
 }
+
+test("nuvem: prévia docente acompanha o limite configurado em desktop e celular", async ({ page }) => {
+  const { api, csrfHeaders } = await authenticatedApi();
+  try {
+    const fixture = await createSessionFixture(api, csrfHeaders, "CLOUD-PREVIEW");
+    await page.goto("/teach");
+    await page.getByLabel("Usuário").fill(teacherUsername);
+    await page.getByLabel("Senha").fill(teacherPassword);
+    const [login] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
+      page.getByRole("button", { name: "Entrar", exact: true }).click(),
+    ]);
+    expect(login.status(), await login.text()).toBe(200);
+    await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
+    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
+    const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
+    const limit = page.getByRole("combobox", { name: "Respostas por aluno" });
+    const preview = page.getByRole("group", { name: "Prévia das respostas do aluno" });
+    await expect(preview).toBeVisible();
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await limit.selectOption("1");
+      await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(1);
+      await limit.selectOption("5");
+      await expect(preview.getByText("Uma palavra ou expressão", { exact: true })).toHaveCount(5);
+      const bounds = await preview.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    }
+  } finally {
+    await api.dispose();
+  }
+});
 
 test("professor entra na Arena e participante reconecta à sessão", async ({
   browser,
@@ -266,6 +304,7 @@ test("atividade no celular: acessibilidade por ícone não sai da tela", async (
     });
     await expectOk(activity, "Atividade para teste mobile");
     await joinParticipant(participantPage, fixture.joinCode.code, fixture.classroomName, fixture.registration, fixture.studentNickname);
+    await participantPage.getByRole("button", { name: "Atividades", exact: true }).click();
     await participantPage.getByRole("button", { name: "Iniciar atividade" }).click();
     await expect(participantPage.getByRole("dialog", { name: /Atividade Acessibilidade QA/ })).toBeVisible();
     const toggle = participantPage.locator('summary[aria-label="Acessibilidade"]');
@@ -501,10 +540,22 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(participantPage.getByRole("textbox", { name: /^Resposta [1-5]$/ })).toHaveCount(5);
     await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
     await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
-    await participantPage.getByRole("button", { name: "Enviar respostas (2)", exact: true }).click();
+    const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
+    await liveSections.getByRole("button", { name: "Materiais" }).click();
+    await expect(participantPage.getByText("Nenhum material disponível agora")).toBeVisible();
+    await liveSections.getByRole("button", { name: "Atividades" }).click();
+    await expect(participantPage.getByRole("heading", { name: "Entregas da turma" })).toBeVisible();
+    await liveSections.getByRole("button", { name: "Dinâmica" }).click();
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 1", exact: true })).toHaveValue(cloudWord);
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 2", exact: true })).toHaveValue("Deep fake");
+    await participantPage.getByRole("textbox", { name: "Resposta 3", exact: true }).fill("Deepfake");
+    await participantPage.getByRole("button", { name: "Enviar respostas (3)", exact: true }).click();
     await expect(participantPage.getByRole("textbox", { name: /Resposta [1-2] · registrada/ })).toHaveCount(2);
     await expect(participantPage.getByRole("textbox", { name: "Resposta 1 · registrada", exact: true })).toHaveValue(cloudWord);
-    await expect(participantPage.getByRole("textbox", { name: "Resposta 3", exact: true })).toBeEnabled();
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 3", exact: true })).toHaveValue("Deepfake");
+    await participantPage.getByRole("textbox", { name: "Resposta 3", exact: true }).fill("Phishing");
+    await participantPage.getByRole("button", { name: "Enviar respostas (1)", exact: true }).click();
+    await expect(participantPage.getByRole("textbox", { name: "Resposta 3 · registrada", exact: true })).toHaveValue("Phishing");
 
     const cloudStateResponse = await api.get(
       `/api/sessions/${fixture.session.id}/word-cloud`,

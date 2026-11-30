@@ -608,3 +608,9 @@
   .headerRevealControl { grid-column: 1 / -1; width: 100%; }
   .headerRevealControl > label { width: 100%; }
 }
+
+.responsePreview{display:grid;gap:.45rem;min-width:0;width:100%;margin-bottom:.7rem}
+.responsePreview>strong{font-size:.9rem}
+.responsePreviewSlot{display:flex;align-items:center;gap:.7rem;min-height:2.5rem;padding:.45rem .7rem;border:1px solid var(--border);border-radius:.55rem;color:var(--muted);font-size:.8rem}
+.responsePreviewSlot>span:first-child{font-weight:750;color:var(--ds-accent-text);min-width:1rem}
+.responsePreview>small{color:var(--muted);line-height:1.4}

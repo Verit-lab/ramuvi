@@ -175,7 +175,15 @@ export default function WordCloudPanel({
                 maxLength={280}
                 placeholder="Ex.: Qual palavra melhor resume o conceito de API?"
               />
-
+              <div className={styles.responsePreview} role="group" aria-label="Prévia das respostas do aluno">
+                <strong>Como o aluno responderá</strong>
+                {Array.from({ length: maxWords }, (_, index) => (
+                  <div key={index} className={styles.responsePreviewSlot}>
+                    <span>{index + 1}</span><span>Uma palavra ou expressão</span>
+                  </div>
+                ))}
+                <small>Variações ortográficas conhecidas são agrupadas; as respostas originais são preservadas.</small>
+              </div>
             </DynamicSection>
 
             <DynamicSection className={styles.stagePreviewCard} ariaLabel="Prévia da Nuvem de Palavras">

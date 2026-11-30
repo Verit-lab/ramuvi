@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { reconcileWordCloudDrafts } from "@/lib/word-cloud-visual";
 import styles from "./word-cloud.module.css";
 
 type Props = {
@@ -10,10 +11,15 @@ type Props = {
   onSubmit: (words: string[]) => void;
 };
 
-/** Keyed by round and accepted count: drafts survive a failed send; the server owns accepted slots. */
+/** Keyed by round: reconcile server acknowledgements without erasing unaccepted drafts. */
 export default function WordCloudResponseForm({ maxWords, submittedWords, disabled, onSubmit }: Props) {
   const remaining = Math.max(0, maxWords - submittedWords.length);
   const [drafts, setDrafts] = useState<string[]>(() => Array.from({ length: remaining }, () => ""));
+  const [confirmed, setConfirmed] = useState(submittedWords);
+  if (confirmed.length !== submittedWords.length || confirmed.some((word, i) => word !== submittedWords[i])) {
+    setConfirmed(submittedWords);
+    setDrafts((current) => reconcileWordCloudDrafts(current, confirmed, submittedWords, maxWords));
+  }
   const words = drafts.slice(0, remaining).map((word) => word.trim()).filter(Boolean);
 
   function submit(event: FormEvent) {
@@ -22,7 +28,7 @@ export default function WordCloudResponseForm({ maxWords, submittedWords, disabl
   }
 
   return <>
-    <p className={styles.hint}>Escreva uma palavra ou expressão em cada campo. Você pode enviar até {maxWords} respostas, de uma vez ou aos poucos.</p>
+    <p className={styles.hint}>Escreva uma palavra ou expressão em cada campo. Você pode enviar até {maxWords} respostas, de uma vez ou aos poucos. Respostas repetidas não ocupam uma nova vaga.</p>
     <form className={styles.form} onSubmit={submit}>
       {Array.from({ length: maxWords }, (_, index) => {
         const sent = index < submittedWords.length;

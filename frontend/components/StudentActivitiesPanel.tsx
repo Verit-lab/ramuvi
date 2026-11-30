@@ -68,7 +68,7 @@ function statusLabel(status: ParticipantActivity["submissionStatus"]) {
   } as const)[status];
 }
 
-export default function StudentActivitiesPanel({ access, disabled }: { access: StudentJoinAccess; disabled?: boolean }) {
+export default function StudentActivitiesPanel({ access, disabled, visible = true }: { access: StudentJoinAccess; disabled?: boolean; visible?: boolean }) {
   const [activities, setActivities] = useState<ParticipantActivity[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -115,7 +115,7 @@ export default function StudentActivitiesPanel({ access, disabled }: { access: S
     finally { setBusy(false); }
   }
 
-  useEffect(() => { void load(); }, [access.code, access.token]);
+  useEffect(() => { if (visible) void load(); }, [access.code, access.token, visible]);
 
   const refreshAfterDeadline = useCallback(async () => {
     try {
