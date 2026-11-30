@@ -152,7 +152,11 @@ async function openProjector(
   code: string,
   classroomName: string,
 ) {
-  const context = await browser.newContext();
+  // The projector is a room display, independent of the teacher/participant
+  // viewport. Preserve its desktop header assertions in both browser engines.
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false,
+  });
   const page = await context.newPage();
   await page.goto(`/projector?code=${encodeURIComponent(code)}`);
   await expect(page.getByText(classroomName, { exact: true })).toBeVisible();
@@ -198,9 +202,18 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     );
     await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
-    await expect(
-      page.locator("aside.arena-cockpit-nav").getByText("RAMUVI", { exact: true }),
-    ).toBeVisible();
+    const arenaNav = page.getByRole("complementary", { name: "Ferramentas da Arena" });
+    await expect(arenaNav.getByRole("button", { name: "Voltar para Turmas" })).toBeVisible();
+    const mobileMenu = arenaNav.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) {
+      await mobileMenu.click();
+      const menu = page.getByRole("dialog", { name: "Menu da Arena" });
+      await expect(menu.getByRole("button", { name: "Roteiro da aula" })).toBeVisible();
+      await menu.getByRole("button", { name: "Fechar menu da Arena" }).click();
+      await expect(menu).toHaveCount(0);
+    } else {
+      await expect(arenaNav.getByText("RAMUVI", { exact: true })).toBeVisible();
+    }
     await expect(
       page.getByRole("navigation", { name: "Turma atual" })
         .getByRole("button", { name: `Voltar para a turma ${fixture.classroomName}` }),
@@ -896,6 +909,8 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(
@@ -1133,6 +1148,9 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     const linkedMaterial = await api.get(`/api/sessions/${fixture.session.id}/contextual-material`);
     await expectOk(linkedMaterial, "Vínculo após recuperação");
     expect((await linkedMaterial.json()) as { resourceId: string }).toMatchObject({ resourceId: materialId });
+    // The contextual material action lives inside the collapsed Arena menu on mobile.
+    const materialMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await materialMenu.isVisible()) await materialMenu.click();
     await page.getByRole("button", { name: "Abrir material" }).click();
     await expect(page.getByRole("dialog", { name: "Biblioteca nesta aula" })
       .getByRole("heading", { name: targetTitle })).toBeVisible();
@@ -1202,6 +1220,8 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
+    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
     await expect(page.getByRole("heading", { name: "Verificar aprendizagem" })).toBeVisible();

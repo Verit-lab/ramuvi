@@ -31,6 +31,48 @@ test("v1, v2 and v3 packages open with the offline password", async () => {
   }
 });
 
+// Historical wire contracts, reconstructed from JourneyStudyService.java at
+// a9a44a0^ (v1) and a9a44a0 (v2). The legacy API included resourceId in
+// content details, full progress/module metadata and updatedAt.
+test("historical v1/v2 DTOs open encrypted, retain pending IDs and never replay them as v3", async () => {
+  for (const version of [1, 2] as const) {
+    const old = snapshot(version);
+    const resourceId = "00000000-0000-4000-8000-000000000071";
+    const wire = {
+      ...old,
+      updatedAt: "2026-11-01T12:00:00Z",
+      journey: {
+        ...old.journey,
+        description: null,
+        progress: { completedContents: 0, totalContents: 2, percent: 0 },
+        newlyUnlockedAchievements: [],
+        releasedChapterCount: 1,
+        modules: [{
+          id: "m", title: "Capítulo", description: null,
+          contents: [
+            { id: "c-1", title: "Aula", description: null, state: "CURRENT", resourceId, hasExternalSource: false },
+            { id: "locked", title: "Próxima aula", description: null, state: "LOCKED", resourceId: null, hasExternalSource: false },
+          ],
+        }],
+      },
+      contents: [{ ...old.contents[0], resourceId }],
+    };
+    const localKey = await packageKey("account-A", wire.journey.id);
+    const packet: OfflinePacket = {
+      schemaVersion: version, localKey, ownerAccountId: "account-A", snapshot: wire, pending: ["c-1"],
+    };
+    const salt = randomBytes(16);
+    const key = await keyFor("senha-offline-123", salt);
+    const row = await encryptPacket(packet, key, salt);
+    const opened = (await decryptPacket(row, "senha-offline-123")).packet;
+    assert.deepEqual(opened, packet);
+    assert.equal(queueCompletion(opened, "c-1"), opened);
+    assert.equal(replayable(opened, snapshot(3), "c-1"), false);
+    assert.equal(replayable({ ...opened, schemaVersion: 3, snapshot: snapshot(3), pendingRevisions: {} }, snapshot(3), "c-1"), false);
+    assert.equal(validSnapshot({ ...wire, contents: [{ ...wire.contents[0], documentJson: "{}" }] }, wire.journey.id), false);
+  }
+});
+
 test("wrong password and tampering fail closed with the same message", async () => {
   const { row } = await sealed(2);
   await assert.rejects(decryptPacket(row, "outra-senha-qualquer"), /Senha incorreta ou pacote local danificado/);
