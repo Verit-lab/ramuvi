@@ -8,12 +8,9 @@
 
 ## Resumo
 
-Dos 10 achados de 23/11, 3 foram resolvidos, 5 estão parcialmente resolvidos e 2 persistem. Na v0.13.7, o ingresso do aluno, a atualização do pedido e o estado vazio do estudo funcionam bem. O que ainda pesa:
+**Classificação:** 3 resolvidos (P2, P6, P10), 4 parcialmente resolvidos (P1, P3, P4, P5) e 3 persistentes (P7, P8, P9). Correção de 01/12/2026: a primeira versão deste resumo dizia, por erro, "5 parciais e 2 persistentes"; a tabela sempre teve a classificação acima.
 
-- a regra que manda quase todo aluno novo para aprovação;
-- a Home do professor, que não mostra pedidos nem o convite e continua dominada por contadores;
-- o vocabulário (aula ou sessão);
-- o diálogo nativo do navegador ao encerrar a aula.
+O ingresso do aluno, a atualização do pedido e o estado vazio do estudo melhoraram muito na v0.13.7. O que ainda pesa: a regra que manda quase todo aluno novo para aprovação, a Home do professor sem pedidos nem convite e dominada por contadores, o vocabulário aula/sessão e o diálogo nativo ao encerrar a aula.
 
 ## Matriz P1 a P10
 
