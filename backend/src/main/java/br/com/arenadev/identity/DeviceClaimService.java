@@ -19,6 +19,10 @@ import java.util.HexFormat;
  * by declared information in front of the teacher. Such a claim is NOT a proof
  * of identity: by default it only re-enters live sessions and is rejected by
  * every study endpoint ({@link #requireUsableForStudy}).
+ *
+ * <p>A claim never outlives the account link (ADR-0076 D5): it is refused for a Student linked to
+ * an ACTIVE StudentAccount ({@link #requireUsable}). The account is the only proof of ownership
+ * from then on.
  */
 @Service
 public class DeviceClaimService {
@@ -70,6 +74,12 @@ public class DeviceClaimService {
         EnrollmentDeviceClaim claim = repository.findByTokenHash(hashToken(rawToken.trim()))
                 .orElseThrow(DeviceClaimService::invalidClaim);
         if (!claim.isUsableAt(now) || !claim.getEnrollment().isActive()) {
+            throw invalidClaim();
+        }
+        // The claim may have been obtained by typing the name of a then-unlinked student. Once the
+        // Student has an account, only the account enters (fail-closed; covers claims issued before
+        // the revocation on link existed). Same reply as an unknown token: no account enumeration.
+        if (repository.hasActiveLinkedAccount(claim.getEnrollment().getStudent().getId())) {
             throw invalidClaim();
         }
         return claim;
