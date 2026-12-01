@@ -100,4 +100,4 @@ A proposta de testes, critérios de desempenho, variantes de projeção e nomenc
 
 ## Handoff por incremento
 
-Registrar problema, IDs, frame/versão aprovada, arquivos reais, contratos, testes unitários/integração/E2E conforme risco, segurança, acessibilidade manual, comparação visual e reversibilidade. Usar skills pertinentes e versionadas. ADR somente se decisão arquitetural relevante; não duplicar ADR no Notion. Nenhum I0–I7 concluído por este registro. O próximo passo é I0, sem liberar mudanças de runtime antes dos gates.
+Registrar problema, IDs, frame/versão aprovada, arquivos reais, contratos, testes unitários/integração/E2E conforme risco, segurança, acessibilidade manual, comparação visual e reversibilidade. Usar skills pertinentes e versionadas. ADR somente se decisão arquitetural relevante; não duplicar ADR no Notion. I0 registrado em [I0_REVALIDACAO.md](I0_REVALIDACAO.md) (01/12/2026). O próximo passo é o aceite do escopo do I2, sem liberar mudanças de runtime antes dos gates.
