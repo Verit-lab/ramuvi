@@ -183,7 +183,7 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     ]);
     expect(login.status(), await login.text()).toBe(200);
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
-    await page.getByRole("button", { name: /^(Retomar aula|Continuar Arena)$/ }).click();
+    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
     const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
