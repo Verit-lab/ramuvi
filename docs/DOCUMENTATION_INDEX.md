@@ -7,6 +7,10 @@ Este índice separa **fontes operacionais vigentes**, **propostas**, **diários 
 - [Estado técnico atualizado](STATUS_ATUAL.md) · [Notas da v0.13.7](v0.13.7/RELEASE_NOTES.md) · [Template de aceite](v0.13.7/RELEASE_ACCEPTANCE_TEMPLATE.json).
 - [CI integral da RC4](https://github.com/Verit-lab/ramuvi/actions/runs/46628157483) · [Release implantada](https://github.com/Verit-lab/ramuvi/releases/tag/v0.13.7-rc.4) · [Operações e recuperação](ops/BACKUP_RECOVERY.md).
 
+## Planejamento de produto — v0.14 (em auditoria/design)
+
+- [Handoff Rodada 02](v0.14/HANDOFF_RODADA_02.md) · [Escopo e decisões no Notion](https://app.notion.com/p/429f3eb198c3816187d8c1af5ca7ff12). Baseline operacional RC4 e documental RC5, sem aceite estável. I0 é o próximo gate; C4.3 e fluxos Figma ainda sujeitos a homologação.
+
 Os registros abaixo são históricos, preservados na ordem original.
 
 ## v0.12.5 — experiência integrada (candidata)
