@@ -1868,6 +1868,9 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
         .evaluate((element) => element.scrollTop), { timeout: 15_000 }).toBeGreaterThan(100);
     }
     await audienceB.setOffline(true);
+    // The disconnected projector must fail closed before the teacher changes the stage.
+    await expect(projectorB.getByTestId("projector-material-stage")).toHaveCount(0);
+    await expect(projectorB.getByTestId("projector-material-unavailable")).toBeVisible();
     await select.selectOption("topico-12");
     await expect.poll(async () => {
       const currentStage = await api.get(`/api/sessions/${fixture.session.id}/stage`);
@@ -1881,6 +1884,9 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
     };
     expect(authoritative.stageVersion).toBeGreaterThan(originalVersion);
     await audienceB.setOffline(false);
+    // Let the existing page reconcile its live subscription first; reloading
+    // while WebKit is fetching the new material aborts that request.
+    await expect(projectorB.getByTestId("projector-material-stage")).toBeVisible({ timeout: 15_000 });
     await projectorB.reload();
     await expect(projectorB.getByTestId("projector-material-stage")).toBeVisible();
     await expect.poll(async () => region(projectorB)
