@@ -118,8 +118,11 @@ node_line="$(node --version)"
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.
 if [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql ]]; then
-  [[ "$RELEASE_VERSION" == "0.13.6" ]] || fail "schema V86 exige artefatos 0.13.6"
-  "$SCRIPT_DIR/verify-v0.13.6-contract.sh"
+  case "$RELEASE_VERSION" in
+    0.13.6) "$SCRIPT_DIR/verify-v0.13.6-contract.sh" ;;
+    0.13.7) "$SCRIPT_DIR/verify-v0.13.7-contract.sh" ;;
+    *) fail "schema V86 exige artefatos 0.13.6 ou 0.13.7" ;;
+  esac
   expected_schema_version=86
 elif [[ -f backend/src/main/resources/db/migration/V84__objective_answer_key_revisions.sql ]]; then
   [[ "$RELEASE_VERSION" == "0.13.5" ]] || fail "schema V84 exige artefatos 0.13.5"
@@ -229,7 +232,7 @@ printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
   if [[ "$expected_schema_version" -eq 86 ]]; then
-    [[ "$RELEASE_VERSION" == "0.13.6" ]] || fail "o gate final V86 exige versão 0.13.6"
+    [[ "$RELEASE_VERSION" == "0.13.6" || "$RELEASE_VERSION" == "0.13.7" ]] || fail "o gate final V86 exige versão 0.13.6 ou 0.13.7"
   elif [[ "$expected_schema_version" -eq 84 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.5" ]] || fail "o gate final V84 exige versão 0.13.5"
   elif [[ "$expected_schema_version" -ge 77 ]]; then

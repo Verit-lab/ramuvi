@@ -7,8 +7,10 @@ source "$SCRIPT_DIR/release-lineage.sh"
 fail(){ printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 VERSION=0.13.6
 [[ "$(ramuvi_heir_entry "$VERSION")" == "0.13.6|86|verify-v0.13.6-contract.sh" ]] || fail "release não registrada"
-ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
-RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.5-contract.sh" >/dev/null
+heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
+if [[ "$heir" != "$VERSION" ]]; then ramuvi_inherited_version_ok "$heir" || fail "herdeira não registrada"; fi
+ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
+RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.5-contract.sh" >/dev/null
 MIGRATIONS=backend/src/main/resources/db/migration
 for version in 84 85 86; do
   files=("$MIGRATIONS"/V"$version"__*.sql)
