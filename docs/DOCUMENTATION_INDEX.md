@@ -2,6 +2,13 @@
 
 Este índice separa **fontes operacionais vigentes**, **propostas**, **diários de execução** e **histórico**. Um plano não é evidência de implementação; testes locais não são autorização de release.
 
+## Leitura vigente — v0.13.7
+
+- [Estado técnico atualizado](STATUS_ATUAL.md) · [Notas da v0.13.7](v0.13.7/RELEASE_NOTES.md) · [Template de aceite](v0.13.7/RELEASE_ACCEPTANCE_TEMPLATE.json).
+- [CI integral da RC4](https://github.com/Verit-lab/ramuvi/actions/runs/46628157483) · [Release implantada](https://github.com/Verit-lab/ramuvi/releases/tag/v0.13.7-rc.4) · [Operações e recuperação](ops/BACKUP_RECOVERY.md).
+
+Os registros abaixo são históricos, preservados na ordem original.
+
 ## v0.12.5 — experiência integrada (candidata)
 
 - [Contrato e gates da candidata](v0.12.5/RELEASE_CANDIDATE.md) · [ADR-0078](adr/ADR-0078-live-material-follow.md).
