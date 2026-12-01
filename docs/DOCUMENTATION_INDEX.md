@@ -9,7 +9,7 @@ Este índice separa **fontes operacionais vigentes**, **propostas**, **diários 
 
 ## Planejamento de produto — v0.14 (em auditoria/design)
 
-- [Handoff Rodada 02](v0.14/HANDOFF_RODADA_02.md) · [Escopo e decisões no Notion](https://app.notion.com/p/429f3eb198c3816187d8c1af5ca7ff12). Baseline operacional RC4 e documental RC5, sem aceite estável. I0 é o próximo gate; C4.3 e fluxos Figma ainda sujeitos a homologação.
+- [Handoff Rodada 02](v0.14/HANDOFF_RODADA_02.md) · [Escopo e decisões no Notion](https://app.notion.com/p/429f3eb198c3816187d8c1af5ca7ff12). Baseline operacional RC4 e documental RC5, sem aceite estável. I0 é o próximo gate. Identidade C4.3 aceita em 01/12/2026; fundamentos e fluxos Figma ainda sujeitos a homologação.
 
 Os registros abaixo são históricos, preservados na ordem original.
 

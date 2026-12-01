@@ -21,7 +21,16 @@ A branch local `feat/v014-learn-navigation` possuía alterações de frontend/te
 
 Identidade e experiência integrada entre Teach, Learn e Arena; ciclo Preparar → Conduzir → Analisar; Jornada, Atividades e Biblioteca conectadas. Preservar contratos, autorizações, privacidade, PWA e comportamento vigente. Sem troca de framework, reforma ampla de backend, novo modelo de domínio, novas integrações ou cobrança nesta proposta. Não confundir XP, progresso e evidência de competência. Preservar ranking configurável e política vigente, sem exposição individual pública; propostas de alteração exigem aceite separado.
 
-C4.3 é candidata prioritária, não marca homologada: Marco, “Cada passo importa.”, carbono/marfim/petróleo/ouro, Bricolage Grotesque/Inter/JetBrains Mono. Obter ativos mestres, tokens, fontes e licenças; mapear `--theme-*` e componentes existentes. 36 combinações de contraste verificáveis no guia fornecido, não os 148 pares declarados. WCAG 2.2 AA como objetivo, não certificação. Validar variantes de projeção, estados reais, fontes locais e navegação por teclado; não copiar HTML de referência para produção.
+**Identidade C4.3: aceita pelo responsável do produto em 01/12/2026 (DECLARADO).** Paleta, símbolo Marco, palavra-marca e tipografia: carbono `#171A1C`, marfim `#F5F4EF`, petróleo `#075F60` (escuro `#3CC7BF`), ouro `#E8B354` (marca sobre claro `#A87A1E`), foco `#205DE0`/`#8AB0FF`; Bricolage Grotesque (títulos, números grandes, projetor), Inter (interface e leitura), JetBrains Mono (código); essência “Cada passo importa.”. O aceite da marca não aprova telas, fundamentos no Figma nem implementação: esses gates continuam separados.
+
+Contraste: a matriz `tokens/contraste.md` do kit C4.3 registra 148 de 148 pares aprovados em WCAG AA nos temas claro e escuro (VERIFICADO por cálculo). Não equivale a conformidade WCAG integral: falta validar pares de uso real (hover, selecionado, desabilitado, avisos, conteúdo importado) e o projetor físico.
+
+Estado no código em 01/12/2026 (VERIFICADO em `dce5e5c`):
+
+- `frontend/styles/theme.css` ainda usa a paleta anterior (accent `#22b978` no claro, `#58f3a7` no escuro); a C4.3 não está aplicada.
+- Nenhuma fonte é carregada (sem `@fontsource` nem `next/font`); Inter é declarada, mas o navegador usa a fonte do sistema.
+- A escala de `docs/DESIGN_SYSTEM.md` (12, 13, 15, 16, 18, 20, 24, 30 px) conflita com a escala C4.3 (12, 14, 16, 18, 20, 24, 32, display 40 a 56 px). Decidir antes de trocar valores dos tokens.
+- Adoção: preservar o contrato `--theme-*`, trocar valores e carregar as fontes pela própria instalação; não copiar o HTML de referência para produção nem substituir cores por busca textual.
 
 ## I0 — matriz de revalidação
 
@@ -47,9 +56,9 @@ Verificar capacidades e preservar as efetivamente existentes e aprovadas. Não t
 | ID | Contrato de preservação |
 | --- | --- |
 | N01 | OIDC/Google, identidade, login/logout e retorno autorizado |
-| N02 | Convite por código/link/QR, validade, aprovação/recusa e separação entre ingresso da turma e aula |
+| N02 | Convite por link/QR, validade, aprovação/recusa e separação entre ingresso da turma e aula. Código curto de turma não encontrado no código em 01/12: pendência, não requisito de preservação |
 | N03 | Jornada sequencial, liberação/bloqueio de capítulos, retomada e offline |
-| N04 | Controles independentes de cópia e menu de código, sem interceptação global de atalhos |
+| N04 | Controles independentes de cópia e menu de código, sem interceptação global de atalhos. Especificado no Notion; implementação não encontrada no código em 01/12 |
 | N05 | Biblioteca, mapa mental, split, zoom, criação de jornada e formatos conforme suporte/sanitização reais |
 | N06 | Atividades, entrega, avaliação, devolutiva, permissões e prazos |
 | N07 | Arena, quantidade de inputs e termos da nuvem, timer/áudio, projeção, reconexão e duração por turma (4 h como padrão discutido) |
@@ -62,7 +71,7 @@ Verificar capacidades e preservar as efetivamente existentes e aprovadas. Não t
 | ID | Entrega | Gate de saída |
 | --- | --- | --- |
 | I0 | Inventário, baseline, P/N, escopo e reconciliação de trabalho local | Evidência e escopo aceitos |
-| I1 | Marca e fundação mínima em piloto | Marca/fundamentos aceitos, ativos e contrastes |
+| I1 | Fundação mínima da C4.3 em piloto (marca já aceita) | Decisão de escala, fundamentos aceitos, ativos e contrastes de uso real |
 | I2 | Arquitetura da informação, navegação e fluxo de maior atrito | Figma aceito, handoff e regressão do fluxo |
 | I3 | Teach: preparar, conduzir, analisar | Tarefas docentes, contratos e testes |
 | I4 | Learn: retomada, Jornada, Atividades, Biblioteca e leitura | Mobile/desktop, offline, continuidade |
