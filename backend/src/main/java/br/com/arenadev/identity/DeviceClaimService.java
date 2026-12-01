@@ -12,6 +12,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /**
  * Remembered-device claims (ADR-0005, restricted by ADR-0075).
@@ -21,8 +22,8 @@ import java.util.HexFormat;
  * every study endpoint ({@link #requireUsableForStudy}).
  *
  * <p>A claim never outlives the account link (ADR-0076 D5): it is refused for a Student linked to
- * an ACTIVE StudentAccount ({@link #requireUsable}). The account is the only proof of ownership
- * from then on.
+ * an ACTIVE StudentAccount ({@link #requireUsable}) and revoked when the link is made
+ * ({@link #revokeAllForStudent}). The account is the only proof of ownership from then on.
  */
 @Service
 public class DeviceClaimService {
@@ -96,6 +97,15 @@ public class DeviceClaimService {
         repository.findByTokenHash(hashToken(rawToken.trim()))
                 .filter(claim -> claim.getRevokedAt() == null)
                 .ifPresent(claim -> claim.revoke(Instant.now()));
+    }
+
+    /**
+     * Called by every flow that links a StudentAccount to a Student (invite claim, join link,
+     * teacher approval). Revocation is permanent: a later DISABLED account does not revive them.
+     */
+    @Transactional
+    public int revokeAllForStudent(UUID studentId) {
+        return repository.revokeAllForStudent(studentId, Instant.now());
     }
 
     private String generateToken() {
