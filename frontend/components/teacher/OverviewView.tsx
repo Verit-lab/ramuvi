@@ -1,17 +1,14 @@
 import { useEffect, useState } from "react";
 import { Badge, type Notify } from "@/components/ui";
-import { updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
-import { errorMessage } from "./format";
 import { EmptyState, Metric } from "./ui";
 import { ClassroomCreateModal } from "./ClassroomCreateModal";
 import { buildClassroomCardCounts, loadRecentClassroomIds, orderOverviewClassrooms, type ClassroomSortMode } from "@/lib/classroom-overview";
-import type { ArenaData, Classroom } from "@/lib/types";
+import type { ArenaData } from "@/lib/types";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 
-export function OverviewView({ data, onSelectClassroom, onManageClassroom, notify, refreshClassroomDomain }: {
+export function OverviewView({ data, onSelectClassroom, notify, refreshClassroomDomain }: {
   data: ArenaData;
   onSelectClassroom: (classroomId: string) => void;
-  onManageClassroom: (classroomId: string, intent: "general" | "delete") => void;
   notify: Notify;
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
@@ -20,7 +17,6 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
   const [sortMode, setSortMode] = useState<ClassroomSortMode>("RECENT");
   const [recentClassroomIds] = useState<string[]>(() => loadRecentClassroomIds());
   const [createOpen, setCreateOpen] = useState(false);
-  const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
   const [platformsByClassroomId, setPlatformsByClassroomId] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
@@ -59,57 +55,6 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
   const hasActiveFilters = Boolean(query.trim()) || filter !== "ALL";
   const cardCounts = buildClassroomCardCounts(data.enrollments, data.activities);
   const liveSessionByClassroomId = new Map([...activeSessions].reverse().map((session) => [session.classroomId, session] as const));
-
-  useEffect(() => {
-    if (!openCardMenuId) return;
-    const menuId = openCardMenuId;
-    const triggerFor = () =>
-      document.querySelector<HTMLButtonElement>(`[data-card-menu-trigger="${CSS.escape(menuId)}"]`);
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpenCardMenuId(null);
-      triggerFor()?.focus();
-    }
-    function onPointerDown(event: PointerEvent) {
-      const wrap = triggerFor()?.closest(".classroom-card-menu-wrap");
-      if (wrap && event.target instanceof Node && wrap.contains(event.target)) return;
-      setOpenCardMenuId(null);
-    }
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [openCardMenuId]);
-
-  async function toggleClassroomActive(classroom: Classroom) {
-    const hasActiveSession = activeSessions.some(
-      (session) => session.classroomId === classroom.id,
-    );
-
-    if (classroom.active && hasActiveSession) {
-      notify("Encerre a sessão ativa antes de desativar esta turma.");
-      setOpenCardMenuId(null);
-      return;
-    }
-
-    try {
-      await updateClassroomApi({
-        id: classroom.id,
-        name: classroom.name,
-        code: classroom.code,
-        active: !classroom.active,
-        studentStudyAccessEnabled: classroom.studentStudyAccessEnabled ?? false,
-      });
-      await refreshClassroomDomain(classroom.id);
-      notify(classroom.active ? "Turma desativada." : "Turma reativada.");
-    } catch (error) {
-      notify(errorMessage(error), "error");
-    } finally {
-      setOpenCardMenuId(null);
-    }
-  }
 
   function clearOverviewFilters() {
     setQuery("");
@@ -254,79 +199,17 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                   </span>
                   <span className="overview-class-card-foot">
                     {session ? (
-                      <span className="live-pill compact"><span /> Sessão em andamento</span>
+                      <span className="overview-class-session overview-class-session-live"><span aria-hidden="true" />Sessão em andamento</span>
                     ) : (
                       <span className="overview-class-session"><span aria-hidden="true" />Nenhuma sessão em andamento</span>
                     )}
                   </span>
                   <span className="overview-class-card-cta">
                     <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
-                    <span>Acessar</span>
+                    <span>Acessar turma</span>
                   </span>
                 </button>
 
-                <div
-                  className="classroom-card-menu-wrap overview-card-actions"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    className="icon-action classroom-card-menu-trigger"
-                    title="Ações da turma"
-                    aria-label={`Ações de ${classroom.name}`}
-                    aria-expanded={openCardMenuId === classroom.id}
-                    data-card-menu-trigger={classroom.id}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setOpenCardMenuId((current) =>
-                        current === classroom.id ? null : classroom.id
-                      );
-                    }}
-                  >
-                    ⋯
-                  </button>
-
-                  {openCardMenuId === classroom.id && (
-                    <div className="classroom-card-menu">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenCardMenuId(null);
-                          onManageClassroom(classroom.id, "general");
-                        }}
-                      >
-                        <span aria-hidden="true">✎</span>
-                        Editar turma
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={classroom.active && Boolean(session)}
-                        title={
-                          classroom.active && session
-                            ? "Encerre a sessão antes de desativar."
-                            : undefined
-                        }
-                        onClick={() => { void toggleClassroomActive(classroom); }}
-                      >
-                        <span aria-hidden="true">{classroom.active ? "○" : "●"}</span>
-                        {classroom.active ? "Desativar turma" : "Reativar turma"}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="danger"
-                        onClick={() => {
-                          setOpenCardMenuId(null);
-                          onManageClassroom(classroom.id, "delete");
-                        }}
-                      >
-                        <span aria-hidden="true">⌫</span>
-                        Excluir turma
-                      </button>
-                    </div>
-                  )}
-                </div>
               </article>
             );
           })}

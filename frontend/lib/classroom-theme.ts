@@ -25,6 +25,18 @@ export const CLASSROOM_THEME_ICONS: { id: ClassroomThemeIcon; label: string; gly
   { id: "math", label: "Matemática", glyph: "∑" },
 ];
 
+/** Visual presets only: persist the existing icon, not an academic category. */
+export const CLASSROOM_VISUAL_CATEGORIES: { label: string; icon: ClassroomThemeIcon }[] = [
+  { label: "Geral e outras áreas", icon: "project" },
+  { label: "Desenvolvimento de software", icon: "code" },
+  { label: "Programação e automação", icon: "terminal" },
+  { label: "Banco de dados e análise", icon: "database" },
+  { label: "Redes e infraestrutura", icon: "network" },
+  { label: "Informática e tecnologia", icon: "computer" },
+  { label: "Administração e negócios", icon: "business" },
+  { label: "Matemática e raciocínio lógico", icon: "math" },
+];
+
 export const CLASSROOM_ACCENT_SCOPE_CLASS = "classroom-accent-scope";
 
 export function classroomThemePresentation(classroom: Classroom): {

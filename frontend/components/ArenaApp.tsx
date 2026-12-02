@@ -499,7 +499,6 @@ export default function ArenaApp() {
             <OverviewView
               data={data}
               onSelectClassroom={(classroomId) => { setActiveClassroom(classroomId); openClassroom("home"); }}
-              onManageClassroom={(classroomId, intent) => openClassroomSettings(classroomId, intent)}
               notify={notify}
               refreshClassroomDomain={refreshClassroomDomain}
             />

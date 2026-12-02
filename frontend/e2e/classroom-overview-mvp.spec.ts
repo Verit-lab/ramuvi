@@ -12,6 +12,7 @@ type ClassroomView = {
   name: string;
   code: string | null;
   active: boolean;
+  themeIcon: string;
 };
 
 const apiBaseUrl = process.env.E2E_API_URL ?? "http://127.0.0.1:8080";
@@ -192,19 +193,8 @@ test.describe("Classroom overview MVP contract", () => {
 
     const selectedCard = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
     await expect(selectedCard).toHaveClass(/selected/);
-    const selectedCue = await selectedCard.evaluate((element) => {
-      const cue = window.getComputedStyle(element, "::before");
-      return {
-        content: cue.content,
-        width: Number.parseFloat(cue.width),
-        height: Number.parseFloat(cue.height),
-        transform: cue.transform,
-      };
-    });
-    expect(selectedCue.content).not.toBe("none");
-    expect(selectedCue.width).toBeGreaterThanOrEqual(3);
-    expect(selectedCue.height).toBeGreaterThan(selectedCue.width * 4);
-    expect(selectedCue.transform).toBe("none");
+    expect(await selectedCard.evaluate(element => getComputedStyle(element, "::before").content)).toBe("none");
+    await expect(selectedCard.getByRole("button")).toHaveCount(1);
 
     const [metricsBox, gridBox] = await Promise.all([
       page.locator(".overview-metrics").boundingBox(),
@@ -218,19 +208,22 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
-  test("card actions close on Escape and outside pointer without changing the classroom", async ({ page }) => {
+  test("management remains reachable for active and inactive classrooms without card menu", async ({ page }) => {
     await login(page);
-    const trigger = page.getByRole("button", { name: `Ações de ${activeClassroom.name}` });
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("button", { name: "Editar turma", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(trigger).toBeFocused();
-    await trigger.click();
-    await page.getByRole("heading", { name: "Suas turmas" }).click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    for (const classroom of [activeClassroom, inactiveClassroom]) {
+      const card = page.getByTestId("classroom-overview-card").filter({ hasText: classroom.name });
+      await expect(card.getByRole("button")).toHaveCount(1);
+      await expect(card.getByRole("button", { name: /Ações de/ })).toHaveCount(0);
+      await card.getByRole("button", { name: `Abrir turma ${classroom.name}` }).click();
+      await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+      await page.getByRole("button", { name: "Gerenciar turma", exact: true }).first().click();
+      await expect(page.getByRole("textbox", { name: "Nome da turma" })).toHaveValue(classroom.name);
+      const lifecycle = page.locator("#classroom-settings-lifecycle");
+      await expect(lifecycle.getByRole("button", { name: classroom.active ? "Arquivar turma" : "Reativar turma", exact: true })).toBeVisible();
+      await expect(page.locator("#classroom-settings-danger").getByRole("button", { name: "Excluir esta turma" })).toBeVisible();
+      await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Turmas" }).click();
+      await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    }
   });
 
   test("survives every target breakpoint and both themes without overflow", async ({ page }, testInfo) => {
@@ -327,7 +320,7 @@ test.describe("Classroom overview MVP contract", () => {
           });
           expect(visual.arcCoverage).toBeGreaterThan(.98);
           expect(visual.titleSize).toBeGreaterThanOrEqual(18);
-          expect(visual.arrow).toBeGreaterThanOrEqual(56);
+          expect(visual.arrow).toBeGreaterThanOrEqual(60);
           expect(visual.lateral).toBe(true);
           expect(visual.footerBackground).toBe("rgba(0, 0, 0, 0)");
           expect(visual.height).toBeGreaterThanOrEqual(192);
@@ -376,8 +369,6 @@ test.describe("Classroom overview MVP contract", () => {
       // Signature v2 includes a full-width title, metadata and session row.
       expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(320);
       expect(layout.cardTouchTarget).toBeGreaterThanOrEqual(44);
-      const menuAction = page.getByRole("button", { name: `Ações de ${activeClassroom.name}` });
-      await expect(menuAction).toBeVisible();
       const card = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
       const geometry = await card.evaluate(el => {
         const r = (s: string) => el.querySelector(s)!.getBoundingClientRect();
@@ -386,11 +377,9 @@ test.describe("Classroom overview MVP contract", () => {
       });
       expect(geometry.titleBelow).toBe(true);
       expect(geometry.arrowBelow).toBe(true);
-      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(44);
+      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(60);
       if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v2-mobile.png"), scale: "css"});
-      const target = await menuAction.boundingBox();
-      expect(target?.width).toBeGreaterThanOrEqual(44);
-      expect(target?.height).toBeGreaterThanOrEqual(44);
+      await expect(card.getByRole("button")).toHaveCount(1);
       await page.locator('.contextual-topbar button[aria-label="Abrir menu do professor"]').click();
       const profileMenu = page.getByRole("menu");
       await expect(profileMenu.getByRole("menuitem", { name: /Configurações/ })).toBeInViewport();
@@ -422,6 +411,13 @@ test.describe("Classroom overview MVP contract", () => {
       await page.keyboard.press("Tab");
       await expect(close).toBeFocused();
       await dialog.getByLabel("Nome da turma").fill(classroomName);
+      const category = dialog.getByLabel("Categoria visual");
+      await expect(category).toHaveValue("project");
+      await expect(dialog.getByText("Ícone: Projetos")).toBeVisible();
+      await category.selectOption("database");
+      await expect(dialog.getByText("Ícone: Dados")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
       await dialog.getByRole("button", { name: "Criar e continuar" }).click();
       await expect(dialog.getByRole("button", { name: "Abrir turma" })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Concluir por enquanto" })).toHaveCount(0);
@@ -429,9 +425,11 @@ test.describe("Classroom overview MVP contract", () => {
       await expectOk(response, "Listar turmas criadas pelo teste de modal");
       created = (await response.json() as ClassroomView[]).find((row) => row.name === classroomName);
       expect(created).toBeDefined();
+      expect(created?.themeIcon).toBe("database");
       await close.click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+      await expect(page.getByTestId("classroom-overview-card").filter({ hasText: classroomName }).locator(".classroom-monogram")).toHaveText("DB");
     } finally {
       await removeClassroom(api, csrfHeaders, created);
     }

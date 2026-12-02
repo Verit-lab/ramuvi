@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "../lib/classroom-theme";
+import { CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, CLASSROOM_VISUAL_CATEGORIES, classroomThemePresentation } from "../lib/classroom-theme";
 
 test("classroom theme uses a curated palette", () => {
   assert.equal(CLASSROOM_THEME_COLORS.length, 8);
@@ -54,6 +54,14 @@ test("Signature identity text maintains AAA against the brightest decorative reg
       const base = mix(color.lightValue, "#0b2020", weight);
       const brightest = mix("#ffffff", base, 0.08);
       assert.ok(contrast("#eff8f5", brightest) >= 7, `${color.id} on ${brightest}`);
+      for (const ink of ["#dcebe5", "#ffd5ca"]) {
+        assert.ok(contrast(ink, brightest) >= 4.5, `${color.id} ${ink} on ${brightest}`);
+      }
     }
   }
+});
+
+test("visual creation presets reuse every supported icon exactly once", () => {
+  assert.deepEqual(CLASSROOM_VISUAL_CATEGORIES.map(c => c.icon).sort(), CLASSROOM_THEME_ICONS.map(c => c.id).sort());
+  assert.equal(CLASSROOM_VISUAL_CATEGORIES[0].icon, "project");
 });
