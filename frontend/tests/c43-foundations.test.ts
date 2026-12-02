@@ -151,6 +151,7 @@ test("símbolo Marco no app, favicon e ícones PWA, sem o R antigo", () => {
 
 test("texto sobre acento usa o token de contraste, nunca a variável legada sem definição", () => {
   const sources = ["components/PollPanel.module.css", "components/QuizPanel.module.css", "components/WordCloudPanel.module.css",
-    "components/SessionAccessCard.module.css", "components/StudentActivitiesPanel.module.css", "app/globals.css"].map(read);
-  for (const source of sources) assert.doesNotMatch(source, /var\(--accent-contrast/);
+    "components/SessionAccessCard.module.css", "components/StudentActivitiesPanel.module.css", "app/globals.css",
+    "components/arena/live/ArenaContextualMaterial.module.css"].map(read);
+  for (const source of sources) assert.doesNotMatch(source, /var\(--(?:ds-on-accent|accent-contrast)\b/);
 });
