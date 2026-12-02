@@ -11,7 +11,8 @@
  * Pares AA registrados em docs/v0.14/I1_FUNDAMENTOS_C43.md e conferidos em testes.
  */
 :root,
-html[data-theme="light"] {
+html[data-theme="light"],
+[data-projector-theme="light"] {
   color-scheme: light;
   --theme-canvas: #f5f4ef;
   --theme-surface: #ffffff;
@@ -72,7 +73,8 @@ html[data-theme="light"] {
   --theme-live-surface: #fde8e6;
 }
 
-html[data-theme="dark"] {
+html[data-theme="dark"],
+[data-projector-theme="dark"] {
   color-scheme: dark;
   --theme-canvas: #111314;
   --theme-surface: #191c1e;
@@ -152,7 +154,7 @@ html[data-theme="dark"] {
   --projector-surface: #ffffff;
   --projector-option: #eceae3;
   --projector-text: #171a1c;
-  --projector-muted: #4a4f52;
+  --projector-muted: #45494c;
   --projector-accent: #075f60;
   --projector-accent-contrast: #ffffff;
   --projector-marco: #7a5a12;
@@ -163,7 +165,8 @@ html[data-theme="dark"] {
 /* Legacy compatibility. Prefer --ds-* in new CSS. */
 :root,
 html[data-theme="dark"],
-html[data-theme="light"] {
+html[data-theme="light"],
+[data-projector-theme] {
   --bg: var(--theme-canvas);
   --surface: var(--theme-surface);
   --surface-2: var(--theme-surface-raised);

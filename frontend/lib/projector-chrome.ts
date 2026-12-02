@@ -100,6 +100,17 @@ export const PROJECTOR_FONT_SCALES = [0.85, 1, 1.15, 1.3, 1.5, 1.75] as const;
 export const PROJECTOR_FONT_SCALE_KEY = "ramuvi.projector.materialScale";
 export const PROJECTOR_PIN_KEY = "ramuvi.projector.chromePinned";
 
+/**
+ * v0.14 (decisão de 02/12): projeção escura por padrão, com alternativa clara
+ * reversível, guardada só neste aparelho e independente do tema pessoal.
+ */
+export type ProjectorTheme = "dark" | "light";
+export const PROJECTOR_THEME_KEY = "ramuvi.projector.theme";
+
+export function normalizeProjectorTheme(value: unknown): ProjectorTheme {
+  return value === "light" ? "light" : "dark";
+}
+
 export function normalizeProjectorFontScale(value: unknown): number {
   const parsed = typeof value === "number" ? value : Number(value);
   return (PROJECTOR_FONT_SCALES as readonly number[]).includes(parsed) ? parsed : 1;

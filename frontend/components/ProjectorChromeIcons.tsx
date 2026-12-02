@@ -35,3 +35,14 @@ export const ExpandIcon = () => <Icon>
 export const CollapseIcon = () => <Icon>
   <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />
 </Icon>;
+
+/** Shown while the projection is dark: switches to the light variant. */
+export const SunIcon = () => <Icon>
+  <circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+</Icon>;
+
+/** Shown while the projection is light: switches back to dark. */
+export const MoonIcon = () => <Icon>
+  <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+</Icon>;
