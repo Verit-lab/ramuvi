@@ -334,7 +334,8 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
         String token = issueLink(teacher, room, 7, false);
         int before = jdbc.queryForObject("select count(*) from students", Integer.class);
 
-        var joao = student("google", sub(), mail(), true, "Joao Google");
+        // Possible name match (same first name and another name in common): the teacher decides.
+        var joao = student("google", sub(), mail(), true, "Joao Nome");
         assertThat(field(accept(joao, token).body(), "status")).isEqualTo("PENDING_APPROVAL");
         assertThat(jdbc.queryForObject("select count(*) from students", Integer.class)).isEqualTo(before);
         var queue = get(teacher, "/api/classrooms/" + room + "/join-requests");

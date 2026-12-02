@@ -46,9 +46,15 @@ turma de 40 alunos exigia 40 convites. A b99bb7e (não integrada) simplificou o 
    - e-mail conhecido fora desses critérios (flag OFF, `email_source=STUDENT`, cadastro de outra turma):
      **pedido para o professor**, sem criar duplicata;
    - e-mail de cadastro já vinculado a outra conta, ou cadastro desativado: recusa explícita (409);
-   - sem e-mail correspondente: se a turma tem cadastros sem conta que são **só nome**, ou têm o mesmo
-     nome normalizado, vira **pedido** (possível duplicata, F-08). Se o link exige aprovação, também.
-     Caso contrário, cria aluno e matrícula. O nome é **apenas sinal de colisão**, nunca prova.
+   - sem e-mail correspondente: se o nome da conta é uma **possível correspondência** com um cadastro
+     sem conta da turma (nome, apelido ou nome de exibição), ou se o provedor não enviou nome e a turma
+     tem cadastros sem conta (**identidade ambígua**), vira **pedido** (possível duplicata, F-08). Sem
+     correspondência, vale a configuração do link: com aprovação, vira pedido; sem aprovação, cria aluno
+     e matrícula. O nome é **apenas sinal de colisão**, nunca prova.
+   - **Emenda de 01/12/2026 (I0, P1):** a regra anterior mandava todo aluno novo para a fila só por
+     existir um cadastro sem e-mail na turma. Possível correspondência nominal agora significa: mesmo
+     primeiro nome e, além dele, outro nome em comum ou um dos lados com uma palavra só. Acentos, caixa,
+     pontuação e conectivos (da, de, do, dos...) são ignorados.
 5. **Fila docente** (`classroom_join_requests`):
    - um pedido `PENDING` por turma e conta;
    - aprovar como "cadastro novo" ou "vincular a" um aluno escolhido pelo professor (precisa estar ativo
@@ -94,7 +100,9 @@ turma de 40 alunos exigia 40 convites. A b99bb7e (não integrada) simplificou o 
 
 ### Custos e riscos
 
-- Turmas com cadastros só por nome geram pedidos que o professor precisa resolver.
+- Turmas com cadastros sem conta geram pedidos quando o nome da conta é uma possível correspondência.
+  Apelidos que não começam pelo primeiro nome do cadastro (Duda e Maria Eduarda) não são detectados,
+  a menos que o professor registre o apelido ou o nome de exibição.
 - Contas Microsoft e e-mails Google diferentes do cadastrado criam um cadastro novo, que o professor
   pode unir manualmente. Não há ferramenta de mesclagem.
 - Link vazado: qualquer conta Google pode pedir ingresso até expirar ou ser revogado. Use aprovação ou
@@ -105,6 +113,8 @@ turma de 40 alunos exigia 40 convites. A b99bb7e (não integrada) simplificou o 
 ## Critérios de validação
 
 - [x] `ClassroomJoinLinkHttpIT` (10 cenários, OIDC real do Spring contra provedor local),
+      `ClassroomJoinDuplicateRuleHttpIT` (regra de duplicidade com as flags de produção de 01/12/2026),
+      `ClassroomJoinNameMatchTest` (correspondência nominal),
       `ClassroomJoinLinkFlagsHttpIT` (flag de e-mail OFF e limitador),
       `ClassroomJoinLinksDisabledHttpIT` (flag OFF), `SecurityAndMigrationIT` (V71, V72).
 - [x] Unit e E2E de front (`classroom-join-link.test.ts`, `onboarding-simple.spec.ts`).
