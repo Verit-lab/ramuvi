@@ -56,7 +56,7 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   await expect(page.getByRole("heading",{name:"Suas turmas"})).toBeVisible();
   await page.locator("article.overview-class-card").filter({hasText:name}).click();
   await page.getByRole("tab",{name:"Início",exact:true}).click();
-  await page.getByRole("button",{name:/Continuar Arena|Retomar aula/}).click();
+  await page.getByRole("button",{name:/Retomar sessão/}).click();
   await page.getByRole("button",{name:"Timer",exact:true}).click();
   const timer=page.getByRole("dialog",{name:"Timer"});
   await expect(timer.getByRole("button",{name:"Som do temporizador"})).toHaveAttribute("aria-pressed","true");

@@ -88,7 +88,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
     );
 
     if (classroom.active && hasActiveSession) {
-      notify("Encerre a aula ativa antes de desativar esta turma.");
+      notify("Encerre a sessão ativa antes de desativar esta turma.");
       setOpenCardMenuId(null);
       return;
     }
@@ -132,7 +132,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
         <Metric label="Turmas ativas" value={activeCount.toString()} hint={`${data.classrooms.length} cadastradas`} />
         <Metric label="Matrículas ativas" value={activeEnrollments.length.toString()} hint="vínculos, não alunos únicos" />
         <Metric label="Atividades" value={data.activities.length.toString()} hint="conteúdo preparado" />
-        <Metric label="Aulas ao vivo" value={activeSessions.length.toString()} hint="em andamento agora" />
+        <Metric label="Sessões da Arena" value={activeSessions.length.toString()} hint="em andamento agora" />
       </div>
 
       <div className="overview-toolbar">
@@ -251,7 +251,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                   <div className="overview-class-card-foot">
                     <span>
                       {session ? (
-                        <span className="live-pill compact"><span /> AO VIVO</span>
+                        <span className="live-pill compact"><span /> EM ANDAMENTO</span>
                       ) : (
                         <span className={`classroom-state ${classroom.active ? "active" : "inactive"}`}>
                           {classroom.active ? "Ativa" : "Inativa"}
@@ -301,7 +301,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                         disabled={classroom.active && Boolean(session)}
                         title={
                           classroom.active && session
-                            ? "Encerre a aula antes de desativar."
+                            ? "Encerre a sessão antes de desativar."
                             : undefined
                         }
                         onClick={() => { void toggleClassroomActive(classroom); }}

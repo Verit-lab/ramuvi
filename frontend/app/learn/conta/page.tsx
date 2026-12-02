@@ -200,7 +200,7 @@ export default function StudentAccountPage() {
 
     <h2 className={styles.profileSectionHeading}>Cadastro e dispositivos</h2>
     {!profiles && <div className={`${styles.empty} ${styles.skeleton}`}>Carregando seu cadastro…</div>}
-    {profiles && profiles.length === 0 && <div className={styles.empty}><strong>Nenhum cadastro lembrado neste dispositivo.</strong><p>Entre em uma aula com a opção “Lembrar neste dispositivo” marcada. <Link href="/join">Entrar em uma aula</Link></p></div>}
+    {profiles && profiles.length === 0 && <div className={styles.empty}><strong>Nenhum cadastro lembrado neste dispositivo.</strong><p>Entre em uma aula com a opção “Lembrar neste dispositivo” marcada. <Link href="/join">Participar de uma sessão</Link></p></div>}
     {profiles?.map((profile) => <StudentDeviceProfileForm
       key={profile.classroomId + ":" + profile.studentId}
       profile={profile}

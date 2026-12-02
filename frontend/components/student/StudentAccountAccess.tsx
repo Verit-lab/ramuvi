@@ -430,7 +430,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         </p>}
         <div className={styles.footer}>
           {session && <Link href="/learn/conta">Gerenciar minha conta</Link>}
-          <Link href={ENTRY_ROUTES.liveJoin}>Entrar em uma aula com código</Link>
+          <Link href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão com código</Link>
           {!session && hasDeviceClaim && !sessionUnavailable && <Link href="/learn/journeys">Acessar Jornadas com código</Link>}
           {session && <button type="button" className={styles.linkButton} onClick={() => { void leave(); }} disabled={busy}>
             {busy ? "Encerrando..." : "Sair desta conta"}

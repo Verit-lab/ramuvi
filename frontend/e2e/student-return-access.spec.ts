@@ -15,11 +15,11 @@ test("primeiro acesso mantém código; dispositivo lembrado oferece atalhos de r
   await page.reload();
   await expect(page.getByRole("link", { name: "Continuar meus estudos" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continuar meus estudos" })).toHaveAttribute("href", "/learn/journeys");
-  await expect(page.getByRole("link", { name: "Aulas das minhas turmas" })).toHaveAttribute("href", "/learn/live");
+  await expect(page.getByRole("link", { name: "Sessões das minhas turmas" })).toHaveAttribute("href", "/learn/live");
   await expect(page.getByRole("textbox", { name: "Código da sessão" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Aulas das minhas turmas" }).click();
+  await page.getByRole("link", { name: "Sessões das minhas turmas" }).click();
   await expect(page).toHaveURL(/\/learn\/live/);
-  await expect(page.getByText("Nenhuma aula ao vivo encontrada neste momento.")).toBeVisible();
+  await expect(page.getByText("Nenhuma sessão da Arena encontrada neste momento.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Código da sessão" })).toBeVisible();
 });

@@ -179,7 +179,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
 
   const panel = page.getByTestId("classroom-session-panel");
   const action = page.getByTestId("classroom-session-action");
-  const state = panel.getByText(/Nenhuma aula em andamento|AULA EM ANDAMENTO/).first();
+  const state = panel.getByText(/Nenhuma sessão em andamento|SESSÃO EM ANDAMENTO/).first();
   const copy = state.locator("..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
   expect(copyBox).not.toBeNull();
@@ -456,9 +456,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
           await expect(
-            page.getByText("Nenhuma aula em andamento", { exact: true }),
+            page.getByText("Nenhuma sessão em andamento", { exact: true }),
           ).toBeVisible();
-          await expect(page.getByRole("button", { name: /Iniciar Arena/ })).toBeVisible();
+          await expect(page.getByRole("button", { name: /Abrir Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 
@@ -478,7 +478,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     const response = await api.post("/api/sessions", {
       data: {
         classroomId: fixture.classroom.id,
-        title: "Aula ao vivo · Validação responsiva",
+        title: "Sessão da Arena · Validação responsiva",
         presentStudentIds: fixture.studentIds,
       },
       headers: csrfHeaders,
@@ -500,14 +500,14 @@ test.describe.serial("Classroom Home responsive contract", () => {
       ]) {
         await page.setViewportSize(viewport);
         await reopenClassroomAfterReload(page, fixture.classroom.name);
-        await expect(page.getByText("AULA EM ANDAMENTO", { exact: true })).toBeVisible();
-        await expect(page.getByRole("button", { name: /Continuar Arena/ })).toBeVisible();
+        await expect(page.getByText("SESSÃO EM ANDAMENTO", { exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Retomar sessão/ })).toBeVisible();
         await assertHomeLayout(page, viewport);
       }
 
       await page.setViewportSize({ width: 1366, height: 768 });
       await reopenClassroomAfterReload(page, fixture.classroom.name);
-      await page.getByRole("button", { name: /Continuar Arena/ }).click();
+      await page.getByRole("button", { name: /Retomar sessão/ }).click();
       await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
       await page.getByRole("button", { name: "Timer", exact: true }).click();
       const timerDialog = page.getByRole("dialog", { name: "Timer" });

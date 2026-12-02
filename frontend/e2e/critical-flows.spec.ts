@@ -183,7 +183,7 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     ]);
     expect(login.status(), await login.text()).toBe(200);
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
@@ -236,7 +236,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     await expect(page.getByTitle("Trocar turma")).toContainText(
       fixture.classroomName,
     );
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
     const arenaNav = page.getByRole("complementary", { name: "Ferramentas da Arena" });
     await expect(arenaNav.getByRole("button", { name: "Voltar para Turmas" })).toBeVisible();
@@ -244,7 +244,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     if (await mobileMenu.isVisible()) {
       await mobileMenu.click();
       const menu = page.getByRole("dialog", { name: "Menu da Arena" });
-      await expect(menu.getByRole("button", { name: "Roteiro da aula" })).toBeVisible();
+      await expect(menu.getByRole("button", { name: "Roteiro da Arena" })).toBeVisible();
       await menu.getByRole("button", { name: "Fechar menu da Arena" }).click();
       await expect(menu).toHaveCount(0);
     }
@@ -560,9 +560,9 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10)$/ })).toHaveCount(10);
     await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
     await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
-    const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
+    const liveSections = participantPage.getByRole("navigation", { name: "Seções da sessão" });
     await liveSections.getByRole("button", { name: "Materiais" }).click();
-    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
     await liveSections.getByRole("button", { name: "Atividades" }).click();
     await expect(participantPage.getByRole("heading", { name: "Entregas da turma" })).toBeVisible();
     await liveSections.getByRole("button", { name: "Dinâmica" }).click();
@@ -961,7 +961,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -1018,7 +1018,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .getByRole("button", { name: "Abrir respostas", exact: true })
       .click();
     await expect(projected.getByRole("heading", { name: questionText })).toBeVisible();
-    await expect(projected).toContainText("AO VIVO");
+    await expect(projected).toContainText("EM ANDAMENTO");
     await expect(projected).toContainText(correctText);
     await expect(projected).not.toContainText("resposta correta");
 
@@ -1216,7 +1216,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     const materialMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
     if (await materialMenu.isVisible()) await materialMenu.click();
     await page.getByRole("button", { name: "Abrir material" }).click();
-    await expect(page.getByRole("dialog", { name: "Biblioteca nesta aula" })
+    await expect(page.getByRole("dialog", { name: "Biblioteca nesta sessão" })
       .getByRole("heading", { name: targetTitle })).toBeVisible();
     await page.keyboard.press("Escape");
     const comparisonResponse = await api.get(`/api/sessions/${fixture.session.id}/learning-cycles`);
@@ -1265,7 +1265,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(

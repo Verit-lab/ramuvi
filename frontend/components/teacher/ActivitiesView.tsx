@@ -347,7 +347,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       setActivitySteps(saved);
       setStepsActivityId(activityId);
       setStepsDirty(false);
-      notify("Roteiro ao Vivo salvo no PostgreSQL.");
+      notify("Roteiro da Arena salvo no PostgreSQL.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -557,7 +557,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           <div>
             <span className="eyebrow accent">ATIVIDADES · {classroomName}</span>
             <h2>{activityId ? "Editar atividade" : "Nova atividade"}</h2>
-            <p>Cadastre os dados, adicione questões e confira antes de salvar. Roteiro ao vivo é opcional.</p>
+            <p>Cadastre os dados, adicione questões e confira antes de salvar. Roteiro da Arena é opcional.</p>
           </div>
           <span className="activity-editor-count">{questions.length} questões</span>
         </header>
@@ -574,7 +574,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
               <span className="activity-editor-step-number">{number}</span><span>{label}</span>
             </button>
           ))}
-          {editorTab === "flow" && <span className="activity-editor-flow-indicator">Roteiro ao vivo (opcional)</span>}
+          {editorTab === "flow" && <span className="activity-editor-flow-indicator">Roteiro da Arena (opcional)</span>}
         </nav>
         {importNotice && <div className="activity-import-notice" role="status"><span>{importNotice}</span><button type="button" className="button" onClick={() => { setEditorTab("questions"); requestAnimationFrame(() => document.getElementById("activity-existing-questions")?.scrollIntoView({ block: "start" })); }}>Revisar questões importadas</button></div>}
         {editorTab === "general" ? (
@@ -650,9 +650,9 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
               </section>
             </div>
             <div className="activity-editor-optional">
-              <div><strong>Roteiro ao vivo (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
+              <div><strong>Roteiro da Arena (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
               <button type="button" className="button" disabled={activityBusy || stepsLoading} onClick={() => { void openFlowTab(); }}>
-                {activityId ? "Editar roteiro ao vivo" : "Salvar dados e preparar roteiro"}
+                {activityId ? "Editar roteiro da Arena" : "Salvar dados e preparar roteiro"}
               </button>
             </div>
           </div>

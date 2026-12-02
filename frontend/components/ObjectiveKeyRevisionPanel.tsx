@@ -57,7 +57,7 @@ export default function ObjectiveKeyRevisionPanel({activityId, questions, onRevi
   if (!objective.length) return <p>Nenhuma questão objetiva nesta atividade.</p>;
   return <section className="classroom-settings-card stack-sm" aria-label="Revisar gabarito e recorrigir turma">
     <h3>Gabarito e recorreção</h3>
-    <p>Altere uma questão por vez. Respostas e notas manuais são preservadas. O gabarito revisado vale para novas rodadas ao vivo; a anulação vale somente para atividades individuais.</p>
+    <p>Altere uma questão por vez. Respostas e notas manuais são preservadas. O gabarito revisado vale para novas rodadas da Arena; a anulação vale somente para atividades individuais.</p>
     <label className="field"><span>Questão objetiva</span><select className="select" value={selected} disabled={busy} onChange={e=>select(e.target.value)}>
       <option value="">Selecione</option>{objective.map(item=><option key={item.id} value={item.id}>{questions.indexOf(item)+1}. {item.statement}</option>)}
     </select></label>

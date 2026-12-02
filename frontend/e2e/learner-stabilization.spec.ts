@@ -12,7 +12,7 @@ const session = {
   sessionId: "44444444-4444-4444-8444-444444444444",
   classroomId: "33333333-3333-4333-8333-333333333333",
   classroomName: "Turma A",
-  sessionTitle: "Aula em andamento",
+  sessionTitle: "Sessão em andamento",
   joinCode: "ABCDEF",
   startedAt: "2026-11-18T21:00:00Z",
 };
@@ -148,10 +148,10 @@ test("home de conta verificada não consulta token de dispositivo e recupera fal
     });
   });
   await page.goto("/learn");
-  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar suas aulas ao vivo" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar suas sessões da Arena" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByRole("region", { name: "Suas aulas ao vivo" })).toContainText("Turma da conta B");
+  await expect(page.getByRole("region", { name: "Suas sessões da Arena" })).toContainText("Turma da conta B");
   await expect(page.getByText("Turma A")).toHaveCount(0);
   expect(attempts).toBe(2);
   expect(legacyCalls).toBe(0);
@@ -173,9 +173,9 @@ test("/learn/live isola conta OIDC de tokens locais e mantém ingresso de convid
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
   });
   await page.goto("/learn/live");
-  await expect(page.getByRole("heading", { name: "Aulas ao vivo" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Suas aulas ao vivo" })).toContainText("Turma da conta B");
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
+  await expect(page.getByRole("heading", { name: "Arena" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Suas sessões da Arena" })).toContainText("Turma da conta B");
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" })).toHaveAttribute("href", "/join");
   await expect(page.getByText("Turma A")).toHaveCount(0);
   expect(legacyCalls).toBe(0);
 });
@@ -198,7 +198,7 @@ test("conta OIDC com flag de ingresso desligada não recebe aulas de outros alun
   });
   await page.goto("/learn/live");
   await expect(page.getByRole("status").filter({ hasText: "O ingresso por conta ainda não está disponível" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toHaveAttribute("href", "/join");
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" })).toHaveAttribute("href", "/join");
   await expect(page.getByText("Turma A")).toHaveCount(0);
   expect(legacyCalls).toBe(0);
   // v0.12.7 (I7): StudyShell and MemberLiveClasses share one in-flight request (was 2 per load).
@@ -244,10 +244,10 @@ test("hub ao vivo apresenta falha e permite tentar novamente", async ({ page }) 
     });
   });
   await page.goto("/learn/live");
-  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar as aulas ao vivo" })).toBeVisible();
-  await expect(page.getByText("Nenhuma aula ao vivo encontrada neste momento.")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar as sessões da Arena" })).toBeVisible();
+  await expect(page.getByText("Nenhuma sessão da Arena encontrada neste momento.")).toHaveCount(0);
   await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByText("Nenhuma aula ao vivo encontrada neste momento.")).toBeVisible();
+  await expect(page.getByText("Nenhuma sessão da Arena encontrada neste momento.")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar" })).toHaveCount(0);
   expect(attempts).toBe(2);
 });
@@ -263,7 +263,7 @@ test("consultas parciais preservam aulas de turma válida quando outra credencia
       ? { status: 401 }
       : { status: 200, contentType: "application/json", body: JSON.stringify([session]) }));
   await page.goto("/learn/live");
-  await expect(page.getByRole("heading", { name: "Sua aula está ao vivo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sua sessão está em andamento" })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível consultar" })).toHaveCount(0);
 });
 
@@ -321,7 +321,7 @@ test("erro ao carregar Jornadas permite repetir sem perder o acesso ao vivo", as
   await page.route("**/api/student-account/classrooms", (route) => route.fulfill({ status: 404 }));
   await page.goto("/learn");
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível abrir seu espaço de estudo." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" })).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByText("Seu espaço de estudo ainda está vazio.")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "Não foi possível abrir" })).toHaveCount(0);

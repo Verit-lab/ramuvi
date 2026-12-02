@@ -37,7 +37,7 @@ test("overview I3.1: clear metric labels, single-pass counts and accessible card
   const overview = read("components/teacher/OverviewView.tsx");
   const css = read("styles/classroom-overview.css");
 
-  assert.match(overview, /label="Aulas ao vivo"/);
+  assert.match(overview, /label="Sessões da Arena"/);
   assert.doesNotMatch(overview, /Sessões agora/);
   assert.match(overview, /vínculos, não alunos únicos/);
   assert.match(overview, /buildClassroomCardCounts\(data\.enrollments, data\.activities\)/);

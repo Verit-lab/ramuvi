@@ -67,7 +67,7 @@ test("v0.12.5 local font scale is bounded and tolerates corrupted storage", () =
 
 test("projected reader shows the real title once and keeps the revision out of the stage", () => {
   assert.doesNotMatch(reader, /LEITURA GUIADA/);
-  assert.doesNotMatch(reader, /MATERIAL DA AULA/);
+  assert.doesNotMatch(reader, /MATERIAL DA SESSÃO/);
   assert.match(reader, /\{!titleInBody && <header className=\{styles\.heading\}>\s*<h1>\{material\.title\}<\/h1>/);
   assert.match(reader, /className="sr-only" data-testid="projector-material-revision">\s*Revisão \{material\.revision\}/);
   assert.match(reader, /ResizeObserver/, "reading position is restored on reflow");

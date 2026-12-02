@@ -13,9 +13,9 @@ export const BRAND = {
   name: "Ramuvi",
   learn: "Ramuvi Learn",
   teach: "Ramuvi Teach",
-  tagline: "Prepare a aula, conduza ao vivo e acompanhe cada aluno.",
+  tagline: "Prepare a aula, conduza sessões na Arena e acompanhe cada aluno.",
   description:
-    "A Ramuvi reúne jornadas de aprendizagem, atividades e aulas ao vivo em uma plataforma que conecta professores e alunos.",
+    "A Ramuvi reúne jornadas de aprendizagem, atividades e sessões da Arena em uma plataforma que conecta professores e alunos.",
   /**
    * Company responsible for the platform. Owner decision (2026-11-19): the
    * only accepted spelling is "Verit" (short form) and "Verit Soluções

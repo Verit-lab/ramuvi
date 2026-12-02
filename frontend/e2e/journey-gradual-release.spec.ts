@@ -83,10 +83,10 @@ test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo 
       headers: teacherHeaders,
       data: { classroomId, title: "Aula gradual " + suffix, presentStudentIds: [studentId] },
     });
-    await ok(sessionResult, "Iniciar aula");
+    await ok(sessionResult, "Iniciar sessão");
     sessionId = ((await sessionResult.json()) as { id: string }).id;
     const joinCodeResult = await api.get("/api/sessions/" + sessionId + "/join-code", { headers: teacherHeaders });
-    await ok(joinCodeResult, "Código da aula");
+    await ok(joinCodeResult, "Código da sessão");
     const { code: joinCode } = (await joinCodeResult.json()) as { code: string };
     const joined = await studentApi.post("/api/join/" + joinCode, {
       data: { identity: registration, rememberDevice: true },

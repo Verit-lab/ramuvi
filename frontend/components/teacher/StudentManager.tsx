@@ -601,7 +601,7 @@ export function StudentManager({
                     readOnly value={issuedInvite.token} autoComplete="off" onFocus={(event) => event.currentTarget.select()} />
                 </label>
                 <small>O aluno deve acessar /learn, autenticar-se com Google/Microsoft e colar este código.
-                  Não encaminhe publicamente nem confunda com o código da aula.</small>
+                  Não encaminhe publicamente nem confunda com o código da sessão.</small>
                 <div className="modal-footer">
                   <button type="button" className="button ghost" disabled={busy}
                     onClick={() => { void revokeCurrentInvite(); }}>Revogar convite</button>

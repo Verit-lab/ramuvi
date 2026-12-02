@@ -57,7 +57,7 @@ export default function RankingPanel({
               ? `${state.scoredParticipantCount} participante(s) pontuado(s)`
               : "Ainda sem pontuação"}
           </strong>
-          <small>O ranking soma o XP desta aula (participação e acertos registrados), não mede domínio de aprendizagem. No projetor aparecem só participantes já pontuados.</small>
+          <small>O ranking soma o XP desta sessão (participação e acertos registrados), não mede domínio de aprendizagem. No projetor aparecem só participantes já pontuados.</small>
         </div>
         <span
           className={projected ? styles.publicStatus : styles.privateStatus}

@@ -290,7 +290,7 @@ test("teclado: Tab revela os controles, foco visível os mantém e fixar persist
   await expect(page.getByRole("button", { name: "Fixar barras visíveis" })).toHaveAttribute("aria-pressed", "false");
   await pointerTo(page, "middle");
   await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Palco da aula");
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Palco da sessão");
 });
 
 test("apresentando: QR alterna pelo cabeçalho e tela cheia continua funcionando", async ({ page }) => {
@@ -344,7 +344,7 @@ test("encerramento: status Encerrada, nenhum QR e barras retráteis", async ({ p
   await page.goto(`/projector?code=${CODE}`);
   await expect(page.getByTestId("projector-connection")).toHaveText("Sincronizado", { timeout: 15_000 });
   mock.send("SESSION_FINISHED", {});
-  await expect(page.getByRole("heading", { name: "A aula foi finalizada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A sessão foi encerrada" })).toBeVisible();
   await expect(page.getByTestId("projector-connection")).toHaveText("Encerrada");
   await expect(page.getByText("Offline")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /QR Code/ })).toHaveCount(0);

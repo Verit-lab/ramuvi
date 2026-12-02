@@ -77,7 +77,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
           data-testid="classroom-bottom-nav-arena"
           onClick={onOpenArena}
           disabled={arenaDisabled}
-          aria-label={arenaLive ? "Arena (aula em andamento)" : "Arena"}
+          aria-label={arenaLive ? "Arena (sessão em andamento)" : "Arena"}
         >
           <span aria-hidden="true"><ArenaGlyph name="arena" /></span>
           <strong>Arena</strong>
@@ -146,7 +146,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
     <div className="stack-lg">
       {!classroom.active && (
         <div className="context-warning">
-          <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas aulas ficam desabilitadas até a reativação.</span></div>
+          <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas sessões ficam desabilitadas até a reativação.</span></div>
           <button className="button small" onClick={onManageClassroom}>Gerenciar turma</button>
         </div>
       )}
@@ -172,14 +172,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <div className={classroomHomeStyles.sessionCopy}>
             <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
               {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
-              {arenaCta.live ? "AULA EM ANDAMENTO" : "AULA AO VIVO"}
+              {arenaCta.live ? "SESSÃO EM ANDAMENTO" : "ARENA"}
             </span>
             <strong className={classroomHomeStyles.sessionTitle}>
               {arenaCta.live
                 ? arenaCta.title
                 : arenaCta.disabled
                   ? "Arena indisponível"
-                  : "Nenhuma aula em andamento"}
+                  : "Nenhuma sessão em andamento"}
             </strong>
             <p>{arenaCta.description}</p>
             {arenaCta.live && sessionParticipants.length > 0 && (

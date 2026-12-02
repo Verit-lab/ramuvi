@@ -4,7 +4,7 @@ import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: { absolute: BRAND.teach },
-  description: "Ambiente do professor: turmas, jornadas, atividades, avaliações e aulas ao vivo.",
+  description: "Ambiente do professor: turmas, jornadas, atividades, avaliações e sessões da Arena.",
   // The teacher area is private: authentication is enforced by the API
   // (ROLE_TEACHER); search engines should not index the entry either.
   robots: { index: false, follow: false },

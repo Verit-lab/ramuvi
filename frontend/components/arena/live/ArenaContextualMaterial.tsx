@@ -172,7 +172,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
     try {
       const saved = await grantLessonMaterial(sessionId, selected.id);
       setGrants((current) => [...current.filter((grant) => grant.resourceId !== saved.resourceId), saved]);
-      notify("Material liberado na aba Materiais da aula. A dinâmica atual não mudou.");
+      notify("Material liberado na aba Materiais da sessão. A dinâmica atual não mudou.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível liberar o material.");
     } finally { setBusy(false); }
@@ -184,7 +184,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
     try {
       await revokeLessonMaterial(sessionId, id);
       setGrants((current) => current.filter((grant) => grant.id !== id));
-      notify("Acesso ao material retirado desta aula. A projeção não mudou.");
+      notify("Acesso ao material retirado desta sessão. A projeção não mudou.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível retirar o acesso.");
     } finally { setBusy(false); }
@@ -199,7 +199,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
       const result = await publishMaterial(sessionId, selected.id, stage.stageVersion ?? 0, materialRequestId());
       setPresentation(result);
       setSectionAnchor(null);
-      notify("Material publicado no palco. O projetor conectado receberá a leitura da aula.");
+      notify("Material publicado no palco. O projetor conectado receberá a leitura da sessão.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível apresentar o material.");
       void getMaterialPresentation(sessionId).then(setPresentation).catch(() => setPresentation(null));
@@ -264,14 +264,14 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
   return (
     <>
       <div className={styles.strip}>
-        <span className={styles.caption}>Material da aula</span>
+        <span className={styles.caption}>Material da sessão</span>
         <strong className={styles.title}>{placement?.title ?? "Nenhum material vinculado"}</strong>
         {placement && !placement.available && <span className={styles.warning}>Indisponível no acervo</span>}
         <button type="button" ref={triggerRef} className={styles.action}
           title={placement?.title ?? "Selecionar material da Biblioteca"}
           aria-label={placement ? "Abrir material" : "Selecionar material"}
           onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-          <ArenaGlyph name="material" /> Material da aula{isPresented ? " · No palco" : ""}
+          <ArenaGlyph name="material" /> Material da sessão{isPresented ? " · No palco" : ""}
         </button>
       </div>
       {open && typeof document !== "undefined" && createPortal(
@@ -279,7 +279,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
           <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={headingId} className={styles.dialog}>
             <header className={styles.header}>
               <div>
-                <h2 id={headingId}>Biblioteca nesta aula</h2>
+                <h2 id={headingId}>Biblioteca nesta sessão</h2>
                 <p>Vincule um material para preparar a aula. Apresentar no palco e liberar para consulta dos alunos são ações independentes.</p>
               </div>
               <DialogCloseButton onClick={() => setOpen(false)} label="Fechar biblioteca" />
@@ -305,9 +305,9 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                 )}
               </div>
               <div className={styles.preview}>
-                <section className={styles.lessonGrants} aria-label="Materiais liberados para a aula">
+                <section className={styles.lessonGrants} aria-label="Materiais liberados para a sessão">
                   <h3>Disponíveis para os alunos ({grants.length})</h3>
-                  <p className={styles.explanation}>Os materiais permanecem na aba Materiais até serem retirados ou a aula terminar.</p>
+                  <p className={styles.explanation}>Os materiais permanecem na aba Materiais até serem retirados ou a sessão terminar.</p>
                   {grants.length === 0 ? <p>Nenhum material liberado.</p> : <ul>
                     {grants.map((grant) => <li key={grant.id}>
                       <div><strong>{grant.title}</strong><small>Versão {grant.revision}</small></div>
@@ -347,13 +347,13 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                           <button type="button" className={styles.presentAction}
                             disabled={busy || selected.format === "LINK" || !selected.body?.trim()}
                             onClick={() => { void present(); }}>
-                            {busy ? "Publicando…" : "Apresentar na aula"}
+                            {busy ? "Publicando…" : "Apresentar na sessão"}
                           </button>
                         )}
                       </div>
                       {isPresented && (
                         <div className={styles.sectionNavigator} role="group" aria-label="Navegação guiada do material">
-                          <label htmlFor={`${headingId}-section`}>Seção apresentada na aula</label>
+                          <label htmlFor={`${headingId}-section`}>Seção apresentada na sessão</label>
                           <select id={`${headingId}-section`} value={sectionAnchor ?? ""} disabled={busy}
                             onChange={(event) => { void navigateSection(event.target.value || null); }}>
                             <option value="">Início do material</option>
@@ -397,7 +397,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                       <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets}>{selected.body ?? ""}</AnchoredMarkdown>
                     ) : <p className={styles.plain}>{selected.body ?? ""}</p>}
                     <button type="button" className={styles.remove} disabled={busy} onClick={() => { void remove(); }}>
-                      Desvincular desta aula
+                      Desvincular desta sessão
                     </button>
                   </>
                 ) : <p>Selecione um material publicado. Vincular não libera o acesso automaticamente. Use a ação explícita de liberar ou apresentar.</p>}

@@ -82,7 +82,7 @@ export function emptyLiveStageState(sessionId = ""): LiveStageState {
 
 function liveStageRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return apiRequest<T>(path, init, {
-    errorMessage: (status) => `Falha na API do palco ao vivo (${status}).`,
+    errorMessage: (status) => `Falha na API do palco da Arena (${status}).`,
     errorFactory: (message, status) => new LiveStageApiError(message, status),
   });
 }

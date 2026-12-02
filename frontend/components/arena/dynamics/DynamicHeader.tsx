@@ -22,7 +22,7 @@ type Props = {
 /** Visual contract only. Projection belongs to the session header, never a dynamic. */
 export default function DynamicHeader({
   dynamic,
-  category = "DINÂMICA AO VIVO",
+  category = "DINÂMICA DA ARENA",
   title,
   description,
   status,

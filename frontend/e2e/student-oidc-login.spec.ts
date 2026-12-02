@@ -14,7 +14,7 @@ test("v0.12 / I1: aluno mantém ingresso por código quando OIDC está desligado
   await page.goto("/learn");
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await expect(page.getByText("O acesso por conta ainda não foi habilitado")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
     .toHaveAttribute("href", "/join");
 });
 
@@ -121,7 +121,7 @@ test("v0.12 / I2: flag desligada não oferece resgate nem oculta a entrada por c
   await page.goto("/learn");
   await expect(page.getByText("O vínculo de matrícula ainda não foi habilitado")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Código individual do convite" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
     .toHaveAttribute("href", "/join");
 });
 

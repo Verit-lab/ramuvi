@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND.name,
     short_name: BRAND.name,
-    description: "Jornadas de aprendizagem, atividades interativas e participação ao vivo em aulas.",
+    description: "Jornadas de aprendizagem, atividades interativas e participação em sessões da Arena.",
     start_url: "/join",
     scope: "/",
     display: "standalone",

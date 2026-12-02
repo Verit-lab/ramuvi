@@ -145,7 +145,7 @@ export default function WordCloudPanel({
               <div className={styles.headerRevealControl}>
                 <ToggleField
                   compact
-                  label="Exibir resultados ao vivo"
+                  label="Exibir resultados em tempo real"
                   checked={liveReveal}
                   onChange={setLiveReveal}
                 />
@@ -259,7 +259,7 @@ export default function WordCloudPanel({
             </div>
 
             <p className={styles.roundSummary}>
-              {round.liveReveal ? "Exibição ao vivo" : round.status === "COLLECTING" ? "Coleta protegida" : "Respostas reveladas"}
+              {round.liveReveal ? "Exibição em tempo real" : round.status === "COLLECTING" ? "Coleta protegida" : "Respostas reveladas"}
               <span> · Até {round.maxWordsPerParticipant} respostas por aluno</span>
             </p>
           </section>

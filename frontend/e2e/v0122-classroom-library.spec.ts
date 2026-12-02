@@ -281,7 +281,7 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByTestId("library-material")).toHaveCount(0);
   });
 
-  test("membro vê a aula ao vivo e entra sem digitar código", async ({ page }) => {
+  test("membro vê a sessão da Arena e entra sem digitar código", async ({ page }) => {
     await page.route("**/api/student-account/session", (route) => route.fulfill({ json: { ...session, studentId: "55555555-5555-4555-8555-555555555555" } }));
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: { liveMemberJoin: true, personalLibrary: true } }));
     await page.route("**/api/student-account/study/journeys", (route) => route.fulfill({ json: [] }));

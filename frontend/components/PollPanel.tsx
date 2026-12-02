@@ -140,7 +140,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
             <aside className={styles.modeCard}>
               <span className={styles.cardLabel}>EXIBIÇÃO DOS RESULTADOS</span>
               <ToggleField
-                label="Exibir resultados ao vivo"
+                label="Exibir resultados em tempo real"
                 checked={liveResults}
                 onChange={setLiveResults}
                 description={liveResults
@@ -184,7 +184,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
             </div>
 
             <div className={styles.voteModeInfo}>
-              <span>{round.liveResults ? "◉ Resultados ao vivo" : round.publicResultsVisible ? "◉ Resultados liberados" : "◉ Resultados protegidos"}</span>
+              <span>{round.liveResults ? "◉ Resultados em tempo real" : round.publicResultsVisible ? "◉ Resultados liberados" : "◉ Resultados protegidos"}</span>
               <small>
                 {round.liveResults
                   ? "A distribuição é atualizada em tempo real."

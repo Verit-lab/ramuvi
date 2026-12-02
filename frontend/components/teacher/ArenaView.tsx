@@ -66,7 +66,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   notify: Notify;
 }) {
   const [presentIds, setPresentIds] = useState<string[]>(students.map((s) => s.id));
-  const [title, setTitle] = useState(`Aula · ${todayTitle()}`);
+  const [title, setTitle] = useState(`Sessão · ${todayTitle()}`);
   const [drawPresentationBusy, setDrawPresentationBusy] = useState(false);
   const {
     activeDynamic,
@@ -303,7 +303,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     try {
       const result = await createSessionApi({
         classroomId,
-        title: title.trim() || `Aula · ${todayTitle()}`,
+        title: title.trim() || `Sessão · ${todayTitle()}`,
         presentStudentIds: presentIds,
       });
       let started = result.session;
@@ -321,7 +321,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         currentSessionId: started.id,
       }));
       resetNavigation(activityId ? "runbook" : "draw");
-      notify("Arena iniciada. Sessão e mecânicas estão no PostgreSQL.");
+      notify("Sessão iniciada. Os participantes já podem entrar.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -525,7 +525,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     setLiveFlowBusy(true);
     try {
       applyLiveFlowResult(await startLiveFlow(currentSession.id));
-      notify("Roteiro ao Vivo iniciado.");
+      notify("Roteiro da Arena iniciado.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -854,7 +854,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             ))}
           </div>
           <div className="inline-actions"><button className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
-          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy}>{sessionBusy ? "Iniciando..." : "Iniciar Arena"}</button>
+          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy}>{sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
         </Panel>
         <Panel title="Como funciona" subtitle="Fluxo recomendado em aula">
           <div className="steps">
@@ -1203,7 +1203,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                 <DynamicHeader dynamic="buzzer"
                   title="Buzzer"
                   description="Velocidade com ordem oficial definida pelo servidor."
-                  status={buzzerState.status === "OPEN" ? "AO VIVO" : buzzerState.status === "CLOSED" ? "ENCERRADO" : undefined}
+                  status={buzzerState.status === "OPEN" ? "EM ANDAMENTO" : buzzerState.status === "CLOSED" ? "ENCERRADO" : undefined}
                   />
               <section className="buzzer-hero">
                 <div className="buzzer-stage">
@@ -1298,7 +1298,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                   <div className="buzzer-empty-state">
                     <span aria-hidden="true">⚡</span>
                     <strong>{buzzerState.status === "OPEN" ? "Aguardando o primeiro clique" : "Nenhuma rodada disputada ainda"}</strong>
-                    <p>{buzzerState.status === "OPEN" ? "Assim que alguém apertar, a ordem aparecerá aqui em tempo real." : "Abra o Buzzer quando quiser transformar uma pergunta em disputa ao vivo."}</p>
+                    <p>{buzzerState.status === "OPEN" ? "Assim que alguém apertar, a ordem aparecerá aqui em tempo real." : "Abra o Buzzer quando quiser transformar uma pergunta em disputa em tempo real."}</p>
                   </div>
                 )}
               </section>
@@ -1680,7 +1680,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
       <ArenaToolDrawer
         open={activeTool === "ranking"}
         title="Ranking da sessão"
-        subtitle="Classificação baseada nos pontos acumulados nas dinâmicas desta aula."
+        subtitle="Classificação baseada nos pontos acumulados nas dinâmicas desta sessão."
         size="wide"
         onClose={closeTool}
       >

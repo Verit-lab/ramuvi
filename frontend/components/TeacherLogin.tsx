@@ -62,7 +62,7 @@ export default function TeacherLogin({ onAuthenticated, mode = "page" }: Props) 
           <RamuviLockup environment="teach" className="login-brand-lockup" />
         </p>
         <h1 id="teacher-login-title">Acesso do professor</h1>
-        <p>Entre para organizar turmas, preparar jornadas e conduzir aulas ao vivo.</p>
+        <p>Entre para organizar turmas, preparar jornadas e conduzir sessões da Arena.</p>
         <form onSubmit={submit} className="teacher-login-form">
           <label>Usuário<input className="input" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} autoFocus required /></label>
           <label>Senha<input className="input" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>

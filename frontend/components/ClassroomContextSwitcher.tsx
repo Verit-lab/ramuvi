@@ -132,7 +132,7 @@ export default function ClassroomContextSwitcher({
                     </span>
 
                     {status === "LIVE" && (
-                      <span className={styles.live}><i /> AO VIVO</span>
+                      <span className={styles.live}><i /> EM ANDAMENTO</span>
                     )}
                     {status === "INACTIVE" && (
                       <span className={styles.inactive}>INATIVA</span>

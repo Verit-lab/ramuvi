@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
       "Conta verificada do aluno (quando habilitada): o identificador do provedor de identidade e o identificador da conta nesse provedor, a data da verificação e o vínculo com o cadastro do aluno. A Ramuvi não recebe nem guarda a senha da conta Google ou de outro provedor.",
       "Convites individuais: a Ramuvi guarda apenas uma impressão criptográfica (hash) do convite, com datas de emissão, validade, uso e revogação.",
       "Estudo e atividades: jornadas e conteúdos acessados, progresso, respostas, arquivos e textos entregues, prazos, avaliações, critérios, notas e devolutivas do professor.",
-      "Aulas ao vivo: nome de exibição informado ao entrar, respostas em quiz, enquete, nuvem de palavras e buzzer, participação em sorteios e pontuação da aula.",
+      "Sessões da Arena: nome de exibição informado ao entrar, respostas em quiz, enquete, nuvem de palavras e buzzer, participação em sorteios e pontuação da sessão.",
       "Participação e reconhecimento: XP, conquistas e posição no ranking da turma.",
       "Professores: usuário de acesso, preferências da interface e o conteúdo que criam (turmas, jornadas, materiais e atividades).",
       "Dados técnicos: cookies de sessão e de proteção contra falsificação de requisição, além de registros técnicos do servidor usados para segurança e diagnóstico.",
@@ -44,8 +44,8 @@ const sections: LegalSection[] = [
     title: "3. Para que os dados são usados",
     items: [
       "Identificar quem acessa e garantir que cada pessoa veja apenas as turmas e conteúdos aos quais tem direito.",
-      "Oferecer jornadas, atividades e aulas ao vivo, salvar o progresso e permitir que o aluno continue de onde parou.",
-      "Permitir que o professor acompanhe a turma, corrija entregas, dê devolutivas e consulte o histórico das aulas.",
+      "Oferecer jornadas, atividades e sessões da Arena, salvar o progresso e permitir que o aluno continue de onde parou.",
+      "Permitir que o professor acompanhe a turma, corrija entregas, dê devolutivas e consulte o histórico das sessões.",
       "Proteger a plataforma contra abuso (por exemplo, limitando tentativas de login), investigar falhas e manter cópias de segurança.",
     ],
     paragraphs: [
@@ -65,7 +65,7 @@ const sections: LegalSection[] = [
     title: "5. Quem pode ver os dados",
     items: [
       "O professor das turmas às quais o aluno está vinculado vê cadastro, progresso, entregas, avaliações e participação desses alunos.",
-      "Na aula ao vivo, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação dos participantes. O professor decide se o ranking aparece e se os nomes ficam anônimos.",
+      "Na sessão da Arena, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação dos participantes. O professor decide se o ranking aparece e se os nomes ficam anônimos.",
       "Provedores de identidade (como Google), quando o aluno escolhe entrar com eles, confirmam a identidade conforme suas próprias políticas.",
       "Integrações com Google, Microsoft ou Notion, quando o professor as conecta, trocam com esses serviços os dados necessários à função escolhida, como a lista de alunos de uma turma ou a importação de materiais.",
       "Assistente de avaliação por inteligência artificial, quando habilitado na instalação e acionado pelo professor: o enunciado, a rubrica e as respostas da entrega são enviados ao provedor de IA configurado (por padrão, OpenAI) para gerar uma sugestão. O nome do aluno não é incluído no pedido. A decisão final é sempre do professor.",

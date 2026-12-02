@@ -291,7 +291,7 @@ export function ClassroomManagementPage({
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
-              <p>Disponibilize as Jornadas publicadas no espaço de estudo. As aulas ao vivo não são afetadas.</p>
+              <p>Disponibilize as Jornadas publicadas no espaço de estudo. As sessões da Arena não são afetadas.</p>
             </div>
             <button
               className="classroom-study-access"

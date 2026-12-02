@@ -37,40 +37,40 @@ function GuestLivePage() {
   }, [retry]);
 
   if (selectedCode) return <>
-    <button type="button" className={styles.liveBack} onClick={() => { setSelectedCode(""); refresh(); }}>← Voltar para aulas ao vivo</button>
+    <button type="button" className={styles.liveBack} onClick={() => { setSelectedCode(""); refresh(); }}>← Voltar para a Arena</button>
     <div className={styles.embeddedJoin}><StudentJoinFlow embedded initialCode={selectedCode} /></div>
   </>;
 
   return <>
-    <h1 className={styles.title}>Aulas ao vivo</h1>
-    <p className={styles.lead}>Entre na aula para acompanhar a dinâmica, o material e as atividades liberadas pelo professor.</p>
+    <h1 className={styles.title}>Arena</h1>
+    <p className={styles.lead}>Participe da sessão para acompanhar a dinâmica, o material e as atividades liberadas pelo professor.</p>
 
-    {loading && <p role="status" className={styles.liveLoadStatus}>Consultando aulas ao vivo...</p>}
+    {loading && <p role="status" className={styles.liveLoadStatus}>Consultando sessões da Arena...</p>}
     {!loading && loadError && <div role="alert" className={styles.liveLoadError}>
-      <span>Não foi possível consultar as aulas ao vivo. Verifique sua conexão.</span>
+      <span>Não foi possível consultar as sessões da Arena. Verifique sua conexão.</span>
       <button type="button" onClick={refresh}>Tentar novamente</button>
     </div>}
 
     {!loading && !loadError && sessions.length > 0 && <section className={styles.liveNow} aria-labelledby="live-now-title">
-      <div className={styles.liveSectionHead}><div><span>ACONTECENDO AGORA</span><h2 id="live-now-title">{sessions.length === 1 ? "Sua aula está ao vivo" : "Aulas disponíveis agora"}</h2></div><button type="button" onClick={refresh}>Atualizar</button></div>
+      <div className={styles.liveSectionHead}><div><span>ACONTECENDO AGORA</span><h2 id="live-now-title">{sessions.length === 1 ? "Sua sessão está em andamento" : "Sessões disponíveis agora"}</h2></div><button type="button" onClick={refresh}>Atualizar</button></div>
       <div className={styles.liveSessionList}>{sessions.map((session) =>
         <article className={styles.liveSessionCard} key={session.sessionId}>
-          <div><span>{session.classroomName}</span><strong>{session.sessionTitle}</strong><small>Aula em andamento</small></div>
-          <button type="button" onClick={() => setSelectedCode(session.joinCode)}>Entrar na aula</button>
+          <div><span>{session.classroomName}</span><strong>{session.sessionTitle}</strong><small>Sessão em andamento</small></div>
+          <button type="button" onClick={() => setSelectedCode(session.joinCode)}>Participar da sessão</button>
         </article>
       )}</div>
     </section>}
 
     {!loading && !loadError && hasRememberedClassroom && sessions.length === 0 && (
       <section className={styles.liveRemembered} aria-label="Turmas lembradas neste dispositivo">
-        <strong>Nenhuma aula ao vivo encontrada neste momento.</strong>
+        <strong>Nenhuma sessão da Arena encontrada neste momento.</strong>
         <p>Se o vínculo salvo ainda estiver válido, você poderá continuar as Jornadas. Caso tenha expirado, entre novamente com um código.</p>
         <Link href="/learn/journeys">Ver minhas Jornadas</Link>
       </section>
     )}
 
     <section className={styles.liveManual}>
-      {(sessions.length > 0 || hasRememberedClassroom) && <div className={styles.liveDivider}><span>OUTRA AULA? ENTRE COM CÓDIGO</span></div>}
+      {(sessions.length > 0 || hasRememberedClassroom) && <div className={styles.liveDivider}><span>OUTRA SESSÃO? ENTRE COM CÓDIGO</span></div>}
       <div className={styles.embeddedJoin}><StudentJoinFlow embedded /></div>
     </section>
   </>;
@@ -96,12 +96,12 @@ export default function LivePage() {
   </div>;
   if (access === "guest") return <GuestLivePage />;
   return <>
-    <h1 className={styles.title}>Aulas ao vivo</h1>
-    <p className={styles.lead}>Entre na aula da sua turma para acompanhar materiais, atividades e dinâmicas em tempo real.</p>
+    <h1 className={styles.title}>Arena</h1>
+    <p className={styles.lead}>Participe da sessão da sua turma para acompanhar materiais, atividades e dinâmicas em tempo real.</p>
     <MemberLiveClasses showEmptyState />
     <section className={styles.liveManual}>
       <p>Tem um código para participar como convidado?</p>
-      <Link href="/join">Entrar em uma aula com código</Link>
+      <Link href="/join">Participar de uma sessão com código</Link>
     </section>
   </>;
 }

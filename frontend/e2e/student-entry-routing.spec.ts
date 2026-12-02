@@ -15,7 +15,7 @@ test("anonymous learner lands on authentication at /learn without the study side
   await expect(page.getByRole("link", { name: "Continuar com Google" }))
     .toHaveAttribute("href", "/api/student-oidc/authorization/google");
   await expect(page.locator("aside")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
     .toHaveAttribute("href", "/join");
 });
 
@@ -44,7 +44,7 @@ test("verified learner sees their study dashboard and manages the account at /le
     await accountLink.click();
   } else {
     const primary = page.getByRole("navigation", { name: "Navegação principal" });
-    for (const name of ["Início", "Ao vivo", "Jornadas"]) {
+    for (const name of ["Início", "Arena", "Jornadas"]) {
       await expect(primary.getByRole("link", { name, exact: true })).toBeVisible();
     }
     await expect(primary.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");

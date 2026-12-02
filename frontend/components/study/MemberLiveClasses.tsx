@@ -36,7 +36,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
         const loaded = await fetchMemberLiveClasses();
         if (active) { setClasses(loaded); setError(""); }
       } catch {
-        if (active) setError("Não foi possível consultar suas aulas ao vivo. Confira sua conexão.");
+        if (active) setError("Não foi possível consultar suas sessões da Arena. Confira sua conexão.");
       }
     })();
     return () => { active = false; };
@@ -48,7 +48,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     try {
       window.location.assign(await joinMemberLiveClass(sessionId));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível entrar na aula.");
+      setError(caught instanceof Error ? caught.message : "Não foi possível participar da sessão.");
       setJoining(null);
       setRetry((value) => value + 1);
     }
@@ -59,7 +59,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     return <p role="status" className={styles.muted}>
       {capabilityChecked
         ? "O ingresso por conta ainda não está disponível. Se recebeu um código, use o acesso de convidado."
-        : "Verificando aulas disponíveis para sua conta..."}
+        : "Verificando sessões disponíveis para sua conta..."}
     </p>;
   }
   if (error && classes.length === 0) {
@@ -69,11 +69,11 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     </div>;
   }
   if (classes.length === 0) return showEmptyState
-    ? <p role="status" className={styles.muted}>Nenhuma aula ao vivo disponível para suas turmas neste momento.</p>
+    ? <p role="status" className={styles.muted}>Nenhuma sessão da Arena disponível para suas turmas neste momento.</p>
     : null;
-  return <section className={styles.homeLive} aria-label="Suas aulas ao vivo" data-testid="member-live">
+  return <section className={styles.homeLive} aria-label="Suas sessões da Arena" data-testid="member-live">
     <div>
-      <span>AO VIVO NAS SUAS TURMAS</span>
+      <span>SESSÕES DAS SUAS TURMAS</span>
       {error && <p role="alert">{error}</p>}
       <ul className={styles.memberLiveList}>
         {classes.map((item) => <li key={item.sessionId}>
@@ -81,11 +81,11 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
           <button type="button" className={styles.button} onClick={() => { void enter(item.sessionId); }}
             disabled={joining !== null} aria-busy={joining === item.sessionId}
             data-testid="member-live-enter">
-            {joining === item.sessionId ? "Entrando…" : "Entrar na aula"}
+            {joining === item.sessionId ? "Entrando…" : "Participar da sessão"}
           </button>
         </li>)}
       </ul>
-      <p>Você entra com sua conta; não precisa digitar o código da aula.</p>
+      <p>Você entra com sua conta; não precisa digitar o código da sessão.</p>
     </div>
   </section>;
 }

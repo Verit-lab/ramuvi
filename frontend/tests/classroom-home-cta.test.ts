@@ -25,5 +25,5 @@ test("classroom Home maps Arena lifecycle to locally owned CTA states", () => {
 test("Home keeps session ending inside Arena", () => {
   assert.doesNotMatch(arena, /arena-launch-overflow/);
   assert.doesNotMatch(arena, /quickFinishSession/);
-  assert.doesNotMatch(arena, /Encerrar aula em andamento/);
+  assert.doesNotMatch(arena, /Encerrar sessão em andamento/);
 });

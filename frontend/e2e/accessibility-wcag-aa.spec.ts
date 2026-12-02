@@ -142,7 +142,7 @@ for (const theme of ["dark", "light"] as const) {
 
     await page.getByRole("button", { name: /^Turmas$/ }).first().click();
     await page.locator("article.overview-class-card").filter({ hasText: classroomName }).click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: "Retomar sessão" }).click();
     await expect(page.getByRole("navigation", { name: "Turma atual" })).toBeVisible();
     await check("arena-sorteio");
     for (const option of ["Quiz", "Enquete", "Presença e acesso"]) {

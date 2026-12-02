@@ -43,7 +43,7 @@ test("Dashboard initializes from one batched snapshot, hydrates mechanics only o
   expect(classroom).toBeDefined();
   await page.locator("article.overview-class-card").filter({ hasText: classroom!.name })
     .getByRole("button", { name: `Abrir turma ${classroom!.name}` }).click();
-  await page.getByRole("button", { name: "Continuar Arena" }).click();
+  await page.getByRole("button", { name: "Retomar sessão" }).click();
   await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
   await expect.poll(() => urls.filter((url) => url.endsWith(`/api/sessions/${active.id}/mechanics`)).length)
     .toBe(1);

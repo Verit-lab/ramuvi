@@ -95,7 +95,7 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     {notice && <p className={styles.lead} role="status">{notice}</p>}
     <MemberLiveClasses />
     <nav className={styles.studyQuickActions} aria-label="O que você quer fazer?">
-      <Link href="/learn/live"><strong>Participar da aula ao vivo</strong><span>Entre na aula e acompanhe materiais e atividades liberadas pelo professor.</span></Link>
+      <Link href="/learn/live"><strong>Participar da sessão da Arena</strong><span>Participe da sessão e acompanhe materiais e atividades liberadas pelo professor.</span></Link>
       <Link href="/learn/journeys"><strong>Estudar no meu ritmo</strong><span>Acesse as jornadas e continue de onde parou.</span></Link>
     </nav>
     {loading && <div className={`${styles.hero} ${styles.skeleton}`}><h2>Carregando seus estudos…</h2><p className={styles.muted}>Recuperando jornadas e progresso.</p></div>}
@@ -103,7 +103,7 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
       <strong>Não foi possível abrir seu espaço de estudo.</strong>
       <p>{error}</p>
       <button type="button" className={styles.button} onClick={retryJourneys}>Tentar novamente</button>
-      <Link href="/join" className={styles.errorSecondary}>Entrar em uma aula com código</Link>
+      <Link href="/join" className={styles.errorSecondary}>Participar de uma sessão com código</Link>
     </div>}
     {!loading && !error && !current && journeys.length === 0 && <EmptyStudyState state={learnEmptyState(classrooms, classroomsFailed)} onRetry={retryJourneys} />}
     {!loading && !error && !current && journeys.length > 0 && <div className={styles.empty}><strong>Você está em dia.</strong><p>Todas as jornadas disponíveis foram concluídas. <Link href="/learn/journeys">Ver jornadas concluídas</Link></p></div>}

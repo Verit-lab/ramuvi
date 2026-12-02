@@ -62,7 +62,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
       </div>
       <nav className={styles.nav} aria-label="Navegação de estudos">
         <Link prefetch={false} href="/learn" className={homeActive ? styles.activeNav : undefined}><HomeIcon/><span>Início</span></Link>
-        <Link prefetch={false} href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Ao vivo</span></Link>
+        <Link prefetch={false} href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Arena</span></Link>
         <Link prefetch={false} href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined} aria-current={journeysActive ? "page" : undefined}><JourneyIcon/><span>Jornadas</span></Link>
         <Link prefetch={false} href="/learn/achievements" className={achievementsActive ? styles.activeNav : undefined}><AchievementIcon/><span>Conquistas</span></Link>
         {personalLibrary && <Link prefetch={false} href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
@@ -76,7 +76,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
       <header className={styles.mobileHeader}>
         <nav className={styles.mobilePrimary} aria-label="Navegação principal">
           <Link prefetch={false} href="/learn" aria-current={homeActive ? "page" : undefined}><HomeIcon/>Início</Link>
-          <Link prefetch={false} href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Ao vivo</Link>
+          <Link prefetch={false} href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Arena</Link>
           <Link prefetch={false} href="/learn/journeys" aria-current={journeysActive ? "page" : undefined}><JourneyIcon/>Jornadas</Link>
         </nav>
         <div className={styles.mobileHeaderActions}>

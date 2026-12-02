@@ -165,7 +165,7 @@ export async function fetchAllStudyLiveSessions(): Promise<LiveSessionSummary[]>
   // A total outage must not look like "no live classes". When at least one
   // classroom answers, keep its sessions even if other saved claims are stale.
   if (results.every((result) => result.status === "rejected")) {
-    throw new StudyApiError("Não foi possível consultar as aulas ao vivo. Verifique a conexão e tente novamente.", 503);
+    throw new StudyApiError("Não foi possível consultar as sessões da Arena. Verifique a conexão e tente novamente.", 503);
   }
   const unique = new Map<string, LiveSessionSummary>();
   results.forEach((result) => {

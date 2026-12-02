@@ -24,7 +24,7 @@ export class MemberLiveError extends Error {
 export async function fetchMemberLiveClasses(): Promise<MemberLiveClass[]> {
   const response = await apiFetch("/api/student-account/live-sessions");
   if (!response.ok) {
-    throw new MemberLiveError("Não foi possível consultar suas aulas ao vivo.", response.status);
+    throw new MemberLiveError("Não foi possível consultar suas sessões da Arena.", response.status);
   }
   return (await response.json()) as MemberLiveClass[];
 }
@@ -39,10 +39,10 @@ export async function joinMemberLiveClass(sessionId: string): Promise<string> {
     body: "{}",
   });
   if (response.status === 404) {
-    throw new MemberLiveError("Esta aula foi encerrada ou não está mais disponível para sua conta.", 404);
+    throw new MemberLiveError("Esta sessão foi encerrada ou não está mais disponível para sua conta.", 404);
   }
   if (!response.ok) {
-    throw new MemberLiveError("Não foi possível entrar na aula. Tente novamente.", response.status);
+    throw new MemberLiveError("Não foi possível participar da sessão. Tente novamente.", response.status);
   }
   const access = (await response.json()) as MemberJoinAccess;
   return storeMemberAccess(access);

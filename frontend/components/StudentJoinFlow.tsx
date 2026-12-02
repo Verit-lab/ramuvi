@@ -495,25 +495,25 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   return (
     <main className="student-join-shell" style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
       <section className="student-join-card">
-        {!embedded && !access && <div className="student-brand"><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>Participação ao vivo</small></div></div>}
+        {!embedded && !access && <div className="student-brand"><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>Participação na Arena</small></div></div>}
 
         {!embedded && !session && hasRememberedClassroom && !code.trim() && (
           <section className="student-return-access" aria-label="Voltar para minhas turmas">
             <div>
               <span className="student-return-kicker">ACESSO SALVO NESTE DISPOSITIVO</span>
               <h2>Já estuda por aqui?</h2>
-              <p>Retome suas Jornadas ou encontre uma aula em andamento sem digitar outro código. O vínculo continua sujeito à validade do acesso salvo.</p>
+              <p>Retome suas Jornadas ou encontre uma sessão em andamento sem digitar outro código. O vínculo continua sujeito à validade do acesso salvo.</p>
             </div>
             <div className="student-return-actions">
               <Link href="/learn/journeys" className="student-return-primary">Continuar meus estudos</Link>
-              <Link href="/learn/live" className="student-return-secondary">Aulas das minhas turmas</Link>
+              <Link href="/learn/live" className="student-return-secondary">Sessões das minhas turmas</Link>
             </div>
           </section>
         )}
 
         {!session && (
           <form className="student-join-form" onSubmit={submitCode}>
-            <div className="student-join-heading"><span>ENTRAR</span><h1>Código de acesso</h1><p>Use o código da aula ao vivo ou o código J-... de uma Jornada compartilhada pelo professor.</p></div>
+            <div className="student-join-heading"><span>ENTRAR</span><h1>Código de acesso</h1><p>Use o código da sessão da Arena ou o código J-... de uma Jornada compartilhada pelo professor.</p></div>
             <input className="student-code-input" aria-label="Código da sessão" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" autoFocus />
             <button className="student-primary-button" disabled={loading || !code.trim()}>{loading ? "Validando..." : "Continuar"}</button>
           </form>
@@ -552,7 +552,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               <div className="student-network-warning" role="status">
                 <strong>Sem internet</strong>
                 <span>
-                  A interface continua disponível, mas respostas e o estado da aula dependem do servidor.
+                  A interface continua disponível, mas respostas e o estado da sessão dependem do servidor.
                 </span>
               </div>
             )}
@@ -574,7 +574,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             )}
 
 
-            <nav className="student-live-sections" aria-label="Seções da aula">
+            <nav className="student-live-sections" aria-label="Seções da sessão">
               {([["dynamic", "Dinâmica"], ["materials", "Materiais"], ["activities", "Atividades"]] as const).map(([id, label]) => (
                 <button type="button" key={id} aria-pressed={liveSection === id}
                   onClick={() => setLiveSection(id)}>{label}</button>
@@ -592,15 +592,15 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             </div>
 
             {liveSection === "materials" && (sessionFinished
-              ? <p role="status">A aula foi encerrada. Os materiais desta sessão não estão mais disponíveis.</p>
-              : !browserOnline ? <p role="status">Conecte-se à internet para consultar os materiais da aula.</p>
+              ? <p role="status">A sessão foi encerrada. Os materiais desta sessão não estão mais disponíveis.</p>
+              : !browserOnline ? <p role="status">Conecte-se à internet para consultar os materiais da sessão.</p>
               : <StudentLessonMaterials key={access.sessionId + ":" + access.token} code={access.code} token={access.token} />)}
 
             <div className="student-live-section" hidden={liveSection !== "dynamic"}>
             {!sessionFinished && liveStage.primary.type === "QUESTION" && liveStage.primary.step?.question && (
               <section className={stepStyles.card}>
                 <div className={stepStyles.heading}>
-                  <span>QUESTÃO · ROTEIRO AO VIVO</span>
+                  <span>QUESTÃO · ROTEIRO DA ARENA</span>
                   <h2>{liveStage.primary.step.question.statement}</h2>
                 </div>
                 {liveStage.primary.step.instructions && (
@@ -626,7 +626,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               <section className={`${quizStyles.card} ${quizSubmitting ? quizStyles.submitting : ""}`}>
                 <div className={quizStyles.heading}>
                   <div>
-                    <span>QUIZ AO VIVO</span>
+                    <span>QUIZ DA ARENA</span>
                     <h2>{activeQuizQuestion.statement}</h2>
                   </div>
                   <strong>
@@ -893,7 +893,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             )}
 
             {sessionFinished ? (
-              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>Esta aula foi encerrada.</p></div>
+              <div className="student-buzzer-state finished"><strong>Sessão encerrada</strong><p>Esta sessão foi encerrada.</p></div>
             ) : liveStage.primary.type === "DRAW" ? (
               <div className="student-buzzer-state open">
                 <span className="student-buzzer-label">SORTEIO</span>
@@ -937,7 +937,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               <div className={wordStyles.waiting}>
                 <span>{liveStage.primary.type === "IDLE" ? "RAMUVI" : liveStage.primary.type.replaceAll("_", " ")}</span>
                 <strong>Aguardando próxima dinâmica</strong>
-                <p>O celular acompanha o mesmo estado da aula, exibindo apenas as ações destinadas aos participantes.</p>
+                <p>O celular acompanha o mesmo estado da sessão, exibindo apenas as ações destinadas aos participantes.</p>
               </div>
             ) : null}
 

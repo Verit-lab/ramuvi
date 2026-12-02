@@ -60,7 +60,7 @@ export function HistoryView({ classroomId, events, students, onReverse }: {
         <div>
           <span className="eyebrow accent">HISTÓRICO DA TURMA</span>
           <h2>Histórico de atividades e XP</h2>
-          <p>Uma linha do tempo para acompanhar a condução das aulas e a evolução de XP dos alunos.</p>
+          <p>Uma linha do tempo para acompanhar a condução das sessões e a evolução de XP dos alunos.</p>
         </div>
         <button type="button" className="button" disabled={busy} onClick={() => { void reload(); }}>
           {busy ? "Atualizando..." : "Atualizar eventos"}
@@ -114,7 +114,7 @@ export function HistoryView({ classroomId, events, students, onReverse }: {
                     title={entry.score.reversalOf ? "Evento de reversão" : entry.score.reversed ? "Lançamento já revertido" : "Reverter lançamento de XP"}
                     onClick={() => onReverse(entry.score.id)}>↶</button>
                 </div>
-              ) : <span className={styles.actionLabel}>Ação da aula</span>}
+              ) : <span className={styles.actionLabel}>Ação da sessão</span>}
             </article>
           ))}
           {!busy && rows.length === 0 && (

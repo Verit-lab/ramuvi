@@ -44,12 +44,12 @@ export default function StudentLessonMaterials({ code, token }: { code: string; 
   const selected = items.find((item) => item.id === selectedId);
   return <section className={styles.panel} aria-label="Materiais disponibilizados na aula">
     <header className={styles.heading}>
-      <div><h2>Materiais da aula</h2><p>Consulte os materiais liberados pelo professor, mesmo quando outra dinâmica estiver em andamento.</p></div>
+      <div><h2>Materiais da sessão</h2><p>Consulte os materiais liberados pelo professor, mesmo quando outra dinâmica estiver em andamento.</p></div>
       <button type="button" onClick={() => setRefresh((value) => value + 1)}>Atualizar materiais</button>
     </header>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Buscando materiais…</p>}
-    {!loading && !error && items.length === 0 && <p role="status">Nenhum material liberado para consulta nesta aula.</p>}
+    {!loading && !error && items.length === 0 && <p role="status">Nenhum material liberado para consulta nesta sessão.</p>}
     {selected ? <>
       <button type="button" className={styles.back} onClick={() => setSelectedId(null)}>← Voltar aos materiais</button>
       <LessonReader key={selected.id} code={code} token={token} id={selected.id} />

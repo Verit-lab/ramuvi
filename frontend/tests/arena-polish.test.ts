@@ -278,7 +278,7 @@ test("Votação 2.0 preserves reveal and explicit close control", () => {
   assert.match(poll, /Revelar resultados/);
   assert.match(poll, /Encerrar enquete/);
   assert.match(poll, /window\.confirm/);
-  assert.match(poll, /Resultados ao vivo/);
+  assert.match(poll, /Resultados em tempo real/);
   assert.match(poll, /Resultados protegidos/);
 });
 
@@ -697,7 +697,7 @@ test("Unstarted dynamics omit redundant prepare badge but share the same header 
   for (const source of [quiz, poll, wordCloud]) {
     assert.doesNotMatch(source, /status="PREPARAR"/);
   }
-  assert.match(header, /DINÂMICA AO VIVO/);
+  assert.match(header, /DINÂMICA DA ARENA/);
   assert.match(header, /data-testid="dynamic-header"/);
   assert.match(headerCss, /\.copy h2/);
   assert.match(headerCss, /align-items: center/);
@@ -714,7 +714,7 @@ test("Arena dynamics use a shared lifecycle vocabulary without erasing domain-sp
   assert.match(poll, /status=\{pollPhase\(round\.status\)\}/);
   assert.match(wordCloud, /status=\{wordCloudPhase\(round\.status\)\}/);
 
-  assert.match(app, /buzzerState\.status === "OPEN" \? "AO VIVO"/);
+  assert.match(app, /buzzerState\.status === "OPEN" \? "EM ANDAMENTO"/);
   assert.match(app, /buzzerState\.status === "CLOSED" \? "ENCERRADO" : undefined/);
   assert.match(app, /const bossLifecycle = bossLifecyclePhase\(currentSession\?\.boss\)/);
   assert.match(app, /<small>\{bossPhase\}<\/small>/);
@@ -819,7 +819,7 @@ test("Nuvem de Palavras centralizes reveal policy in its header and question set
   const cloud = read("components/WordCloudPanel.tsx");
   const question = read("components/arena/dynamics/QuestionComposer.tsx");
   assert.match(cloud, /secondaryActions=\{\(/);
-  assert.match(cloud, /label="Exibir resultados ao vivo"/);
+  assert.match(cloud, /label="Exibir resultados em tempo real"/);
   assert.match(cloud, /labelAccessory=\{\(/);
   assert.match(cloud, /Respostas por aluno/);
   assert.doesNotMatch(cloud, /PERGUNTA DA RODADA/);

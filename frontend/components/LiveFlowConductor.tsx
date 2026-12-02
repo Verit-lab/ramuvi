@@ -41,8 +41,8 @@ export default function LiveFlowConductor({
     <section className={styles.shell}>
       <div className={styles.header}>
         <div>
-          <span className={styles.eyebrow}>ROTEIRO AO VIVO</span>
-          <h3>{flow.activityTitle ?? "Roteiro da aula"}</h3>
+          <span className={styles.eyebrow}>ROTEIRO DA ARENA</span>
+          <h3>{flow.activityTitle ?? "Roteiro da Arena"}</h3>
           <p>
             O professor controla a progressão. Nenhum bloco avança
             automaticamente.
@@ -168,7 +168,7 @@ export default function LiveFlowConductor({
                 </span>
                 <span>
                   {current.wordCloud.liveReveal
-                    ? "frequência ao vivo"
+                    ? "frequência em tempo real"
                     : "coletar e revelar"}
                 </span>
               </div>

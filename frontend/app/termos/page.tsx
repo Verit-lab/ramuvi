@@ -15,7 +15,7 @@ const sections: LegalSection[] = [
     id: "plataforma",
     title: "1. A plataforma e quem a oferece",
     paragraphs: [
-      `A ${BRAND.name} é uma plataforma de ensino e aprendizagem desenvolvida e operada pela ${BRAND.company} (“${BRAND.publisher}”). Ela tem dois ambientes: o ${BRAND.teach}, usado por professores para organizar turmas, jornadas, atividades e aulas ao vivo, e o ${BRAND.learn}, usado por alunos para estudar, entregar atividades e participar das aulas.`,
+      `A ${BRAND.name} é uma plataforma de ensino e aprendizagem desenvolvida e operada pela ${BRAND.company} (“${BRAND.publisher}”). Ela tem dois ambientes: o ${BRAND.teach}, usado por professores para organizar turmas, jornadas, atividades e sessões da Arena, e o ${BRAND.learn}, usado por alunos para estudar, entregar atividades e participar das sessões.`,
       `Quando a ${BRAND.name} é usada por uma instituição de ensino, as regras acadêmicas (matrícula, frequência, notas, certificação e disciplina) continuam sendo da instituição. Estes Termos tratam do uso da plataforma e não criam essas regras.`,
     ],
   },
@@ -24,7 +24,7 @@ const sections: LegalSection[] = [
     title: "2. Formas de acesso",
     items: [
       "Professores entram no Ramuvi Teach com usuário e senha fornecidos pelo responsável pela instalação.",
-      "Para participar de uma aula ao vivo, o aluno usa o código ou o QR mostrado pelo professor. Esse código vale apenas para aquela aula.",
+      "Para participar de uma sessão da Arena, o aluno usa o código ou o QR mostrado pelo professor. Esse código vale apenas para aquela sessão.",
       "Quando o acesso por conta está habilitado, o aluno entra com uma conta verificada de um provedor de identidade (por exemplo, Google) e confirma um convite individual enviado pelo professor para se vincular à turma.",
       "Convites, códigos e senhas são de uso pessoal. Não os compartilhe e encerre a sessão em computadores ou celulares de uso coletivo.",
     ],
@@ -34,7 +34,7 @@ const sections: LegalSection[] = [
     title: "3. Responsabilidades de quem usa",
     items: [
       "Professores: usar os dados dos alunos apenas para fins pedagógicos da turma, comunicar os critérios de avaliação e revisar sugestões automáticas antes de qualquer decisão.",
-      "Alunos: enviar respostas e entregas próprias, respeitar colegas nas dinâmicas ao vivo e não tentar acessar turmas ou dados de outras pessoas.",
+      "Alunos: enviar respostas e entregas próprias, respeitar colegas nas dinâmicas da Arena e não tentar acessar turmas ou dados de outras pessoas.",
       "Todos: não publicar conteúdo ilegal, ofensivo ou que viole direitos autorais ou a privacidade de terceiros, e evitar dados pessoais sensíveis em campos de texto livre.",
     ],
   },
@@ -53,7 +53,7 @@ const sections: LegalSection[] = [
     title: "5. Pontuação, ranking e conquistas",
     paragraphs: [
       "XP, ranking e conquistas existem para reconhecer participação. Eles não equivalem a nota, aprovação ou certificado, salvo decisão expressa da instituição de ensino.",
-      "Na aula ao vivo, o professor decide se o ranking aparece na tela de projeção e se os nomes ficam anônimos.",
+      "Na sessão da Arena, o professor decide se o ranking aparece na tela de projeção e se os nomes ficam anônimos.",
     ],
   },
   {

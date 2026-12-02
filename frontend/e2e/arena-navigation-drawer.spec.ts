@@ -30,7 +30,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
             <div class="arena-nav-panel" data-open="true">
               <div class="arena-nav-panel-head"><strong>Menu da Arena</strong><button>×</button></div>
               <div class="arena-nav-scroll">
-                <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONTEÚDO</span><button><strong>Material da aula</strong></button></div>
+                <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONTEÚDO</span><button><strong>Material da sessão</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">INTERAÇÕES</span><button><strong>Quiz</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONDUÇÃO</span><button><strong>Presença e acesso</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">ACOMPANHAMENTO</span><button><strong>Evidências da aprendizagem</strong></button></div>

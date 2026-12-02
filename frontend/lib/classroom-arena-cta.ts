@@ -19,10 +19,10 @@ export function classroomArenaCtaState(
   if (!classroomActive) {
     return {
       eyebrow: "ARENA INDISPONÍVEL",
-      title: "Reative a turma para iniciar uma aula",
-      description: "O histórico continua disponível, mas novas aulas ficam bloqueadas enquanto a turma estiver inativa.",
+      title: "Reative a turma para iniciar uma sessão",
+      description: "O histórico continua disponível, mas novas sessões ficam bloqueadas enquanto a turma estiver inativa.",
       buttonLabel: "Arena indisponível",
-      supportingLabel: "Reative a turma para voltar a iniciar aulas.",
+      supportingLabel: "Reative a turma para voltar a iniciar sessões.",
       disabled: true,
       live: false,
       tone: "disabled",
@@ -32,11 +32,11 @@ export function classroomArenaCtaState(
 
   if (sessionTitle) {
     return {
-      eyebrow: "AULA EM ANDAMENTO",
+      eyebrow: "SESSÃO EM ANDAMENTO",
       title: sessionTitle,
-      description: "Retome a condução da aula exatamente do ponto em que ela está.",
-      buttonLabel: "Continuar Arena",
-      supportingLabel: "Retomar a aula atual",
+      description: "Retome a condução da sessão exatamente do ponto em que ela está.",
+      buttonLabel: "Retomar sessão",
+      supportingLabel: "Retomar a sessão atual",
       disabled: false,
       live: true,
       tone: "resume",
@@ -45,11 +45,11 @@ export function classroomArenaCtaState(
   }
 
   return {
-    eyebrow: "PRONTO PARA A AULA",
-    title: "Iniciar uma nova aula",
-    description: "Abra a aula ao vivo para usar sorteio, Timer, Nuvem de Palavras, Buzzer e demais dinâmicas.",
-    buttonLabel: "Iniciar Arena",
-    supportingLabel: "Criar uma nova aula agora",
+    eyebrow: "PRONTO PARA A SESSÃO",
+    title: "Preparar uma nova sessão",
+    description: "Abra a sessão da Arena para usar sorteio, Timer, Nuvem de Palavras, Buzzer e demais dinâmicas.",
+    buttonLabel: "Abrir Arena",
+    supportingLabel: "Preparar uma nova sessão agora",
     disabled: false,
     live: false,
     tone: "start",

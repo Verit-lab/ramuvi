@@ -8,23 +8,23 @@ import type { QuizStatus } from "./quiz-api";
  * Learning Check intentionally keeps its own, more granular labels
  * (PREPARADA, RESPOSTAS BLOQUEADAS, CORREÇÃO REVELADA): see learningCheckPhase.
  */
-export type InteractionPhase = "PREPARAR" | "AO VIVO" | "RESULTADO" | "ENCERRADO";
+export type InteractionPhase = "PREPARAR" | "EM ANDAMENTO" | "RESULTADO" | "ENCERRADO";
 
 export function quizPhase(status: QuizStatus | string): InteractionPhase {
   if (status === "READY") return "PREPARAR";
-  if (status === "OPEN") return "AO VIVO";
+  if (status === "OPEN") return "EM ANDAMENTO";
   if (status === "LOCKED" || status === "REVEALED") return "RESULTADO";
   return "ENCERRADO";
 }
 
 export function pollPhase(status: string): InteractionPhase {
-  if (status === "OPEN") return "AO VIVO";
+  if (status === "OPEN") return "EM ANDAMENTO";
   if (status === "REVEALED") return "RESULTADO";
   return "ENCERRADO";
 }
 
 export function wordCloudPhase(status: string): InteractionPhase {
-  if (status === "COLLECTING") return "AO VIVO";
+  if (status === "COLLECTING") return "EM ANDAMENTO";
   if (status === "REVEALED") return "RESULTADO";
   return "ENCERRADO";
 }
@@ -32,11 +32,11 @@ export function wordCloudPhase(status: string): InteractionPhase {
 /** Boss Battle has no stored status: it is derived from the remaining HP. */
 export function bossPhase(boss: { currentHp: number } | null | undefined): Exclude<InteractionPhase, "ENCERRADO"> {
   if (!boss) return "PREPARAR";
-  return boss.currentHp === 0 ? "RESULTADO" : "AO VIVO";
+  return boss.currentHp === 0 ? "RESULTADO" : "EM ANDAMENTO";
 }
 
 export type LearningCheckPhase =
-  | "PREPARAR" | "PREPARADA" | "AO VIVO" | "RESPOSTAS BLOQUEADAS" | "CORREÇÃO REVELADA" | "ENCERRADA";
+  | "PREPARAR" | "PREPARADA" | "EM ANDAMENTO" | "RESPOSTAS BLOQUEADAS" | "CORREÇÃO REVELADA" | "ENCERRADA";
 
 /**
  * Formative check phase, shared by the teacher panel and (v0.12.7, R-1) the
@@ -52,5 +52,5 @@ export function learningCheckPhase(run: {
   if (run.status === "CLOSED") return "ENCERRADA";
   if (run.resultsVisiblePublicly) return "CORREÇÃO REVELADA";
   if (!run.acceptsResponses) return "RESPOSTAS BLOQUEADAS";
-  return "AO VIVO";
+  return "EM ANDAMENTO";
 }

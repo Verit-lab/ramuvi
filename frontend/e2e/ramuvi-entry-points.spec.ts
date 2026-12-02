@@ -33,7 +33,7 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/$/);
   await expect(page).toHaveTitle(/Ramuvi/);
-  await expect(page.getByRole("heading", { level: 1, name: "Ensine ao vivo. Aprenda no seu ritmo." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ensine de forma interativa. Aprenda no seu ritmo." })).toBeVisible();
   await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Ramuvi");
   await expect(page.getByText(/Arena Dev/i)).toHaveCount(0);
 
@@ -107,7 +107,7 @@ test("v0.12 / Ramuvi: legacy teacher links at / keep their screen on /teach", as
   // Unknown parameters never turn the landing page into a redirect.
   await page.goto("/?next=https://example.invalid");
   await expect(page).toHaveURL(/\/\?next=/);
-  await expect(page.getByRole("heading", { level: 1, name: "Ensine ao vivo. Aprenda no seu ritmo." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ensine de forma interativa. Aprenda no seu ritmo." })).toBeVisible();
 });
 
 test("v0.12 / Ramuvi: a student session does not open Teach; teacher APIs stay closed", async ({ page }) => {

@@ -150,8 +150,8 @@ export function ArenaSidebar({
             <span className="arena-cockpit-nav-label">CONTEÚDO</span>
             <div className="arena-nav-slot" onClick={closeMenu}>{materialAction}</div>
             <button type="button" className={activeDynamic === "runbook" ? "active" : ""}
-              aria-label="Roteiro da aula" title="Roteiro da aula" onClick={() => pickDynamic("runbook")}>
-              <span aria-hidden="true"><ArenaGlyph name="runbook" /></span><strong>Roteiro da aula</strong>
+              aria-label="Roteiro da Arena" title="Roteiro da Arena" onClick={() => pickDynamic("runbook")}>
+              <span aria-hidden="true"><ArenaGlyph name="runbook" /></span><strong>Roteiro da Arena</strong>
             </button>
           </div>
           {ARENA_NAV_GROUPS.map((group) => (

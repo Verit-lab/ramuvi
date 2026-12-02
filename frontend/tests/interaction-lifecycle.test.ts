@@ -7,21 +7,21 @@ import { bossPhase, pollPhase, quizPhase, wordCloudPhase } from "../lib/interact
 // Characterization of the labels that panels and projector showed in a4fd022.
 test("Quiz phases", () => {
   assert.deepEqual(["READY", "OPEN", "LOCKED", "REVEALED", "CLOSED"].map(quizPhase),
-    ["PREPARAR", "AO VIVO", "RESULTADO", "RESULTADO", "ENCERRADO"]);
+    ["PREPARAR", "EM ANDAMENTO", "RESULTADO", "RESULTADO", "ENCERRADO"]);
 });
 
 test("Enquete phases", () => {
-  assert.deepEqual(["OPEN", "REVEALED", "CLOSED"].map(pollPhase), ["AO VIVO", "RESULTADO", "ENCERRADO"]);
+  assert.deepEqual(["OPEN", "REVEALED", "CLOSED"].map(pollPhase), ["EM ANDAMENTO", "RESULTADO", "ENCERRADO"]);
 });
 
 test("Nuvem phases", () => {
-  assert.deepEqual(["COLLECTING", "REVEALED", "CLOSED"].map(wordCloudPhase), ["AO VIVO", "RESULTADO", "ENCERRADO"]);
+  assert.deepEqual(["COLLECTING", "REVEALED", "CLOSED"].map(wordCloudPhase), ["EM ANDAMENTO", "RESULTADO", "ENCERRADO"]);
 });
 
 test("Boss phases derive from HP", () => {
   assert.equal(bossPhase(null), "PREPARAR");
   assert.equal(bossPhase(undefined), "PREPARAR");
-  assert.equal(bossPhase({ currentHp: 40 }), "AO VIVO");
+  assert.equal(bossPhase({ currentHp: 40 }), "EM ANDAMENTO");
   assert.equal(bossPhase({ currentHp: 0 }), "RESULTADO");
 });
 

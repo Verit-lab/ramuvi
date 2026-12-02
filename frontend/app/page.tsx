@@ -6,7 +6,7 @@ import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
 
-const PAGE_TITLE = `${BRAND.name} · Ensine ao vivo. Aprenda no seu ritmo.`;
+const PAGE_TITLE = `${BRAND.name} · Ensine de forma interativa. Aprenda no seu ritmo.`;
 
 export const metadata: Metadata = {
   title: { absolute: PAGE_TITLE },
@@ -37,25 +37,25 @@ type Phase = { id: string; name: string; text: string };
 
 const PHASES: Phase[] = [
   { id: "preparar", name: "Prepare", text: "Organize sua turma, os materiais e as atividades." },
-  { id: "conduzir", name: "Conduza", text: "Abra a aula ao vivo e envolva os alunos." },
+  { id: "conduzir", name: "Conduza", text: "Inicie uma sessão na Arena e envolva os alunos." },
   { id: "acompanhar", name: "Acompanhe", text: "Consulte entregas, devolutivas e progresso." },
 ];
 
 const TEACH_POINTS = [
   "Planeje jornadas e reutilize materiais.",
-  "Conduza quizzes e interações ao vivo.",
+  "Conduza quizzes e interações na Arena.",
   "Acompanhe turmas, atividades e devolutivas.",
 ];
 
 const LEARN_POINTS = [
   "Acesse jornadas e conteúdos liberados.",
-  "Participe das atividades e aulas ao vivo.",
+  "Participe das atividades e sessões da Arena.",
   "Retome os estudos e acompanhe seu progresso.",
 ];
 
 const FAQ = [
   {
-    question: "Preciso criar uma conta para participar de uma aula ao vivo?",
+    question: "Preciso criar uma conta para participar de uma sessão da Arena?",
     answer:
       "Não. Basta o código ou o QR mostrado pelo professor. A conta é usada para acessar jornadas e o progresso nas turmas.",
   },
@@ -72,12 +72,12 @@ const FAQ = [
   {
     question: "Quem vê os dados dos alunos?",
     answer:
-      "O professor das turmas às quais o aluno está vinculado. Na aula ao vivo, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação; o professor decide se o ranking aparece e se fica anônimo. Os detalhes estão na Política de Privacidade.",
+      "O professor das turmas às quais o aluno está vinculado. Na sessão da Arena, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação; o professor decide se o ranking aparece e se fica anônimo. Os detalhes estão na Política de Privacidade.",
   },
   {
     question: "A Ramuvi funciona sem internet?",
     answer:
-      "As aulas ao vivo precisam de conexão. O acesso offline a Jornadas pode ser disponibilizado pela instituição quando essa função estiver habilitada; nem todos os materiais ficam disponíveis sem rede.",
+      "As sessões da Arena precisam de conexão. O acesso offline a Jornadas pode ser disponibilizado pela instituição quando essa função estiver habilitada; nem todos os materiais ficam disponíveis sem rede.",
   },
 ];
 
@@ -123,13 +123,13 @@ export default function LandingPage() {
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>Ensino e aprendizagem conectados</p>
             <h1 id="hero-title" className={styles.heroTitle}>
-              Ensine ao vivo.
+              Ensine de forma interativa.
               <br />
               <span>Aprenda no seu ritmo.</span>
             </h1>
             <p className={styles.heroText}>
               Da preparação da aula ao progresso de cada aluno: turmas, jornadas, atividades e
-              encontros ao vivo em uma só plataforma.
+              sessões da Arena em uma só plataforma.
             </p>
             <div className={styles.heroActions} aria-label="Escolha seu ambiente">
               <Link href={ENTRY_ROUTES.learn} className={styles.primary}>
@@ -159,7 +159,7 @@ export default function LandingPage() {
               <div className={styles.storySteps} aria-hidden="true">
                 <span>01 · Conteúdos</span>
                 <span>02 · Atividades</span>
-                <span>03 · Aula ao vivo</span>
+                <span>03 · Sessão da Arena</span>
               </div>
             </div>
             <div className={styles.storyConnector} aria-hidden="true">
@@ -185,10 +185,10 @@ export default function LandingPage() {
         <section className={styles.quickJoin} aria-labelledby="code-title">
           <div className={styles.quickJoinCopy}>
             <h2 id="code-title" className={styles.codeTitle}>
-              Recebeu um código de aula?
+              Recebeu um código de sessão?
             </h2>
             <p id="code-help" className={styles.codeHelp}>
-              Informe o código recebido para participar da aula. Já usa uma conta de aluno? Acesse
+              Informe o código recebido para participar da sessão. Já usa uma conta de aluno? Acesse
               pelo Ramuvi Learn.
             </p>
           </div>
@@ -200,7 +200,7 @@ export default function LandingPage() {
           >
             <div className={styles.codeRow}>
               <label htmlFor="landing-code" className={styles.visuallyHidden}>
-                Código da aula
+                Código da sessão
               </label>
               <input
                 id="landing-code"
@@ -215,7 +215,7 @@ export default function LandingPage() {
                 required
               />
               <button type="submit" className={styles.codeSubmit}>
-                Entrar na aula
+                Participar da sessão
               </button>
             </div>
           </form>
@@ -307,7 +307,7 @@ export default function LandingPage() {
           <nav aria-label="Ambientes" className={styles.footerNav}>
             <Link href={ENTRY_ROUTES.teach}>{BRAND.teach}</Link>
             <Link href={ENTRY_ROUTES.learn}>{BRAND.learn}</Link>
-            <Link href={ENTRY_ROUTES.liveJoin}>Entrar em uma aula</Link>
+            <Link href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão</Link>
           </nav>
           <LegalLinks className={styles.footerLegal} />
         </div>

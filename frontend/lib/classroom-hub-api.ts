@@ -58,14 +58,14 @@ async function sessionMutation<T>(path: string, body: unknown): Promise<T> {
       activeSession?: HubSessionView | null;
     };
     throw new ActiveSessionConflictError(
-      payload.message ?? "A turma já tem uma aula ativa.",
+      payload.message ?? "A turma já tem uma sessão ativa.",
       payload.code === "ACTIVE_SESSION_CHANGED" ? "ACTIVE_SESSION_CHANGED" : "ACTIVE_SESSION_EXISTS",
       payload.activeSession ?? null,
     );
   }
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { message?: string };
-    throw new HttpApiError(payload.message ?? `Falha ao atualizar a aula (${response.status}).`, response.status);
+    throw new HttpApiError(payload.message ?? `Falha ao atualizar a sessão (${response.status}).`, response.status);
   }
   return (await response.json()) as T;
 }

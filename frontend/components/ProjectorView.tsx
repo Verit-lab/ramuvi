@@ -63,7 +63,7 @@ function errorMessage(error: unknown) {
 
 // Projector-only wording: a closed buzzer round shows its official order as the result.
 function buzzerLifecycleLabel(status: string) {
-  if (status === "OPEN") return "AO VIVO";
+  if (status === "OPEN") return "EM ANDAMENTO";
   if (status === "CLOSED") return "RESULTADO";
   return "PREPARAR";
 }
@@ -816,12 +816,12 @@ export default function ProjectorView() {
         </div>
       )}
 
-      <section ref={stageRef} tabIndex={-1} aria-label="Palco da aula"
+      <section ref={stageRef} tabIndex={-1} aria-label="Palco da sessão"
         className={`${styles.stage} ${showMaterial ? styles.materialFocus : ""} ${showRanking && !showMaterial ? styles.rankingFocus : ""} ${showWordCloud ? styles.wordCloudFocus : ""} ${showPoll ? styles.pollFocus : ""} ${showQuiz ? styles.quizFocus : ""}`}>
         {sessionFinished ? (
           <div className={styles.waiting}>
             <span className={styles.eyebrow}>SESSÃO ENCERRADA</span>
-            <h1>A aula foi finalizada</h1>
+            <h1>A sessão foi encerrada</h1>
             <p>O modo projetor pode ser fechado com segurança.</p>
           </div>
         ) : showMaterial ? (
@@ -833,8 +833,8 @@ export default function ProjectorView() {
           ) : (
             <div className={styles.waiting} role="status" aria-live="polite"
               data-testid="projector-material-unavailable">
-              <span className={styles.eyebrow}>MATERIAL DA AULA</span>
-              <h1>{connection !== "online" ? "Reconectando à aula" :
+              <span className={styles.eyebrow}>MATERIAL DA SESSÃO</span>
+              <h1>{connection !== "online" ? "Reconectando à sessão" :
                 materialLoading ? "Preparando a leitura" : "Material indisponível"}</h1>
               <p>{connection !== "online"
                 ? "O conteúdo permanece oculto até a conexão ser restabelecida."
@@ -847,7 +847,7 @@ export default function ProjectorView() {
             <div className={styles.rankingHeading}>
               <div>
                 <span className={styles.eyebrow}>RANKING DA SESSÃO</span>
-                <h1>{rankingState.limit === "TOP_5" ? "Top 5 da aula" : "Classificação da aula"}</h1>
+                <h1>{rankingState.limit === "TOP_5" ? "Top 5 da sessão" : "Classificação da sessão"}</h1>
                 <p>
                   {rankingState.anonymized
                     ? "Identidades reduzidas no modo projetor."
@@ -898,7 +898,7 @@ export default function ProjectorView() {
           <div className={styles.preparedStage}>
             <div className={styles.preparedHeading}>
               <div>
-                <span className={styles.eyebrow}>ROTEIRO AO VIVO · SLIDE</span>
+                <span className={styles.eyebrow}>ROTEIRO DA ARENA · SLIDE</span>
                 <h1>{preparedStep.title || "Conteúdo da aula"}</h1>
                 {preparedStep.instructions && <p>{preparedStep.instructions}</p>}
               </div>
@@ -923,7 +923,7 @@ export default function ProjectorView() {
           <div className={styles.preparedStage}>
             <div className={styles.preparedHeading}>
               <div>
-                <span className={styles.eyebrow}>ROTEIRO AO VIVO · QUESTÃO</span>
+                <span className={styles.eyebrow}>ROTEIRO DA ARENA · QUESTÃO</span>
                 <h1>{preparedStep.question.statement}</h1>
                 {preparedStep.instructions && <p>{preparedStep.instructions}</p>}
               </div>
@@ -952,7 +952,7 @@ export default function ProjectorView() {
           <div className={styles.quizStage}>
             <div className={styles.quizTop}>
               <div>
-                <span className={styles.eyebrow}>QUIZ AO VIVO</span>
+                <span className={styles.eyebrow}>QUIZ DA ARENA</span>
                 <h1>{quizRound.question.statement}</h1>
               </div>
               <div className={styles.quizMeta}>
@@ -1189,7 +1189,7 @@ export default function ProjectorView() {
           </div>
         ) : (
           <div className={styles.waiting}>
-            <span className={styles.eyebrow}>AULA AO VIVO</span>
+            <span className={styles.eyebrow}>ARENA</span>
             <h1>Aguardando próxima dinâmica</h1>
             <p>Slides, questões, Sorteio, Nuvem, Poll, Buzzer e outras dinâmicas aparecerão aqui quando o professor as colocar no palco.</p>
           </div>
