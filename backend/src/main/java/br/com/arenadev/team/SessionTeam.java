@@ -77,6 +77,12 @@ public class SessionTeam {
         this.name = normalizeName(value);
     }
 
+    public void changeIdentity(TeamIdentity identity) {
+        if (identity == null) throw new IllegalArgumentException("Identidade da equipe incompleta.");
+        this.colorKey = identity.color().key();
+        this.shapeKey = identity.shape().key();
+    }
+
     public void archive() {
         if (archivedAt == null) archivedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }

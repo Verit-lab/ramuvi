@@ -40,6 +40,7 @@ public class MechanicsService {
     private final ParticipantSelectionService participantSelectionService;
     private final DrawProtocolGuard drawProtocolGuard;
     private final JsonMapper objectMapper;
+    private final br.com.arenadev.team.SessionTeamService teamService;
 
     public MechanicsService(
             ClassSessionRepository sessionRepository,
@@ -54,8 +55,10 @@ public class MechanicsService {
             SessionEventService sessionEventService,
             ParticipantSelectionService participantSelectionService,
             DrawProtocolGuard drawProtocolGuard,
-            JsonMapper objectMapper
+            JsonMapper objectMapper,
+            br.com.arenadev.team.SessionTeamService teamService
     ) {
+        this.teamService = teamService;
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
         this.dynamicRepository = dynamicRepository;
@@ -170,6 +173,8 @@ public class MechanicsService {
                 .toList();
         List<List<String>> groups = balancedGroups(ids, groupSize, history);
         saveState(session, DynamicType.GROUPS, new GroupsState(groups, groupSize));
+        // ADR-0099 rev. 2: com a flag ligada, os grupos formados viram as equipes da aula.
+        teamService.syncFromGroups(session, groups);
         if (groupSize > 1) {
             groupHistoryRepository.save(new GroupHistory(session.getClassroom(), session, writeJson(groups)));
         }
@@ -198,6 +203,8 @@ public class MechanicsService {
                 .orElse(1);
 
         saveState(session, DynamicType.GROUPS, new GroupsState(groups, groupSize));
+        // ADR-0099 rev. 2: com a flag ligada, os grupos formados viram as equipes da aula.
+        teamService.syncFromGroups(session, groups);
         if (groupSize > 1) {
             groupHistoryRepository.save(
                     new GroupHistory(
