@@ -141,7 +141,7 @@
 .primary {
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: var(--accent-contrast, #06120c);
+  color: var(--ds-accent-contrast);
 }
 
 .secondary,

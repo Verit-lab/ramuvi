@@ -67,12 +67,15 @@ test("C4.3: todos os nomes do tema claro existem no escuro", () => {
 const textPairs: Array<[string, string, number]> = [
   ["--theme-text-primary", "--theme-canvas", 7],
   ["--theme-text-primary", "--theme-surface", 7],
-  ["--theme-text-secondary", "--theme-surface", 4.5],
-  ["--theme-text-secondary", "--theme-canvas", 4.5],
-  ["--theme-text-tertiary", "--theme-surface-raised", 4.5],
+  // AAA (7:1) para texto, como exige e2e/accessibility-wcag-aa.spec.ts.
+  ["--theme-text-secondary", "--theme-surface", 7],
+  ["--theme-text-secondary", "--theme-canvas", 7],
+  ["--theme-text-tertiary", "--theme-canvas", 7],
+  ["--theme-text-tertiary", "--theme-surface-raised", 7],
+  ["--theme-on-shell-muted", "--theme-shell", 7],
   ["--theme-accent-contrast", "--theme-accent", 4.5],
-  ["--theme-accent-text", "--theme-surface", 4.5],
-  ["--theme-accent-text", "--theme-selected-surface", 4.5],
+  ["--theme-accent-text", "--theme-surface", 7],
+  ["--theme-accent-text", "--theme-selected-surface", 7],
   ["--theme-on-shell", "--theme-shell", 7],
   ["--theme-on-shell-muted", "--theme-shell", 4.5],
   ["--theme-danger-text", "--theme-danger-fill", 4.5],
@@ -144,4 +147,10 @@ test("símbolo Marco no app, favicon e ícones PWA, sem o R antigo", () => {
   assert.doesNotMatch(favicon, /c2pa|<metadata/);
   assert.doesNotMatch(offline, /class="mark"[^>]*>R</);
   assert.match(tokens, /--ds-marco-mark: var\(--theme-marco-mark\)/);
+});
+
+test("texto sobre acento usa o token de contraste, nunca a variável legada sem definição", () => {
+  const sources = ["components/PollPanel.module.css", "components/QuizPanel.module.css", "components/WordCloudPanel.module.css",
+    "components/SessionAccessCard.module.css", "components/StudentActivitiesPanel.module.css", "app/globals.css"].map(read);
+  for (const source of sources) assert.doesNotMatch(source, /var\(--accent-contrast/);
 });

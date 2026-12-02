@@ -145,7 +145,7 @@
 
 /* v0.11.0-rc.7: every fixed colour of the student area is a variable. Dark keeps
    the reviewed values; light maps them to the theme tokens (AA/AAA verified). */
-.shell{--study-accent-fill:var(--ds-accent);--study-accent-fill-2:#39d98a;--study-accent-ink:var(--ds-accent);--study-accent-ink-2:#39d98a;--study-accent-ink-3:#73e7b2;--study-canvas:#191c1b;--study-canvas-2:#202523;--study-canvas-3:#171b19;--study-canvas-4:#101914;--study-danger-ink:#ff9b9b;--study-ink-dim:#c5cec9;--study-ink-faint:#b8c1bc;--study-ink-soft:#b8c1bc;--study-ink-soft-2:#c5cec9;--study-ink-strong:#f5f7fb;--study-ink-strong-2:#eef3f0;--study-line:#343a37;--study-line-strong:#3b433f;--study-panel:#222625;--study-panel-hover:#303633;--study-panel-raised:#292e2c;--study-panel-raised-2:#2b312e;--study-tint:#123a2e;--study-tint-2:#173b2f;--study-tint-line:#1e5e46;--study-tint-line-2:#356c57}
+.shell{--study-accent-fill:var(--ds-accent);--study-accent-fill-2:var(--ds-accent);--study-accent-ink:var(--ds-accent-text);--study-accent-ink-2:var(--ds-accent-text);--study-accent-ink-3:var(--ds-accent-text);--study-canvas:#191c1b;--study-canvas-2:#202523;--study-canvas-3:#171b19;--study-canvas-4:#101914;--study-danger-ink:#ff9b9b;--study-ink-dim:#c5cec9;--study-ink-faint:#b8c1bc;--study-ink-soft:#b8c1bc;--study-ink-soft-2:#c5cec9;--study-ink-strong:#f5f7fb;--study-ink-strong-2:#eef3f0;--study-line:#343a37;--study-line-strong:#3b433f;--study-panel:#222625;--study-panel-hover:#303633;--study-panel-raised:#292e2c;--study-panel-raised-2:#2b312e;--study-tint:color-mix(in srgb,var(--ds-accent) 14%,var(--ds-surface));--study-tint-2:color-mix(in srgb,var(--ds-accent) 14%,var(--ds-surface));--study-tint-line:color-mix(in srgb,var(--ds-accent) 45%,var(--ds-border));--study-tint-line-2:color-mix(in srgb,var(--ds-accent) 45%,var(--ds-border))}
 :global(html[data-theme="light"]) .shell{--study-accent-ink:var(--accent-text);--study-accent-ink-2:var(--accent-text);--study-accent-ink-3:var(--accent-text);--study-accent-fill:var(--accent);--study-accent-fill-2:var(--accent);--study-line:var(--border);--study-line-strong:var(--border);--study-tint-line:color-mix(in srgb,var(--accent) 45%,var(--border));--study-tint-line-2:color-mix(in srgb,var(--accent) 45%,var(--border));--study-panel:var(--surface);--study-panel-raised:var(--surface-2);--study-panel-raised-2:var(--surface-2);--study-panel-hover:var(--surface-3);--study-canvas:var(--bg);--study-canvas-2:var(--bg);--study-canvas-3:var(--bg);--study-canvas-4:var(--surface-2);--study-tint:color-mix(in srgb,var(--accent) 14%,var(--surface));--study-tint-2:color-mix(in srgb,var(--accent) 14%,var(--surface));--study-ink-faint:var(--muted);--study-ink-soft:var(--muted);--study-ink-dim:var(--muted);--study-ink-soft-2:var(--muted);--study-danger-ink:var(--danger);--study-ink-strong:var(--text);--study-ink-strong-2:var(--text);--study-fg:var(--text);--study-fg-secondary:var(--text);--study-fg-muted:var(--muted);--study-fg-subtle:var(--muted);--study-accent:var(--accent-text);--study-control:var(--surface-2);--study-border:var(--border);--study-focus:var(--accent-text)}
 /* Code blocks stay dark in both themes: technical content reads best there. */
 .shell .readerMarkdown pre{background:#0f1915;border-color:#2a3b33;color:#e6f1ec}
@@ -158,10 +158,10 @@
   --study-fg-secondary:#c5cec9;
   --study-fg-muted:#c5cec9;
   --study-fg-subtle:#b8c1bc;
-  --study-accent:var(--ds-accent);
+  --study-accent:var(--ds-accent-text);
   --study-control:#29302d;
   --study-border:#4a554f;
-  --study-focus:#9fffd0;
+  --study-focus:var(--ds-focus);
   --study-target:44px;
   --study-body:calc(1rem * var(--study-text-scale,1));
   color:var(--study-fg);
