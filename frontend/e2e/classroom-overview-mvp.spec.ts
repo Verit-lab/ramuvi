@@ -269,38 +269,50 @@ test.describe("Classroom overview MVP contract", () => {
             expect(
               box.width,
               `card excessivamente largo em ${viewport.width}px / ${theme}`,
-            ).toBeLessThanOrEqual(380);
+            ).toBeLessThanOrEqual(544);
           }
         }
 
         if (viewport.width === 2560) {
           const cards = page.getByTestId("classroom-overview-card");
-          if (await cards.count() >= 6) {
-            const rowBoxes = await Promise.all(Array.from({ length: 6 }, (_, index) => cards.nth(index).boundingBox()));
+          if (await cards.count() >= 4) {
+            const rowBoxes = await Promise.all(Array.from({ length: 4 }, (_, index) => cards.nth(index).boundingBox()));
             const firstRowY = rowBoxes[0]?.y;
             expect(firstRowY).toBeDefined();
-            for (const box of rowBoxes.slice(0, 5)) {
+            for (const box of rowBoxes.slice(0, 3)) {
               expect(box).not.toBeNull();
               if (box && firstRowY !== undefined) expect(Math.abs(box.y - firstRowY)).toBeLessThanOrEqual(1);
             }
-            if (rowBoxes[5] && firstRowY !== undefined) expect(rowBoxes[5].y).toBeGreaterThan(firstRowY + 1);
+            if (rowBoxes[3] && firstRowY !== undefined) expect(rowBoxes[3].y).toBeGreaterThan(firstRowY + 1);
           }
         }
 
         if (viewport.width >= 768) {
-          await page.getByRole("button", { name: "Abrir menu do professor" }).click();
-          const menuBox = await page.getByRole("menu").boundingBox();
-          const newClassBox = await page.getByRole("button", { name: "+ Nova turma" }).boundingBox();
-          expect(menuBox && newClassBox).toBeTruthy();
-          if (menuBox && newClassBox) {
-            const xOverlap = Math.min(menuBox.x + menuBox.width, newClassBox.x + newClassBox.width)
-              - Math.max(menuBox.x, newClassBox.x);
-            const yOverlap = Math.min(menuBox.y + menuBox.height, newClassBox.y + newClassBox.height)
-              - Math.max(menuBox.y, newClassBox.y);
-            expect(xOverlap <= 0 || yOverlap <= 0,
-              `menu do professor não deve obstruir Nova turma em ${viewport.width}px`).toBe(true);
+          const trigger = page.getByRole("button", { name: "Abrir menu do professor" });
+          await trigger.click();
+          const menu = page.getByRole("menu");
+          await expect(menu.getByText(teacherUsername, { exact: true })).toBeVisible();
+          const menuBox = await menu.boundingBox();
+          const triggerBox = await trigger.boundingBox();
+          expect(menuBox && triggerBox).toBeTruthy();
+          if (menuBox && triggerBox) {
+            // The approved menu is anchored below the avatar, not lateral.
+            expect(menuBox.x).toBeGreaterThanOrEqual(0);
+            expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width + 1);
+            expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height - 1);
+            expect(Math.abs(menuBox.x + menuBox.width - triggerBox.x - triggerBox.width)).toBeLessThanOrEqual(2);
+            expect(Math.abs(triggerBox.width - triggerBox.height)).toBeLessThanOrEqual(1);
+            expect(triggerBox.height).toBeGreaterThanOrEqual(44);
           }
+          await menu.getByRole("menuitem", { name: "Configurações" }).focus();
+          await page.keyboard.press("ArrowDown");
+          await expect(menu.getByRole("menuitem", { name: "Sair" })).toBeFocused();
           await page.keyboard.press("Escape");
+          await expect(menu).toHaveCount(0);
+          await expect(trigger).toBeFocused();
+          // After dismissing a transient overlay the underlying CTA receives clicks.
+          await page.getByRole("button", { name: "+ Nova turma" }).click({ trial: true });
+
         }
 
         if (viewport.width === 1440) {
@@ -345,9 +357,9 @@ test.describe("Classroom overview MVP contract", () => {
       expect(layout.profileRightGap, `profile not right-aligned at ${width}px`).toBeGreaterThanOrEqual(-1);
       expect(layout.profileRightGap).toBeLessThanOrEqual(18);
       expect(layout.filtersOneRow, `filters wrapped at ${width}px`).toBe(true);
-      // 11.7: titles may wrap to a second line (~21px at --line-snug) instead of
-      // an ellipsis; the cap still catches padding/whitespace regressions.
-      expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(192);
+      // Signature uses a colored identity field and a neutral footer;
+      // the cap includes the new footer and the fixture’s title.
+      expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(240);
       expect(layout.cardTouchTarget).toBeGreaterThanOrEqual(44);
       const menuAction = page.getByRole("button", { name: `Ações de ${activeClassroom.name}` });
       await expect(menuAction).toBeVisible();

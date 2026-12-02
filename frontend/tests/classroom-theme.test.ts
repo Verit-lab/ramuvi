@@ -44,3 +44,16 @@ test("presentation exposes both theme values for the CSS scope", () => {
   assert.equal(style["--classroom-accent-dark"], "#fbbf24");
   assert.equal(style["--classroom-accent-light"], "#92400e");
 });
+
+test("Signature identity text maintains AAA against the brightest decorative region", () => {
+  const mix = (a: string, b: string, weight: number): string => "#" + [1, 3, 5].map(index =>
+    Math.round(parseInt(a.slice(index, index + 2), 16) * weight + parseInt(b.slice(index, index + 2), 16) * (1 - weight)).toString(16).padStart(2, "0")
+  ).join("");
+  for (const color of CLASSROOM_THEME_COLORS) {
+    for (const weight of [0.22, 0.60]) {
+      const base = mix(color.lightValue, "#0b2020", weight);
+      const brightest = mix(color.lightValue, base, 0.18);
+      assert.ok(contrast("#eff8f5", brightest) >= 7, `${color.id} on ${brightest}`);
+    }
+  }
+});

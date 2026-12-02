@@ -72,7 +72,7 @@ test("overview cards fill the content width with a stable selected-card cue", ()
   const tokens = read("styles/tokens.css");
   const globals = read("app/globals.css");
 
-  assert.match(css, /grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(css, /grid-template-columns:\s*repeat\(3, minmax\(0, 34rem\)\)/);
   assert.match(css, /\.overview-class-card\.selected::before/);
   assert.match(css, /width:\s*0\.25rem/);
   assert.match(css, /\.overview-class-card\.selected::before[\s\S]*transform:\s*none/);
@@ -86,4 +86,16 @@ test("overview cards fill the content width with a stable selected-card cue", ()
   assert.match(read("app/teach/layout.tsx"), /@\/styles\/app-ui\.css/);
   assert.match(tokens, /--ds-shadow-elevated:\s*var\(--theme-shadow-elevated\)/);
   assert.doesNotMatch(globals, /\.overview-class-card:before\{content:"<\/>"/);
+});
+
+test("Signature preserves configured identity, independent actions and compact profile", () => {
+  const source = read("components/teacher/OverviewView.tsx");
+  const app = read("components/ArenaApp.tsx");
+  assert.match(source, /style=\{theme.style\}/);
+  assert.match(source, /overview-class-card-arcs/);
+  assert.match(source, /\{theme.glyph\}/);
+  assert.match(source, /classroom.code \? <p>/);
+  assert.doesNotMatch(source, /"Sem código"/);
+  assert.match(app, /topbar-profile topbar-profile-compact/);
+  assert.match(app, /topbar-profile-menu-header/);
 });

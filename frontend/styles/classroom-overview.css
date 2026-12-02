@@ -634,3 +634,185 @@
 .context-trail-spacer {
   min-width: 0;
 }
+
+/* v0.14 Signature: colored identity field, neutral semantic footer.
+   The field uses the existing darker palette, independent of app theme.
+   The light accent mixed at 60% with #0b2020 keeps the light ink readable
+   even in the decorative regions; see palette contrast regression test. */
+.overview-page .classroom-card-grid {
+  max-width: none;
+  grid-template-columns: repeat(3, minmax(0, 34rem));
+}
+@media (max-width: 80rem) {
+  .overview-page .classroom-card-grid { grid-template-columns: repeat(2, minmax(0, 34rem)); }
+}
+@media (max-width: 45rem) {
+  .overview-page .classroom-card-grid { grid-template-columns: 1fr; }
+}
+.overview-page .classroom-card-grid:has(> .overview-class-card:only-child) {
+  grid-template-columns: minmax(0, 34rem);
+}
+.overview-page .overview-class-card {
+  --signature-field: color-mix(in srgb, var(--classroom-accent-light) 60%, #0b2020);
+  --signature-ink: #eff8f5;
+  --signature-arc: var(--classroom-accent-light);
+  overflow: visible;
+  isolation: isolate;
+  min-height: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: 18px;
+  background: var(--signature-field);
+  box-shadow: var(--ds-shadow-panel);
+}
+.overview-page .overview-class-card.inactive {
+  --signature-field: color-mix(in srgb, var(--classroom-accent-light) 22%, #0b2020);
+}
+.overview-page .overview-class-card.selected {
+  border-color: var(--classroom-accent);
+  background: var(--signature-field);
+  box-shadow: var(--ds-shadow-panel);
+}
+.overview-page .overview-class-card.selected::before {
+  background: var(--classroom-accent);
+  box-shadow: none;
+}
+.overview-page .overview-class-card:hover,
+.overview-page .overview-class-card:focus-within {
+  border-color: var(--classroom-accent);
+  box-shadow: var(--ds-shadow-elevated);
+}
+.overview-page .overview-class-card:has([data-card-menu-trigger][aria-expanded="true"]) { z-index: 9; }
+.overview-class-card-arcs {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 0 auto;
+  width: 55%;
+  height: 100%;
+  border-radius: 0 18px 18px 0;
+  pointer-events: none;
+  fill: var(--signature-arc);
+  opacity: .18;
+}
+.overview-class-card-arcs path:nth-child(1) { opacity: .4; }
+.overview-class-card-arcs path:nth-child(2) { opacity: .65; }
+.overview-class-card-arcs path:nth-child(3) { opacity: 1; }
+.overview-page .overview-class-card > .overview-class-card-open {
+  position: relative;
+  z-index: 1;
+  min-height: 9rem;
+  height: 100%;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) 0;
+}
+.overview-page .overview-class-card-head {
+  padding-right: 52px;
+}
+.overview-page .overview-class-identity {
+  align-items: center;
+}
+.overview-page .classroom-monogram {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 14px;
+  border-color: color-mix(in srgb, #eff8f5 25%, transparent);
+  background: color-mix(in srgb, #0b2020 40%, var(--signature-field));
+  color: var(--signature-ink);
+  font-size: var(--font-size-sm);
+}
+.overview-page .overview-class-identity h3 {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--signature-ink);
+}
+.overview-page .overview-class-card p,
+.overview-page .overview-class-meta,
+.overview-page .overview-class-meta strong {
+  color: var(--signature-ink);
+}
+.overview-page .overview-class-card-open > .overview-class-card-foot {
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--ds-border-subtle);
+  border-radius: 0 0 17px 17px;
+  background: var(--ds-surface);
+}
+.overview-page .overview-class-card-foot > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ds-text-primary);
+}
+.overview-class-card-arrow {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--signature-field);
+  color: var(--signature-ink);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.overview-class-card-open:hover .overview-class-card-arrow {
+  transform: translateX(2px);
+}
+.overview-page .overview-card-actions .icon-action {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #0b2020 40%, var(--signature-field));
+  color: var(--signature-ink);
+  border-color: color-mix(in srgb, #eff8f5 30%, transparent);
+}
+.overview-page .overview-card-actions .icon-action:hover {
+  background: #0b2020;
+}
+.overview-page .overview-card-actions .icon-action:focus-visible {
+  outline-color: #eff8f5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-class-card-arrow,
+  .overview-class-card-open:hover .overview-class-card-arrow {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Compact circular Teach profile trigger + noninteractive menu header. */
+.app-topbar-actions .topbar-profile.topbar-profile-compact {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  grid-template-columns: none;
+  border-radius: 50%;
+}
+.app-topbar-actions .topbar-profile-compact .topbar-profile-avatar,
+.app-topbar-actions .topbar-profile-menu-header .topbar-profile-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+}
+.app-topbar-actions .topbar-profile-menu-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  overflow-wrap: anywhere;
+}
+.app-topbar-actions .topbar-profile-menu-header strong,
+.app-topbar-actions .topbar-profile-menu-header small { display: block; }
+.app-topbar-actions .topbar-profile-menu-header strong {
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-sm);
+}
+.app-topbar-actions .topbar-profile-menu-header small {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-xs);
+}

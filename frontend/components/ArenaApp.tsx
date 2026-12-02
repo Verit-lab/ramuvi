@@ -449,20 +449,19 @@ export default function ArenaApp() {
                 <button
                   {...triggerProps}
                   type="button"
-                  className="topbar-profile"
+                  className="topbar-profile topbar-profile-compact"
                   aria-label="Abrir menu do professor"
                 >
-                  <span className="topbar-profile-avatar">
+                  <span className="topbar-profile-avatar" aria-hidden="true">
                     {teacherSession.username.trim().charAt(0).toUpperCase() || "P"}
                   </span>
-                  <span className="topbar-profile-copy">
-                    <strong>{teacherSession.username}</strong>
-                    <small>Professor</small>
-                  </span>
-                  <span className="topbar-profile-chevron">⌄</span>
                 </button>
               )}
             >
+              <div className="topbar-profile-menu-header" role="presentation">
+                <span className="topbar-profile-avatar" aria-hidden="true">{teacherSession.username.trim().charAt(0).toUpperCase() || "P"}</span>
+                <div><strong>{teacherSession.username}</strong><small>Professor</small></div>
+              </div>
               <MenuItem
                 icon="⚙"
                 onSelect={() => {

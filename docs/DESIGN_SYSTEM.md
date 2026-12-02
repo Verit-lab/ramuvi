@@ -179,3 +179,6 @@ Princípios aplicados:
 - layouts devem reflow antes de ficarem comprimidos;
 - zoom alto deve se comportar como viewport estreito;
 - responsividade não pode depender de esconder ações essenciais.
+
+### Signature — identidade visual da turma
+Aprovado pelo usuário em 02/12/2026. Card do Teach com campo cromático profundo derivado da paleta existente da turma, curvas SVG decorativas, símbolo configurado, título integral e indicadores reais. Rodapé neutro mantém estados semânticos (incluindo sessão em andamento), ação circular integrada ao botão de acesso e menu de ações independente com alvo de 44px. O grid usa até três colunas, duas em larguras intermediárias e uma em telas estreitas, sem esticar um único card além de 34rem. Não exibir "Sem código"; código interno existente permanece. Sem brilho permanente, sem nova imagem raster, sem campo de dados ou dependência. A decoração não representa progresso. Avatar do Teach circular de 44px, inicial como fallback atual; identificação dentro do menu alinhado abaixo do avatar. Ações existentes Configurações e Sair, sem fotografia ou opção de aparência inventada. O menu pode sobrepor conteúdo transitoriamente e deve devolver foco ao fechar. Chrome imersivo da Arena permanece fora deste escopo.

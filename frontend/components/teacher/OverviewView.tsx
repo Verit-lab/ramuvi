@@ -208,12 +208,19 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
             const studentCount = counts?.enrollments ?? 0;
             const activityCount = counts?.activities ?? 0;
             const session = liveSessionByClassroomId.get(classroom.id);
+            const theme = classroomThemePresentation(classroom);
             return (
               <article
                 key={classroom.id}
-                className={`overview-class-card ${classroom.active ? "" : "inactive"} ${data.activeClassroomId === classroom.id ? "selected" : ""}`}
+                className={`overview-class-card ${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroom.active ? "" : "inactive"} ${data.activeClassroomId === classroom.id ? "selected" : ""}`}
+                style={theme.style}
                 data-testid="classroom-overview-card"
               >
+                <svg className="overview-class-card-arcs" viewBox="0 0 200 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+                  <path d="M20 120 C 45 36, 108 8, 200 0 V120Z" />
+                  <path d="M65 120 C 90 58, 145 37, 200 29 V120Z" />
+                  <path d="M115 120 C 138 84, 170 70, 200 65 V120Z" />
+                </svg>
                 <button
                   type="button"
                   className="overview-class-card-open"
@@ -222,10 +229,10 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                 >
                   <div className="overview-class-card-head">
                     <div className="overview-class-identity">
-                      <div className={`classroom-monogram ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomThemePresentation(classroom).style}>{classroom.name.trim().charAt(0).toUpperCase()}</div>
+                      <div className="classroom-monogram" aria-hidden="true">{theme.glyph}</div>
                       <div>
-                        <h3 title={classroom.name}>{classroom.name}</h3>
-                        <p>{classroom.code || "Sem código"}</p>
+                        <h3>{classroom.name}</h3>
+                        {classroom.code ? <p>{classroom.code}</p> : null}
                       </div>
                     </div>
                   </div>
@@ -259,7 +266,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                         </span>
                       )}
                     </span>
-                    <strong>Abrir <span aria-hidden="true">→</span></strong>
+                    <strong>Acessar <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></strong>
                   </div>
                 </button>
 
