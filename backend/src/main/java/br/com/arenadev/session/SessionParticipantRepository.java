@@ -40,4 +40,5 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
             @Param("sessionId") UUID sessionId
     );
     boolean existsBySessionIdAndStudentId(UUID sessionId, UUID studentId);
+    Optional<SessionParticipant> findBySessionIdAndStudentId(UUID sessionId, UUID studentId);
 }
