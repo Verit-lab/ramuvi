@@ -30,7 +30,7 @@ async function publishedJourney() {
     data: { name: `Edição ${suffix}`, code: `EDT-${suffix.slice(-5)}` },
   });
   await expectOk(classroomResponse, "Criação da turma");
-  const classroom = (await classroomResponse.json()) as { id: string };
+  const classroom = (await classroomResponse.json()) as { id: string; name: string };
   const resourceResponse = await api.post("/api/library/resources", {
     headers,
     data: { title: `SQL ${suffix}`, body: "# SQL\n\nSELEC com erro de digitação.", format: "MARKDOWN", sourceType: "MANUAL" },
@@ -57,7 +57,7 @@ async function publishedJourney() {
     journey,
     resource,
     dispose: async () => {
-      await api.delete(`/api/classrooms/${classroom.id}`, { headers });
+      await api.delete(`/api/classrooms/${classroom.id}`, { headers, data: { confirmationName: classroom.name } });
       await api.dispose();
     },
   };
@@ -82,7 +82,33 @@ test("the teacher corrects a published Journey's text and title without unpublis
     await login(page);
     await page.goto(`/teach?tela=turma&turma=${fixture.classroom.id}&aba=jornadas`);
     const catalog = page.getByRole("complementary", { name: "Jornadas da turma" });
-    await catalog.getByRole("button", { name: new RegExp(fixture.journey.title) }).click();
+    const search = catalog.getByRole("searchbox", { name: "Buscar jornadas" });
+    const status = catalog.getByRole("combobox", { name: "Situação da jornada" });
+    const card = catalog.getByRole("button", { name: new RegExp(fixture.journey.title) });
+    await expect(card).toBeVisible();
+    await search.fill(fixture.journey.title);
+    await status.selectOption("PUBLISHED");
+    await card.click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await status.selectOption("DRAFT");
+    await expect(catalog.getByText("Nenhuma jornada corresponde aos filtros.")).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByLabel("Título", { exact: true })).toHaveValue(fixture.journey.title);
+    await catalog.getByRole("button", { name: "Limpar filtros" }).click();
+    await expect(status).toHaveValue("ALL");
+    await expect(search).toHaveValue("");
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const geometry = await search.evaluate((input) => {
+        const rect = input.getBoundingClientRect();
+        return { height: rect.height, right: rect.right, overflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(geometry.height).toBeGreaterThanOrEqual(44);
+      expect(geometry.right).toBeLessThanOrEqual(width + 1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByText("Publicada e editável.", { exact: false })).toBeVisible();
 
     await page.getByRole("button", { name: "Editar texto" }).click();
@@ -111,6 +137,37 @@ test("the teacher corrects a published Journey's text and title without unpublis
     const original = await fixture.api.get("/api/library/resources/" + fixture.resource.id);
     await expectOk(original, "Original preservado");
     expect(((await original.json()) as { body: string }).body).toContain("SELEC com erro");
+
+    // Teacher-side release persists without modifying the published structure.
+    const mode = page.getByLabel("Modo de liberação");
+    const apply = page.getByRole("button", { name: "Aplicar liberação" });
+    await mode.selectOption("teacher");
+    await page.getByLabel("Liberar os primeiros").fill("0");
+    page.once("dialog", dialog => dialog.accept());
+    await apply.click();
+    await expect(apply).toBeDisabled();
+    await expect.poll(async () => {
+      const response = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
+      await expectOk(response, "Consultar liberação");
+      return ((await response.json()) as { releasedChapterCount: number | null }).releasedChapterCount;
+    }).toBe(0);
+    await page.getByLabel("Liberar os primeiros").fill("1");
+    await apply.click();
+    await expect(apply).toBeDisabled();
+    await expect.poll(async () => {
+      const response = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
+      await expectOk(response, "Consultar liberação");
+      return ((await response.json()) as { releasedChapterCount: number | null }).releasedChapterCount;
+    }).toBe(1);
+    await mode.selectOption("auto");
+    await apply.click();
+    await expect(apply).toBeDisabled();
+    await expect.poll(async () => {
+      const response = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
+      await expectOk(response, "Restaurar progressão");
+      return ((await response.json()) as { releasedChapterCount: number | null }).releasedChapterCount;
+    }).toBeNull();
+
   } finally {
     await fixture.dispose();
   }

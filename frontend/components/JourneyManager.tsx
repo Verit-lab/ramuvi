@@ -134,15 +134,37 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     return () => { active = false; };
   }, [draft?.id, draft?.status]);
 
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogStatus, setCatalogStatus] = useState<"ALL" | Journey["status"]>("ALL");
+  const [listError, setListError] = useState<string | null>(null);
+  const [listReload, setListReload] = useState(0);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setListError(null);
+    // Never keep another classroom's (or a failed load's) catalogue on screen.
+    setJourneys([]);
     void fetchJourneys(classroomId)
       .then((rows) => { if (active) setJourneys(rows); })
-      .catch((error) => { if (active) notify(error instanceof Error ? error.message : "Não foi possível carregar as jornadas.", "error"); })
+      .catch((error) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : "Não foi possível carregar as jornadas.";
+        setListError(message);
+        notify(message, "error");
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [classroomId, notify]);
+  }, [classroomId, notify, listReload]);
+
+  const visibleJourneys = useMemo(() => {
+    const query = catalogQuery.trim().toLocaleLowerCase("pt-BR");
+    return journeys.filter((journey) =>
+      (catalogStatus === "ALL" || journey.status === catalogStatus)
+      && (!query || `${journey.title} ${journey.description ?? ""}`.toLocaleLowerCase("pt-BR").includes(query)));
+  }, [journeys, catalogQuery, catalogStatus]);
+  const filtersActive = catalogQuery.trim() !== "" || catalogStatus !== "ALL";
+  function clearCatalogFilters() { setCatalogQuery(""); setCatalogStatus("ALL"); }
 
   const selected = useMemo(() => draft?.id ? journeys.find((journey) => journey.id === draft.id) : undefined, [draft?.id, journeys]);
   // Drafts and published Journeys are editable; the server refuses removing a
@@ -545,12 +567,42 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
 
       <div className={styles.grid}>
         <aside className={styles.catalog} aria-label="Jornadas da turma">
+          <div className={styles.catalogFilters} role="search" aria-label="Filtrar jornadas">
+            <label className={styles.catalogField}>
+              <span>Buscar jornadas</span>
+              <input type="search" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Título ou descrição" disabled={loading || Boolean(listError)} />
+            </label>
+            <label className={styles.catalogField}>
+              <span>Situação da jornada</span>
+              <select value={catalogStatus} onChange={(event) => setCatalogStatus(event.target.value as typeof catalogStatus)} disabled={loading || Boolean(listError)}>
+                <option value="ALL">Todos</option>
+                <option value="DRAFT">Rascunhos</option>
+                <option value="PUBLISHED">Publicadas</option>
+                <option value="ARCHIVED">Arquivadas</option>
+              </select>
+            </label>
+            {!loading && !listError && journeys.length > 0 ? (
+              <div className={styles.catalogSummary}>
+                <span role="status">{visibleJourneys.length} de {journeys.length} jornada(s)</span>
+                {filtersActive ? <button type="button" className={styles.catalogClear} onClick={clearCatalogFilters}>Limpar filtros</button> : null}
+              </div>
+            ) : null}
+          </div>
           {loading ? (
-            <div className={styles.emptyCatalog}>Carregando jornadas...</div>
+            <div className={styles.emptyCatalog} role="status">Carregando jornadas...</div>
+          ) : listError ? (
+            <div className={styles.emptyCatalog} role="alert">
+              <span>Não foi possível carregar as jornadas de {classroomName}.</span>
+              <button type="button" className={styles.catalogClear} onClick={() => setListReload((value) => value + 1)}>Tentar novamente</button>
+            </div>
           ) : journeys.length === 0 ? (
             <div className={styles.emptyCatalog}>Nenhuma jornada criada para {classroomName}.</div>
-          ) : journeys.map((journey) => (
-            <button key={journey.id} type="button" className={`${styles.card} ${draft?.id === journey.id ? styles.active : ""}`} onClick={() => selectJourney(journey)}>
+          ) : visibleJourneys.length === 0 ? (
+            <div className={styles.emptyCatalog}>
+              <span>Nenhuma jornada corresponde aos filtros.</span>
+            </div>
+          ) : visibleJourneys.map((journey) => (
+            <button key={journey.id} type="button" aria-pressed={draft?.id === journey.id} className={`${styles.card} ${draft?.id === journey.id ? styles.active : ""}`} onClick={() => selectJourney(journey)}>
               <div className={styles.cardTop}>
                 <h3>{journey.title}</h3>
                 <span className={`${styles.status} ${styles[journey.status.toLowerCase()]}`}>{statusLabel(journey.status)}</span>

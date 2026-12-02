@@ -57,6 +57,11 @@ export default function ArenaApp() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastSeq = useRef(0);
   const dismissToast = useCallback(() => setToast(null), []);
+  // Stable identity: consumers may depend on notify in their data-loading effects.
+  const notify = useCallback((message: string, tone: ToastTone = "info") => {
+    toastSeq.current += 1;
+    setToast({ id: toastSeq.current, text: message, tone });
+  }, []);
   const [apiError, setApiError] = useState("");
   const [arenaActivityId, setArenaActivityId] = useState<string | undefined>();
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>("system");
@@ -280,11 +285,6 @@ export default function ArenaApp() {
         .sort((a, b) => b.xp - a.xp || a.student.name.localeCompare(b.student.name)),
     [classStudents, data.scoreEvents, activeClassroomId],
   );
-
-  function notify(message: string, tone: ToastTone = "info") {
-    toastSeq.current += 1;
-    setToast({ id: toastSeq.current, text: message, tone });
-  }
 
   function patch(updater: (current: ArenaData) => ArenaData) {
     setData((current) => updater(current));
@@ -578,6 +578,7 @@ export default function ArenaApp() {
                       onUpdated={() => refreshClassroomDomain(activeClassroom.id)}
                     />
                     <JourneyManager
+                    key={activeClassroom.id}
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
                     interactiveEnabled={capabilities.interactive}

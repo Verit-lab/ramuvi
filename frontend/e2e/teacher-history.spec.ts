@@ -37,13 +37,15 @@ async function createClassroom() {
   return {
     classroom,
     dispose: async () => {
-      await api.delete(`/api/classrooms/${classroom.id}`, { headers });
+      await api.delete(`/api/classrooms/${classroom.id}`, { headers, data: { confirmationName: classroom.name } });
       await api.dispose();
     },
   };
 }
 
-async function login(page: Page) {
+// `targetPath` lets a test land directly on its screen, avoiding an
+// intermediate dashboard load whose async work would race the next goto.
+async function login(page: Page, targetPath = "/teach") {
   const csrf = await page.request.get(`${browserApiBaseUrl}/api/auth/csrf`);
   await expectOk(csrf, "Token CSRF navegador");
   const { token } = (await csrf.json()) as { token: string };
@@ -54,8 +56,10 @@ async function login(page: Page) {
     }),
     "Login navegador",
   );
-  await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await page.goto(targetPath);
+  if (targetPath === "/teach") {
+    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  }
 }
 
 test("back and reload follow the teacher's screens instead of leaving the app", async ({ page }) => {
@@ -101,9 +105,10 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
 test("Journey creation is a screen of its own that back and reload respect", async ({ page }) => {
   const fixture = await createClassroom();
   try {
-    await login(page);
-    await page.goto(`/teach?tela=turma&turma=${fixture.classroom.id}&aba=jornadas`);
-    await page.getByRole("button", { name: "+ Nova jornada" }).click();
+    await login(page, `/teach?tela=turma&turma=${fixture.classroom.id}&aba=jornadas`);
+    const newJourney = page.getByRole("button", { name: "+ Nova jornada" });
+    await expect(newJourney).toBeVisible({ timeout: 10_000 });
+    await newJourney.click();
     const heading = page.getByRole("heading", { name: "Como você quer começar?" });
     await expect(heading).toBeVisible();
     await expect(page).toHaveURL(/aba=jornadas&jornada=nova$/);
@@ -128,6 +133,46 @@ test("Journey creation is a screen of its own that back and reload respect", asy
   } finally {
     await fixture.dispose();
   }
+});
+
+test.describe("Journey catalogue failure", () => {
+  // Only the deliberate 503 below is an expected browser error, and only here.
+  test.use({ allowedBrowserErrors: [/Failed to load resource: the server responded with a status of 503/] });
+
+  test("a failed catalogue load shows an error and recovers on retry", async ({ page }) => {
+    const fixture = await createClassroom();
+    try {
+      let unavailable = true;
+      let failedRequests = 0;
+      await page.route(
+        (url) => url.pathname === "/api/journeys" && url.searchParams.get("classroomId") === fixture.classroom.id,
+        async (route) => {
+          if (unavailable && route.request().method() === "GET") {
+            failedRequests += 1;
+            await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ message: "Indisponível" }) });
+            return;
+          }
+          await route.continue();
+        },
+      );
+      await login(page, `/teach?tela=turma&turma=${fixture.classroom.id}&aba=jornadas`);
+      const catalog = page.getByRole("complementary", { name: "Jornadas da turma" });
+      const alert = catalog.getByRole("alert");
+      await expect(alert).toContainText("Não foi possível carregar as jornadas", { timeout: 10_000 });
+      await expect(catalog.getByRole("searchbox", { name: "Buscar jornadas" })).toBeDisabled();
+
+      // The classroom shell also reads the list for visibility. Keep the
+      // endpoint unavailable until the user explicitly requests recovery.
+      expect(failedRequests).toBeGreaterThan(0);
+      unavailable = false;
+      await alert.getByRole("button", { name: "Tentar novamente" }).click();
+      await expect(alert).toHaveCount(0);
+      await expect(catalog.getByText(`Nenhuma jornada criada para ${fixture.classroom.name}.`)).toBeVisible();
+      await expect(catalog.getByRole("searchbox", { name: "Buscar jornadas" })).toBeEnabled();
+    } finally {
+      await fixture.dispose();
+    }
+  });
 });
 
 test("a link to a classroom that no longer exists falls back to the classroom list", async ({ page }) => {

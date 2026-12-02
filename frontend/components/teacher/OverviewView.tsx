@@ -26,9 +26,10 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
   useEffect(() => {
     let active = true;
     import("@/lib/classroom-integrations")
-      .then(({ fetchClassroomIntegrationState }) => fetchClassroomIntegrationState())
+      // Skip the request entirely if the view unmounted while the chunk loaded.
+      .then(({ fetchClassroomIntegrationState }) => (active ? fetchClassroomIntegrationState() : null))
       .then((state) => {
-        if (active) setPlatformsByClassroomId(state.platformsByClassroomId);
+        if (active && state) setPlatformsByClassroomId(state.platformsByClassroomId);
       })
       .catch(() => {
         if (active) setPlatformsByClassroomId({});
