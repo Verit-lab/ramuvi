@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { planStudentImport, type StudentImportStatus } from "@/lib/student-import";
 import { type Notify } from "@/components/ui";
-import { xpForStudent } from "@/lib/game";
+import { buildClassroomRoster, filterRoster, type RosterStatusFilter } from "@/lib/classroom-roster";
 import {
   invitationIssuanceEnabled,
   issueEnrollmentInvitation,
@@ -53,6 +53,7 @@ export function StudentManager({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<RosterStatusFilter>("all");
   const [bulk, setBulk] = useState("");
   const [busy, setBusy] = useState(false);
   const [canIssueInvites, setCanIssueInvites] = useState(false);
@@ -67,26 +68,11 @@ export function StudentManager({
     return () => { mounted = false; };
   }, []);
 
-  const allRows = data.enrollments
-    .filter((enrollment) => enrollment.classroomId === classroomId)
-    .map((enrollment) => ({
-      enrollment,
-      student: data.students.find(
-        (student) => student.id === enrollment.studentId,
-      )!,
-    }))
-    .filter((row) => row.student)
-    .sort((a, b) => a.student.name.localeCompare(b.student.name));
+  const allRows = buildClassroomRoster(data, classroomId);
   const activeCount = allRows.filter((row) => row.enrollment.active).length;
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase("pt-BR");
-  const visibleRows = normalizedSearch
-    ? allRows.filter(({ student, enrollment }) =>
-        [student.name, student.nickname, enrollment.preferredName, student.email].some(
-          (value) =>
-            value?.toLocaleLowerCase("pt-BR").includes(normalizedSearch),
-        ),
-      )
-    : allRows;
+  const inactiveCount = allRows.length - activeCount;
+  const visibleRows = filterRoster(allRows, searchQuery, statusFilter);
+  const hasSearch = searchQuery.trim().length > 0;
   const importPlan = planStudentImport(
     bulk,
     data.students,
@@ -376,9 +362,21 @@ export function StudentManager({
                   aria-label="Buscar participante"
                 />
               </label>
-              {activeCount !== allRows.length && (
+              <label className="student-status-filter">
+                <span>Situação</span>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => { setStatusFilter(event.target.value as RosterStatusFilter); setMenuStudentId(null); }}
+                  aria-label="Filtrar participantes por situação"
+                >
+                  <option value="all">Todos ({allRows.length})</option>
+                  <option value="active">Ativos ({activeCount})</option>
+                  <option value="inactive">Inativos ({inactiveCount})</option>
+                </select>
+              </label>
+              {inactiveCount > 0 && (
                 <span className="student-active-summary">
-                  {activeCount} ativos · {allRows.length - activeCount} inativos
+                  {activeCount} ativos · {inactiveCount} inativos
                 </span>
               )}
             </div>
@@ -387,17 +385,19 @@ export function StudentManager({
           {!allRows.length ? (
             <MiniEmpty text="Nenhum participante nesta turma. Adicione um aluno ou importe uma lista." />
           ) : !visibleRows.length ? (
-            <div className="student-search-empty">
+            <div className="student-search-empty" role="status">
               <strong>Nenhum participante encontrado</strong>
               <span>
-                Não encontramos resultados para “{searchQuery.trim()}”.
+                {hasSearch
+                  ? `Não encontramos resultados para “${searchQuery.trim()}”${statusFilter === "all" ? "" : statusFilter === "active" ? " entre os ativos" : " entre os inativos"}.`
+                  : statusFilter === "active" ? "Nenhum participante ativo nesta turma." : "Nenhum participante inativo nesta turma."}
               </span>
               <button
                 className="text-button"
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => { setSearchQuery(""); setStatusFilter("all"); }}
               >
-                Limpar busca
+                {hasSearch && statusFilter === "all" ? "Limpar busca" : "Limpar filtros"}
               </button>
             </div>
           ) : (
@@ -406,15 +406,10 @@ export function StudentManager({
                 <span>Participante</span>
                 <span>Nome de exibição</span>
                 <span>Status</span>
-                <span>XP</span>
+                <span>XP acumulado</span>
                 <span><span className="sr-only">Ações</span></span>
               </div>
-              {visibleRows.map(({ student, enrollment }) => {
-                const xp = xpForStudent(
-                  data.scoreEvents,
-                  classroomId,
-                  student.id,
-                );
+              {visibleRows.map(({ student, enrollment, xp }) => {
                 const draft =
                   preferredDrafts[student.id] ?? enrollment.preferredName;
                 const dirty = draft !== enrollment.preferredName;
@@ -508,7 +503,7 @@ export function StudentManager({
                       <span className={enrollment.active ? "student-badge is-active" : "student-badge is-inactive"}>{enrollment.active ? "Ativo" : "Inativo"}</span>
                       {student.namePending && <span className="student-badge is-pending" title="O aluno ainda não informou o nome completo">Cadastro pendente</span>}
                     </div>
-                    <b className="student-xp">{xp} XP</b>
+                    <b className="student-xp" title="XP acumulado na turma (não é progresso curricular)">{xp} XP</b>
                     <div className="student-row-actions">
                       <button
                         type="button"

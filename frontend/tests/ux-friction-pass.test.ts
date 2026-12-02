@@ -30,7 +30,7 @@ test("row actions are grouped", () => {
 });
 
 test("roster keeps one aligned row per student and hides destructive actions in a menu", () => {
-  assert.match(arena, /<span>Participante<\/span>\s*<span>Nome de exibição<\/span>\s*<span>Status<\/span>\s*<span>XP<\/span>/);
+  assert.match(arena, /<span>Participante<\/span>\s*<span>Nome de exibição<\/span>\s*<span>Status<\/span>\s*<span>XP acumulado<\/span>/);
   assert.match(arena, /"sem e-mail"/);
   assert.match(arena, /Cadastro pendente/);
   assert.match(arena, /enrollment\.active \? "Ativo" : "Inativo"/);

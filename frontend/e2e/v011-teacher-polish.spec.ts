@@ -95,6 +95,16 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
     await page.getByRole("searchbox", { name: "Buscar participante" }).fill("inexistente");
     await expect(menu).toHaveCount(0);
     await expect(page.getByText("Nenhum participante encontrado")).toBeVisible();
+    await page.getByRole("button", { name: "Limpar busca" }).click();
+    await expect(page.getByRole("button", { name: `Mais ações para ${student.name}` })).toBeVisible();
+
+    // I3.2: filtro explícito de situação; aluno da fixture está ativo.
+    const statusFilter = page.getByRole("combobox", { name: "Filtrar participantes por situação" });
+    await statusFilter.selectOption("inactive");
+    await expect(page.getByText("Nenhum participante inativo nesta turma.")).toBeVisible();
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await expect(statusFilter).toHaveValue("all");
+    await expect(page.getByRole("button", { name: `Mais ações para ${student.name}` })).toBeVisible();
   });
 
   test("remoção da turma usa confirmação acessível e cancelamento não altera matrícula", async ({ page }) => {
