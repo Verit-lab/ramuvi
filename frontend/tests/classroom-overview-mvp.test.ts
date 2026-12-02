@@ -26,8 +26,8 @@ test("classroom overview stays focused on discovery and entry", () => {
 
   assert.match(overview, /Buscar turma por nome ou código/);
   assert.match(overview, /Acesso recente/);
-  assert.match(overview, /overview-class-card-open/);
-  assert.match(overview, /classroom\.active \? "Turma ativa" : "Turma inativa"/);
+  assert.match(overview, /ClassroomSignature/);
+  assert.match(read("components/teacher/ClassroomSignature.tsx"), /classroom\.active \? "Turma ativa" : "Turma inativa"/);
   assert.doesNotMatch(overview, /onOpenIntegrations/);
   assert.doesNotMatch(overview, /eventos XP/);
   assert.doesNotMatch(overview, /Arquivada do fluxo ativo/);
@@ -43,7 +43,7 @@ test("overview I3.1: clear metric labels, single-pass counts and centralized man
   assert.match(overview, /buildClassroomCardCounts\(data\.enrollments, data\.activities\)/);
   assert.doesNotMatch(overview, /data\.enrollments\.filter\(\(item\) => item\.classroomId === classroom\.id/);
   assert.doesNotMatch(overview, /openCardMenuId|toggleClassroomActive|data-card-menu-trigger/);
-  assert.match(overview, /overview-class-session-live/);
+  assert.match(read("components/teacher/ClassroomSignature.tsx"), /overview-class-session-live/);
   assert.match(css, /--signature-live:/);
   assert.match(read("components/teacher/ClassroomManagementPage.tsx"), /Reativar turma/);
   assert.match(read("components/teacher/ClassroomManagementPage.tsx"), /Arquivar turma/);
@@ -74,7 +74,7 @@ test("overview cards fill the content width with a stable selected-card cue", ()
 
   assert.match(css, /grid-template-columns:\s*repeat\(3, minmax\(0, 42rem\)\)/);
   assert.doesNotMatch(css, /\.overview-class-card\.selected::before/);
-  assert.match(css, /\.overview-page \.overview-class-card\.selected \{[^}]*border-color:/);
+  assert.match(css, /\.overview-class-card\.selected \{[^}]*border-color:/);
   assert.match(css, /\.overview-class-card-open[\s\S]*flex-direction:\s*column/);
   assert.match(css, /\.overview-class-meta[\s\S]*margin-top:\s*auto/);
   assert.match(css, /background:\s*var\(--ds-surface\)/);
@@ -88,13 +88,14 @@ test("overview cards fill the content width with a stable selected-card cue", ()
 });
 
 test("Signature preserves configured identity, single access action and compact profile", () => {
-  const source = read("components/teacher/OverviewView.tsx");
+  const source = read("components/teacher/ClassroomSignature.tsx");
   const app = read("components/ArenaApp.tsx");
   assert.match(source, /style=\{theme.style\}/);
   assert.match(source, /overview-class-card-arcs/);
   assert.match(source, /overview-class-card-cta/);
   assert.match(source, /Nenhuma sessão em andamento/);
-  assert.match(source, /\{theme.glyph\}/);
+  assert.match(source, /<ClassroomSymbol icon=\{theme.icon\}/);
+  assert.match(read("components/teacher/ClassroomCreateModal.tsx"), /<ClassroomSignature/);
   assert.match(source, /classroom.code \? <span/);
   assert.doesNotMatch(source, /"Sem código"/);
   assert.match(app, /topbar-profile topbar-profile-compact/);

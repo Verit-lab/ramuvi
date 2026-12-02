@@ -1,3 +1,4 @@
+import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { ArenaGlyph, type ArenaGlyphName } from "@/components/arena/live/ArenaLiveChrome";
 import ClassroomIntegrationWorkspace from "@/components/ClassroomIntegrationWorkspace";
 import classroomHomeStyles from "@/components/ClassroomHome.module.css";
@@ -151,7 +152,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>
       )}
       <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero">
-        <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph">{classroomTheme.glyph}</span>
+        <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph"><ClassroomSymbol icon={classroomTheme.icon} /></span>
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
             <span className="eyebrow accent">INÍCIO DA TURMA</span>
@@ -247,14 +248,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             <strong>Alunos</strong>
             <small>{students.length} vínculos ativos nesta turma</small>
           </div>
-          <button type="button" className="button ghost small" onClick={() => onTabChange("students")}>Ver alunos</button>
+          <button type="button" className="button ghost small" onClick={() => onTabChange("students")}>{students.length ? "Ver alunos" : "Adicionar alunos"}</button>
         </div>
         <div className={classroomHomeStyles.summaryCard}>
           <div className={classroomHomeStyles.summaryCopy}>
             <strong>Atividades</strong>
             <small>{activityCount} conteúdos preparados</small>
           </div>
-          <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>Ver atividades</button>
+          <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>{activityCount ? "Ver atividades" : "Preparar atividades"}</button>
         </div>
       </section>
 

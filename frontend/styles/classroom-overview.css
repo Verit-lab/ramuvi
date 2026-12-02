@@ -637,7 +637,7 @@
 .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) {
   grid-template-columns: minmax(0, 42rem);
 }
-.overview-page .overview-class-card {
+:is(.overview-page,.classroom-create-preview) .overview-class-card {
   --signature-field: color-mix(in srgb, var(--classroom-accent-light) 52%, #0b2020);
   --signature-ink: #eff8f5;
   --signature-secondary: #dcebe5;
@@ -651,17 +651,17 @@
   background: var(--signature-field);
   box-shadow: none;
 }
-.overview-page .overview-class-card.inactive {
+:is(.overview-page,.classroom-create-preview) .overview-class-card.inactive {
   --signature-field: color-mix(in srgb, var(--classroom-accent-light) 22%, #0b2020);
 }
-.overview-page .overview-class-card.selected {
+:is(.overview-page,.classroom-create-preview) .overview-class-card.selected {
   border-color: var(--classroom-accent);
   background: var(--signature-field);
   box-shadow: none;
 }
 
-.overview-page .overview-class-card:hover,
-.overview-page .overview-class-card:focus-within {
+:is(.overview-page,.classroom-create-preview) .overview-class-card:hover,
+:is(.overview-page,.classroom-create-preview) .overview-class-card:focus-within {
   border-color: var(--classroom-accent);
   box-shadow: var(--ds-shadow-panel);
 }
@@ -674,7 +674,7 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.overview-page .overview-class-card > .overview-class-card-open {
+:is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
   position: relative;
   z-index: 1;
   display: grid;
@@ -689,7 +689,7 @@
   background: transparent;
   box-sizing: border-box;
 }
-.overview-page .overview-class-card .classroom-monogram {
+:is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
   grid-column: 1;
   grid-row: 1;
   width: 64px;
@@ -700,7 +700,7 @@
   color: var(--signature-ink);
   font-size: 1.6rem;
 }
-.overview-page .overview-class-card .overview-class-identity {
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity {
   grid-column: 2;
   grid-row: 1;
   display: flex;
@@ -725,18 +725,18 @@
   font-family: inherit;
 }
 .overview-class-code { font-size: .75rem; overflow-wrap: anywhere; }
-.overview-page .overview-class-card .overview-class-meta {
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta {
   margin: 7px 0 0;
   gap: 5px 18px;
   color: var(--signature-secondary);
   font-size: .8rem;
 }
-.overview-page .overview-class-card .overview-class-meta > span {
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta > span {
   align-items: center;
   gap: 6px;
 }
 .overview-class-meta svg { flex-shrink: 0; }
-.overview-page .overview-class-card .classroom-integration-badges {
+:is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -764,7 +764,7 @@
   transition: transform var(--motion-base) var(--ease-standard);
 }
 .overview-class-card-open:hover .overview-class-card-arrow { transform: translateX(3px); }
-.overview-page .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
+:is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
   grid-column: 1 / -1;
   grid-row: 2;
   min-height: 0;
@@ -784,18 +784,18 @@
 .overview-class-session-live { color: var(--signature-live); font-weight: 600; }
 
 /* The entire card is one keyboard-accessible action. */
-.overview-page .overview-class-card-open:focus-visible { outline-color: var(--signature-ink); outline-offset: -5px; border-radius: inherit; }
+:is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--signature-ink); outline-offset: -5px; border-radius: inherit; }
 
 /* A card-width query keeps the same layout even with a narrower content area. */
 @container (max-width: 34rem) {
-  .overview-page .overview-class-card > .overview-class-card-open {
+  :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
     grid-template-columns: 52px minmax(0, 1fr) 60px;
     grid-template-rows: auto auto auto;
     gap: 14px 12px;
     padding: 17px;
     min-height: 0;
   }
-  .overview-page .overview-class-card .classroom-monogram {
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
     grid-column: 1;
     grid-row: 1;
     width: 48px;
@@ -803,13 +803,13 @@
     font-size: 1.25rem;
     border-radius: 13px;
   }
-  .overview-page .overview-class-card .overview-class-identity { display: contents; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity { display: contents; }
   .overview-class-kicker { grid-column: 2; grid-row: 1; }
   .overview-class-title { grid-column: 1 / -1; grid-row: 2; font-size: 1.125rem; }
   .overview-class-code { grid-column: 1 / -1; grid-row: auto; }
-  .overview-page .overview-class-card .overview-class-meta { grid-column: 1 / -1; grid-row: auto; margin: 0; }
-  .overview-page .overview-class-card .classroom-integration-badges { grid-column: 1 / -1; grid-row: auto; }
-  .overview-page .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta { grid-column: 1 / -1; grid-row: auto; margin: 0; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges { grid-column: 1 / -1; grid-row: auto; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
     grid-column: 1 / 3;
     grid-row: auto;
     position: relative;
@@ -817,7 +817,7 @@
     border-top: 0;
     padding: 10px 0 0;
   }
-  .overview-page .overview-class-card-foot::before { content: ""; position: absolute; top: 0; left: 0; right: -72px; border-top: 1px solid color-mix(in srgb, var(--signature-ink) 25%, transparent); }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card-foot::before { content: ""; position: absolute; top: 0; left: 0; right: -72px; border-top: 1px solid color-mix(in srgb, var(--signature-ink) 25%, transparent); }
   .overview-class-card-cta { grid-column: 3; grid-row: auto; align-self: end; }
   .overview-class-card-cta > span:last-child { display: none; }
   .overview-class-card-arcs { object-position: left; }
@@ -865,9 +865,30 @@
 }
 
 
-.classroom-create-category { display: grid; gap: 10px; }
-.classroom-create-category select { min-height: 44px; max-width: 100%; }
-.classroom-create-category-preview { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--ds-border); border-radius: var(--radius-md); background: var(--ds-surface-subtle); }
-.classroom-create-category-preview .classroom-monogram { flex-shrink: 0; }
-.classroom-create-category-preview > div { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
-.classroom-create-category-preview small { color: var(--ds-text-secondary); line-height: 1.5; }
+/* Creation: one-step form and the same Signature rendered as a preview. */
+.classroom-create-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:24px;align-items:start}
+.classroom-create-fields,.classroom-create-appearance,.classroom-create-preview{display:grid;gap:16px;min-width:0}
+.classroom-create-layout h3{font-size:var(--font-size-sm);margin:0}
+.classroom-create-fields .field{min-width:0}
+.classroom-create-fields .input{min-width:0;width:100%;box-sizing:border-box}
+.classroom-create-fields small,.classroom-create-preview>small{color:var(--ds-text-secondary);line-height:1.5}
+.classroom-create-customize{display:flex;justify-content:space-between;align-items:center;min-height:44px;background:none;color:var(--ds-text-primary);border:0;border-top:1px solid var(--ds-border);font:inherit;text-align:left;cursor:pointer;padding:10px 0}
+.classroom-create-appearance fieldset{margin:0;border:0;padding:0;min-width:0}
+.classroom-create-appearance legend{font-size:var(--font-size-sm);margin-bottom:10px}
+.classroom-create-palette,.classroom-create-symbols{display:flex;gap:8px;flex-wrap:wrap}
+.classroom-create-color,.classroom-create-symbol{position:relative;display:grid;place-items:center;cursor:pointer;min-height:44px;min-width:44px;border:1px solid var(--ds-border);border-radius:10px}
+.classroom-create-color{border-radius:50%;color:#fff;font-weight:700}
+.classroom-create-symbol{flex:0 1 76px;gap:4px;padding:8px;box-sizing:border-box;text-align:center;background:var(--ds-surface)}
+.classroom-create-symbol small{font-size:.68rem}
+.classroom-create-color input,.classroom-create-symbol input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.classroom-create-color:has(input:checked),.classroom-create-symbol:has(input:checked){outline:2px solid var(--ds-focus);outline-offset:2px}
+.classroom-create-color:focus-within,.classroom-create-symbol:focus-within{outline:2px solid var(--ds-focus);outline-offset:3px}
+.classroom-create-preview{background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:14px;padding:16px}
+.classroom-create-preview .overview-class-card{width:100%;box-sizing:border-box}
+.classroom-create-preview .overview-class-card-open{cursor:default}
+.classroom-create-error{color:var(--ds-danger-text,var(--ds-text-primary));overflow-wrap:anywhere}
+@media(max-width:780px){.classroom-create-layout{grid-template-columns:minmax(0,1fr);gap:20px}.classroom-create-preview{padding:12px}}
+
+/* Keep the submit action visible within the scrollable creation dialog. */
+.classroom-create-modal .modal-footer{position:sticky;bottom:-20px;z-index:2;background:var(--ds-surface-control);margin-inline:-20px;padding:12px 20px 20px;margin-bottom:-20px}
+@media(max-width:520px){.classroom-create-modal .modal-footer{bottom:-15px;margin-inline:-15px;margin-bottom:-15px;padding:12px 15px 15px}}

@@ -392,46 +392,103 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
-  test("Form modal: X has standard hit target and final step has only one navigation action", async ({ page }) => {
+  test("Create classroom: single-step form, real SVG preview, persistence and direct Home", async ({ page }, testInfo) => {
     test.setTimeout(70_000);
     const classroomName = `Modal UI ${Date.now().toString(36)}`;
     let created: ClassroomView | undefined;
     try {
-      await page.setViewportSize({ width: 390, height: 844 });
       await login(page);
       await page.getByRole("button", { name: /Nova turma/ }).click();
       const dialog = page.getByRole("dialog", { name: "Nova turma" });
+      const name = dialog.getByLabel("Nome da turma");
+      await expect(name).toBeFocused();
       const close = dialog.getByRole("button", { name: "Fechar nova turma" });
-      await expect(close).toBeFocused();
       const box = await close.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
-      await page.keyboard.press("Shift+Tab");
-      await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
-      await page.keyboard.press("Tab");
-      await expect(close).toBeFocused();
-      await dialog.getByLabel("Nome da turma").fill(classroomName);
-      const category = dialog.getByLabel("Categoria visual");
+      await name.fill(classroomName);
+      const category = dialog.getByLabel("Área de ensino (identidade visual)");
       await expect(category).toHaveValue("project");
-      await expect(dialog.getByText("Ícone: Projetos")).toBeVisible();
-      await category.selectOption("database");
-      await expect(dialog.getByText("Ícone: Dados")).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-
-      await dialog.getByRole("button", { name: "Criar e continuar" }).click();
-      await expect(dialog.getByRole("button", { name: "Abrir turma" })).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Concluir por enquanto" })).toHaveCount(0);
+      await category.selectOption("security");
+      const preview = dialog.getByTestId("classroom-signature-preview");
+      await expect(preview.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol", "security");
+      await expect(preview.getByRole("button")).toHaveCount(0);
+      await dialog.getByRole("button", { name: /Personalizar aparência/ }).click();
+      await dialog.getByRole("radio", { name: "Azul", exact: true }).check();
+      await dialog.getByRole("radio", { name: "Saúde", exact: true }).check();
+      await expect(preview.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol", "health");
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+          expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        }
+      }
+      await dialog.getByRole("button", { name: /Personalizar aparência/ }).click();
+      await dialog.screenshot({path: testInfo.outputPath("create-classroom-desktop.png")});
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(dialog.getByRole("button", { name: "Criar turma", exact: true })).toBeInViewport();
+      await dialog.screenshot({path: testInfo.outputPath("create-classroom-mobile.png")});
+      await dialog.getByRole("button", { name: "Criar turma", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+      await expect(page.getByTestId("classroom-home-glyph").locator("svg")).toHaveAttribute("data-classroom-symbol", "health");
       const response = await api.get("/api/classrooms?includeInactive=true");
       await expectOk(response, "Listar turmas criadas pelo teste de modal");
-      created = (await response.json() as ClassroomView[]).find((row) => row.name === classroomName);
-      expect(created).toBeDefined();
-      expect(created?.themeIcon).toBe("database");
-      await close.click();
-      await expect(dialog).toHaveCount(0);
-      await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
-      await expect(page.getByTestId("classroom-overview-card").filter({ hasText: classroomName }).locator(".classroom-monogram")).toHaveText("DB");
+      created = (await response.json() as (ClassroomView & {themeColor:string})[]).find(row => row.name === classroomName);
+      expect(created?.themeIcon).toBe("health");
+      expect((created as ClassroomView & {themeColor:string})?.themeColor).toBe("blue");
     } finally {
+      if (!created) {
+        const res = await api.get("/api/classrooms?includeInactive=true");
+        if (res.ok()) created = (await res.json() as ClassroomView[]).find(row => row.name === classroomName);
+      }
       await removeClassroom(api, csrfHeaders, created);
     }
   });
+
+  test("Creation recovery never replays a confirmed POST after refresh failure", async ({ page }) => {
+    const classroomName = `Recovery UI ${Date.now().toString(36)}`;
+    try {
+      await login(page);
+      // Inject at the fetch boundary so service worker and WebKit routing differences
+      // cannot accidentally bypass the simulated failure. Forward the real POST.
+      await page.evaluate(() => {
+        const original = window.fetch.bind(window);
+        const state = { writes: 0, failRefresh: true, injected: 0 };
+        Object.assign(window, { __classroomRecoveryTest: state });
+        window.fetch = async (input, init) => {
+          const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname;
+          const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+          if (path === "/api/classrooms" && method.toUpperCase() === "POST") state.writes++;
+          if (path === "/api/dashboard/bootstrap" && state.writes > 0 && state.failRefresh) {
+            state.injected++;
+            return new Response(JSON.stringify({message:"QA refresh failure"}), {status:503,headers:{"Content-Type":"application/json"}});
+          }
+          return original(input, init);
+        };
+      });
+      await page.getByRole("button", { name: /Nova turma/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Nova turma" });
+      await dialog.getByLabel("Nome da turma").fill(classroomName);
+      await dialog.getByRole("button", {name:"Criar turma",exact:true}).click();
+      await expect(dialog.getByRole("alert")).toContainText("A turma foi criada");
+      const injected = await page.evaluate(() => (window as unknown as {__classroomRecoveryTest:{writes:number;injected:number;failRefresh:boolean}}).__classroomRecoveryTest);
+      expect(injected.writes).toBe(1);
+      expect(injected.injected).toBe(1);
+      await page.evaluate(() => { (window as unknown as {__classroomRecoveryTest:{failRefresh:boolean}}).__classroomRecoveryTest.failRefresh = false; });
+      await dialog.getByRole("button", {name:"Atualizar e abrir turma"}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+      expect(await page.evaluate(() => (window as unknown as {__classroomRecoveryTest:{writes:number}}).__classroomRecoveryTest.writes)).toBe(1);
+    } finally {
+      const response = await api.get("/api/classrooms?includeInactive=true");
+      if (response.ok()) {
+        const rows = await response.json() as ClassroomView[];
+        for (const row of rows.filter(row => row.name === classroomName)) await removeClassroom(api, csrfHeaders, row);
+      }
+    }
+  });
+
 });

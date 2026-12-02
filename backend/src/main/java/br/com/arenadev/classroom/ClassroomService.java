@@ -21,7 +21,8 @@ public class ClassroomService {
             "emerald", "teal", "blue", "indigo", "violet", "amber", "orange", "rose"
     );
     private static final Set<String> THEME_ICONS = Set.of(
-            "code", "terminal", "database", "network", "computer", "project", "business", "math"
+            "code", "terminal", "database", "network", "computer", "project", "business", "math",
+            "security", "food", "health", "education", "design", "languages", "environment", "industry"
     );
     private final ClassroomRepository classroomRepository;
     private final StudentRepository studentRepository;

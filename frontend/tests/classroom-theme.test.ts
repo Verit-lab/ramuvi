@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, CLASSROOM_VISUAL_CATEGORIES, classroomThemePresentation } from "../lib/classroom-theme";
 
 test("classroom theme uses a curated palette", () => {
@@ -8,13 +9,14 @@ test("classroom theme uses a curated palette", () => {
 });
 
 test("classroom theme exposes semantic icons", () => {
-  assert.equal(CLASSROOM_THEME_ICONS.length, 8);
-  assert.equal(CLASSROOM_THEME_ICONS[0]?.glyph, "</>");
+  assert.equal(CLASSROOM_THEME_ICONS.length, 16);
+  assert.equal(CLASSROOM_THEME_ICONS[0]?.id, "code");
+  assert.ok(CLASSROOM_THEME_ICONS.every(icon => icon.path.startsWith("M")));
 });
 
 test("missing appearance falls back to Arena defaults", () => {
   const presentation = classroomThemePresentation({ id: "classroom-1", name: "Turma", code: "", createdAt: "2026-09-12T00:00:00Z" });
-  assert.equal(presentation.glyph, "</>");
+  assert.equal(presentation.icon, "code");
   assert.equal(presentation.color, "#49d49d");
 });
 
@@ -64,4 +66,24 @@ test("Signature identity text maintains AAA against the brightest decorative reg
 test("visual creation presets reuse every supported icon exactly once", () => {
   assert.deepEqual(CLASSROOM_VISUAL_CATEGORIES.map(c => c.icon).sort(), CLASSROOM_THEME_ICONS.map(c => c.id).sort());
   assert.equal(CLASSROOM_VISUAL_CATEGORIES[0].icon, "project");
+});
+
+
+test("catalog aligns with Java allowlist and additive SQL migration", () => {
+  const service = readFileSync("../backend/src/main/java/br/com/arenadev/classroom/ClassroomService.java", "utf8");
+  const migration = readFileSync("../backend/src/main/resources/db/migration/V87__expand_classroom_symbols.sql", "utf8");
+  const java = service.match(/THEME_ICONS = Set\.of\(([\s\S]*?)\);/)![1];
+  const ids = CLASSROOM_THEME_ICONS.map(icon => icon.id).sort();
+  assert.deepEqual([...java.matchAll(/"([a-z]+)"/g)].map(match => match[1]).sort(), ids);
+  assert.deepEqual([...migration.matchAll(/'([a-z]+)'/g)].map(match => match[1]).sort(), ids);
+});
+
+test("brand SVG exports match the canonical catalog", () => {
+  for (const icon of CLASSROOM_THEME_ICONS) {
+    const svg = readFileSync(`../design/ramuvi-symbols/${icon.id}.svg`, "utf8");
+    assert.ok(svg.includes(`d="${icon.path}"`));
+    assert.ok(svg.includes('viewBox="0 0 24 24"'));
+    assert.ok(svg.includes('stroke-width="1.75"'));
+    assert.ok(svg.includes('stroke="currentColor"'));
+  }
 });

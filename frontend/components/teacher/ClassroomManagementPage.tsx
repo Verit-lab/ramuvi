@@ -4,6 +4,7 @@ import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassro
 import { SettingsWorkspace } from "./SettingsWorkspace";
 import { ClassroomJoinLinkPanel } from "./ClassroomJoinLinkPanel";
 import { errorMessage } from "./format";
+import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } from "@/lib/types";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "@/lib/classroom-theme";
 
@@ -263,7 +264,7 @@ export function ClassroomManagementPage({
                       onClick={() => setThemeIcon(option.id)}
                       title={option.label}
                     >
-                      <strong>{option.glyph}</strong>
+                      <strong><ClassroomSymbol icon={option.id} size={24} /></strong>
                       <small>{option.label}</small>
                     </button>
                   ))}
@@ -271,7 +272,7 @@ export function ClassroomManagementPage({
               </div>
 
               <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
-                <span className="classroom-appearance-preview-icon" aria-hidden>{appearancePreview.glyph}</span>
+                <span className="classroom-appearance-preview-icon" aria-hidden><ClassroomSymbol icon={appearancePreview.icon} size={28} /></span>
                 <div>
                   <small>Pré-visualização</small>
                   <strong>{name.trim() || classroom.name}</strong>

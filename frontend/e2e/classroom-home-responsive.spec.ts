@@ -510,7 +510,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const hero = page.getByTestId("classroom-home-hero");
     const glyph = page.getByTestId("classroom-home-glyph");
-    await expect(glyph).toHaveText("</>");
+    await expect(glyph.locator("svg")).toHaveAttribute("data-classroom-symbol", "code");
     await expect(glyph).toHaveAttribute("aria-hidden", "true");
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });

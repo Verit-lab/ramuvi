@@ -46,6 +46,17 @@ class ClassroomAppearanceIT {
     }
 
     @Test
+    void persistsExpandedBrandSymbolsAndRejectsUnknownSymbol() {
+        for (String icon : java.util.List.of("security", "food", "health", "education", "design", "languages", "environment", "industry")) {
+            String suffix = UUID.randomUUID().toString().substring(0, 8);
+            var classroom = classroomService.create("Turma " + suffix, "ICON-" + suffix, "teal", icon);
+            assertThat(classroom.themeIcon()).isEqualTo(icon);
+        }
+        assertThatThrownBy(() -> classroomService.create("Turma inválida", "", "blue", "unicorn"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void rejectsAppearanceOutsideCuratedSet() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         assertThatThrownBy(() ->
