@@ -292,7 +292,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                           onManageClassroom(classroom.id, "general");
                         }}
                       >
-                        <span>✎</span>
+                        <span aria-hidden="true">✎</span>
                         Editar turma
                       </button>
 
@@ -306,7 +306,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                         }
                         onClick={() => { void toggleClassroomActive(classroom); }}
                       >
-                        <span>{classroom.active ? "○" : "●"}</span>
+                        <span aria-hidden="true">{classroom.active ? "○" : "●"}</span>
                         {classroom.active ? "Desativar turma" : "Reativar turma"}
                       </button>
 
@@ -318,7 +318,7 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                           onManageClassroom(classroom.id, "delete");
                         }}
                       >
-                        <span>⌫</span>
+                        <span aria-hidden="true">⌫</span>
                         Excluir turma
                       </button>
                     </div>

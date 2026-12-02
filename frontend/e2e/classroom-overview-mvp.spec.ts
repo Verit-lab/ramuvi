@@ -218,6 +218,21 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
+  test("card actions close on Escape and outside pointer without changing the classroom", async ({ page }) => {
+    await login(page);
+    const trigger = page.getByRole("button", { name: `Ações de ${activeClassroom.name}` });
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Editar turma", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.getByRole("heading", { name: "Suas turmas" }).click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  });
+
   test("survives every target breakpoint and both themes without overflow", async ({ page }) => {
     // Twelve full navigations across mobile, tablet and ultrawide: allow fixture loading
     // without relaxing the individual visibility/geometry assertions.

@@ -133,6 +133,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     if (!sessionStorage.getItem("e2e-prefs-cleared")) {
       localStorage.removeItem("ramuvi.projector.chromePinned");
       localStorage.removeItem("ramuvi.projector.materialScale");
+      localStorage.removeItem("ramuvi.projector.theme");
       sessionStorage.setItem("e2e-prefs-cleared", "1");
     }
   });
@@ -454,4 +455,30 @@ test("I7: simuladores independentes em dois projetores, navegação e retirada",
     secondMock.send("SESSION_FINISHED", {});
     await expect(second.getByRole("slider")).toHaveCount(0);
   } finally { await secondContext.close(); }
+});
+
+// The projector API and WebSocket are mocked; exclude service-worker interception
+// from this isolated theme contract, not from the existing PWA coverage.
+test.describe("I7: projector theme contract", () => {
+  test.use({ serviceWorkers: "block" });
+  test("I7: projector theme is reversible, independent and preserves the paused timer", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.addInitScript(() => localStorage.setItem("arena-dev-theme", "light"));
+    await mockProjector(page, { kind: "MATERIAL", timer: true });
+    await page.goto(`/projector?code=${CODE}`);
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "dark");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+    await pointerTo(page, "top");
+    await page.getByTestId("projector-theme-toggle").click();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+    await expect(page.getByTestId("projector-material-stage").getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
+    await page.reload();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "light");
+    await pointerTo(page, "top");
+    await page.getByTestId("projector-theme-toggle").click();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "dark");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+  });
 });
