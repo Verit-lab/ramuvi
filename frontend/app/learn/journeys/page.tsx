@@ -11,6 +11,7 @@ import {
 import styles from "@/components/study/study.module.css";
 import { apiFetch } from "@/lib/auth-api";
 import { AccountJourneysUnavailable } from "@/lib/verified-study-api";
+import { journeyStudyStatus } from "@/lib/learn-home-state";
 
 export default function JourneysPage() {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
@@ -66,24 +67,20 @@ export default function JourneysPage() {
     () => Array.from(new Map(journeys.map((journey) => [journey.classroomId, journey.classroomName || "Turma"]))).entries(),
     [journeys],
   );
+  const normalizedQuery = query.trim().toLowerCase();
   const filtered = journeys.filter((journey) =>
     (classroom === "ALL" || journey.classroomId === classroom)
-    && (status === "ALL"
-      || (status === "DONE"
-        ? journey.progress.percent === 100
-        : status === "ACTIVE"
-          ? journey.progress.percent > 0 && journey.progress.percent < 100
-          : journey.progress.percent === 0))
-    && journey.title.toLowerCase().includes(query.toLowerCase()));
-  const groups = Array.from(new Map(
-    filtered.map((journey) => [
-      journey.classroomId,
-      {
-        name: journey.classroomName || "Sua turma",
-        items: filtered.filter((item) => item.classroomId === journey.classroomId),
-      },
-    ]),
-  ).values());
+    && (status === "ALL" || journeyStudyStatus(journey) === status)
+    && journey.title.toLowerCase().includes(normalizedQuery));
+  // Single pass grouping by classroom, preserving the API order of first appearance.
+  const groupMap = new Map<string, { name: string; items: MultiClassroomJourneySummary[] }>();
+  for (const journey of filtered) {
+    const group = groupMap.get(journey.classroomId);
+    if (group) group.items.push(journey);
+    else groupMap.set(journey.classroomId, { name: journey.classroomName || "Sua turma", items: [journey] });
+  }
+  const groups = Array.from(groupMap.values());
+  const filtersActive = classroom !== "ALL" || status !== "ALL" || normalizedQuery !== "";
 
   function resetRedemption() {
     setNeedsAccount(false);
@@ -165,7 +162,7 @@ export default function JourneysPage() {
       <button type="button" className={styles.liveBack} onClick={resetRedemption}>← tentar outro código</button>
     </div>}
 
-    {journeys.length > 0 && <div className={styles.libraryFilters} role="group" aria-label="Filtros de Jornadas">
+    {state === "ready" && journeys.length > 0 && <div className={styles.libraryFilters} role="group" aria-label="Filtros de Jornadas">
       <label className={styles.libraryFilterField}>
         <span>Buscar</span>
         <input aria-label="Buscar jornadas" type="search" placeholder="Nome da Jornada" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -192,6 +189,10 @@ export default function JourneysPage() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </span>
       </label>
+      {filtersActive && <div className={styles.journeyFilterSummary}>
+        <span role="status">{filtered.length} de {journeys.length} {journeys.length === 1 ? "jornada" : "jornadas"}</span>
+        <button type="button" className={styles.journeyFilterClear} onClick={() => { setQuery(""); setClassroom("ALL"); setStatus("ALL"); }}>Limpar filtros</button>
+      </div>}
     </div>}
 
     {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
@@ -203,10 +204,10 @@ export default function JourneysPage() {
       <div className={styles.list}>{group.items.map((journey) => (
         <div className={styles.offlineJourneyRow} key={journey.classroomId + ":" + journey.id}>
           <Link href={"/learn/journeys/" + journey.id} className={styles.card}>
-            <div><h3>{journey.title}</h3><p>{journey.progress.percent === 100
+            <div><h3>{journey.title}</h3><p>{journeyStudyStatus(journey) === "DONE"
               ? "Jornada concluída"
-              : journey.currentContentTitle
-                ? (journey.started ? "Continuar: " : "Começar: ") + journey.currentContentTitle
+              : journey.currentContentId && journey.currentContentTitle
+                ? (journeyStudyStatus(journey) === "ACTIVE" ? "Continuar: " : "Começar: ") + journey.currentContentTitle
                 : journey.description || "Percurso de estudo"}</p></div>
             <span className={styles.percent}>{journey.progress.percent}%</span>
           </Link>
@@ -219,6 +220,6 @@ export default function JourneysPage() {
         </div>
       ))}</div>
     </section>)}
-    {state === "ready" && !filtered.length && <div className={styles.empty}>{studyMode === "ACCOUNT" ? "Não há Jornadas publicadas e liberadas para suas matrículas atuais." : "Nenhuma jornada corresponde aos filtros atuais."}</div>}
+    {state === "ready" && !filtered.length && <div className={styles.empty}>{journeys.length > 0 ? "Nenhuma jornada corresponde aos filtros atuais." : studyMode === "ACCOUNT" ? "Não há Jornadas publicadas e liberadas para suas matrículas atuais." : "Nenhuma Jornada disponível neste dispositivo."}</div>}
   </>;
 }

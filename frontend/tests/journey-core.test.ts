@@ -170,7 +170,8 @@ test("content reader supports study formats and explicit completion", () => {
 test("study home resumes the persisted current content directly", () => {
   const home = readFileSync(resolve(process.cwd(), "app/learn/page.tsx"), "utf8");
   const api = readFileSync(resolve(process.cwd(), "lib/study-api.ts"), "utf8");
-  assert.match(home, /journey\.started && journey\.progress\.percent < 100/);
+  assert.match(home, /status: journeyStudyStatus\(journey\)/);
+  assert.match(home, /pending\.find\(\(item\) => item\.status === "ACTIVE"\)/);
   assert.match(home, /current\.currentContentId/);
   assert.match(home, /Começar/);
   assert.match(home, /Continuar/);

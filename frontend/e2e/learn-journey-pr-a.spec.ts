@@ -13,6 +13,7 @@ type Status = "PENDING" | "APPROVED" | "REJECTED";
 
 type Server = {
   linked: boolean;
+  journeys?: unknown[];
   classrooms: unknown[];
   classroomsStatus?: number;
   requests: { requestId: string; status: Status; classroomName: string }[];
@@ -49,7 +50,7 @@ async function mockApi(page: Page, server: Server) {
         if (accept.status === 200 && outcome !== "PENDING_APPROVAL") server.linked = true;
         return route.fulfill(json(accept.body ?? {}, accept.status));
       }
-      case "/api/student-account/study/journeys": return route.fulfill(json([]));
+      case "/api/student-account/study/journeys": return route.fulfill(json(server.journeys ?? []));
       case "/api/student-account/capabilities": return route.fulfill(json({ liveMemberJoin: false, personalLibrary: false }));
       case "/api/student-account/logout": return route.fulfill({ status: 204 });
       default: return route.fulfill({ status: 404 });
@@ -282,4 +283,62 @@ test("R-28 (guarda): menu lateral cobre a altura da janela no fim de página lon
   expect(metrics.bottom).toBeGreaterThanOrEqual(metrics.viewport - 0.5);
   expect(metrics.bottomIsSidebar).toBe(true);
   expect(metrics.contained).toBe(true);
+});
+
+test("I4a: Home retoma a jornada iniciada com 0% e catálogo classifica o mesmo estado", async ({ page }) => {
+  const journey = (id: string, title: string, started: boolean, percent: number, contentId: string | null) => ({
+    id, title, started, progress: { completedContents: percent / 25, totalContents: 4, percent },
+    description: null, currentContentId: contentId, currentContentTitle: contentId ? "Conteúdo inicial" : null,
+    classroomId: "c1", classroomName: "Turma de estudo", lastStudiedAt: started ? "2026-11-30T10:00:00Z" : null,
+  });
+  const server: Server = { linked: true, classrooms: [], requests: [], journeys: [
+    journey("nova", "Jornada nova", false, 0, "n1"),
+    journey("retomar", "Jornada iniciada", true, 0, "r1"),
+    journey("concluida", "Jornada concluída", true, 100, null),
+  ] };
+  const calls = await mockApi(page, server);
+  await page.goto("/learn");
+  const hero = page.getByRole("region", { name: "Jornada iniciada" });
+  await expect(hero).toBeVisible();
+  await expect(hero.getByText("Jornada em andamento · Turma de estudo")).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Continuar", exact: true })).toHaveAttribute("href", "/learn/journeys/retomar/content/r1");
+  await expect(hero.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  await expect(page.getByRole("heading", { name: "Jornada concluída", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Não iniciada.*Jornada nova/ })).toBeVisible();
+  expect(calls["/api/student-account/classrooms"] ?? 0).toBe(0);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("link", { name: /Estudar no meu ritmo/ }).click();
+  const status = page.getByRole("combobox", { name: "Filtrar por estado" });
+  await status.selectOption("ACTIVE");
+  await expect(page.getByRole("heading", { name: "Jornada iniciada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jornada nova" })).toHaveCount(0);
+  await status.selectOption("NEW");
+  await expect(page.getByRole("heading", { name: "Jornada nova" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jornada iniciada" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Buscar jornadas" }).fill("sem correspondência");
+  await expect(page.getByText("Nenhuma jornada corresponde aos filtros atuais.")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(status).toHaveValue("ALL");
+  await expect(page.getByRole("heading", { name: "Jornada concluída" })).toBeVisible();
+});
+
+test("I4a: jornada sem conteúdo atual não promete acesso direto e conclusão não sugere retomada", async ({ page }) => {
+  const server: Server = { linked: true, classrooms: [], requests: [], journeys: [{
+    id: "bloqueada", title: "Jornada sem conteúdo atual", description: null, started: true,
+    progress: { completedContents: 0, totalContents: 4, percent: 0 },
+    currentContentId: null, currentContentTitle: null, classroomId: "c1", classroomName: "Turma A", lastStudiedAt: null,
+  }] };
+  await mockApi(page, server);
+  await page.goto("/learn");
+  const hero = page.getByRole("region", { name: "Jornada sem conteúdo atual" });
+  await expect(hero.getByRole("link", { name: "Ver jornada" })).toHaveAttribute("href", "/learn/journeys/bloqueada");
+  await expect(hero.getByRole("link", { name: "Continuar", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Seu espaço de estudo" })).toBeVisible();
+  server.journeys = [{ ...(server.journeys![0] as object), started: true, progress: { completedContents: 4, totalContents: 4, percent: 100 } }];
+  await page.reload();
+  await expect(page.getByText("Você está em dia.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Continue de onde parou." })).toHaveCount(0);
 });

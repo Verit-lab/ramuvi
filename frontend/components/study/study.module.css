@@ -150,6 +150,13 @@
 /* Code blocks stay dark in both themes: technical content reads best there. */
 .shell .readerMarkdown pre{background:#0f1915;border-color:#2a3b33;color:#e6f1ec}
 .shell .readerMarkdown pre code{color:inherit}
+/* v0.14 I4a — Journey status labels (Home) and catalog filter summary */
+.journeyStatus,.journeyStatusActive{display:inline-block;margin-bottom:4px;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:var(--study-ink-soft)}
+.journeyStatusActive{color:var(--study-accent-ink)}
+.journeyFilterSummary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;grid-column:1/-1;min-width:0;color:var(--study-ink-soft)}
+.journeyFilterClear{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--ds-border-control);border-radius:8px;background:var(--study-panel);color:var(--study-ink-strong);font:inherit;cursor:pointer}
+.journeyFilterClear:focus-visible{outline:2px solid var(--ds-focus);outline-offset:2px}
+.heroTop h2,.heroTop .eyebrow,.heroTop .current strong,.card h3,.card p{overflow-wrap:anywhere}
 :global(html[data-theme="light"]) .shell :is(.readerPrimary,.brandMark,.studyMarkerCOMPLETED){color:#fff!important}
 
 /* Student Shell Style Guide v1 — authoritative accessibility layer */

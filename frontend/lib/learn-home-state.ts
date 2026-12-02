@@ -1,4 +1,5 @@
 import type { ClassroomJoinResult, StudentActiveClassroom, StudentOidcSession } from "./student-oidc-api";
+import type { JourneyStudySummary } from "./study-api";
 
 /**
  * Why the authenticated /learn dashboard has no Journeys to show (R-03).
@@ -46,6 +47,19 @@ export function progressBarAttributes(percent: number, label: string) {
     "aria-valuenow": value,
     "aria-valuetext": `${value}% concluído`,
   };
+}
+
+export type JourneyStudyStatus = "NEW" | "ACTIVE" | "DONE";
+
+/**
+ * Single classification for Home and catalog: a Journey the API reports as
+ * started is ACTIVE even at 0% (e.g. opened but nothing completed yet).
+ */
+export function journeyStudyStatus(summary: Pick<JourneyStudySummary, "started" | "progress">): JourneyStudyStatus {
+  const percent = summary.progress?.percent ?? 0;
+  if (percent >= 100) return "DONE";
+  if (summary.started || percent > 0) return "ACTIVE";
+  return "NEW";
 }
 
 const STUDY_READY_JOIN_STATUSES: ReadonlySet<ClassroomJoinResult["status"]> = new Set([

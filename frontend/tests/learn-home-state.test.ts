@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { learnEmptyState, progressBarAttributes, shouldOpenStudyAfterJoin } from "../lib/learn-home-state";
+import { journeyStudyStatus, learnEmptyState, progressBarAttributes, shouldOpenStudyAfterJoin } from "../lib/learn-home-state";
 import { joinResultMessage, type ClassroomJoinStatus, type StudentActiveClassroom, type StudentOidcSession } from "../lib/student-oidc-api";
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
@@ -120,4 +120,15 @@ test("R-18: visitante com convite capturado vê aviso curto sem nome da turma ne
   assert.doesNotMatch(guest, /classroomName|linkPreview|\{pendingLink\}/);
   // Preview (which reveals the classroom) still requires a session.
   assert.match(student, /if \(!session \|\| !pendingLink\) return;\s*void loadPreview/);
+});
+
+
+test("I4a: status curricular considera início sem conclusão e preserva conclusão", () => {
+  const summary = (started: boolean, percent: number) => ({ started, progress: { completedContents: percent, totalContents: 100, percent } });
+  assert.equal(journeyStudyStatus(summary(false, 0)), "NEW");
+  assert.equal(journeyStudyStatus(summary(true, 0)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(true, 43)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(false, 43)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(true, 100)), "DONE");
+  assert.equal(journeyStudyStatus(summary(false, 100)), "DONE");
 });

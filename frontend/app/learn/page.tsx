@@ -10,7 +10,7 @@ import MemberLiveClasses from "@/components/study/MemberLiveClasses";
 import { consumeShareResume } from "@/lib/student-library-api";
 import { captureJoinLinkFromLocation, fetchStudentClassrooms, fetchStudentOidcSession, StudentAccountSessionUnavailable, studentAccountWasSignedOut, type StudentActiveClassroom, type StudentOidcSession } from "@/lib/student-oidc-api";
 import { fetchStudyJourneyCatalog, type MultiClassroomJourneySummary } from "@/lib/study-api";
-import { learnEmptyState, progressBarAttributes, type LearnEmptyState } from "@/lib/learn-home-state";
+import { journeyStudyStatus, learnEmptyState, progressBarAttributes, type LearnEmptyState } from "@/lib/learn-home-state";
 import styles from "@/components/study/study.module.css";
 
 function learnerDescription(description: string | null | undefined) {
@@ -80,24 +80,29 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     setJourneyRetry((value) => value + 1);
   }
 
-  const current = useMemo(() => journeys.find((journey) => journey.started && journey.progress.percent < 100)
-    ?? journeys.find((journey) => journey.progress.percent < 100)
-    ?? null, [journeys]);
-  const others = current ? journeys.filter((journey) => journey.id !== current.id) : journeys;
+  // Server order is preserved: first ACTIVE, then first NEW; DONE never becomes the hero.
+  const { current, currentStatus, others } = useMemo(() => {
+    const pending = journeys
+      .map((journey) => ({ journey, status: journeyStudyStatus(journey) }))
+      .filter((item) => item.status !== "DONE");
+    const hero = pending.find((item) => item.status === "ACTIVE") ?? pending[0] ?? null;
+    const rest = pending.filter((item) => item !== hero);
+    // Active first, then not-started, still in API order within each; at most 3 cards.
+    const ordered = [...rest.filter((item) => item.status === "ACTIVE"), ...rest.filter((item) => item.status === "NEW")].slice(0, 3);
+    return { current: hero?.journey ?? null, currentStatus: hero?.status ?? null, others: ordered };
+  }, [journeys]);
   const currentProgress = current ? progressBarAttributes(current.progress.percent, `Progresso da jornada ${current.title}`) : null;
+  const currentHref = current ? (current.currentContentId ? `/learn/journeys/${current.id}/content/${current.currentContentId}` : `/learn/journeys/${current.id}`) : "";
+  const currentCta = !current?.currentContentId ? "Ver jornada" : currentStatus === "ACTIVE" ? "Continuar" : "Começar";
 
   return <>
     <p className={styles.eyebrow}>Seu espaço de estudo</p>
     {session.displayName && <p className={styles.lead}>Olá, {session.displayName}.</p>}
-    <h1 className={styles.title}>{journeys.length ? "Continue de onde parou." : "Seu espaço de estudo"}</h1>
-    <p className={styles.lead}>Retome seus estudos, acompanhe o progresso e acesse rapidamente o próximo conteúdo.</p>
+    <h1 className={styles.title}>{!loading && !error && currentStatus === "ACTIVE" && current?.currentContentId ? "Continue de onde parou." : !loading && !error && currentStatus === "NEW" && current?.currentContentId ? "Comece seus estudos." : "Seu espaço de estudo"}</h1>
+    <p className={styles.lead}>Acompanhe seu progresso e encontre os conteúdos disponíveis para estudar.</p>
 
     {notice && <p className={styles.lead} role="status">{notice}</p>}
     <MemberLiveClasses />
-    <nav className={styles.studyQuickActions} aria-label="O que você quer fazer?">
-      <Link href="/learn/live"><strong>Participar da sessão da Arena</strong><span>Participe da sessão e acompanhe materiais e atividades liberadas pelo professor.</span></Link>
-      <Link href="/learn/journeys"><strong>Estudar no meu ritmo</strong><span>Acesse as jornadas e continue de onde parou.</span></Link>
-    </nav>
     {loading && <div className={`${styles.hero} ${styles.skeleton}`}><h2>Carregando seus estudos…</h2><p className={styles.muted}>Recuperando jornadas e progresso.</p></div>}
     {!loading && error && <div className={styles.error} role="alert">
       <strong>Não foi possível abrir seu espaço de estudo.</strong>
@@ -109,14 +114,19 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     {!loading && !error && !current && journeys.length > 0 && <div className={styles.empty}><strong>Você está em dia.</strong><p>Todas as jornadas disponíveis foram concluídas. <Link href="/learn/journeys">Ver jornadas concluídas</Link></p></div>}
 
 
-    {current && <section className={styles.hero} aria-labelledby="continue-title">
-      <div className={styles.heroTop}><div><p className={styles.eyebrow}>Jornada em andamento</p><h2 id="continue-title">{current.title}</h2>{learnerDescription(current.description) && <p className={styles.muted}>{learnerDescription(current.description)}</p>}{current.currentContentTitle && <p className={styles.current}>Próximo conteúdo<strong>{current.currentContentTitle}</strong></p>}</div>
-      <Link className={styles.button} href={current.currentContentId ? `/learn/journeys/${current.id}/content/${current.currentContentId}` : `/learn/journeys/${current.id}`}>{current.started ? "Continuar" : "Começar"}</Link></div>
+    {!loading && !error && current && <section className={styles.hero} aria-labelledby="continue-title">
+      <div className={styles.heroTop}><div><p className={styles.eyebrow}>{currentStatus === "ACTIVE" ? "Jornada em andamento" : "Próxima jornada"}{current.classroomName ? ` · ${current.classroomName}` : ""}</p><h2 id="continue-title">{current.title}</h2>{learnerDescription(current.description) && <p className={styles.muted}>{learnerDescription(current.description)}</p>}{current.currentContentId && current.currentContentTitle && <p className={styles.current}>{currentStatus === "ACTIVE" ? "Próximo conteúdo" : "Primeiro conteúdo"}<strong>{current.currentContentTitle}</strong></p>}</div>
+      <Link prefetch={false} className={styles.button} href={currentHref}>{currentCta}</Link></div>
       <div className={styles.progress} {...currentProgress}><span style={{ width: `${currentProgress?.["aria-valuenow"] ?? 0}%` }} /></div>
       <div className={styles.progressMeta}><span>{current.progress.completedContents} de {current.progress.totalContents} conteúdos</span><strong>{current.progress.percent}%</strong></div>
     </section>}
 
-    {!loading && !error && others.filter(j=>j.progress.percent<100).length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Em andamento</h2><Link href="/learn/journeys" className={styles.sectionLink}>Ver todas</Link></div><div className={styles.list}>{others.filter(j=>j.progress.percent<100).slice(0,3).map((journey) => <Link key={journey.id} href={`/learn/journeys/${journey.id}`} className={styles.card}><div><h3>{journey.title}</h3><p>{journey.progress.percent === 100 ? "Jornada concluída" : journey.currentContentTitle ? `${journey.started ? "Continuar" : "Começar"} em ${journey.currentContentTitle}` : journey.description || "Jornada de estudo"}</p></div><span className={styles.percent}>{journey.progress.percent}%</span></Link>)}</div></section>}
+    <nav className={styles.studyQuickActions} aria-label="O que você quer fazer?">
+      <Link prefetch={false} href="/learn/live"><strong>Participar da sessão da Arena</strong><span>Participe da sessão e acompanhe materiais e atividades liberadas pelo professor.</span></Link>
+      <Link prefetch={false} href="/learn/journeys"><strong>Estudar no meu ritmo</strong><span>Acesse as jornadas e continue de onde parou.</span></Link>
+    </nav>
+
+    {!loading && !error && others.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Outras jornadas</h2><Link href="/learn/journeys" className={styles.sectionLink}>Ver todas</Link></div><div className={styles.list}>{others.map(({ journey, status }) => <Link prefetch={false} key={`${journey.classroomId}:${journey.id}`} href={`/learn/journeys/${journey.id}`} className={styles.card}><div><span className={status === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{status === "ACTIVE" ? "Em andamento" : "Não iniciada"}</span><h3>{journey.title}</h3><p>{journey.currentContentId && journey.currentContentTitle ? `${status === "ACTIVE" ? "Continuar em" : "Começar em"} ${journey.currentContentTitle}` : journey.classroomName || "Jornada de estudo"}</p></div><span className={styles.percent}>{journey.progress.percent}%</span></Link>)}</div></section>}
   </>;
 }
 
