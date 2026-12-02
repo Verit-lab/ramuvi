@@ -272,8 +272,8 @@
 
 .score-presets > button:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(88, 243, 167, .28);
-  background: rgba(88, 243, 167, .055);
+  border-color: color-mix(in srgb, var(--ds-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--ds-accent) 5.5%, transparent);
 }
 
 .score-presets > button:disabled {
@@ -1189,7 +1189,7 @@
   border: 0;
   border-radius: 10px;
   background: var(--accent);
-  color: #03100b;
+  color: var(--ds-accent-contrast);
   font: inherit;
   font-size: .72rem;
   font-weight: 800;

@@ -13,8 +13,8 @@
   [role="option"],
   [tabindex]:not([tabindex="-1"])
 ):focus-visible {
-  /* --ds-accent-text: the light-theme fill (#22b978) is 2.5:1 on surfaces; 1.4.11 needs 3:1. */
-  outline: var(--focus-width) solid var(--ds-accent-text);
+  /* --ds-accent-text: the light-theme fill (var(--ds-accent)) is 2.5:1 on surfaces; 1.4.11 needs 3:1. */
+  outline: var(--focus-width) solid var(--ds-focus, var(--ds-accent-text));
   outline-offset: var(--focus-offset);
 }
 
@@ -48,7 +48,7 @@
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--ds-accent);
-  color: #06120c;
+  color: var(--ds-accent-contrast);
   font-size: var(--font-size-sm);
   font-weight: var(--font-bold);
 }

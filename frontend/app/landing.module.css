@@ -1,31 +1,30 @@
 /*
  * Ramuvi public landing page.
  *
- * Palette: the candidate brand colours recorded in the Notion identity spec
- * (navy #142B60, petrol #075F60, gold #D4A74B reserved for brand marks) over a
- * cool neutral base. They are scoped to this page (--lp-*) on purpose: the
- * identity is still in validation, so the app-wide tokens in styles/theme.css
- * are not changed. Both themes follow html[data-theme] like the rest of the
- * app. Contrast pairs are checked by e2e/ramuvi-entry-points.spec.ts (axe).
+ * v0.14: the C4.3 identity was accepted on 01/12, so the page-scoped palette
+ * (--lp-*) now points at the app-wide tokens: carbono shell for the Teach card
+ * (it replaces the navy candidate), petróleo accent and the Marco gold reserved
+ * for brand marks. Both themes follow html[data-theme] like the rest of the app.
+ * Contrast pairs are checked by e2e/ramuvi-entry-points.spec.ts (axe).
  */
 
 .page {
-  --lp-canvas: #f4f6f9;
-  --lp-surface: #ffffff;
-  --lp-ink: #0e1a33;
-  --lp-muted: #44526a;
-  --lp-line: #d5dce6;
-  --lp-line-strong: #a9b4c4;
-  --lp-navy: #142b60;
-  --lp-navy-ink: #ffffff;
-  --lp-navy-muted: #c9d3ea;
-  --lp-petrol: #075f60;
-  --lp-petrol-ink: #ffffff;
-  --lp-petrol-hover: #054849;
-  --lp-petrol-text: #075f60;
-  --lp-petrol-tint: #e4efef;
-  --lp-gold: #d4a74b;
-  --lp-focus: #142b60;
+  --lp-canvas: var(--ds-canvas);
+  --lp-surface: var(--ds-surface);
+  --lp-ink: var(--ds-text-primary);
+  --lp-muted: var(--ds-text-secondary);
+  --lp-line: var(--ds-border);
+  --lp-line-strong: var(--ds-border-control);
+  --lp-navy: var(--ds-shell);
+  --lp-navy-ink: var(--ds-on-shell);
+  --lp-navy-muted: var(--ds-on-shell-muted);
+  --lp-petrol: var(--ds-accent);
+  --lp-petrol-ink: var(--ds-accent-contrast);
+  --lp-petrol-hover: var(--ds-accent-strong);
+  --lp-petrol-text: var(--ds-accent-text);
+  --lp-petrol-tint: var(--ds-selected-surface);
+  --lp-gold: var(--ds-marco-mark);
+  --lp-focus: var(--ds-focus);
 
   min-height: 100vh;
   display: flex;
@@ -36,23 +35,9 @@
   line-height: 1.6;
 }
 
+/* Dark: the carbono shell sits one step above the canvas so the Teach card keeps its edge. */
 :global(html[data-theme="dark"]) .page {
-  --lp-canvas: #0a1020;
-  --lp-surface: #10192d;
-  --lp-ink: #eaf0f7;
-  --lp-muted: #a8b5ca;
-  --lp-line: #24314b;
-  --lp-line-strong: #4a5a78;
-  --lp-navy: #1a326f;
-  --lp-navy-ink: #ffffff;
-  --lp-navy-muted: #ccd6ee;
-  --lp-petrol: #7fd4ce;
-  --lp-petrol-ink: #04201f;
-  --lp-petrol-hover: #a6e4df;
-  --lp-petrol-text: #8fdad4;
-  --lp-petrol-tint: #0d2628;
-  --lp-gold: #d4a74b;
-  --lp-focus: #9fd9ff;
+  --lp-navy: #23282b;
 }
 
 .page a {
@@ -494,10 +479,10 @@
 }
 .page .envTeach .envLink {
   background: var(--lp-navy-ink);
-  color: #142b60;
+  color: var(--lp-navy);
 }
 .page .envTeach .envLink:hover {
-  background: #e3e9f7;
+  background: color-mix(in srgb, var(--lp-navy-ink) 86%, var(--lp-navy));
 }
 .page .envTeach .envLink:focus-visible {
   outline-color: var(--lp-navy-ink);

@@ -2,6 +2,7 @@ package br.com.arenadev.session;
 
 import br.com.arenadev.classroom.ClassroomService;
 import br.com.arenadev.classroom.StudentService;
+import br.com.arenadev.study.StudyPrincipalResolver;
 import br.com.arenadev.support.SharedPostgres;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +10,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +47,7 @@ class LinkedStudentDeclaredJoinIT {
     @Autowired private SessionService sessions;
     @Autowired private SessionJoinService joins;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private StudyPrincipalResolver studyPrincipals;
 
     @Test
     void linkedStudentCannotBeImpersonatedByRegistrationNameOrEmail() {
@@ -144,26 +151,69 @@ class LinkedStudentDeclaredJoinIT {
         assertThat(claims(member.id())).isZero();
     }
 
+    /**
+     * I0 (01/12/2026): someone with the projected code typed the name of a student without an
+     * account and ticked "remember this device" (180-day LIVE claim). Before the fix that claim kept
+     * entering as the student even after the real student linked an account. Here the link is the
+     * bare FK insert, so this test covers claims that predate the revocation on link (fail-closed
+     * at use time); the revocation itself is covered by DeviceClaimRevocationOnLinkIT.
+     */
     @Test
-    void deviceClaimIssuedBeforeTheLinkStillReentersTheLiveClass() {
+    void deviceClaimIssuedBeforeTheLinkNoLongerEntersOnceTheStudentHasAnAccount() {
         String suffix = suffix();
         UUID room = room();
         var student = students.create("DC-" + suffix, "Davi Dispositivo " + suffix, null);
         classrooms.enroll(room, student.id());
         UUID session = sessions.start(room, "Aula", Set.of()).id();
         String code = joins.ensureCode(session).code();
-        var first = joins.join(code, "DC-" + suffix, true);
+        var first = joins.join(code, "Davi Dispositivo " + suffix, true);
+        assertThat(first.deviceToken()).isNotBlank();
         joins.markConnected(session, first.access().token());
         joins.markDisconnected(session, first.access().token());
+        // Unlinked: the remembered device still works (the guest path is preserved).
+        assertThat(joins.recognizeDevice(code, first.deviceToken()).displayName()).isNotBlank();
+
+        linkActiveAccount(student.id());
+        Object tokenBefore = participant(session, student.id()).get("access_token_hash");
+
+        String unknownDevice = catchMessage(() -> joins.joinRememberedDevice(code, "token-que-nao-existe"));
+        assertThat(catchMessage(() -> joins.recognizeDevice(code, first.deviceToken())))
+                .as("no name is revealed for the device").isEqualTo(unknownDevice);
+        assertThat(catchMessage(() -> joins.joinRememberedDevice(code, first.deviceToken())))
+                .as("same reply as an unknown device").isEqualTo(unknownDevice);
+        assertThatThrownBy(() -> joins.join(code, "DC-" + suffix, true))
+                .isInstanceOf(SessionJoinService.UnknownParticipantIdentityException.class);
+        assertThat(participant(session, student.id()).get("access_token_hash"))
+                .as("the refusals issue no new participant token").isEqualTo(tokenBefore);
+
+        // The account remains the way in.
+        var member = joins.issueMemberAccess(session, student.id());
+        assertThat(joins.validateParticipantToken(session, member.token()).getStudent().getId())
+                .isEqualTo(student.id());
+    }
+
+    @Test
+    void legacyStudyClaimOfALinkedStudentIsRefusedWhileTheKillSwitchIsOn() {
+        String suffix = suffix();
+        UUID room = room();
+        var student = students.create("LG-" + suffix, "Lia Legada " + suffix, null);
+        UUID enrollment = classrooms.enroll(room, student.id()).enrollmentId();
+        String token = "legacy-" + suffix;
+        jdbc.update("""
+                insert into enrollment_device_claims (id, enrollment_id, token_hash, expires_at, scope)
+                values (?, ?, ?, now() + interval '30 days', 'LEGACY')""",
+                UUID.randomUUID(), enrollment, sha256(token));
+        // Production keeps APP_STUDY_LEGACY_DEVICE_CLAIMS_STUDY_ENABLED=true (default).
+        assertThat(studyPrincipals.resolve(token).userId()).isEqualTo(student.id());
 
         linkActiveAccount(student.id());
 
-        assertThatThrownBy(() -> joins.join(code, "DC-" + suffix, false))
-                .isInstanceOf(SessionJoinService.UnknownParticipantIdentityException.class);
-        var again = joins.joinRememberedDevice(code, first.deviceToken());
-        assertThat(again.studentId()).isEqualTo(student.id());
-        assertThat(joins.validateParticipantToken(session, again.token()).getStudent().getId())
-                .isEqualTo(student.id());
+        assertThatThrownBy(() -> studyPrincipals.resolve(token))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("401");
+        assertThatThrownBy(() -> studyPrincipals.resolveForLiveDiscovery(token))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("401");
     }
 
     @Test
@@ -210,6 +260,24 @@ class LinkedStudentDeclaredJoinIT {
     private void linkActiveAccount(UUID studentId) {
         jdbc.update("insert into student_accounts (id, student_id, status) values (?, ?, 'ACTIVE')",
                 UUID.randomUUID(), studentId);
+    }
+
+    private static String catchMessage(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException error) {
+            return error.getClass().getSimpleName() + ": " + error.getMessage();
+        }
+        throw new AssertionError("expected a refusal");
+    }
+
+    private static String sha256(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private Throwable catchJoin(String code, String identity) {

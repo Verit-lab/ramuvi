@@ -96,6 +96,7 @@ class InteractiveDeliveryDisabledIT extends InteractiveDeliveryFixture {
 
         // Revocation is checked at every request (authorization point = request).
         classrooms.remove(learner.classroomId(), learner.studentId());
+        classrooms.remove(learner.classroomId(), learner.deviceStudentId());
         UUID ownStage = own.stages().getFirst().id();
         assertThatThrownBy(() -> verified.content(own.id(), ownStage,
                 learner.identity().issuer(), learner.identity().subject()))
@@ -112,10 +113,11 @@ class InteractiveDeliveryDisabledIT extends InteractiveDeliveryFixture {
         var journey = published(learner.classroomId(), "# Antes\n\nTexto concluído.", "# Depois\n\nConvencional.");
         UUID first = journey.stages().getFirst().id();
         UUID second = journey.stages().get(1).id();
-        study.complete(journey.id(), first, learner.device());
+        String base = "/api/learn/journeys/" + journey.id() + "/contents/";
+        // Same student as the X-Study-Token below (the classmate without an account).
+        assertThat(post(base + first + "/complete", learner.legacyToken()).statusCode()).isEqualTo(200);
         addMarker(journey, 0);
 
-        String base = "/api/learn/journeys/" + journey.id() + "/contents/";
         var read = get(base + first, learner.legacyToken());
         assertThat(read.statusCode()).isEqualTo(200);
         assertPrivateNoStore(read);

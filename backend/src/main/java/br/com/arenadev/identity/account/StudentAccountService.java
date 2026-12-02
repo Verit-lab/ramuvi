@@ -1,5 +1,6 @@
 package br.com.arenadev.identity.account;
 
+import br.com.arenadev.identity.DeviceClaimService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -26,9 +27,11 @@ public class StudentAccountService {
     private static final Duration INVITE_TTL = Duration.ofDays(7);
     private final SecureRandom random = new SecureRandom();
     private final JdbcTemplate jdbc;
+    private final DeviceClaimService deviceClaims;
 
-    public StudentAccountService(JdbcTemplate jdbc) {
+    public StudentAccountService(JdbcTemplate jdbc, DeviceClaimService deviceClaims) {
         this.jdbc = jdbc;
+        this.deviceClaims = deviceClaims;
     }
 
     public enum Method { OIDC, EMAIL_OTP }
@@ -296,6 +299,8 @@ public class StudentAccountService {
             } catch (DataIntegrityViolationException conflict) {
                 throw new IllegalArgumentException("Vínculo de aluno já existente.", conflict);
             }
+            // Remembered devices were issued from a typed name; from now on only the account proves ownership.
+            deviceClaims.revokeAllForStudent(invite.studentId());
         }
         int claimed = jdbc.update("""
                 update student_enrollment_invites
