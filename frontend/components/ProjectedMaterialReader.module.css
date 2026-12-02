@@ -33,14 +33,14 @@
   padding: clamp(.25rem, 1vw, 1rem) 0;
   scrollbar-gutter: stable;
 }
-.body:focus-visible { outline: 3px solid #58f3a7; outline-offset: -4px; }
+.body:focus-visible { outline: 3px solid var(--projector-accent); outline-offset: -4px; }
 .markdown { display: grid; gap: 1rem; overflow-wrap: anywhere; }
 .segment { min-width: 0; display: flow-root; }
 /* A body that opens with its title must not start with an empty gap. */
 .markdown > :first-child > :first-child,
 .markdown > :first-child > :first-child > :first-child { margin-top: 0; }
 .segment :is(pre,table) { max-width: 100%; }
-.markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.2; margin: 1.1em 0 .5em; color: #fff; }
+.markdown :is(h1,h2,h3,h4,h5,h6) { line-height: 1.2; margin: 1.1em 0 .5em; color: var(--projector-text); }
 .markdown h1 { font-size: calc(clamp(1.8rem, 2.9vw, 3.4rem) * var(--material-scale, 1)); }
 .markdown h2 { font-size: calc(clamp(1.55rem, 2.5vw, 2.9rem) * var(--material-scale, 1)); }
 .markdown h3 { font-size: calc(clamp(1.3rem, 2vw, 2.3rem) * var(--material-scale, 1)); }
@@ -50,17 +50,17 @@
 .markdown :is(ul,ol) { padding-inline-start: 1.65em; }
 .markdown li { margin-block: .22em; }
 .markdown :is(pre,code), .plain { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-.markdown code { font-size: .9em; background: #24372f; border-radius: .3rem; padding: .08em .3em; }
-.markdown pre { overflow: auto; max-width: 100%; border: 1px solid #4a6559; border-radius: .7rem; padding: 1rem; background: #07110c; }
+.markdown code { font-size: .9em; background: var(--projector-option); border-radius: .3rem; padding: .08em .3em; }
+.markdown pre { overflow: auto; max-width: 100%; border: 1px solid var(--projector-line); border-radius: .7rem; padding: 1rem; background: var(--projector-canvas); }
 /* Code scales only on the projector; the shared body keeps the student's sizes. */
 .reader .markdown pre { font-size: calc(1rem * var(--material-scale, 1)); }
 .markdown pre code { padding: 0; background: none; }
-.markdown blockquote { margin: 1rem 0; padding: .4rem 1.25rem; border-inline-start: .3rem solid #58f3a7; }
+.markdown blockquote { margin: 1rem 0; padding: .4rem 1.25rem; border-inline-start: .3rem solid var(--projector-accent); }
 .markdown table { width: 100%; border-collapse: collapse; }
-.markdown th,.markdown td { padding: .55rem .85rem; border: 1px solid #648376; vertical-align: top; text-align: start; }
-.markdown th { background: #20382d; }
-.markdown :is(strong,b) { color: #fff; }
-.callout { border: 1px solid #648376; border-inline-start: .4rem solid #58f3a7; border-radius: .8rem; background: #21382e; padding: .7rem 1.25rem; }
+.markdown th,.markdown td { padding: .55rem .85rem; border: 1px solid color-mix(in srgb, var(--projector-muted) 60%, transparent); vertical-align: top; text-align: start; }
+.markdown th { background: var(--projector-option); }
+.markdown :is(strong,b) { color: var(--projector-text); }
+.callout { border: 1px solid color-mix(in srgb, var(--projector-muted) 60%, transparent); border-inline-start: .4rem solid var(--projector-accent); border-radius: .8rem; background: var(--projector-surface); padding: .7rem 1.25rem; }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(clamp(1.1rem, 1.7vw, 1.65rem) * var(--material-scale, 1)); line-height: 1.65; margin: 0; }
 
 @media (max-width: 48rem) {

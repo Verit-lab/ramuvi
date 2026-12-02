@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",
-    background_color: "#08100e",
-    theme_color: "#08100e",
+    background_color: "#171a1c",
+    theme_color: "#171a1c",
     lang: "pt-BR",
     icons: [
       { src: "/icons/ramuvi-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
