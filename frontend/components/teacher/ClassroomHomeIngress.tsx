@@ -60,12 +60,24 @@ export function ClassroomHomeIngress({ classroomId, classroomActive, shareLink, 
       : status?.recoverable ? "Convite ativo. Recupere o link na gestão da turma."
       : "Convite ativo. O link não pode ser exibido novamente; gere outro somente se necessário."
     : status?.expired ? "Convite expirado." : "Nenhum convite ativo.";
+  // v0.14: the state is also a text chip, so color is never the only signal.
+  const invitationState: { key: "active" | "expired" | "none" | "error" | "loading" | "inactive"; label: string } =
+    !classroomActive ? { key: "inactive", label: "Turma inativa" }
+    : state.kind === "loading" ? { key: "loading", label: "Consultando" }
+    : state.kind === "error" ? { key: "error", label: "Indisponível" }
+    : activeLink ? { key: "active", label: "Ativo" }
+    : status?.expired ? { key: "expired", label: "Expirado" }
+    : { key: "none", label: "Sem convite" };
+  const pending = status?.pendingRequests ?? 0;
 
   return (
     <section className={styles.ingressCard} aria-label="Ingresso de alunos" data-testid="classroom-home-ingress">
       <div className={styles.ingressRow}>
         <div className={styles.ingressCopy}>
-          <h3>Convidar alunos</h3>
+          <div className={styles.ingressHeading}>
+            <h3>Convidar alunos</h3>
+            <span className={styles.ingressState} data-state={invitationState.key} data-testid="classroom-home-ingress-state">{invitationState.label}</span>
+          </div>
           <p role="status">{invitationMessage}</p>
         </div>
         <div className={styles.ingressActions}>
@@ -80,11 +92,11 @@ export function ClassroomHomeIngress({ classroomId, classroomActive, shareLink, 
           <button type="button" className="button ghost small" onClick={onManage}>Gerenciar convite</button>
         </div>
       </div>
-      {status && <div className={styles.ingressPending}>
-        <span role="status">{status.pendingRequests === 0 ? "Nenhum pedido aguardando."
-          : status.pendingRequests === 1 ? "1 pedido aguardando aprovação"
-          : `${status.pendingRequests} pedidos aguardando aprovação`}</span>
-        {status.pendingRequests > 0 && <button type="button" className="button secondary small" onClick={() => setReviewOpen(true)}>Analisar pedidos</button>}
+      {status && <div className={styles.ingressPending} data-pending={pending > 0 ? "true" : "false"}>
+        <span role="status">{pending === 0 ? "Nenhum pedido aguardando."
+          : pending === 1 ? "1 pedido aguardando aprovação"
+          : `${pending} pedidos aguardando aprovação`}</span>
+        {pending > 0 && <button type="button" className="button secondary small" onClick={() => setReviewOpen(true)}>Analisar pedidos</button>}
         <button type="button" className="button ghost small" onClick={refresh}>Atualizar ingresso</button>
       </div>}
       <Modal open={reviewOpen} title="Pedidos de ingresso" size="large" onClose={() => { setReviewOpen(false); refresh(); }}>

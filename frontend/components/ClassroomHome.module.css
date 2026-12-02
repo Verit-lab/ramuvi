@@ -84,12 +84,13 @@
 }
 
 .sessionPanelLive {
-  border-color: color-mix(in srgb, var(--classroom-accent, var(--accent)) 38%, var(--ds-border));
-  background: color-mix(
-    in srgb,
-    var(--classroom-tint, var(--accent)) 7%,
-    var(--ds-surface-inset)
-  );
+  border-color: color-mix(in srgb, var(--ds-live) 45%, var(--ds-border));
+  background: color-mix(in srgb, var(--ds-live-surface) 55%, var(--ds-surface-inset));
+}
+
+/* "Ao vivo" uses the semantic live token; the kicker text carries the state too. */
+.sessionPanelLive .sessionKicker {
+  color: var(--ds-live);
 }
 
 .sessionPanelDisabled {
@@ -153,9 +154,9 @@
   gap: var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  color: #07110d;
+  color: var(--ds-accent-contrast);
   text-align: left;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--ds-shadow-panel, 0 1px 2px rgba(0, 0, 0, 0.18));
   transition:
     transform var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard),
@@ -168,28 +169,24 @@
   transform: translateY(-1px);
 }
 
+/* v0.14 C4.3: the primary action stays petróleo (--ds-accent) in both tones. */
 .sessionActionStart {
-  border-color: rgba(102, 255, 184, 0.58);
-  background: var(--accent);
-}
-
-.sessionActionStart:hover:not(:disabled),
-.sessionActionStart:focus-visible {
-  border-color: rgba(122, 255, 193, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  border-color: var(--ds-accent-strong);
+  background: var(--ds-accent);
 }
 
 .sessionActionResume {
-  border-color: rgba(91, 241, 169, 0.58);
-  background: var(--accent);
+  border-color: var(--ds-accent-strong);
+  background: var(--ds-accent);
 }
 
+.sessionActionStart:hover:not(:disabled),
+.sessionActionStart:focus-visible,
 .sessionActionResume:hover:not(:disabled),
 .sessionActionResume:focus-visible {
-  border-color: rgba(115, 255, 191, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  border-color: var(--ds-accent-strong);
+  background: var(--ds-accent-strong);
+  box-shadow: var(--ds-shadow-elevated, 0 2px 6px rgba(0, 0, 0, 0.2));
 }
 
 .sessionActionDisabled {
@@ -206,7 +203,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: rgba(7, 17, 13, 0.12);
+  background: color-mix(in srgb, var(--ds-accent-contrast) 14%, transparent);
   font-size: var(--font-size-lg);
   font-weight: var(--font-extrabold);
 }
@@ -375,6 +372,10 @@
   .sessionAction {
     transition: none;
   }
+  .sessionAction:hover:not(:disabled),
+  .sessionAction:focus-visible {
+    transform: none;
+  }
 }
 
 .internalCode{margin:10px 0 0;color:var(--ds-text-secondary);font-size:var(--font-size-sm);line-height:1.5;overflow-wrap:anywhere}
@@ -388,3 +389,61 @@
   min-width: 0;
 }
 .operationsGrid > * { min-width: 0; }
+
+/* v0.14 · convite: estado em texto + marcador, nunca só cor. */
+.ingressHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ingressState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--radius-pill);
+  background: var(--ds-surface-subtle, var(--ds-surface-raised));
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-bold, 700);
+  line-height: 1.4;
+}
+
+.ingressState::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+.ingressState[data-state="active"] {
+  border-color: color-mix(in srgb, var(--ds-success) 40%, var(--ds-border));
+  background: var(--ds-success-surface);
+  color: var(--ds-success);
+}
+
+.ingressState[data-state="expired"] {
+  border-color: color-mix(in srgb, var(--ds-warning) 40%, var(--ds-border));
+  background: var(--ds-warning-surface);
+  color: var(--ds-warning-text);
+}
+
+.ingressState[data-state="error"] {
+  border-color: color-mix(in srgb, var(--ds-danger) 40%, var(--ds-border));
+  background: var(--ds-danger-surface);
+  color: var(--ds-danger-text);
+}
+
+.ingressPending[data-pending="true"] {
+  margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--space-4);
+  border-top-color: color-mix(in srgb, var(--ds-warning) 35%, var(--ds-border));
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--ds-warning-surface);
+  color: var(--ds-warning-text);
+  font-weight: var(--font-bold, 700);
+}
