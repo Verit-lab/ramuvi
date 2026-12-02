@@ -12,6 +12,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /**
  * Remembered-device claims (ADR-0005, restricted by ADR-0075).
@@ -19,6 +20,10 @@ import java.util.HexFormat;
  * by declared information in front of the teacher. Such a claim is NOT a proof
  * of identity: by default it only re-enters live sessions and is rejected by
  * every study endpoint ({@link #requireUsableForStudy}).
+ *
+ * <p>A claim never outlives the account link (ADR-0076 D5): it is refused for a Student linked to
+ * an ACTIVE StudentAccount ({@link #requireUsable}) and revoked when the link is made
+ * ({@link #revokeAllForStudent}). The account is the only proof of ownership from then on.
  */
 @Service
 public class DeviceClaimService {
@@ -72,6 +77,12 @@ public class DeviceClaimService {
         if (!claim.isUsableAt(now) || !claim.getEnrollment().isActive()) {
             throw invalidClaim();
         }
+        // The claim may have been obtained by typing the name of a then-unlinked student. Once the
+        // Student has an account, only the account enters (fail-closed; covers claims issued before
+        // the revocation on link existed). Same reply as an unknown token: no account enumeration.
+        if (repository.hasActiveLinkedAccount(claim.getEnrollment().getStudent().getId())) {
+            throw invalidClaim();
+        }
         return claim;
     }
 
@@ -86,6 +97,15 @@ public class DeviceClaimService {
         repository.findByTokenHash(hashToken(rawToken.trim()))
                 .filter(claim -> claim.getRevokedAt() == null)
                 .ifPresent(claim -> claim.revoke(Instant.now()));
+    }
+
+    /**
+     * Called by every flow that links a StudentAccount to a Student (invite claim, join link,
+     * teacher approval). Revocation is permanent: a later DISABLED account does not revive them.
+     */
+    @Transactional
+    public int revokeAllForStudent(UUID studentId) {
+        return repository.revokeAllForStudent(studentId, Instant.now());
     }
 
     private String generateToken() {

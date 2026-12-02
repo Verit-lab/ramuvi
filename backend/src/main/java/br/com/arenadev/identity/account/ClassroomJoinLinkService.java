@@ -1,5 +1,6 @@
 package br.com.arenadev.identity.account;
 
+import br.com.arenadev.identity.DeviceClaimService;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,15 +59,18 @@ public class ClassroomJoinLinkService {
     private final SecureRandom random = new SecureRandom();
     private final boolean autoEmailLinkEnabled;
     private final JoinLinkSecretCipher cipher;
+    private final DeviceClaimService deviceClaims;
 
     public ClassroomJoinLinkService(
             JdbcTemplate jdbc,
             @Value("${app.student-identity.auto-email-link-enabled:false}") boolean autoEmailLinkEnabled,
-            JoinLinkSecretCipher cipher
+            JoinLinkSecretCipher cipher,
+            DeviceClaimService deviceClaims
     ) {
         this.jdbc = jdbc;
         this.autoEmailLinkEnabled = autoEmailLinkEnabled;
         this.cipher = cipher;
+        this.deviceClaims = deviceClaims;
     }
 
     // ------------------------------------------------------------------ teacher
@@ -567,6 +571,8 @@ public class ClassroomJoinLinkService {
                 """, studentId, accountId);
         // unique(student_accounts.student_id) rejects a second owner at commit time too.
         if (updated != 1) throw new IllegalStateException("A conta mudou durante o ingresso. Tente novamente.");
+        // Remembered devices were issued from a typed name; from now on only the account proves ownership.
+        deviceClaims.revokeAllForStudent(studentId);
     }
 
     private UUID createStudent(String name, String email) {
