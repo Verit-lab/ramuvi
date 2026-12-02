@@ -116,14 +116,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <div className={classroomHomeStyles.sessionCopy}>
             <span className={classroomHomeStyles.sessionKicker}>
               {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
-              {arenaCta.live ? "SESSÃO EM ANDAMENTO" : "AULA AO VIVO"}
+              {arenaCta.live ? "AULA EM ANDAMENTO" : "AULA AO VIVO"}
             </span>
             <strong className={classroomHomeStyles.sessionTitle}>
               {arenaCta.live
                 ? arenaCta.title
                 : arenaCta.disabled
                   ? "Arena indisponível"
-                  : "Nenhuma sessão em andamento"}
+                  : "Nenhuma aula em andamento"}
             </strong>
             <p>{arenaCta.description}</p>
             {arenaCta.live && sessionParticipants.length > 0 && (
