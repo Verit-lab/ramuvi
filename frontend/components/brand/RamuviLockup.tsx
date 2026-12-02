@@ -3,13 +3,8 @@ import { BRAND } from "@/lib/brand";
 function MarcoGeometry() {
   return <>
     <path fill="currentColor" d="M13.5 50H30.5V84H13.5ZM13.5 50A41.5 41.5 0 0 1 55 8.5L55 25.5A24.5 24.5 0 0 0 30.5 50ZM55 8.5H59V25.5H55Z"/>
-    <path fill="var(--theme-marco-mark)" d="M82 7.5L97 22.5L82 37.5L67 22.5Z"/>
+    <path fill="var(--ds-marco-mark)" d="M82 7.5L97 22.5L82 37.5L67 22.5Z"/>
   </>;
-}
-
-/** Compact mark, never a second wordmark or an environment badge. */
-export function RamuviBrandSymbol({ className }: { className?: string }) {
-  return <svg className={className} viewBox="-0.75 -8.75 112 112" aria-hidden="true" focusable="false"><MarcoGeometry /></svg>;
 }
 
 type Props = { environment: "teach" | "learn"; className?: string };
@@ -28,7 +23,7 @@ export default function RamuviLockup({ environment, className }: Props) {
         <path transform="translate(114 0)" d="M0 12H8V26H0ZM28 26A14 14 0 0 1 0 26L8 26A6 6 0 0 0 20 26ZM20 12H28V40H20Z"/>
         <path transform="translate(147 0)" d="M0 12L8.69 12L15.34 27.73L22 12L30.69 12L18.84 40L11.85 40Z"/>
         <path transform="translate(183.69 0)" d="M0 16H8V40H0Z"/>
-        <path fill="var(--theme-marco-mark)" transform="translate(183.69 0)" d="M4 -2L10 4L4 10L-2 4Z"/>
+        <path fill="var(--ds-marco-mark)" transform="translate(183.69 0)" d="M4 -2L10 4L4 10L-2 4Z"/>
       </g>
       <g transform="translate(482.18 16.14) scale(1.7)" fill="var(--ds-text-secondary)">
         {environment === "teach" ? <>

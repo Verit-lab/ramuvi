@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: BRAND.description,
   applicationName: BRAND.name,
   manifest: "/manifest.webmanifest",
-  // v0.12: icons repeat the in-app Ramuvi mark (accent square, dark "R").
+  // C4.3: official Marco symbol, optimized for small app icons.
   icons: {
     icon: [
       { url: "/icons/ramuvi.svg", type: "image/svg+xml" },
@@ -34,8 +34,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#08100e" },
-    { media: "(prefers-color-scheme: light)", color: "#e9eeeb" },
+    { media: "(prefers-color-scheme: dark)", color: "#111314" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f4ef" },
   ],
 };
 

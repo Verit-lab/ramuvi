@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ARENA_NAV_GROUPS, arenaNavEntryActive, type ArenaNavEntry } from "./arena-navigation";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { Button, Menu, MenuItem } from "@/components/ui";
-import RamuviLockup, { RamuviBrandSymbol } from "@/components/brand/RamuviLockup";
+import RamuviLockup from "@/components/brand/RamuviLockup";
+import RamuviMark from "@/components/brand/RamuviMark";
 import styles from "./ArenaLiveChrome.module.css";
 
 import type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
@@ -123,7 +124,7 @@ export function ArenaSidebar({
       <button type="button" className="arena-nav-brand" onClick={onGoDashboard}
         aria-label="Voltar para Turmas" title="Voltar para Turmas">
         <RamuviLockup environment="teach" className="arena-brand-lockup" />
-        <RamuviBrandSymbol className="arena-brand-symbol" />
+        <RamuviMark className="arena-brand-symbol" />
       </button>
       <span className="arena-nav-mobile-title" aria-hidden="true"><strong>Arena</strong></span>
       <div className="arena-nav-mobile-projector">{projectorAction}</div>

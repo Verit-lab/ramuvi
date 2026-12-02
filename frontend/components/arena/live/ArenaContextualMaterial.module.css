@@ -82,7 +82,7 @@
   font-weight: 750;
   cursor: pointer;
 }
-.presentAction { background: var(--ds-accent); color: var(--ds-on-accent, #07120d); }
+.presentAction { background: var(--ds-accent); color: var(--ds-accent-contrast); }
 .withdrawAction { background: var(--ds-surface-subtle); color: var(--ds-text-primary); }
 .presentAction:focus-visible, .withdrawAction:focus-visible { outline: 3px solid var(--ds-accent); outline-offset: 2px; }
 .presentAction:disabled, .withdrawAction:disabled { opacity: .55; cursor: not-allowed; }

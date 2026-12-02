@@ -1,5 +1,6 @@
 "use client";
 
+import RamuviMark from "@/components/brand/RamuviMark";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeJoinCode } from "@/lib/app-state";
 import { reconcileStageVersion, stageFromEvent } from "@/lib/material-section-sync";
@@ -681,7 +682,7 @@ export default function ProjectorView() {
     return (
       <main className={styles.accessPage}>
         <section className={styles.accessCard}>
-          <div className={styles.brandMark}>A</div>
+          <div className={styles.brandMark} aria-hidden="true"><RamuviMark size={28} /></div>
           <span className={styles.eyebrow}>RAMUVI · MODO PROJETOR</span>
           <h1>Abra a sessão no projetor</h1>
           <p>
@@ -731,7 +732,7 @@ export default function ProjectorView() {
         inert={!headerVisible} aria-hidden={!headerVisible || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
           <header className={styles.header} data-testid="projector-header">
             <div className={styles.brand}>
-              <div className={styles.brandMark} aria-hidden="true">R</div>
+              <div className={styles.brandMark} aria-hidden="true"><RamuviMark size={28} /></div>
               <div>
                 <strong>RAMUVI</strong>
                 <span>Modo Projetor</span>

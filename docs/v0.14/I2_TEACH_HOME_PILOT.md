@@ -139,3 +139,9 @@ Telemetria da execução Claude I2.1: 58 turnos; input_tokens 84, cache_creation
 ## Gate e continuidade
 
 PR independente em rascunho. Integrar após conciliar #202–#204, aprovar os fundamentos e avaliar a tela real em ambiente de homologação. Depois, aplicar o mesmo sistema visual aos demais fluxos Teach, Learn, Arena, Projetor e superfícies públicas em fatias. Não alterar a worktree existente feat/v014-learn-navigation.
+
+## Reconciliação I1/I2 — 02/12/2026
+
+Baseline #205 7893f7f + #206 2b16c33 (CI 4/4 do #206). Merge de branches no piloto, não na main. Seis conflitos: layout, ArenaApp, ArenaLiveChrome, theme-preference, theme.css, tokens.css. Preservados boot centralizado e suas regressões, assinatura única Teach/Learn, nav I2.1 e cores/escala/fontes/tokens do #206. Arena compacta reaproveita RamuviMark (geometria pequena oficial), sem duplicar símbolo. Fontes locais também em public-base.css; incluídos avisos e licenças OFL dos três projetos provenientes de google/fonts. Teste estático do boot alinhado ao script compartilhado; testes de comportamento preservados.
+
+Verificação local: npm ci --offline (lockfile inalterado); typecheck, 694/694 testes, build Next de produção e lint dos arquivos de conflito (0 erros; 2 avisos preexistentes em ArenaApp), diff check. Primeira tentativa de build com symlink de node_modules falhou por resolução do Turbopack; corrigido com instalação isolada. CI anterior de cada PR não cobre combinação; E2E/visual e gate de merge ainda pendentes. Não integrar #206 separadamente enquanto a combinação está em revisão. Sem deploy, sem mudanças de domínio, flags ou worktree Learn existente.

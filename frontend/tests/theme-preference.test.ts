@@ -32,9 +32,9 @@ test("theme is applied before the application paints", () => {
 
 test("light theme is defined by the semantic theme contract", () => {
   assert.match(themeContract, /html\[data-theme="light"\]/);
-  // 11.7: calmer light canvas and off-white surfaces (glare reduction).
-  assert.match(themeContract, /--theme-canvas:\s*#e9eeeb/);
-  assert.match(themeContract, /--theme-surface-toolbar:\s*#fbfcfb/);
+  // v0.14 C4.3: marfim como tela de fundo e superfícies brancas por cima.
+  assert.match(themeContract, /--theme-canvas:\s*#f5f4ef/);
+  assert.match(themeContract, /--theme-surface-toolbar:\s*#ffffff/);
 });
 
 // ---- v0.14 I2: tema inicial = sistema; claro salvo se o sistema pedir escuro ----

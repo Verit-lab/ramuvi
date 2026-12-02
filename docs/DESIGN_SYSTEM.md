@@ -13,6 +13,18 @@ Princípios:
 5. backend continua autoritativo; a UI apenas representa seu estado;
 6. acessibilidade faz parte da Definition of Done.
 
+## v0.14 · Fundamentos C4.3
+
+A identidade C4.3 (aceita em 01/12/2026) é a base visual a partir da v0.14. Detalhes, decisões de 02/12 e evidências em [`docs/v0.14/I1_FUNDAMENTOS_C43.md`](v0.14/I1_FUNDAMENTOS_C43.md).
+
+- Paleta: carbono `#171a1c`, marfim `#f5f4ef`, petróleo `#075f60` (acento, claro) / `#3cc7bf` (escuro), ouro `#e8b354` reservado à marca (`--ds-marco*`). O ouro nunca substitui a cor da ação primária.
+- Tipografia: Bricolage Grotesque (`--font-family-display`, títulos), Inter (texto), JetBrains Mono (código). Escala `--type-caption` a `--type-h1`.
+- Estados: `--ds-success`, `--ds-warning`, `--ds-danger`, `--ds-info` e `--ds-live` (ao vivo), cada um com `-surface`. Cor nunca é o único indicador de estado.
+- Foco: `--ds-focus`, distinto do acento.
+- Projetor: tokens `--projector-*`, escuro por padrão, variante clara por `data-projector-theme="light"`, independente do tema pessoal.
+- Tema: Sistema por padrão, fallback claro.
+- Marca: `components/brand/RamuviMark.tsx` (símbolo Marco). Não desenhar marcas em texto.
+
 ## Tipografia
 
 | Papel | Token | Referência |
@@ -24,7 +36,7 @@ Princípios:
 | Título menor | `--font-size-lg` | 18px |
 | Título de card/seção | `--font-size-xl` | 20px |
 | Seção principal | `--font-size-2xl` | 24px |
-| Título de página | `--font-size-3xl` | 30px |
+| Título de página | `--font-size-3xl` (= `--type-h1`) | 32px |
 
 Evitar `7px`, `8px` e `9px` para informação funcional.
 
