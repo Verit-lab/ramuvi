@@ -129,7 +129,7 @@ test("teacher preview links return to /teach instead of the landing page", () =>
     assert.match(source, /\/teach\?journey=\$\{encodeURIComponent\(journeyId\)\}/);
     assert.doesNotMatch(source, /href=\{`\/\?journey=/);
   }
-  assert.match(journey, /<Link href="\/teach" className=\{styles\.studyBack\}>/);
+  assert.match(journey, /const backHref = teacherPreview \? "\/teach" : "\/learn\/journeys"/);
 });
 
 test("root metadata, manifest and icons use the Ramuvi identity", () => {

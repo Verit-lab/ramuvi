@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchStudyJourney, fetchTeacherStudyPreview, studyDeviceClaims, type JourneyContentView, type JourneyStudyView } from "@/lib/study-api";
 import { fetchVerifiedJourney, verifiedStudyAccess } from "@/lib/verified-study-api";
+import { progressBarAttributes } from "@/lib/learn-home-state";
 import styles from "@/components/study/study.module.css";
 import { studyExcerpt } from "@/lib/study-excerpt";
 
@@ -19,18 +20,25 @@ function ChevronIcon({ collapsed }: { collapsed: boolean }) { return <svg viewBo
 function PendingIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/></svg>; }
 function ReviewIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.4-5.5 9.2-5.5 9.2 5.5 9.2 5.5-3.4 5.5-9.2 5.5S2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>; }
 
+// CURRENT from the server means "next eligible content", not proof the learner started it.
+function stateLabelFor(state: JourneyContentView["state"]) {
+  return state === "COMPLETED" ? "Concluído" : state === "CURRENT" ? "Próximo conteúdo" : state === "AVAILABLE" ? "Disponível" : "Bloqueado";
+}
+
 function ContentRow({ journeyId, content, preview = false, teacherLocked = false }: { journeyId: string; content: JourneyContentView; preview?: boolean; teacherLocked?: boolean }) {
-  const stateLabel = preview ? "Disponível" : content.state === "COMPLETED" ? "Concluído" : content.state === "CURRENT" ? "Em andamento" : content.state === "AVAILABLE" ? "Disponível" : "Bloqueado";
+  const locked = !preview && content.state === "LOCKED";
+  const completed = !preview && content.state === "COMPLETED";
+  const stateLabel = preview ? "Disponível" : stateLabelFor(content.state);
   const marker = preview ? <PendingIcon /> : content.state === "COMPLETED" ? <CheckIcon /> : content.state === "CURRENT" ? <CurrentIcon /> : <PendingIcon />;
+  const lockedHint = teacherLocked ? "Aguarde a liberação deste capítulo pelo professor." : "Conclua o conteúdo anterior para avançar.";
   const body = <>
     <span className={`${styles.studyMarker} ${styles[`studyMarker${content.state}`]}`} aria-hidden="true">{marker}</span>
-    <span className={styles.studyContentText}><strong>{content.title}</strong>{studyExcerpt(content.description) && <span>{studyExcerpt(content.description)}</span>}{!preview && content.state === "LOCKED" && <small>{teacherLocked ? "Aguarde a liberação deste capítulo pelo professor." : "Conclua o conteúdo anterior para avançar."}</small>}</span>
-    {content.state === "LOCKED" && <span className={`${styles.studyState} ${styles.studyStateLOCKED}`}>{stateLabel}</span>}
-    <span className={`${styles.studyContinue} ${content.state === "COMPLETED" && !preview ? styles.studyReviewIcon : ""}`} aria-label={content.state === "COMPLETED" && !preview ? `Revisar ${content.title}` : undefined} title={content.state === "COMPLETED" && !preview ? "Revisar" : undefined}>{preview ? "Abrir" : content.state === "CURRENT" ? "Continuar" : content.state === "AVAILABLE" ? "Abrir" : content.state === "COMPLETED" ? <ReviewIcon /> : ""}</span>
+    <span className={styles.studyContentText}><strong>{content.title}</strong>{studyExcerpt(content.description) && <span>{studyExcerpt(content.description)}</span>}{!preview && <small>{locked ? `${stateLabel} · ${lockedHint}` : stateLabel}</small>}</span>
+    <span className={`${styles.studyContinue} ${completed ? styles.studyReviewIcon : ""}`} title={completed ? "Revisar" : undefined}>{preview ? "Abrir" : content.state === "CURRENT" ? "Abrir conteúdo" : content.state === "AVAILABLE" ? "Abrir" : completed ? <><ReviewIcon /><span className={styles.studyVisuallyHidden}>Revisar</span></> : ""}</span>
   </>;
-  return !preview && content.state === "LOCKED"
+  return locked
     ? <div className={`${styles.studyContentRow} ${styles.studyContentLocked}`} aria-disabled="true">{body}</div>
-    : <Link className={`${styles.studyContentRow} ${!preview && content.state === "CURRENT" ? styles.studyContentCurrent : ""}`} href={`/learn/journeys/${journeyId}/content/${content.id}${preview ? "?preview=teacher" : ""}`}>{body}</Link>;
+    : <Link prefetch={false} className={`${styles.studyContentRow} ${!preview && content.state === "CURRENT" ? styles.studyContentCurrent : ""}`} href={`/learn/journeys/${journeyId}/content/${content.id}${preview ? "?preview=teacher" : ""}`}>{body}</Link>;
 }
 
 function learnerJourneyDescription(description: string | null | undefined) {
@@ -56,6 +64,12 @@ export default function JourneyStudyPage() {
   const { journeyId } = useParams<{ journeyId: string }>();
   const searchParams = useSearchParams();
   const teacherPreview = searchParams.get("preview") === "teacher";
+  const [attempt, setAttempt] = useState(0);
+  // Keyed child: state never leaks across journeys, preview mode or retries.
+  return <JourneyStudyContent key={`${journeyId}:${teacherPreview ? "preview" : "learner"}:${attempt}`} journeyId={journeyId} teacherPreview={teacherPreview} onRetry={() => setAttempt((value) => value + 1)} />;
+}
+
+function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId: string; teacherPreview: boolean; onRetry: () => void }) {
   const [journey, setJourney] = useState<JourneyStudyView | null>(null);
   const [error, setError] = useState("");
   const [collapsedModules, setCollapsedModules] = useState<Set<string>>(new Set());
@@ -68,6 +82,7 @@ export default function JourneyStudyPage() {
     }
     try {
       const access = await verifiedStudyAccess();
+      if (!active) return;
       if (access.mode === "ACCOUNT") {
         // A verified session must not fall back to device tokens if access is denied.
         const data = await fetchVerifiedJourney(journeyId);
@@ -78,20 +93,31 @@ export default function JourneyStudyPage() {
       if (active) setError(caught instanceof Error ? caught.message : "Não foi possível validar seu acesso.");
       return;
     }
-    for (const claim of studyDeviceClaims()) { try { const data = await fetchStudyJourney(journeyId, claim.token); if (active) setJourney(data); return; } catch {} }
+    for (const claim of studyDeviceClaims()) { if (!active) return; try { const data = await fetchStudyJourney(journeyId, claim.token); if (active) setJourney(data); return; } catch {} }
     if (active) setError("Não foi possível abrir esta jornada.");
   })(); return () => { active = false; }; }, [journeyId, teacherPreview]);
+
+  // Fallback keys use the original module index, computed before any filtering.
+  const moduleKeys = journey ? journey.modules.map((journeyModule, index) => journeyModule.id || `module-${index}`) : [];
   useEffect(() => {
     if (!journey || collapseInitialized || teacherPreview) return;
-    const completed = journey.modules
-      .filter((journeyModule) => journeyModule.contents.length > 0 && journeyModule.contents.every((content) => content.state === "COMPLETED"))
-      .map((journeyModule, index) => journeyModule.id || `module-${index}`);
+    const keys = journey.modules.map((journeyModule, index) => journeyModule.id || `module-${index}`);
+    const completed = keys.filter((_, index) => {
+      const contents = journey.modules[index].contents;
+      return contents.length > 0 && contents.every((content) => content.state === "COMPLETED");
+    });
     setCollapsedModules(new Set(completed));
     setCollapseInitialized(true);
   }, [journey, collapseInitialized, teacherPreview]);
 
-  if (error) return <div className={styles.error}>{error}</div>;
-  if (!journey) return <div className={styles.empty}>Carregando jornada…</div>;
+  const backHref = teacherPreview ? "/teach" : "/learn/journeys";
+  const backLink = <Link prefetch={false} href={backHref} className={styles.studyBack}>← Voltar para Jornadas</Link>;
+
+  if (error) return <div className={styles.studyView}>
+    {backLink}
+    <div className={styles.error} role="alert"><p>{error}</p><button type="button" className={styles.button} onClick={onRetry}>Tentar novamente</button></div>
+  </div>;
+  if (!journey) return <div className={styles.empty} role="status">Carregando jornada…</div>;
 
   function toggleModule(key: string) {
     setCollapsedModules((currentSet) => {
@@ -100,34 +126,29 @@ export default function JourneyStudyPage() {
       return next;
     });
   }
-  function collapseAllModules(moduleKeys: string[]) {
-    setCollapsedModules(new Set(moduleKeys));
-  }
-  function expandAllModules() {
-    setCollapsedModules(new Set());
-  }
 
   const current = !teacherPreview ? currentContent(journey) : null;
+  const percent = progressBarAttributes(journey.progress.percent, "Progresso da jornada")["aria-valuenow"];
   return <div className={styles.studyView}>
     {teacherPreview && <div className={styles.teacherPreviewBar}><span><strong>ⓘ Prévia do professor</strong><span className={styles.previewDetail}> · sem registrar progresso</span></span><a href={`/teach?journey=${encodeURIComponent(journeyId)}`}>Editar jornada</a></div>}
-    {teacherPreview && <Link href="/teach" className={styles.studyBack}>← Voltar para Jornadas</Link>}
+    {backLink}
     <header className={styles.studyHeader}>
       <div><p className={styles.eyebrow}>Jornada de estudo</p><h1 className={styles.studyTitle}>{journey.title}</h1>{learnerJourneyDescription(journey.description) && <p className={styles.studyLead}>{learnerJourneyDescription(journey.description)}</p>}</div>
-      {!teacherPreview && <div className={styles.studyProgressNumber}><strong>{journey.progress.percent}%</strong><span>concluído</span></div>}
+      {!teacherPreview && <div className={styles.studyProgressNumber}><strong>{percent}%</strong><span>concluído</span></div>}
     </header>
-    {!teacherPreview && <><div className={styles.studyProgressTrack} aria-label={`${journey.progress.percent}% concluído`}><span style={{ width: `${journey.progress.percent}%` }} /></div>
-    <div className={styles.studyProgressMeta}><span>{journey.progress.completedContents} de {journey.progress.totalContents} conteúdos concluídos</span><span>{journey.progress.percent}%</span></div>
-    {current && <Link className={styles.studyResume} href={`/learn/journeys/${journey.id}/content/${current.content.id}`}><span className={styles.resumeIcon}><CurrentIcon /></span><span><small>CONTINUE DE ONDE PAROU · {current.moduleTitle}</small><strong>{current.content.title}</strong>{studyExcerpt(current.content.description) && <em>{studyExcerpt(current.content.description)}</em>}</span><b>Continuar</b></Link>}
-    {journey.progress.totalContents > 0 && journey.progress.percent === 100 && <div className={styles.studyComplete}><span><CheckIcon /></span><div><small>JORNADA CONCLUÍDA</small><strong>Você concluiu todos os conteúdos.</strong></div></div>}</>}
+    {!teacherPreview && <><div className={styles.studyProgressTrack} {...progressBarAttributes(journey.progress.percent, "Progresso da jornada")}><span style={{ width: `${percent}%` }} /></div>
+    <div className={styles.studyProgressMeta}><span>{journey.progress.completedContents} de {journey.progress.totalContents} conteúdos concluídos</span></div>
+    {current && <Link prefetch={false} className={styles.studyResume} href={`/learn/journeys/${journey.id}/content/${current.content.id}`}><span className={styles.resumeIcon}><CurrentIcon /></span><span><small>PRÓXIMO CONTEÚDO · {current.moduleTitle}</small><strong>{current.content.title}</strong>{studyExcerpt(current.content.description) && <em>{studyExcerpt(current.content.description)}</em>}</span><b>Abrir conteúdo</b></Link>}
+    {journey.progress.totalContents > 0 && journey.progress.completedContents === journey.progress.totalContents && <div className={styles.studyComplete}><span><CheckIcon /></span><div><small>JORNADA CONCLUÍDA</small><strong>Você concluiu todos os conteúdos.</strong></div></div>}</>}
 
     <div className={styles.studyModulesToolbar}>
       <span>{journey.modules.length} capítulos</span>
-      <div><button type="button" onClick={() => collapseAllModules(journey.modules.map((journeyModule, index) => journeyModule.id || `module-${index}`))}>Recolher tudo</button><button type="button" onClick={expandAllModules}>Expandir tudo</button></div>
+      <div><button type="button" onClick={() => setCollapsedModules(new Set(moduleKeys))}>Recolher tudo</button><button type="button" onClick={() => setCollapsedModules(new Set())}>Expandir tudo</button></div>
     </div>
     <div className={styles.studyModules}>{journey.modules.map((journeyModule, moduleIndex) => {
       const progress = moduleProgress(journeyModule.contents);
       const done = !teacherPreview && progress.total > 0 && progress.completed === progress.total;
-      const moduleKey = journeyModule.id || `module-${moduleIndex}`;
+      const moduleKey = moduleKeys[moduleIndex];
       const collapsed = collapsedModules.has(moduleKey);
       const hasCurrent = !teacherPreview && journeyModule.contents.some((content) => content.state === "CURRENT");
       return <section className={`${styles.studyModule} ${collapsed ? styles.studyModuleCollapsed : ""} ${hasCurrent ? styles.studyModuleActive : ""}`} key={moduleKey} aria-labelledby={`module-${moduleIndex}`}>
@@ -139,7 +160,7 @@ export default function JourneyStudyPage() {
               <span className={styles.studyModuleMeta}><span className={styles.studyModuleCount}>{teacherPreview ? `${progress.total} conteúdos` : `${progress.completed}/${progress.total}`}</span><span className={styles.studyModuleChevron} aria-hidden="true"><ChevronIcon collapsed={collapsed} /></span></span>
             </button>
           </header>
-          {!collapsed && <div className={styles.studyContents} id={`module-contents-${moduleIndex}`}>{journeyModule.contents.map((content) => <ContentRow key={content.id} journeyId={journey.id} content={content} preview={teacherPreview} teacherLocked={!teacherPreview && journey.releasedChapterCount != null && moduleIndex >= journey.releasedChapterCount} />)}</div>}
+          <div className={styles.studyContents} id={`module-contents-${moduleIndex}`} hidden={collapsed}>{!collapsed && journeyModule.contents.map((content) => <ContentRow key={content.id} journeyId={journey.id} content={content} preview={teacherPreview} teacherLocked={!teacherPreview && journey.releasedChapterCount != null && moduleIndex >= journey.releasedChapterCount} />)}</div>
         </div>
       </section>;
     })}</div>

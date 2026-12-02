@@ -232,3 +232,68 @@ test("I3: logout mantém barreira de conta até escolha explícita do modo por c
   await expect(page.getByText("Não foi possível carregar suas Jornadas.")).toBeVisible();
   expect(state.legacy).toBe(0);
 });
+
+
+test("I4b.1: percurso distingue estados, recolhe módulo sem ID correto e mantém o bloqueio", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  const item = (id: string, title: string, state: string) => ({ id, title, state, description: null, resourceId: null, hasExternalSource: false });
+  const view = { ...journeyView(false), title: "Fundamentos de Banco de Dados",
+    progress: { completedContents: 1, totalContents: 4, percent: 25 },
+    releasedChapterCount: 2,
+    modules: [
+      { id: null, title: "Modelo relacional", description: null, contents: [item("a", "Entidades e atributos", "CURRENT"), item("b", "Chaves", "AVAILABLE")] },
+      { id: null, title: "Consultas", description: null, contents: [item("c", "SELECT", "COMPLETED")] },
+      { id: "m3", title: "Consultas avançadas", description: null, contents: [item("d", "JOIN", "LOCKED")] },
+    ],
+  };
+  await page.route("**/api/student-account/study/journeys/" + journeyId, route => route.fulfill({ json: view }));
+  await page.goto("/learn/journeys/" + journeyId);
+  await expect(page.getByRole("heading", { name: view.title })).toBeVisible();
+  const progress = page.getByRole("progressbar", { name: "Progresso da jornada" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "25");
+  const active = page.getByRole("button", { name: /Modelo relacional/ });
+  const completed = page.getByRole("region", { name: "Consultas", exact: true }).getByRole("button");
+  await expect(active).toHaveAttribute("aria-expanded", "true");
+  await expect(completed).toHaveAttribute("aria-expanded", "false");
+  const collapsedId = await completed.getAttribute("aria-controls");
+  expect(collapsedId).not.toBeNull();
+  await expect(page.locator("#" + collapsedId)).toBeHidden();
+  await expect(page.getByRole("link", { name: /Entidades e atributos/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /Chaves/ })).toBeVisible();
+  await expect(page.getByText("Bloqueado · Aguarde a liberação deste capítulo pelo professor.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /JOIN/ })).toHaveCount(0);
+  await completed.click();
+  await expect(page.getByRole("link", { name: /SELECT.*Concluído.*Revisar/ })).toBeVisible();
+  await page.getByRole("button", { name: "Recolher tudo" }).click();
+  await expect(active).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Expandir tudo" }).click();
+  await expect(active).toHaveAttribute("aria-expanded", "true");
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await expect(page.getByRole("link", { name: /Voltar para Jornadas/ })).toHaveAttribute("href", "/learn/journeys");
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});
+
+test("I4b.1: erro na consulta do percurso permite tentativa explícita sem trocar identidade", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  let attempts = 0;
+  await page.route("**/api/student-account/study/journeys/" + journeyId, route => {
+    attempts += 1;
+    return attempts === 1 ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: journeyView(false) });
+  });
+  await page.goto("/learn/journeys/" + journeyId);
+  await expect(page.getByRole("alert").filter({ hasText: "Falha ao carregar Jornada (503)" })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  expect(attempts).toBe(1);
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByRole("heading", { name: "Jornada entre dispositivos" })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  expect(attempts).toBe(2);
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});

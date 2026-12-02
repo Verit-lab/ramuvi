@@ -136,7 +136,9 @@ test("study journey view uses vertical modules instead of nested cards", () => {
   assert.match(studyView, /studyModule/);
   assert.match(studyView, /studyContentRow/);
   assert.match(studyView, /Conclua o conteúdo anterior para avançar/);
-  assert.match(studyView, /Continuar/);
+  assert.match(studyView, /Próximo conteúdo/);
+  assert.match(studyView, /Abrir conteúdo/);
+  assert.match(studyView, /progressBarAttributes/);
   assert.match(studyCss, /Journey Study View — structural hierarchy, not nested cards/);
   assert.doesNotMatch(studyView, /className=\{styles\.hero\}/);
   assert.doesNotMatch(studyView, /className=\{styles\.card\}/);
