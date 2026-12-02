@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import PwaRuntime from "@/components/PwaRuntime";
 import { BRAND } from "@/lib/brand";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme-preference";
 // Public routes load only tokens and the accessibility foundation.
 import "../styles/public-base.css";
 
@@ -44,7 +45,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=localStorage.getItem('arena-dev-theme')||'system';var l=window.matchMedia('(prefers-color-scheme: light)').matches;var r=p==='system'?(l?'light':'dark'):p;document.documentElement.dataset.theme=r;document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=r;}catch(e){document.documentElement.dataset.theme='dark';}})();`,
+            // Sets dataset.theme from 'arena-dev-theme'; system = light unless the OS prefers dark.
+            __html: THEME_BOOT_SCRIPT,
           }}
         />
         <PwaRuntime />

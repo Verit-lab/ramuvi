@@ -95,8 +95,9 @@ test("Home mostra o estado do convite; gestão continua a controlar emissão e r
   assert.match(ingress, /ClassroomJoinShareActions/);
   assert.match(ingress, /fetchJoinLinkCapabilities/);
   assert.match(ingress, /fetchJoinLinkStatus/);
-  assert.match(ingress, /Convite ativo. O link não pode ser exibido novamente/);
-  assert.match(ingress, /canShare && shareLink/);
+  // v0.14 I2: mensagens em lib/classroom-home-ingress.ts (ver classroom-home-ingress.test.ts).
+  assert.match(read("lib/classroom-home-ingress.ts"), /O link continua válido para quem já o recebeu/);
+  assert.match(ingress, /view\.canShare && shareLink/);
   assert.doesNotMatch(ingress, /issueJoinLink|revokeJoinLink|revealJoinLink|localStorage|sessionStorage/);
   assert.match(home, /<div className=\{classroomHomeStyles.headerActions\}>/);
   assert.doesNotMatch(home, /joinCard|classroom-join-quick-card/);

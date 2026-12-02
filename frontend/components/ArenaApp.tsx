@@ -30,7 +30,7 @@ import { fetchTeacherCapabilities, type TeacherCapabilities } from "@/lib/classr
 import { activeSessionId, selectPreferredClassroomId } from "@/lib/app-state";
 import { rememberClassroomAccess } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
-import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
+import { applyThemePreference, DARK_SCHEME_QUERY, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
 import { parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
 
 type View = TeacherView;
@@ -126,7 +126,7 @@ export default function ArenaApp() {
   useEffect(() => {
     applyThemePreference(themePreference);
     if (themePreference !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const media = window.matchMedia(DARK_SCHEME_QUERY);
     const sync = () => applyThemePreference("system");
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);

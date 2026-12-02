@@ -44,6 +44,7 @@
 .identity h2 {
   margin: var(--page-title-margin);
   max-width: none;
+  font-family: var(--font-family-display);
   font-size: var(--font-size-page-title);
   line-height: var(--line-tight);
   letter-spacing: var(--tracking-title);
@@ -114,12 +115,18 @@
   letter-spacing: 0.08em;
 }
 
+/* v0.14 C4.3: estado ao vivo usa o par semântico live (texto e ponto), não danger
+   nem a cor da turma. */
+.sessionKickerLive {
+  color: var(--ds-live);
+}
+
 .liveDot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: var(--radius-pill);
-  background: currentColor;
-  box-shadow: 0 0 0.75rem color-mix(in srgb, currentColor 48%, transparent);
+  background: var(--ds-live);
+  box-shadow: 0 0 0 0.1875rem var(--ds-live-surface);
 }
 
 .sessionTitle {
@@ -153,7 +160,8 @@
   gap: var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  color: #07110d;
+  /* Texto sobre o preenchimento de destaque vem do contrato, não de cor fixa. */
+  color: var(--ds-accent-contrast);
   text-align: left;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
   transition:
@@ -168,28 +176,28 @@
   transform: translateY(-1px);
 }
 
-.sessionActionStart {
-  border-color: rgba(102, 255, 184, 0.58);
-  background: var(--accent);
+.sessionAction:focus-visible {
+  outline: var(--focus-width) solid var(--ds-focus);
+  outline-offset: var(--focus-offset);
 }
 
-.sessionActionStart:hover:not(:disabled),
-.sessionActionStart:focus-visible {
-  border-color: rgba(122, 255, 193, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+.sessionActionStart {
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 35%, var(--ds-accent));
+  background: var(--ds-accent);
 }
 
 .sessionActionResume {
-  border-color: rgba(91, 241, 169, 0.58);
-  background: var(--accent);
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 35%, var(--ds-accent));
+  background: var(--ds-accent);
 }
 
+.sessionActionStart:hover:not(:disabled),
+.sessionActionStart:focus-visible,
 .sessionActionResume:hover:not(:disabled),
 .sessionActionResume:focus-visible {
-  border-color: rgba(115, 255, 191, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 55%, var(--ds-accent));
+  background: color-mix(in srgb, var(--ds-accent) 86%, var(--ds-surface));
+  box-shadow: var(--ds-shadow-panel);
 }
 
 .sessionActionDisabled {
@@ -206,7 +214,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: rgba(7, 17, 13, 0.12);
+  background: color-mix(in srgb, var(--ds-accent-contrast) 12%, transparent);
   font-size: var(--font-size-lg);
   font-weight: var(--font-extrabold);
 }
@@ -302,10 +310,57 @@
   font-size: var(--font-size-md);
 }
 
-.ingressCopy p {
+.ingressCopy h3 {
+  font-family: var(--font-family-display);
+}
+
+.ingressStatus {
+  display: grid;
+  gap: var(--space-1);
   margin-top: var(--space-1);
+}
+
+.ingressMessage {
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-semibold);
+}
+
+.ingressMessage[data-tone="warning"] {
+  color: var(--ds-warning-text);
+}
+
+.ingressMessage[data-tone="danger"] {
+  color: var(--ds-danger-text);
+}
+
+.ingressDetail {
   color: var(--ds-text-secondary);
   font-size: var(--font-size-sm);
+  line-height: var(--line-normal);
+}
+
+/* Tons do cartão: faixa lateral discreta, texto mantém o par de alto contraste. */
+.ingressCard[data-tone="info"] {
+  border-left: 4px solid var(--ds-info);
+}
+
+.ingressCard[data-tone="warning"] {
+  border-left: 4px solid var(--ds-warning-text);
+  background: color-mix(in srgb, var(--ds-warning-surface) 45%, var(--ds-surface));
+}
+
+.ingressCard[data-tone="danger"] {
+  border-left: 4px solid var(--ds-danger-text);
+  background: color-mix(in srgb, var(--ds-danger-surface) 45%, var(--ds-surface));
+}
+
+.pendingCount {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--ds-info-surface);
+  color: var(--ds-info);
+  font-weight: var(--font-semibold);
 }
 
 .ingressActions {

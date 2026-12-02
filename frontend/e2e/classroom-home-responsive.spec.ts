@@ -179,7 +179,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
 
   const panel = page.getByTestId("classroom-session-panel");
   const action = page.getByTestId("classroom-session-action");
-  const state = panel.getByText(/Nenhuma sessão em andamento|SESSÃO EM ANDAMENTO/).first();
+  const state = panel.getByText(/Nenhuma aula em andamento|AULA EM ANDAMENTO/).first();
   const copy = state.locator("..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
   expect(copyBox).not.toBeNull();
@@ -335,7 +335,8 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await dialog.getByRole("button", { name: /Fechar qr code de ingresso/i }).click();
       await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await page.reload();
-      await expect(page.getByTestId("classroom-home-ingress")).toContainText("Convite ativo. O link não pode ser exibido novamente");
+      await expect(page.getByTestId("classroom-home-ingress")).toContainText("O link continua válido para quem já o recebeu");
+      await expect(page.getByTestId("classroom-home-ingress")).not.toContainText(/gere outro|novo link/i);
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
@@ -455,7 +456,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
           await expect(
-            page.getByText("Nenhuma sessão em andamento", { exact: true }),
+            page.getByText("Nenhuma aula em andamento", { exact: true }),
           ).toBeVisible();
           await expect(page.getByRole("button", { name: /Iniciar Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);
@@ -499,7 +500,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       ]) {
         await page.setViewportSize(viewport);
         await reopenClassroomAfterReload(page, fixture.classroom.name);
-        await expect(page.getByText("SESSÃO EM ANDAMENTO", { exact: true })).toBeVisible();
+        await expect(page.getByText("AULA EM ANDAMENTO", { exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: /Continuar Arena/ })).toBeVisible();
         await assertHomeLayout(page, viewport);
       }
