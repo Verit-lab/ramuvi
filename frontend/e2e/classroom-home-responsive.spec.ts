@@ -233,11 +233,13 @@ test.describe.serial("Classroom Home responsive contract", () => {
   });
   test.describe("Ingressos sem interferência do service worker da PWA", () => {
     test.use({ serviceWorkers: "block" });
-    test("Home exibe apenas ações de compartilhamento após emissão; QR não persiste após reload", async ({
+    test("Home mantém estado do convite, revisão e compartilhamento sem persistir o segredo", async ({
       page,
     }) => {
       const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
       let generated = false;
+      let pendingRequests = 1;
+      const expiresAt = new Date(Date.now() + 7 * 86400_000).toISOString();
       let generatedRequest: { validDays: number; requiresApproval: boolean } | undefined;
       await page.route("**/api/student-account-invitations/capabilities", (route) =>
         route.fulfill({
@@ -254,7 +256,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
             json: {
               token,
               path: `/learn?account=1#ingresso=${token}`,
-              expiresAt: "2026-12-30T12:00:00Z",
+              expiresAt: expiresAt,
               requiresApproval: true,
             },
           });
@@ -264,17 +266,38 @@ test.describe.serial("Classroom Home responsive contract", () => {
           json: {
             active: generated,
             createdAt: generated ? "2026-11-23T12:00:00Z" : null,
-            expiresAt: generated ? "2026-12-30T12:00:00Z" : null,
+            expiresAt: generated ? expiresAt : null,
             expired: false,
             requiresApproval: generated,
             acceptedCount: 0,
             lastAcceptedAt: null,
-            pendingRequests: 0,
+            pendingRequests,
           },
         });
       });
 
+      await page.route(/\/api\/classrooms\/[^/]+\/join-requests$/, (route) =>
+        route.fulfill({ status: 200, json: { requests: pendingRequests ? [{
+          requestId: "pilot-request", reason: "APPROVAL_REQUIRED", displayName: "Aluno de teste",
+          verifiedEmail: null, createdAt: new Date().toISOString(), accountAlreadyLinked: false,
+          emailMatchStudentId: null,
+        }] : [], candidates: [] } }),
+      );
+      await page.route(/\/api\/classrooms\/[^/]+\/join-requests\/pilot-request\/approve$/, (route) => {
+        pendingRequests = 0;
+        return route.fulfill({ status: 200, json: {} });
+      });
       await loginAndOpenClassroom(page, fixture.classroom.name);
+      const ingress = page.getByTestId("classroom-home-ingress");
+      await expect(ingress).toContainText("Nenhum convite ativo");
+      await expect(ingress).toContainText("1 pedido aguardando aprovação");
+      await ingress.getByRole("button", { name: "Analisar pedidos" }).click();
+      const review = page.getByRole("dialog", { name: "Pedidos de ingresso" });
+      await expect(review.getByTestId("join-request-item")).toContainText("Aluno de teste");
+      await review.getByRole("button", { name: "Aprovar como novo: Aluno de teste" }).click();
+      await expect(review).toContainText("Nenhum pedido aguardando");
+      await review.getByRole("button", { name: "Fechar pedidos de ingresso" }).click();
+      await expect(ingress).toContainText("Nenhum pedido aguardando");
       await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-hero")).toContainText(
@@ -312,6 +335,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await dialog.getByRole("button", { name: /Fechar qr code de ingresso/i }).click();
       await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await page.reload();
+      await expect(page.getByTestId("classroom-home-ingress")).toContainText("Convite ativo. O link não pode ser exibido novamente");
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
       await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();

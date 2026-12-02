@@ -6,7 +6,7 @@ import { classroomArenaCtaState } from "@/lib/classroom-arena-cta";
 import { type ClassroomTab } from "@/lib/teacher-location";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import { ClassroomSessionHub } from "@/components/teacher/ClassroomSessionHub";
-import { ClassroomJoinShareActions } from "@/components/teacher/ClassroomJoinShareActions";
+import { ClassroomHomeIngress } from "@/components/teacher/ClassroomHomeIngress";
 import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import type { Notify } from "@/components/ui";
 
@@ -56,7 +56,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
@@ -68,6 +68,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   onShareLinkUnavailable: () => void;
   notify: Notify;
   onStudyAccessUpdated: () => Promise<void>;
+  onTabChange: (tab: ClassroomTab) => void;
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -89,13 +90,11 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
     <div className="stack-lg">
       {!classroom.active && (
         <div className="context-warning">
-          <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas sessões ficam desabilitadas até a reativação.</span></div>
+          <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas aulas ficam desabilitadas até a reativação.</span></div>
           <button className="button small" onClick={onManageClassroom}>Gerenciar turma</button>
         </div>
       )}
       <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero">
-        <div className={classroomHomeStyles.watermark} aria-hidden>{classroomTheme.glyph}</div>
-
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
             <span className="eyebrow accent">INÍCIO DA TURMA</span>
@@ -104,14 +103,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           </div>
 
           <div className={classroomHomeStyles.headerActions}>
-            <ClassroomJoinShareActions
-              key={classroom.id}
-              classroomId={classroom.id}
-              shareUrl={shareLink?.url ?? null}
-              expiresAt={shareLink?.expiresAt ?? null}
-              onUnavailable={onShareLinkUnavailable}
-              notify={notify}
-            />
             <button
               className={`button ghost ${classroomHomeStyles.manageButton}`}
               onClick={onManageClassroom}
@@ -169,7 +160,18 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         onUpdated={onStudyAccessUpdated}
       />
 
-      {/* Summary only; ingress controls and approvals live in Gerenciar turma and Alunos. */}
+      <ClassroomHomeIngress
+        key={classroom.id}
+        classroomId={classroom.id}
+        classroomActive={classroom.active !== false}
+        shareLink={shareLink}
+        onShareLinkUnavailable={onShareLinkUnavailable}
+        onManage={onManageClassroom}
+        onDecided={onStudyAccessUpdated}
+        notify={notify}
+      />
+
+      {/* Keep the existing hub capability and lifecycle contract. */}
       {hub && (
         <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
           <ClassroomSessionHub
@@ -182,18 +184,22 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>
       )}
 
-      {!hub && <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
+      <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
         <div className={classroomHomeStyles.summaryCard}>
-          <span>ALUNOS MATRICULADOS</span>
-          <strong>{students.length}</strong>
-          <small>vínculos ativos nesta turma</small>
+          <div className={classroomHomeStyles.summaryCopy}>
+            <strong>Alunos</strong>
+            <small>{students.length} vínculos ativos nesta turma</small>
+          </div>
+          <button type="button" className="button ghost small" onClick={() => onTabChange("students")}>Ver alunos</button>
         </div>
         <div className={classroomHomeStyles.summaryCard}>
-          <span>ATIVIDADES</span>
-          <strong>{activityCount}</strong>
-          <small>conteúdos preparados para a turma</small>
+          <div className={classroomHomeStyles.summaryCopy}>
+            <strong>Atividades</strong>
+            <small>{activityCount} conteúdos preparados</small>
+          </div>
+          <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>Ver atividades</button>
         </div>
-      </section>}
+      </section>
 
       <ClassroomIntegrationWorkspace
         classroomId={classroom.id}

@@ -532,6 +532,7 @@ export default function ArenaApp() {
                     onShareLinkUnavailable={() => setRecentJoinShare(null)}
                     notify={notify}
                     onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
+                    onTabChange={setClassroomTab}
                     hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                   />
                 )}

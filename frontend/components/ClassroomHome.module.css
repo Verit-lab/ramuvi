@@ -1,9 +1,9 @@
 .hero {
   position: relative;
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-4);
   min-height: 0;
-  padding: var(--space-6);
+  padding: var(--space-5);
   overflow: hidden;
   border-color: color-mix(in srgb, var(--classroom-accent, var(--accent)) 40%, var(--ds-border));
   border-radius: var(--radius-xl);
@@ -25,19 +25,6 @@
   width: 4px;
   background: var(--classroom-accent, var(--accent));
   pointer-events: none;
-}
-
-.watermark {
-  position: absolute;
-  right: var(--space-8);
-  top: var(--space-5);
-  color: var(--classroom-accent, var(--accent));
-  opacity: 0.03;
-  font-size: clamp(4.5rem, 7vw, 7.5rem);
-  font-weight: var(--font-black);
-  line-height: 1;
-  pointer-events: none;
-  user-select: none;
 }
 
 .heroHeader {
@@ -252,35 +239,92 @@
   gap: var(--space-3);
 }
 
+/* Operational shortcuts, not detached KPI tiles. */
 .summaryCard {
-  display: grid;
-  gap: var(--space-2);
-  min-height: 7.5rem;
-  align-content: center;
-  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
   border: 1px solid var(--ds-border);
   border-radius: var(--radius-lg);
   background: var(--ds-surface);
 }
 
-.summaryCard > span {
-  color: var(--ds-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-bold);
-  letter-spacing: 0.07em;
+.summaryCopy {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
-.summaryCard > strong {
+.summaryCopy > strong {
   color: var(--ds-text-primary);
-  font-size: var(--font-size-2xl);
-  line-height: 1;
+  font-size: var(--font-size-md);
 }
 
-.summaryCard > small {
-  color: var(--ds-text-tertiary);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-normal);
+.summaryCopy > small {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-sm);
 }
+
+.ingressCard {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--radius-lg);
+  background: var(--ds-surface);
+}
+
+.ingressRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ingressCopy {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.ingressCopy h3, .ingressCopy p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ingressCopy h3 {
+  font-size: var(--font-size-md);
+}
+
+.ingressCopy p {
+  margin-top: var(--space-1);
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.ingressActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ingressPending {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--ds-border);
+}
+
 @media (max-width: 820px) {
   .hero {
     padding: var(--space-5);
@@ -315,12 +359,6 @@
   .headerActions { width: 100%; justify-content: flex-start; }
   .manageButton { align-self: flex-start; }
 
-  .watermark {
-    right: var(--space-4);
-    top: var(--space-4);
-    font-size: 4.5rem;
-  }
-
   .sessionPanel {
     padding: var(--space-4);
   }
@@ -329,9 +367,8 @@
     grid-template-columns: 1fr;
   }
 
-  .summaryCard {
-    min-height: 6.5rem;
-  }
+  .ingressActions { width: 100%; }
+  .ingressActions > button { flex: 1 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
