@@ -23,11 +23,11 @@
 .heroGlyph {
   position: absolute;
   z-index: -1;
-  top: 50%;
-  right: clamp(-1.5rem, -1vw, 0rem);
-  transform: translateY(-50%) rotate(-12deg);
+  top: var(--space-4);
+  right: clamp(1.25rem, 4vw, 4rem);
+  transform: rotate(-4deg);
   font-family: var(--font-family-mono, ui-monospace, monospace);
-  font-size: clamp(6rem, 14vw, 11rem);
+  font-size: clamp(4rem, 7vw, 7.5rem);
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
@@ -40,9 +40,8 @@
 @media (max-width: 640px) {
   .heroGlyph {
     top: var(--space-4);
-    right: calc(var(--space-2) * -1);
-    transform: rotate(-12deg);
-    font-size: 5.5rem;
+    right: var(--space-4);
+    font-size: 4rem;
   }
 }
 

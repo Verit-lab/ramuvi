@@ -51,7 +51,7 @@ async function createFixture(api: APIRequestContext, csrfHeaders: Record<string,
   const classroomName = `Organizar e operacionalizar procedimentos de recepção - 76h · Responsividade ${suffix}`;
 
   const classroomResponse = await api.post("/api/classrooms", {
-    data: { name: classroomName, code: `UX-${suffix.slice(-6)}`, themeColor: "teal", themeIcon: "database" },
+    data: { name: classroomName, code: `UX-${suffix.slice(-6)}`, themeColor: "teal", themeIcon: "code" },
     headers: csrfHeaders,
   });
   await expectOk(classroomResponse, "Criação da turma responsiva");
@@ -442,7 +442,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const hero = page.getByTestId("classroom-home-hero");
     const glyph = page.getByTestId("classroom-home-glyph");
-    await expect(glyph).toHaveText("DB");
+    await expect(glyph).toHaveText("</>");
     await expect(glyph).toHaveAttribute("aria-hidden", "true");
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -450,15 +450,23 @@ test.describe.serial("Classroom Home responsive contract", () => {
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
         const appearance = await hero.evaluate(el => {
           const h = getComputedStyle(el);
-          const g = getComputedStyle(el.querySelector('[data-testid="classroom-home-glyph"]')!);
-          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), transform: g.transform, pointer: g.pointerEvents, color: g.color };
+          const glyph = el.querySelector('[data-testid="classroom-home-glyph"]')!;
+          const g = getComputedStyle(glyph);
+          const card = el.getBoundingClientRect();
+          const rect = glyph.getBoundingClientRect();
+          const matrix = new DOMMatrixReadOnly(g.transform);
+          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
         });
         expect(appearance.border).toBe("1px");
         expect(appearance.gradient).toContain("linear-gradient");
         expect(appearance.stripe).toBe("none");
         expect(appearance.opacity).toBeGreaterThan(0);
         expect(appearance.opacity).toBeLessThanOrEqual(0.12);
-        expect(appearance.transform).not.toBe("none");
+        expect(appearance.angle).toBeCloseTo(-4, 1);
+        expect(appearance.leftInset).toBeGreaterThanOrEqual(8);
+        expect(appearance.rightInset).toBeGreaterThanOrEqual(8);
+        expect(appearance.topInset).toBeGreaterThanOrEqual(8);
+        expect(appearance.bottomInset).toBeGreaterThanOrEqual(8);
         expect(appearance.pointer).toBe("none");
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
         await expectInsideViewport(page, "classroom-home-hero", width);
