@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -377,7 +378,8 @@ public class ClassroomJoinLinkService {
             }
         }
 
-        if (hasPossibleDuplicate(link.classroomId(), name)) {
+        // Never link or merge by name: a possible match only hands the decision to the teacher.
+        if (needsIdentityReview(link.classroomId(), displayName)) {
             return pending(account, link, RequestReason.POSSIBLE_DUPLICATE, name, email);
         }
         if (link.requiresApproval()) {
@@ -410,29 +412,64 @@ public class ClassroomJoinLinkService {
     // ------------------------------------------------------------------ internals
 
     /**
-     * A new account is NOT created as a new student when this classroom still has roster
-     * entries without an account that are either name-only (no e-mail to match) or carry the
-     * same normalized name. The teacher reconciles them instead of splitting XP (F-08).
+     * Decides whether a new account (no student yet, no e-mail match) must wait for the teacher
+     * instead of becoming a new student. Only roster entries of this classroom that can still
+     * receive an account are considered. Review is required when:
+     * <ul>
+     *   <li>the provider name is a possible match for one of those entries ({@link #possibleNameMatch}),
+     *       compared with the name, nickname and preferred name; or</li>
+     *   <li>the identity is ambiguous: the provider sent no name, so a name-only entry cannot be ruled out.</li>
+     * </ul>
+     * Name-only entries without a possible match no longer send everyone to the queue (I0, P1):
+     * the link's own approval setting applies. The teacher reconciles real matches (F-08).
      */
-    private boolean hasPossibleDuplicate(UUID classroomId, String displayName) {
-        String wanted = normalizeName(displayName);
+    private boolean needsIdentityReview(UUID classroomId, String providedName) {
         var roster = jdbc.query("""
-                select s.name, s.nickname, e.preferred_name, s.email
+                select s.name, s.nickname, e.preferred_name
                   from enrollments e
                   join students s on s.id = e.student_id
                  where e.classroom_id = ? and e.active and s.active and s.anonymized_at is null
                    and not exists (select 1 from student_accounts a where a.student_id = s.id)
                 """, (rs, row) -> new RosterEntry(rs.getString("name"), rs.getString("nickname"),
-                rs.getString("preferred_name"), rs.getString("email")), classroomId);
+                rs.getString("preferred_name")), classroomId);
+        if (roster.isEmpty()) return false;
+        if (nameTokens(providedName).isEmpty()) return true;
         for (RosterEntry entry : roster) {
-            if (entry.email() == null) return true;
-            if (!wanted.isEmpty() && (wanted.equals(normalizeName(entry.name()))
-                    || wanted.equals(normalizeName(entry.nickname()))
-                    || wanted.equals(normalizeName(entry.preferredName())))) {
+            if (possibleNameMatch(providedName, entry.name())
+                    || possibleNameMatch(providedName, entry.nickname())
+                    || possibleNameMatch(providedName, entry.preferredName())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Connectives ignored when comparing names ("Ana de Souza" and "Ana Souza"). */
+    private static final Set<String> NAME_PARTICLES = Set.of(
+            "da", "das", "de", "do", "dos", "di", "du", "e", "del", "della", "van", "von");
+
+    static List<String> nameTokens(String value) {
+        String normalized = normalizeName(value).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (normalized.isEmpty()) return List.of();
+        return java.util.Arrays.stream(normalized.split(" "))
+                .filter(token -> !NAME_PARTICLES.contains(token))
+                .toList();
+    }
+
+    /**
+     * Possible correspondence between two person names, ignoring case, accents, punctuation and
+     * connectives. Broader than equality, so "Ana Souza" (Google) still meets "Ana Paula Souza"
+     * (roster), and much narrower than "any name-only record". Same first name, plus either a
+     * single-word name on one side (nickname or preferred name) or another name in common.
+     * A match is never proof of identity; it only routes the request to the teacher.
+     */
+    static boolean possibleNameMatch(String left, String right) {
+        var a = nameTokens(left);
+        var b = nameTokens(right);
+        if (a.isEmpty() || b.isEmpty() || !a.getFirst().equals(b.getFirst())) return false;
+        if (a.size() == 1 || b.size() == 1) return true;
+        var rest = b.subList(1, b.size());
+        return a.subList(1, a.size()).stream().anyMatch(rest::contains);
     }
 
     private JoinOutcome pending(AccountRow account, UsableLink link, RequestReason reason,
@@ -692,7 +729,7 @@ public class ClassroomJoinLinkService {
     private record EnrollmentRow(UUID id, boolean active) { }
     private record EmailMatch(UUID studentId, String emailSource, boolean active,
                               boolean anonymized, boolean owned) { }
-    private record RosterEntry(String name, String nickname, String preferredName, String email) { }
+    private record RosterEntry(String name, String nickname, String preferredName) { }
     private record UsableLink(UUID linkId, UUID classroomId, String classroomName, Instant expiresAt,
                               boolean requiresApproval, boolean studyAccessEnabled) { }
     private record PendingRow(UUID id, UUID accountId, String displayName, String verifiedEmail) { }
