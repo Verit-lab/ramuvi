@@ -1,6 +1,6 @@
 "use client";
 
-import RamuviMark from "@/components/brand/RamuviMark";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -57,7 +57,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
   return <div className={`${styles.shell}${sidebarHidden ? ` ${styles.sidebarHidden}` : ""}`} style={{ "--study-text-scale": textScale, "--study-content-scale": textScale, "--study-text-percent": `${Math.round(textScale * 100)}%` } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
     <aside className={styles.studySidebar} hidden={sidebarHidden}>
       <div className={styles.sidebarHead}>
-        <Link href="/learn" className={styles.brand} aria-label="Ramuvi Learn — início dos estudos"><span className={styles.brandMark} aria-hidden="true"><RamuviMark size={22} /></span><span className={styles.brandCopy}><strong>RAMUVI</strong><small>LEARN</small></span></Link>
+        <Link href="/learn" className={styles.brand} aria-label="Ramuvi Learn — início dos estudos"><RamuviLockup environment="learn" className={styles.brandLockup} /></Link>
         <button type="button" className={styles.sidebarToggle} onClick={() => toggleSidebar(true)} aria-label="Ocultar menu lateral" title="Ocultar menu lateral"><SidebarIcon/></button>
       </div>
       <nav className={styles.nav} aria-label="Navegação de estudos">

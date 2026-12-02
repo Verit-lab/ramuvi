@@ -352,6 +352,7 @@
 /* v0.12: Perfil abaixo do zoom, no fim do menu, e menu lateral que o aluno oculta e reabre (só no desktop). */
 .sidebarHead{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sidebarHead .brand{min-width:0}
+.brandLockup{display:block;width:100%;max-width:168px;height:auto}
 .sidebarToggle,.sidebarReveal{width:36px;height:36px;display:grid;place-items:center;flex:0 0 36px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--study-ink-faint);cursor:pointer}
 .sidebarToggle:hover,.sidebarReveal:hover{border-color:var(--study-line);background:var(--study-panel-hover);color:var(--study-ink-strong)}
 .sidebarToggle svg,.sidebarReveal svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
