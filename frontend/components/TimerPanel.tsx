@@ -1,5 +1,7 @@
 "use client";
 
+import RamuviMark from "@/components/brand/RamuviMark";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelTimer,
@@ -575,7 +577,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
         >
           <header className="timer-focus-header">
             <div>
-              <span className="brand-mark" aria-hidden="true">R</span>
+              <span className="brand-mark timer-focus-brand-mark" aria-hidden="true"><RamuviMark size={28} /></span>
               <div>
                 <strong>RAMUVI</strong>
                 <small>Tempo da atividade</small>

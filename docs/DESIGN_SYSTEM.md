@@ -23,7 +23,7 @@ A identidade C4.3 (aceita em 01/12/2026) é a base visual a partir da v0.14. Det
 - Foco: `--ds-focus`, distinto do acento.
 - Projetor: tokens `--projector-*`, escuro por padrão, variante clara por `data-projector-theme="light"`, independente do tema pessoal.
 - Tema: Sistema por padrão, fallback claro.
-- Marca: `components/brand/RamuviMark.tsx` (símbolo Marco). Não desenhar marcas em texto.
+- Marca: SVG é o formato mestre. Reutilizar `components/brand/RamuviMark.tsx` (Marco, geometria de redução) e `components/brand/RamuviLockup.tsx` (assinaturas Ramuvi, Teach e Learn); não substituir por letras, fontes de catálogo, emoji ou PNG em superfícies HTML. Preservar proporções, viewBox, antialiasing padrão, contraste nos temas e nome acessível. Usar assinatura integral quando houver espaço; em áreas compactas, usar o símbolo oficial e preservar o contexto acessível. PNG somente para compatibilidade (Apple Touch, PWA maskable, fallback) ou exportações que exijam raster, sempre derivado do vetor. Não fixar um mínimo de largura sem validação visual e responsiva.
 
 ## Tipografia
 

@@ -14,6 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#171a1c",
     lang: "pt-BR",
     icons: [
+      { src: "/icons/ramuvi.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/icons/ramuvi-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/ramuvi-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/ramuvi-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },

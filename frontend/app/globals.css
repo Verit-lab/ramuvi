@@ -3094,3 +3094,5 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
   .student-live-top .student-leave-session{font-size:.75rem;min-height:44px}
   .student-live-top p{font-size:.75rem}
 }
+
+.timer-focus-header .timer-focus-brand-mark { background: var(--ds-shell); color: var(--ds-on-shell); --ds-marco-mark: var(--ds-marco); flex-shrink: 0; }

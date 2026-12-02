@@ -1,5 +1,7 @@
 "use client";
 
+import RamuviMark from "@/components/brand/RamuviMark";
+
 import { secureId } from "@/lib/secure-id";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -345,7 +347,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
 
         {open?.id === activity.id && <div className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
             <header className={styles.runnerTop}>
-              <div className={styles.runnerBrand}><span aria-hidden="true">R</span><div><strong>RAMUVI</strong><small>{access.classroomName}</small></div></div>
+              <div className={styles.runnerBrand}><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>{access.classroomName}</small></div></div>
               <div className={styles.runnerTitle}><span>ATIVIDADE</span><strong>{open.title}</strong></div>
               <div className={styles.mobileProgress}>
                 <strong>{total ? `Questão ${questionIndex + 1} de ${total}` : "Atividade"}</strong>

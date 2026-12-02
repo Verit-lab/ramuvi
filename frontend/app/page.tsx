@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import RamuviMark from "@/components/brand/RamuviMark";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
@@ -100,8 +101,7 @@ export default function LandingPage() {
             className={styles.logo}
             aria-label={`${BRAND.name}, página inicial`}
           >
-            <RamuviMark size={30} />
-            <span>{BRAND.name}</span>
+            <RamuviLockup className={styles.logoVector} />
           </Link>
           <nav className={styles.nav} aria-label="Navegação principal">
             <a href="#como-funciona" className={styles.navAnchor}>

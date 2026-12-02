@@ -48,7 +48,7 @@ test("bottom bar is scoped below 1024px, without horizontal scroll and below mod
 test("C4.3 Teach and Learn use a single accessible signature, not split labels", () => {
   const lockup = read("components/brand/RamuviLockup.tsx");
   assert.equal((lockup.slice(lockup.indexOf("export default function RamuviLockup")).match(/<svg /g) ?? []).length, 1);
-  assert.match(lockup, /aria-label=\{BRAND\[environment\]\}/);
+  assert.match(lockup, /aria-label=\{environment \? BRAND\[environment\] : BRAND.name\}/);
   const app = read("components/ArenaApp.tsx");
   assert.match(app, /<RamuviLockup environment="teach"/);
   assert.doesNotMatch(app, /<strong>RAMUVI<\/strong>[\s\S]*?<small>Teach<\/small>/);

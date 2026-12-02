@@ -161,3 +161,18 @@ test("texto sobre acento usa o token de contraste, nunca a variável legada sem 
     "components/arena/live/ArenaContextualMaterial.module.css"].map(read);
   for (const source of sources) assert.doesNotMatch(source, /var\(--(?:ds-on-accent|accent-contrast)\b/);
 });
+
+test("assinatura principal e símbolos de atividade usam vetores oficiais", () => {
+  const lockup = read("components/brand/RamuviLockup.tsx");
+  assert.match(lockup, /458\.68 96\.5/);
+  assert.match(lockup, /environment && <g/);
+  for (const path of ["app/page.tsx", "components/legal/LegalDocument.tsx"]) {
+    assert.match(read(path), /<RamuviLockup className=/);
+  }
+  for (const path of ["components/StudentActivitiesPanel.tsx", "components/TimerPanel.tsx"]) {
+    const source = read(path);
+    assert.match(source, /<RamuviMark size=/);
+    assert.doesNotMatch(source, /aria-hidden="true">R<\/span>/);
+  }
+  assert.match(read("app/manifest.ts"), /ramuvi\.svg", sizes: "any", type: "image\/svg\+xml"/);
+});

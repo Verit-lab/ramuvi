@@ -1,5 +1,5 @@
 import Link from "next/link";
-import RamuviMark from "@/components/brand/RamuviMark";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES, LEGAL_STATUS } from "@/lib/brand";
 import styles from "./legal-document.module.css";
@@ -28,8 +28,7 @@ export default function LegalDocument({ title, intro, sections }: Props) {
       <a className={styles.skipLink} href="#conteudo">Pular para o conteúdo</a>
       <header className={styles.header}>
         <Link className={styles.brand} href={ENTRY_ROUTES.landing} aria-label={`${BRAND.name}, página inicial`}>
-          <RamuviMark size={26} />
-          <span>{BRAND.name}</span>
+          <RamuviLockup className={styles.brandVector} />
         </Link>
         <Link className={styles.back} href={ENTRY_ROUTES.landing}>Início</Link>
       </header>

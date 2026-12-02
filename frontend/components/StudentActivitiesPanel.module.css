@@ -131,3 +131,5 @@
   .runnerOption{min-height:48px;padding:10px 12px}
   .runnerFooter{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
+
+.runnerBrand > span { flex-shrink: 0; background: var(--ds-shell); color: var(--ds-on-shell); --ds-marco-mark: var(--ds-marco); }
