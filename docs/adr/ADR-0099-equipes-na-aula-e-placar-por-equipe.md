@@ -1,6 +1,6 @@
 # ADR-0099 — Equipes na aula e placar por equipe
 
-- **Status:** Proposto (aguarda aprovação do responsável do produto antes de qualquer código)
+- **Status:** Aprovado com as recomendações em 2026-12-02. Revisão 2 (unificação com os grupos existentes) aguarda confirmação antes do código.
 - **Data:** 2026-12-02
 - **Decisores:** equipe Ramuvi
 - **Escopo:** produto | dados | UX
@@ -16,14 +16,25 @@ Em seguida escolheu tratar equipes como fatia de domínio própria, depois da Ho
 
 Estado verificado em `main` (`aaa4d30`):
 
-- não existe modelo de equipe no domínio, nas migrações (até V86) nem na API;
+- não existe modelo de **equipe** (nome, identidade visual, pontuação) no domínio, nas migrações (até V86) nem na API;
+- **existe** a mecânica de **grupos da aula** (`MechanicsService.organizeGroups` e `setGroups`, `POST/PUT /api/sessions/{id}/mechanics/groups`). Ela particiona os alunos presentes em grupos sem nome, guardados como JSON no estado `GROUPS` da sessão. A formação automática equilibra os pares, evitando repetir duplas com base no histórico da turma (`group_history`). Esses grupos aparecem na Arena. A revisão 1 desta ADR omitiu essa mecânica;
 - `ScoreEvent` é o ledger de XP por aluno (ADR-0007, ADR-0037, ADR-0057), com `classroom`, `student`, `session` opcional, origem e reversão;
 - o placar da aula (`SessionRankingService`) é uma projeção desse ledger por participante da sessão. A apresentação fica salva por sessão com `visible`, `anonymized` e `limit` (`TOP_5` ou todos). O padrão é oculto, anônimo e Top 5;
 - o projetor recebe `PUBLIC_RANKING_STATE` e nunca exibe participantes sem pontuação.
 
 O posicionamento do produto (26/11) diz que a gamificação incentiva participação e colaboração, não competição individual, e que o acompanhamento individual é privado.
 
-## Decisão (proposta)
+## Revisão 2 (2026-12-02): equipes são os grupos da aula com identidade
+
+A revisão 1 criava um conceito paralelo aos grupos existentes, o que daria ao professor duas partições diferentes da mesma turma na mesma aula. A revisão 2 unifica:
+
+- **Equipe é o grupo da aula com identidade.** Formar equipes usa os mesmos caminhos dos grupos: a formação automática equilibrada com histórico de pares e a manual. A formação passa a gravar as linhas de `session_teams` e `session_team_members`, que são a fonte de verdade. O estado `GROUPS` continua existindo como projeção de runtime derivada das equipes, e a Arena e os clientes atuais continuam funcionando.
+- **Identidade:** cada equipe recebe nome, forma e cor do vocabulário do Design System, automaticamente na formação ("Equipe 1", forma e cor distintas) e editável pelo professor.
+- **Formação aleatória com semente** (item 5 da revisão 1) é substituída pelo algoritmo equilibrado existente, que já evita repetir duplas. A semente deixa de ser necessária: a formação fica registrada em `group_history`.
+- O restante (equipe por aula, instantâneo em `score_events`, modos `TEAMS`/`INDIVIDUAL`/`OFF`, privacidade, flag e V87) não muda.
+- Com a flag desligada, os grupos funcionam exatamente como hoje.
+
+## Decisão (revisão 1, ajustada pela revisão 2)
 
 ### 1. Equipe pertence à aula, não à turma
 
@@ -135,7 +146,13 @@ Não atende à decisão de 02/12. O responsável escolheu a fatia de domínio.
 - [ ] As equipes são identificáveis sem depender da cor (e2e com axe e verificação de nome e forma).
 - [ ] Autorização: só o professor dono da sessão altera equipes. Aluno e projetor só leem o permitido.
 
-## Perguntas abertas para o responsável
+## Respostas do responsável (2026-12-02)
+
+1. Mínimo de 2 membros por equipe para projetar: aprovado.
+2. A cópia da formação da aula anterior fica para depois do MVP.
+3. `TEAMS` é o padrão apenas em aulas novas.
+
+## Perguntas da revisão 1 (respondidas)
 
 1. Mínimo de 2 membros por equipe para projetar o placar: confirmar.
 2. A cópia da formação da aula anterior entra no MVP ou depois?
