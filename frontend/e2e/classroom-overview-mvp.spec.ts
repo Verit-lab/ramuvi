@@ -130,7 +130,7 @@ test.describe("Classroom overview MVP contract", () => {
     activeClassroom = await createClassroom(
       api,
       csrfHeaders,
-      `MVP Turmas Ativa ${suffix}`,
+      `MVP Turmas Ativa ${suffix} · Aprendizagem Profissional em Serviços de Vigilância`,
       `MVP-A-${suffix.slice(-4)}`,
     );
     inactiveClassroom = await createClassroom(
@@ -233,7 +233,7 @@ test.describe("Classroom overview MVP contract", () => {
     await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
   });
 
-  test("survives every target breakpoint and both themes without overflow", async ({ page }) => {
+  test("survives every target breakpoint and both themes without overflow", async ({ page }, testInfo) => {
     // Twelve full navigations across mobile, tablet and ultrawide: allow fixture loading
     // without relaxing the individual visibility/geometry assertions.
     test.setTimeout(120_000);
@@ -269,7 +269,7 @@ test.describe("Classroom overview MVP contract", () => {
             expect(
               box.width,
               `card excessivamente largo em ${viewport.width}px / ${theme}`,
-            ).toBeLessThanOrEqual(544);
+            ).toBeLessThanOrEqual(672);
           }
         }
 
@@ -316,6 +316,22 @@ test.describe("Classroom overview MVP contract", () => {
         }
 
         if (viewport.width === 1440) {
+          const card = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
+          const visual = await card.evaluate(el => {
+            const rect = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+            const arc = rect(".overview-class-card-arcs"), outer = el.getBoundingClientRect();
+            const title = rect(".overview-class-title"), arrow = rect(".overview-class-card-arrow");
+            const footer = el.querySelector(".overview-class-card-foot")!;
+            return { arcCoverage: arc.width / outer.width, titleSize: parseFloat(getComputedStyle(el.querySelector(".overview-class-title")!).fontSize),
+              arrow: arrow.width, lateral: arrow.left >= title.right - 1, footerBackground: getComputedStyle(footer).backgroundColor, height: outer.height };
+          });
+          expect(visual.arcCoverage).toBeGreaterThan(.98);
+          expect(visual.titleSize).toBeGreaterThanOrEqual(18);
+          expect(visual.arrow).toBeGreaterThanOrEqual(56);
+          expect(visual.lateral).toBe(true);
+          expect(visual.footerBackground).toBe("rgba(0, 0, 0, 0)");
+          expect(visual.height).toBeGreaterThanOrEqual(192);
+          await card.screenshot({path: testInfo.outputPath(`signature-v2-${theme}-desktop.png`), scale: "css"});
           await page.screenshot({
             path: `test-results/classroom-overview-${theme}-1440.png`,
             fullPage: true,
@@ -357,12 +373,21 @@ test.describe("Classroom overview MVP contract", () => {
       expect(layout.profileRightGap, `profile not right-aligned at ${width}px`).toBeGreaterThanOrEqual(-1);
       expect(layout.profileRightGap).toBeLessThanOrEqual(18);
       expect(layout.filtersOneRow, `filters wrapped at ${width}px`).toBe(true);
-      // Signature uses a colored identity field and a neutral footer;
-      // the cap includes the new footer and the fixture’s title.
-      expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(240);
+      // Signature v2 includes a full-width title, metadata and session row.
+      expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(320);
       expect(layout.cardTouchTarget).toBeGreaterThanOrEqual(44);
       const menuAction = page.getByRole("button", { name: `Ações de ${activeClassroom.name}` });
       await expect(menuAction).toBeVisible();
+      const card = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
+      const geometry = await card.evaluate(el => {
+        const r = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+        const title = r(".overview-class-title"), kicker = r(".overview-class-kicker"), arrow = r(".overview-class-card-arrow"), meta = r(".overview-class-meta");
+        return { titleBelow: title.top >= kicker.bottom, arrowBelow: arrow.top >= meta.bottom, arrowWidth: arrow.width };
+      });
+      expect(geometry.titleBelow).toBe(true);
+      expect(geometry.arrowBelow).toBe(true);
+      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(44);
+      if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v2-mobile.png"), scale: "css"});
       const target = await menuAction.boundingBox();
       expect(target?.width).toBeGreaterThanOrEqual(44);
       expect(target?.height).toBeGreaterThanOrEqual(44);

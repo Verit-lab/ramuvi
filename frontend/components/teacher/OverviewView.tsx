@@ -216,10 +216,10 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                 style={theme.style}
                 data-testid="classroom-overview-card"
               >
-                <svg className="overview-class-card-arcs" viewBox="0 0 200 120" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
-                  <path d="M20 120 C 45 36, 108 8, 200 0 V120Z" />
-                  <path d="M65 120 C 90 58, 145 37, 200 29 V120Z" />
-                  <path d="M115 120 C 138 84, 170 70, 200 65 V120Z" />
+                <svg className="overview-class-card-arcs" viewBox="0 0 640 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                  <path d="M0 20C145 13 265 68 310 180H0Z" fill="#ffffff" opacity=".08" />
+                  <path d="M0 43C125 31 205 94 228 180H0Z" fill="#000000" opacity=".15" />
+                  <path d="M480 0H640V125C556 114 509 61 480 0Z" fill="#ffffff" opacity=".05" />
                 </svg>
                 <button
                   type="button"
@@ -227,18 +227,17 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                   aria-label={`Abrir turma ${classroom.name}`}
                   onClick={() => onSelectClassroom(classroom.id)}
                 >
-                  <div className="overview-class-card-head">
-                    <div className="overview-class-identity">
-                      <div className="classroom-monogram" aria-hidden="true">{theme.glyph}</div>
-                      <div>
-                        <h3>{classroom.name}</h3>
-                        {classroom.code ? <p>{classroom.code}</p> : null}
-                      </div>
-                    </div>
-                  </div>
-
+                  <span className="classroom-monogram" aria-hidden="true">{theme.glyph}</span>
+                  <span className="overview-class-identity">
+                    <span className="overview-class-kicker">{classroom.active ? "Turma ativa" : "Turma inativa"}</span>
+                    <span className="overview-class-title">{classroom.name}</span>
+                    {classroom.code ? <span className="overview-class-code">{classroom.code}</span> : null}
+                    <span className="overview-class-meta">
+                      <span title="Matrículas ativas nesta turma"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>{studentCount} {studentCount === 1 ? "matrícula" : "matrículas"}</span>
+                      <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9h8m-8 5h8"/></svg>{activityCount} {activityCount === 1 ? "atividade" : "atividades"}</span>
+                    </span>
                   {platformsByClassroomId[classroom.id]?.length ? (
-                    <div className="classroom-integration-badges" aria-label="Plataformas vinculadas">
+                    <span className="classroom-integration-badges" aria-label="Plataformas vinculadas">
                       {platformsByClassroomId[classroom.id].map((platform) => (
                         <Badge key={platform} variant="success" dot>
                           {platform === "MICROSOFT_TEAMS"
@@ -248,26 +247,22 @@ export function OverviewView({ data, onSelectClassroom, onManageClassroom, notif
                               : platform}
                         </Badge>
                       ))}
-                    </div>
+                    </span>
                   ) : null}
 
-                  <div className="overview-class-meta">
-                    <span title="Matrículas ativas nesta turma"><strong>{studentCount}</strong> {studentCount === 1 ? "matrícula" : "matrículas"}</span>
-                    <span><strong>{activityCount}</strong> atividades</span>
-                  </div>
 
-                  <div className="overview-class-card-foot">
-                    <span>
-                      {session ? (
-                        <span className="live-pill compact"><span /> EM ANDAMENTO</span>
-                      ) : (
-                        <span className={`classroom-state ${classroom.active ? "active" : "inactive"}`}>
-                          {classroom.active ? "Ativa" : "Inativa"}
-                        </span>
-                      )}
-                    </span>
-                    <strong>Acessar <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></strong>
-                  </div>
+                  </span>
+                  <span className="overview-class-card-foot">
+                    {session ? (
+                      <span className="live-pill compact"><span /> Sessão em andamento</span>
+                    ) : (
+                      <span className="overview-class-session"><span aria-hidden="true" />Nenhuma sessão em andamento</span>
+                    )}
+                  </span>
+                  <span className="overview-class-card-cta">
+                    <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                    <span>Acessar</span>
+                  </span>
                 </button>
 
                 <div

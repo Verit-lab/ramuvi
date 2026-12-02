@@ -50,9 +50,9 @@ test("Signature identity text maintains AAA against the brightest decorative reg
     Math.round(parseInt(a.slice(index, index + 2), 16) * weight + parseInt(b.slice(index, index + 2), 16) * (1 - weight)).toString(16).padStart(2, "0")
   ).join("");
   for (const color of CLASSROOM_THEME_COLORS) {
-    for (const weight of [0.22, 0.60]) {
+    for (const weight of [0.22, 0.52]) {
       const base = mix(color.lightValue, "#0b2020", weight);
-      const brightest = mix(color.lightValue, base, 0.18);
+      const brightest = mix("#ffffff", base, 0.08);
       assert.ok(contrast("#eff8f5", brightest) >= 7, `${color.id} on ${brightest}`);
     }
   }

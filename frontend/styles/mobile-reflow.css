@@ -196,10 +196,6 @@
     white-space: nowrap;
   }
 
-  .overview-page .overview-class-card-open {
-    min-height: 9rem;
-    gap: .7rem;
-  }
 }
 
 /* iOS: fixed-height navigation, compact profile and single-column session rail. */
@@ -283,25 +279,10 @@
   .overview-page .overview-class-card {
     min-height: 0;
   }
-  .overview-page .overview-class-card-open {
-    min-height: 0;
-    gap: .6rem;
-    padding: .8rem 3.2rem .8rem .85rem;
-  }
-  .overview-page .overview-class-meta {
-    margin-top: .25rem;
-  }
-  .overview-page .overview-class-card-foot {
-    min-height: 2rem;
-    padding-top: .45rem;
-  }
 }
 
 /* On touch screens, the card context menu is an actual 44px target. */
 @media (max-width: 48rem) {
-  .overview-page .overview-class-card-open {
-    padding-right: 3.8rem;
-  }
   .overview-page .overview-card-actions .classroom-card-menu-trigger {
     width: 2.75rem;
     min-width: 2.75rem;
