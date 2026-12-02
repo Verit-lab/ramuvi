@@ -19,6 +19,9 @@ code, pre, kbd, samp { font-family: var(--font-family-mono); }
 
 h1, h2, h3, h4, p { text-wrap: pretty; }
 
+/* v0.14 C4.3: títulos em Bricolage Grotesque. */
+h1, h2, h3 { font-family: var(--font-family-display); }
+
 h1 {
   font-size: var(--font-size-3xl);
   line-height: var(--line-tight);
