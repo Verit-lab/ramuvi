@@ -30,9 +30,10 @@
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: var(--projector-accent);
-  color: var(--projector-accent-contrast);
-  font-weight: 950;
+  background: var(--ds-shell);
+  color: var(--ds-on-shell);
+  --ds-marco-mark: var(--ds-marco);
+  border: 1px solid var(--projector-line);
 }
 
 .accessCard .brandMark {

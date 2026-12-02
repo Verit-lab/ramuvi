@@ -68,9 +68,9 @@ test("legacy cached join is deleted on current activation; only neutral offline 
   assert.equal(w.storage.has("arena-dev-shell-v0.8-join-fix-1"), false);
   assert.equal(w.storage.has("arena-dev-static-v0.8-join-fix-1"), false);
   assert.equal(w.storage.has("other-project-cache"), true);
-  const newCache = [...w.storage.keys()].find((name) => name.startsWith("ramuvi-shell-v0.13.7-"));
+  const newCache = [...w.storage.keys()].find((name) => name.startsWith("ramuvi-shell-v0.14.0-"));
   assert.ok(newCache);
-  // v0.12: the Ramuvi shell icons are precached with the current version.
+  // v0.14: the C4.3 shell icons are precached with the current version.
   assert.equal(w.storage.get(newCache)?.has("/icons/ramuvi-maskable-512.png"), true);
   assert.equal(w.storage.get(newCache)?.has("/join"), false);
   assert.equal(w.storage.get(newCache)?.has("/offline.html"), true);

@@ -132,3 +132,16 @@ test("fontes C4.3 locais, carregadas antes do contrato de tema", () => {
   assert.ok(globals.indexOf('@import "../styles/fonts.css"') < globals.indexOf('@import "../styles/theme.css"'));
   assert.match(tokens, /--font-family-display: "Bricolage Grotesque"/);
 });
+
+test("símbolo Marco no app, favicon e ícones PWA, sem o R antigo", () => {
+  const mark = read("components/brand/RamuviMark.tsx");
+  const favicon = read("public/icons/ramuvi.svg");
+  const offline = read("public/offline.html");
+  const arc = "M12 50H32V86H12ZM12 50A43 43 0 0 1 55 7L55 27A23 23 0 0 0 32 50ZM55 7H58V27H55Z";
+  for (const source of [mark, favicon, offline]) assert.ok(source.includes(arc));
+  assert.match(mark, /fill="currentColor"/);
+  assert.match(mark, /var\(--ds-marco-mark/);
+  assert.doesNotMatch(favicon, /c2pa|<metadata/);
+  assert.doesNotMatch(offline, /class="mark"[^>]*>R</);
+  assert.match(tokens, /--ds-marco-mark: var\(--theme-marco-mark\)/);
+});

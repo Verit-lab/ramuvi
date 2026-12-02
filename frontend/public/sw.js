@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
-// v0.12: Ramuvi identity; a new version and prefix invalidate the cached
-// pre-rebranding icons and offline page.
-const VERSION = "v0.13.7-offline-1";
+// v0.14: C4.3 identity (Marco symbol); a new version invalidates the cached
+// pre-C4.3 icons and offline page.
+const VERSION = "v0.14.0-c43-1";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.

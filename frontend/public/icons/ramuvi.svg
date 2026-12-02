@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#22b978"/>
-  <path fill="#04110b" fill-rule="evenodd" d="M158 118h120c66 0 108 36 108 92 0 40-21 69-56 82l66 102h-68l-58-94h-52v94h-60zM218 170v76h56c30 0 48-14 48-38s-18-38-48-38z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14.5 -23 140 140" role="img" aria-label="Ramuvi"><title>Ramuvi</title><rect x="-14.5" y="-23" width="140" height="140" rx="30" fill="#171A1C"/><path fill="#F5F4EF" d="M12 50H32V86H12ZM12 50A43 43 0 0 1 55 7L55 27A23 23 0 0 0 32 50ZM55 7H58V27H55Z"/><path fill="#E8B354" d="M82 5L99 22L82 39L65 22Z"/></svg>

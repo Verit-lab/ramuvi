@@ -139,6 +139,7 @@
   --ds-focus: var(--theme-focus);
   --ds-marco: var(--theme-marco);
   --ds-marco-ink: var(--theme-marco-ink);
+  --ds-marco-mark: var(--theme-marco-mark);
   --ds-success: var(--theme-success);
   --ds-success-surface: var(--theme-success-surface);
   --ds-warning-surface: var(--theme-warning-surface);

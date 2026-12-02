@@ -60,6 +60,7 @@ html[data-theme="light"] {
   --theme-focus-on-shell: #8ab0ff;
   --theme-marco: #e8b354;
   --theme-marco-ink: #7a5a12;
+  --theme-marco-mark: #a87a1e;
   --theme-success: #1a7442;
   --theme-success-surface: #e3f4ea;
   --theme-warning-surface: #fff1d6;
@@ -117,6 +118,7 @@ html[data-theme="dark"] {
   --theme-focus-on-shell: #8ab0ff;
   --theme-marco: #e8b354;
   --theme-marco-ink: #e8b354;
+  --theme-marco-mark: #e8b354;
   --theme-success: #5bd08f;
   --theme-success-surface: #12301f;
   --theme-warning-surface: #33260c;
