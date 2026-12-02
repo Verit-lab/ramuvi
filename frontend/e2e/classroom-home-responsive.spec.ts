@@ -632,7 +632,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           }
           expect(state.lastContentBottom, `conteúdo sob a barra em ${tabName} ${width}px`).toBeLessThanOrEqual(state.navTop + 1);
           expect(state.profileGap, `profile inset at ${width}px`).toBeGreaterThanOrEqual(-1);
-          expect(state.profileGap).toBeLessThanOrEqual(18);
+          expect(state.profileGap, `profile inset at ${width}px / ${tabName}`).toBeLessThanOrEqual(18);
           expect(state.pageOverflow).toBeLessThanOrEqual(1);
           await assertClassroomGutter(page, `${tabName} ${width}px`);
         }

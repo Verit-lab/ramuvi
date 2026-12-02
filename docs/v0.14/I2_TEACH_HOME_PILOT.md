@@ -149,3 +149,17 @@ Verificação local: npm ci --offline (lockfile inalterado); typecheck, 694/694 
 ### Continuidade — assinatura Learn autenticada
 
 Fatia L1: StudyShell reutiliza RamuviLockup (Learn) no menu lateral, mantendo rota /learn, nome acessível, ocultação do menu, navegação e capacidades. Sem mudanças no mobileHeader, na worktree Learn paralela ou em contratos. Supervisor removeu override de ouro para preservar o par de cores de marca por tema. Claude Code (effort low, leitura direcionada, ferramentas de edição restritas): 10 turnos, 10 input_tokens, 24.942 cache_creation_input_tokens, 132.163 cache_read_input_tokens acumulados e 1.886 output_tokens (75 thinking). Tarefas diferentes não permitem inferir redução percentual de custo. Validação local: typecheck, 694/694 testes, lint sem erros (2 avisos preexistentes em StudyShell), diff check; encaixe visual ainda não homologado. Commit local separado, a ser integrado ao PR após o gate da combinação anterior; não cancelar a CI em curso apenas para esse ajuste.
+
+## Correção da CI consolidada — 02/12/2026
+
+Run 46867127529, head f1aded8: Backend e Frontend aprovados, dois jobs E2E reprovados. Seis cenários distintos, não apenas flakiness. Evidências: job 143415322072 (Chromium, cinco cenários) e 143415322493 (WebKit, um cenário).
+
+| Causa | Correção |
+| --- | --- |
+| Quatro cenários de entrada/Arena ainda procuravam texto RAMUVI/Teach/Learn após a mudança para SVG | Locators por nome acessível e visibilidade da assinatura, com ramo explícito do símbolo compacto. Mantidas asserções de navegação, autenticação, reconexão e logout. |
+| ProfileGap: 18.421875 > 18 em Chromium; reprodução em 1023 px revelou 36 px após limitar gutter, porque breadcrumb oculto deixava a última coluna vazia | Gutter máximo de 1rem abaixo de 1024 px e ações explicitamente na última coluna da grade. Tolerância original preservada, diagnóstico identifica largura/aba. |
+| WebKit reportou pageerror RSC /learn/live e /learn/journeys na Biblioteca | prefetch={false} nos 13 links persistentes do StudyShell, preservando navegação explícita. Mitigação localizada do tráfego especulativo; não alterado o browserErrorGuard nem ampliadas exceções. |
+
+Validação final em stack isolada local (PostgreSQL 17, backend 0.13.7 construído do worktree, Next production build, portas loopback): typecheck, 696/696 testes, build e diff check aprovados. Lint dos arquivos tocados sem erros, dois avisos preexistentes no StudyShell. Chromium 6/6 (cinco cenários da CI + desktop); WebKit 5/5 fluxos críticos e 3/3 repetições da Biblioteca, sem retries. Primeiro ensaio usou Classroom Hub habilitado; reteste crítico com flags da CI principal (Hub OFF, sharing/interactive OFF, live-device study ON). Biblioteca usa mocks de conta e capacidades; teste repetido também na configuração inicial. Não equivale à suíte integral da CI, nem comprova eliminação definitiva de flakiness. Nenhuma alteração de dependências, backend, regras de segurança ou flags de produção.
+
+Claude Code tentou a tarefa com esforço baixo e escopo restrito, mas retornou limite de uso da conta antes de editar (0 tokens reportados). Diagnóstico, edição, reprodução e validação executados diretamente pelo supervisor. Commit a0652ca (assinatura Learn) incluído junto à correção. Gate: nova CI integral sobre o head publicado; não integrar à main/deploy antes de aprovação.

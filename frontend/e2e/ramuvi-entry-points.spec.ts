@@ -84,7 +84,7 @@ test("v0.12 / Ramuvi: anonymous teacher at /teach gets the Ramuvi Teach login", 
   await page.goto("/teach");
   await expect(page).toHaveURL(/\/teach$/);
   await expect(page).toHaveTitle("Ramuvi Teach");
-  await expect(page.getByText("Ramuvi Teach", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acesso do professor" })).toBeVisible();
   await expect(page.getByLabel("Senha")).toBeVisible();
   await expect(page.getByRole("link", { name: "Entrar no Ramuvi Learn" })).toHaveAttribute("href", "/learn");
@@ -136,7 +136,9 @@ test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and
   await loginTeacher(page);
   await page.goto("/teach");
   await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(".topbar-brand")).toContainText("RAMUVI");
+  const brand = page.getByRole("button", { name: "Ramuvi Teach, voltar para Turmas" });
+  await expect(brand).toBeVisible();
+  await expect(brand.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
   await expect(page).toHaveURL(/\/teach\?tela=biblioteca$/);
@@ -166,6 +168,6 @@ test("v0.12 / Ramuvi: anonymous learner at /learn sees the Ramuvi Learn entry", 
   }));
   await page.goto("/learn");
   await expect(page).toHaveTitle("Ramuvi Learn");
-  await expect(page.getByRole("main").getByText("Ramuvi Learn", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("img", { name: "Ramuvi Learn", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
 });

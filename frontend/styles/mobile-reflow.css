@@ -624,6 +624,17 @@
 .classroom-mobile-context { display: none; }
 
 @media (max-width: 1023.98px) {
+  /* Match the compact workspace header to the profile inset contract at
+     tablet widths as well as phones. Keep the desktop gutter untouched. */
+  .contextual-topbar { padding-inline: min(var(--content-gutter), 1rem); }
+  /* The classroom breadcrumb is hidden at tablet widths, unlike the
+     dashboard spacer. Explicit placement avoids an empty final grid track. */
+  .contextual-topbar .app-topbar-actions {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    width: auto;
+    justify-self: end;
+  }
   .classroom-workspace {
     --classroom-bottom-nav-height: 4rem;
     --classroom-bottom-nav-space: calc(var(--classroom-bottom-nav-height) + env(safe-area-inset-bottom, 0px));

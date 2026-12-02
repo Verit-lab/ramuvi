@@ -247,8 +247,17 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
       await expect(menu.getByRole("button", { name: "Roteiro da aula" })).toBeVisible();
       await menu.getByRole("button", { name: "Fechar menu da Arena" }).click();
       await expect(menu).toHaveCount(0);
+    }
+    // Wide rail carries the complete signature. Compact rail uses the official
+    // symbol, with the same accessible home action.
+    const brand = arenaNav.getByRole("button", { name: "Voltar para Turmas" });
+    const compact = await page.evaluate(() => matchMedia("(max-width: 72rem)").matches);
+    if (compact) {
+      await expect(brand.locator("svg.arena-brand-symbol")).toBeVisible();
+      await expect(brand.locator("svg.arena-brand-lockup")).toBeHidden();
     } else {
-      await expect(arenaNav.getByText("RAMUVI", { exact: true })).toBeVisible();
+      await expect(brand.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
+      await expect(brand.locator("svg.arena-brand-symbol")).toBeHidden();
     }
     await expect(
       page.getByRole("navigation", { name: "Turma atual" })

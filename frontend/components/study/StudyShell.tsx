@@ -57,36 +57,36 @@ export default function StudyShell({ children }: { children: ReactNode }) {
   return <div className={`${styles.shell}${sidebarHidden ? ` ${styles.sidebarHidden}` : ""}`} style={{ "--study-text-scale": textScale, "--study-content-scale": textScale, "--study-text-percent": `${Math.round(textScale * 100)}%` } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
     <aside className={styles.studySidebar} hidden={sidebarHidden}>
       <div className={styles.sidebarHead}>
-        <Link href="/learn" className={styles.brand} aria-label="Ramuvi Learn — início dos estudos"><RamuviLockup environment="learn" className={styles.brandLockup} /></Link>
+        <Link prefetch={false} href="/learn" className={styles.brand} aria-label="Ramuvi Learn — início dos estudos"><RamuviLockup environment="learn" className={styles.brandLockup} /></Link>
         <button type="button" className={styles.sidebarToggle} onClick={() => toggleSidebar(true)} aria-label="Ocultar menu lateral" title="Ocultar menu lateral"><SidebarIcon/></button>
       </div>
       <nav className={styles.nav} aria-label="Navegação de estudos">
-        <Link href="/learn" className={homeActive ? styles.activeNav : undefined}><HomeIcon/><span>Início</span></Link>
-        <Link href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Ao vivo</span></Link>
-        <Link href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined} aria-current={journeysActive ? "page" : undefined}><JourneyIcon/><span>Jornadas</span></Link>
-        <Link href="/learn/achievements" className={achievementsActive ? styles.activeNav : undefined}><AchievementIcon/><span>Conquistas</span></Link>
-        {personalLibrary && <Link href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
+        <Link prefetch={false} href="/learn" className={homeActive ? styles.activeNav : undefined}><HomeIcon/><span>Início</span></Link>
+        <Link prefetch={false} href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Ao vivo</span></Link>
+        <Link prefetch={false} href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined} aria-current={journeysActive ? "page" : undefined}><JourneyIcon/><span>Jornadas</span></Link>
+        <Link prefetch={false} href="/learn/achievements" className={achievementsActive ? styles.activeNav : undefined}><AchievementIcon/><span>Conquistas</span></Link>
+        {personalLibrary && <Link prefetch={false} href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
       </nav>
       <nav className={`${styles.nav} ${styles.navFoot}`} aria-label="Conta">
-        <Link href="/learn/conta" className={accountActive ? styles.activeNav : undefined} aria-current={accountActive ? "page" : undefined}><ProfileIcon/><span>Minha conta</span></Link>
+        <Link prefetch={false} href="/learn/conta" className={accountActive ? styles.activeNav : undefined} aria-current={accountActive ? "page" : undefined}><ProfileIcon/><span>Minha conta</span></Link>
       </nav>
     </aside>
     <div className={styles.studyWorkspace}>
       {sidebarHidden && <div className={styles.sidebarRevealBar}><button type="button" className={styles.sidebarReveal} onClick={() => toggleSidebar(false)} aria-label="Mostrar menu lateral" title="Mostrar menu lateral"><SidebarIcon/></button></div>}
       <header className={styles.mobileHeader}>
         <nav className={styles.mobilePrimary} aria-label="Navegação principal">
-          <Link href="/learn" aria-current={homeActive ? "page" : undefined}><HomeIcon/>Início</Link>
-          <Link href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Ao vivo</Link>
-          <Link href="/learn/journeys" aria-current={journeysActive ? "page" : undefined}><JourneyIcon/>Jornadas</Link>
+          <Link prefetch={false} href="/learn" aria-current={homeActive ? "page" : undefined}><HomeIcon/>Início</Link>
+          <Link prefetch={false} href="/learn/live" aria-current={liveActive ? "page" : undefined}><LiveIcon/>Ao vivo</Link>
+          <Link prefetch={false} href="/learn/journeys" aria-current={journeysActive ? "page" : undefined}><JourneyIcon/>Jornadas</Link>
         </nav>
         <div className={styles.mobileHeaderActions}>
           <button type="button" className={styles.mobileMenuButton} aria-label={mobileMenuOpen ? "Fechar navegação" : "Abrir navegação"} aria-expanded={mobileMenuOpen} aria-controls="student-mobile-navigation" onClick={() => setMobileMenuOpen((value) => !value)}>Mais</button>
         </div>
       </header>
       {mobileMenuOpen && <nav id="student-mobile-navigation" className={styles.mobileNavigation} aria-label="Navegação de estudos no celular">
-        <Link href="/learn/achievements" aria-current={achievementsActive ? "page" : undefined}><AchievementIcon/>Conquistas</Link>
-        {personalLibrary && <Link href="/learn/library" aria-current={libraryActive ? "page" : undefined}><LibraryIcon/>Minha Biblioteca</Link>}
-        <Link href="/learn/conta" aria-current={accountActive ? "page" : undefined}><ProfileIcon/>Minha conta</Link>
+        <Link prefetch={false} href="/learn/achievements" aria-current={achievementsActive ? "page" : undefined}><AchievementIcon/>Conquistas</Link>
+        {personalLibrary && <Link prefetch={false} href="/learn/library" aria-current={libraryActive ? "page" : undefined}><LibraryIcon/>Minha Biblioteca</Link>}
+        <Link prefetch={false} href="/learn/conta" aria-current={accountActive ? "page" : undefined}><ProfileIcon/>Minha conta</Link>
       </nav>}
       <main className={styles.main}>
         <StudentCapabilitiesContext.Provider value={capabilities}>{children}</StudentCapabilitiesContext.Provider>

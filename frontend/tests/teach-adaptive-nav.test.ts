@@ -53,3 +53,16 @@ test("C4.3 Teach and Learn use a single accessible signature, not split labels",
   assert.match(read("components/arena/live/ArenaLiveChrome.tsx"), /<RamuviLockup environment="teach"/);
   assert.match(read("components/student/StudentAccountAccess.tsx"), /<RamuviLockup environment="learn"/);
 });
+
+test("compact Teach header preserves the profile gutter through tablet widths", () => {
+  const css = read("styles/mobile-reflow.css");
+  assert.match(css, /@media \(max-width: 1023\.98px\)\s*\{[\s\S]*?\.contextual-topbar\s*\{\s*padding-inline: min\(var\(--content-gutter\), 1rem\)/);
+  assert.match(css, /\.contextual-topbar \.app-topbar-actions\s*\{\s*grid-column: -2 \/ -1;\s*grid-row: 1;/);
+});
+
+test("Learn persistent navigation does not start speculative RSC prefetch", () => {
+  const source = read("components/study/StudyShell.tsx");
+  const links = [...source.matchAll(/<Link\b[^>]*href="\/learn(?:\/[^"]*)?"[^>]*>/g)];
+  assert.ok(links.length >= 10, "cover all persistent navigation links");
+  for (const [link] of links) assert.match(link, /prefetch=\{false\}/);
+});
