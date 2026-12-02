@@ -297,3 +297,117 @@ test("I4b.1: erro na consulta do percurso permite tentativa explícita sem troca
   expect(state.writes).toBe(0);
   expect(state.legacy).toBe(0);
 });
+
+test("I4b.2: conclusão com resposta perdida exige consultar o progresso, sem reenviar POST", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  let starts = 0;
+  const startPath = "**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId + "/start";
+  const completePath = startPath.replace("/start", "/complete");
+  await page.route(startPath, async route => {
+    starts++;
+    await route.fulfill({ json: journeyView(false) });
+  });
+  await page.route(completePath, async route => {
+    state.writes++;
+    state.completed = true;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/learn/journeys/" + journeyId + "/content/" + contentId);
+  const complete = page.getByRole("button", { name: "Concluir conteúdo" });
+  await expect(complete).toBeEnabled();
+  await complete.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível confirmar a conclusão." })).toBeVisible();
+  await expect(complete).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Conteúdo único" })).toBeVisible();
+  expect(state.writes).toBe(1);
+  await page.getByRole("button", { name: "Verificar progresso" }).click();
+  await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
+  await expect(page.locator('footer[aria-label="Navegação entre conteúdos"]').getByRole("link", { name: "Voltar à Jornada" })).toBeVisible();
+  expect(state.writes).toBe(1);
+  expect(starts).toBe(1);
+  expect(state.legacy).toBe(0);
+});
+
+test("I4b.2: acesso revogado durante recuperação remove material anterior", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId + "/complete", route => {
+    state.writes++;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/learn/journeys/" + journeyId + "/content/" + contentId);
+  await page.getByRole("button", { name: "Concluir conteúdo" }).click();
+  await expect(page.getByRole("button", { name: "Verificar progresso" })).toBeVisible();
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId, route => route.fulfill({ status: 403, json: {} }));
+  await page.getByRole("button", { name: "Verificar progresso" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Esta conta não está autorizada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Material da turma" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
+  expect(state.writes).toBe(1);
+  expect(state.legacy).toBe(0);
+});
+
+test("I4b.2: falha de início não repete POST na tentativa explícita de leitura", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  let starts = 0;
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId + "/start", route => {
+    starts++;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/learn/journeys/" + journeyId + "/content/" + contentId);
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível iniciar este conteúdo." })).toBeVisible();
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByRole("button", { name: "Concluir conteúdo" })).toBeEnabled();
+  expect(starts).toBe(1);
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});
+
+test("I4b.2: conteúdo anterior bloqueado não oferece link nem atalho", async ({ page }) => {
+  const state = { completed: true, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  const view = journeyView(true);
+  view.modules[0].contents.unshift({ ...view.modules[0].contents[0], id: "previous", title: "Conteúdo bloqueado", state: "LOCKED" });
+  view.progress = { completedContents: 1, totalContents: 2, percent: 50 };
+  await page.route("**/api/student-account/study/journeys/" + journeyId, route => route.fulfill({ json: view }));
+  const path = "/learn/journeys/" + journeyId + "/content/" + contentId;
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: "Conteúdo único" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Conteúdo anterior/ })).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(new RegExp(path + "$"));
+  await expect(page.getByRole("button", { name: /Concluir/ })).toHaveCount(0);
+  expect(state.writes).toBe(0);
+});
+
+test("I4b.2: sair durante uma conclusão pendente não redireciona após resposta tardia", async ({ page }) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  let release!: () => void;
+  let delivered!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const settled = new Promise<void>(resolve => { delivered = resolve; });
+  const view = journeyView(true);
+  view.modules[0].contents.push({ ...view.modules[0].contents[0], id: "next", title: "Conteúdo seguinte", state: "CURRENT" });
+  view.progress = { completedContents: 1, totalContents: 2, percent: 50 };
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId + "/complete", async route => {
+    state.writes++;
+    await pending;
+    state.completed = true;
+    try { await route.fulfill({ json: view }); } finally { delivered(); }
+  });
+  try {
+    await page.goto("/learn/journeys/" + journeyId + "/content/" + contentId);
+    await page.getByRole("button", { name: "Concluir conteúdo" }).click();
+    await expect.poll(() => state.writes).toBe(1);
+    await page.locator('header[aria-label="Navegação do conteúdo"]').getByRole("link", { name: /Voltar à Jornada/ }).click();
+    await expect(page.getByRole("heading", { name: "Jornada entre dispositivos" })).toBeVisible();
+    release();
+    await settled;
+    await expect(page).toHaveURL(new RegExp("/learn/journeys/" + journeyId + "$"));
+    await expect(page.getByRole("heading", { name: "Jornada entre dispositivos" })).toBeVisible();
+    expect(state.writes).toBe(1);
+  } finally { release(); }
+});
