@@ -582,6 +582,34 @@
   background: var(--ds-accent);
   box-shadow: none;
 }
+/* I3.1: live state uses the semantic live token, scoped to the overview page. */
+.overview-page .overview-class-card-foot .live-pill.compact {
+  color: var(--ds-live);
+  font-weight: 700;
+}
+.overview-page .overview-class-card-foot .live-pill.compact > span {
+  background: var(--ds-live);
+}
+.overview-page .overview-card-actions .icon-action,
+.overview-page .classroom-card-menu > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.overview-page .overview-class-card-open:focus-visible,
+.overview-page .overview-card-actions .icon-action:focus-visible,
+.overview-page .classroom-card-menu > button:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-page .live-pill.compact > span,
+  .overview-page .overview-class-card,
+  .overview-page .overview-class-card-open {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
 
 /* Shared teacher topbar: long classroom names must never widen the viewport. */
 .context-trail {

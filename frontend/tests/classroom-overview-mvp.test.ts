@@ -33,6 +33,38 @@ test("classroom overview stays focused on discovery and entry", () => {
   assert.doesNotMatch(overview, /Arquivada do fluxo ativo/);
 });
 
+test("overview I3.1: clear metric labels, single-pass counts and accessible card menu", () => {
+  const overview = read("components/teacher/OverviewView.tsx");
+  const css = read("styles/classroom-overview.css");
+
+  assert.match(overview, /label="Aulas ao vivo"/);
+  assert.doesNotMatch(overview, /Sessões agora/);
+  assert.match(overview, /vínculos, não alunos únicos/);
+  assert.match(overview, /buildClassroomCardCounts\(data\.enrollments, data\.activities\)/);
+  assert.doesNotMatch(overview, /data\.enrollments\.filter\(\(item\) => item\.classroomId === classroom\.id/);
+  assert.match(overview, /event\.key !== "Escape"/);
+  assert.match(overview, /triggerFor\(\)\?\.focus\(\)/);
+  assert.match(overview, /"pointerdown"/);
+  assert.match(css, /\.overview-page \.overview-class-card-foot \.live-pill\.compact \{[^}]*var\(--ds-live\)/);
+  assert.match(css, /min-height:\s*44px/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});
+
+test("buildClassroomCardCounts keeps filter semantics in one pass", async () => {
+  const { buildClassroomCardCounts } = await import("../lib/classroom-overview");
+  const counts = buildClassroomCardCounts(
+    [
+      { classroomId: "a", active: true },
+      { classroomId: "a", active: false },
+      { classroomId: "b", active: true },
+    ],
+    [{ classroomId: "a" }, { classroomId: "a" }, { classroomId: null }],
+  );
+  assert.deepEqual(counts.get("a"), { enrollments: 1, activities: 2 });
+  assert.deepEqual(counts.get("b"), { enrollments: 1, activities: 0 });
+  assert.equal(counts.get("c"), undefined);
+});
+
 test("overview cards fill the content width with a stable selected-card cue", () => {
   const css = read("styles/classroom-overview.css");
   const layout = read("app/layout.tsx");
