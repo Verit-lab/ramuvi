@@ -465,7 +465,6 @@ export default function ArenaApp() {
             >
               <MenuItem
                 icon="⚙"
-                description="Perfil, sistema e backup"
                 onSelect={() => {
                   setView("settings");
                 }}
@@ -475,7 +474,6 @@ export default function ArenaApp() {
               <MenuItem
                 icon="↪"
                 danger
-                description="Encerrar sessão do professor"
                 onSelect={() => {
                   void logoutTeacher().finally(() => {
                     setTeacherSession(null);
@@ -673,6 +671,7 @@ export default function ArenaApp() {
                 preferredActivityId={arenaActivityId}
                 onPreferredActivityChange={setArenaActivityId}
                 onBack={() => openClassroom("home")}
+                onManageStudents={() => openClassroom("students")}
                 onGoDashboard={() => setView("dashboard")}
                 teacherUsername={teacherSession.username}
                 onOpenSettings={() => setView("settings")}

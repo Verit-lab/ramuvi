@@ -817,6 +817,93 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   position: relative;
 }
 
+/* H03 — profile menu anchors to its own trigger, not the (possibly full-width) actions row */
+.app-topbar-actions > :has(> .topbar-profile) {
+  position: relative;
+  align-self: center;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.app-topbar-actions > :has(> .topbar-profile) > [role="menu"] {
+  top: calc(100% + var(--space-2));
+  right: 0;
+  left: auto;
+  width: min(15rem, calc(100vw - 2rem));
+  min-width: 0;
+  max-width: calc(100vw - 2rem);
+}
+
+/* H02 — Arena preparation (idle) */
+.arena-setup {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 24px);
+  box-sizing: border-box;
+}
+.arena-setup .panel, .arena-setup .form-grid { min-width: 0; }
+.arena-setup .input, .arena-setup .select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.arena-setup .select { text-overflow: ellipsis; overflow: hidden; }
+.arena-setup .input,
+.arena-setup .select,
+.arena-setup .button,
+.arena-setup .text-button,
+.arena-setup .check-row { min-height: 44px; }
+.arena-setup-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 14px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+}
+.arena-setup-reason { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.arena-setup-help {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 16px;
+}
+.arena-setup-help > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.arena-setup-help > summary::after {
+  content: "";
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.arena-setup-help[open] > summary::after { transform: rotate(225deg); }
+.arena-setup-help > summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
+.arena-setup-help[open] > summary { margin-bottom: 8px; }
+.arena-setup-help[open] { padding-bottom: 16px; }
+
+/* H04 — official lockup on student join */
+.student-brand .student-join-lockup {
+  display: block;
+  color: var(--ds-text-primary);
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+}
+.student-brand:has(.student-join-lockup) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.student-brand:has(.student-join-lockup) > small { font-size: .8rem; }
+
 .topbar-profile {
   display: grid;
   grid-template-columns: 34px minmax(0, auto) 16px;

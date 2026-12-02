@@ -438,6 +438,74 @@ test.describe.serial("Classroom Home responsive contract", () => {
     });
   });
 
+  test("H02/H03: preparação da Arena, turma vazia e menu ancorado", async ({ page }) => {
+    test.setTimeout(65_000);
+    const response = await api.post("/api/classrooms", { headers: csrfHeaders, data: { name: "QA Arena vazia " + Date.now(), code: null } });
+    await expectOk(response, "Criar turma vazia");
+    const empty = (await response.json()) as ClassroomView;
+    try {
+      await loginAndOpenClassroom(page, empty.name);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const trigger = page.getByRole("button", { name: "Abrir menu do professor" });
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await expect(menu.getByRole("menuitem", { name: "Configurações" })).toBeVisible();
+        const anchor = (await trigger.boundingBox())!;
+        const panel = (await menu.boundingBox())!;
+        expect(Math.abs(panel.x + panel.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
+        expect(panel.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+        expect(panel.x).toBeGreaterThanOrEqual(0);
+        expect(panel.x + panel.width).toBeLessThanOrEqual(width + 1);
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      }
+      await page.getByTestId("classroom-bottom-nav-arena").click();
+      await expect(page.getByRole("heading", { name: "Abrir nova sessão" })).toBeVisible();
+      await expect(page.getByLabel("Título da sessão")).toBeVisible();
+      await expect(page.getByLabel("Fonte dos desafios")).toBeVisible();
+      await expect(page.getByText("Nenhum aluno ativo nesta turma")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Iniciar sessão" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Marcar todos" })).toHaveCount(0);
+      await expect(page.getByText("Todos pensam")).toBeHidden();
+      await page.getByText("Como funciona a Arena", { exact: true }).click();
+      await expect(page.getByText("Todos pensam")).toBeVisible();
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const geometry = await page.evaluate(() => ({
+          excess: document.documentElement.scrollWidth - innerWidth,
+          offenders: Array.from(document.querySelectorAll("body *")).filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.right > innerWidth + 1 || (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 5);
+          }).slice(0, 25).map(el => ({ tag: el.tagName, class: String(el.className).slice(0,100), right: el.getBoundingClientRect().right, scroll: el.scrollWidth, client: el.clientWidth })),
+        }));
+        expect(geometry.excess, JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
+      }
+      await page.getByRole("button", { name: "Gerenciar alunos", exact: true }).click();
+      await expect(page.getByRole("tab", { name: /Alunos/ })).toHaveAttribute("aria-selected", "true");
+    } finally {
+      await expectOk(await api.delete("/api/classrooms/" + empty.id, { headers: csrfHeaders, data: { confirmationName: empty.name } }), "Remover turma sintética");
+    }
+  });
+
+  test("H02: presença continua controlando a habilitação de iniciar sessão", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    await page.getByTestId("classroom-bottom-nav-arena").click();
+    const start = page.getByRole("button", { name: "Iniciar sessão", exact: true });
+    await expect(start).toBeEnabled();
+    await expect(page.getByText("2/2 presentes")).toBeVisible();
+    await page.getByRole("button", { name: "Limpar", exact: true }).click();
+    await expect(start).toBeDisabled();
+    await expect(page.getByText("Marque ao menos um aluno presente para iniciar a sessão.")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Aluno Responsivo 1/ }).check();
+    await expect(page.getByText("1/2 presentes")).toBeVisible();
+    await expect(start).toBeEnabled();
+    await page.getByRole("button", { name: "Marcar todos" }).click();
+    await expect(page.getByText("2/2 presentes")).toBeVisible();
+    await expect(start).toBeEnabled();
+  });
+
   test("H06: identidade decorativa respeita tema da turma e contorno do card", async ({ page }) => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const hero = page.getByTestId("classroom-home-hero");
@@ -467,6 +535,8 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.rightInset).toBeGreaterThanOrEqual(8);
         expect(appearance.topInset).toBeGreaterThanOrEqual(0);
         expect(appearance.fontSize).toBeGreaterThanOrEqual(width <= 640 ? 72 : 80);
+        expect(appearance.fontSize).toBeLessThanOrEqual(120);
+        if (width >= 1440) expect(appearance.fontSize).toBe(120);
         expect(appearance.bottomInset).toBeGreaterThanOrEqual(8);
         expect(appearance.pointer).toBe("none");
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");

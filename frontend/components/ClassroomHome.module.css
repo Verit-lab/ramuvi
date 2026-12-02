@@ -27,7 +27,7 @@
   right: clamp(1.5rem, 3vw, 3rem);
   transform: rotate(-4deg);
   font-family: var(--font-family-mono, ui-monospace, monospace);
-  font-size: clamp(5rem, 9vw, 9rem);
+  font-size: clamp(5rem, 9vw, 120px);
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;

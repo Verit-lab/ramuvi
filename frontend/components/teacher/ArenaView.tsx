@@ -48,7 +48,7 @@ const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[
   { points: 20, label: "Desafio avançado", category: "CHALLENGE" },
 ];
 
-export function ArenaView({ data, classroomId, students, currentSession, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+export function ArenaView({ data, classroomId, students, currentSession, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
   data: ArenaData;
   classroomId: string;
   students: Student[];
@@ -57,6 +57,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   preferredActivityId?: string;
   onPreferredActivityChange: (activityId?: string) => void;
   onBack: () => void;
+  onManageStudents: () => void;
   onGoDashboard: () => void;
   teacherUsername: string;
   onOpenSettings: () => void;
@@ -820,16 +821,17 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   );
   if (!currentSession) {
     return (
-      <div className="two-col uneven">
+      <div className="arena-setup">
         <Panel title="Abrir nova sessão" subtitle="A sessão encerra automaticamente após 4 horas. A presença define quem participa dos sorteios.">
           <div className="form-grid">
-            <label className="field-label">Título da sessão</label>
-            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <label className="field-label">Fonte dos desafios</label>
-            <select className="select full" value={activityId} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
-              <option value="">Modo livre — pergunta oral ou conteúdo externo</option>
+            <label className="field-label" htmlFor="arena-setup-title">Título da sessão</label>
+            <input id="arena-setup-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <label className="field-label" htmlFor="arena-setup-source">Fonte dos desafios</label>
+            <select id="arena-setup-source" className="select full" value={activityId} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
+              <option value="">Modo livre</option>
               {classActivities.map((activity) => <option key={activity.id} value={activity.id}>{activity.title} · {activity.questions?.length ?? 0} questões</option>)}
             </select>
+            {!activityId && <p className="arena-setup-reason">Use perguntas orais ou conteúdos externos.</p>}
             {activeActivity && (
               <div className="arena-source-note">
                 <strong>{activeActivity.title}</strong>
@@ -844,26 +846,37 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             )}
           </div>
           <div className="attendance-head"><strong>Presença</strong><span>{presentIds.length}/{students.length} presentes</span></div>
-          <div className="attendance-list">
-            {students.map((student) => (
-              <label key={student.id} className="check-row">
-                <input type="checkbox" checked={presentIds.includes(student.id)} onChange={(e) => setPresentIds((current) => e.target.checked ? [...current, student.id] : current.filter((id) => id !== student.id))} />
-                <Avatar student={student} />
-                <span>{student.name}</span>
-              </label>
-            ))}
-          </div>
-          <div className="inline-actions"><button className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
-          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy}>{sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
+          {students.length === 0 ? (
+            <div className="arena-setup-empty">
+              <strong>Nenhum aluno ativo nesta turma</strong>
+              <button type="button" className="button ghost" onClick={onManageStudents}>Gerenciar alunos</button>
+            </div>
+          ) : (
+            <>
+              <div className="attendance-list">
+                {students.map((student) => (
+                  <label key={student.id} className="check-row">
+                    <input type="checkbox" checked={presentIds.includes(student.id)} onChange={(e) => setPresentIds((current) => e.target.checked ? [...current, student.id] : current.filter((id) => id !== student.id))} />
+                    <Avatar student={student} />
+                    <span>{student.name}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="inline-actions"><button type="button" className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button type="button" className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
+            </>
+          )}
+          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy} aria-describedby={!presentIds.length ? "arena-setup-start-reason" : undefined}>{sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
+          {!presentIds.length && <p id="arena-setup-start-reason" className="arena-setup-reason">{students.length === 0 ? "Cadastre ou ative alunos para iniciar a sessão." : "Marque ao menos um aluno presente para iniciar a sessão."}</p>}
         </Panel>
-        <Panel title="Como funciona" subtitle="Fluxo recomendado em aula">
+        <details className="arena-setup-help">
+          <summary>Como funciona a Arena</summary>
           <div className="steps">
             <Step n="01" title="Todos pensam" text="Apresente a questão antes do sorteio para manter a turma inteira ativa." />
             <Step n="02" title="Sorteio inteligente" text="Quem foi menos sorteado ganha mais peso; a repetição imediata é evitada." />
             <Step n="03" title="Registre XP" text="Resposta, debug, desafio, colaboração ou ajuste ficam no histórico." />
             <Step n="04" title="Varie a dinâmica" text="Use Boss Battle e duplas/grupos para alternar competição e cooperação." />
           </div>
-        </Panel>
+        </details>
       </div>
     );
   }
