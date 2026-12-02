@@ -1370,7 +1370,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .pwa-install-prompt span { color: var(--muted); font-size: 13px; }
 .pwa-install-prompt > div:last-child { display:flex; gap:8px; }
 .pwa-install-prompt button { min-height:44px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); font:inherit; font-weight:800; cursor:pointer; }
-.pwa-install-prompt button:not(.ghost) { background:var(--accent); color:var(--accent-contrast); border-color:var(--accent); }
+.pwa-install-prompt button:not(.ghost) { background:var(--accent); color:var(--ds-accent-contrast); border-color:var(--accent); }
 .pwa-install-prompt .ghost { background:transparent; color:var(--text); }
 
 .student-network-warning {
@@ -2913,7 +2913,7 @@ html[data-theme="light"] .classroom-lifecycle-confirmation {
 .student-return-access p{margin:0;color:var(--ds-text-secondary);font-size:.9rem;line-height:1.5}
 .student-return-actions{display:grid;gap:10px}
 .student-return-actions a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:10px 14px;border-radius:10px;font-size:.94rem;font-weight:750;text-align:center;text-decoration:none}
-.student-return-primary{background:var(--accent);color:var(--accent-contrast,#06110c)}
+.student-return-primary{background:var(--accent);color:var(--ds-accent-contrast)}
 .student-return-secondary{border:1px solid var(--ds-border-control);color:var(--ds-text-primary);background:var(--ds-surface-subtle)}
 .student-return-actions a:focus-visible{outline:2px solid var(--ds-accent-text);outline-offset:3px}
 @media(max-width:600px){.student-return-access{padding:14px}.student-return-access p{font-size:.875rem}}
