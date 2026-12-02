@@ -1,6 +1,6 @@
 # Homologação privada v0.14
 
-Ambiente separado de produção, em /opt/ramuvi-preview, projeto Compose ramuvi-preview, imagens exclusivas por SHA, rede e volumes próprios, porta 3101 apenas loopback. Não contém dados ou integrações da produção.
+Ambiente separado de produção, em /opt/ramuvi-preview, projeto Compose ramuvi-preview, imagens exclusivas por SHA, rede e volumes próprios, portas 3101 (frontend) e 8181 (backend/WebSocket) apenas loopback. Não contém dados ou integrações da produção.
 
 ## Implantação
 

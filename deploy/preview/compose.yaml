@@ -35,6 +35,8 @@ services:
       APP_LIVE_MEMBER_JOIN_ENABLED: "true"
       APP_MEDIA_ROOT: /var/lib/ramuvi/media
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65"
+    ports:
+      - "127.0.0.1:8181:8080"
     volumes:
       - media:/var/lib/ramuvi/media
     depends_on:
