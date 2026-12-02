@@ -1,0 +1,71 @@
+name: ramuvi-preview
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    cpus: 0.50
+    restart: unless-stopped
+  backend:
+    image: ramuvi-preview-backend:${PREVIEW_IMAGE_TAG:?defina a revisao das imagens}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_TEACHER_USERNAME: ${APP_TEACHER_USERNAME}
+      APP_TEACHER_PASSWORD: ${APP_TEACHER_PASSWORD}
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL}
+      APP_ALLOWED_ORIGIN_PATTERNS: ${APP_ALLOWED_ORIGIN_PATTERNS}
+      SPRING_PROFILES_ACTIVE: prod
+      APP_SESSION_COOKIE_SECURE: "true"
+      APP_STUDENT_OIDC_ENABLED: "false"
+      APP_STUDENT_IDENTITY_CLASSROOM_JOIN_LINKS_ENABLED: "true"
+      APP_STUDENT_IDENTITY_ENROLLMENT_CLAIM_ENABLED: "true"
+      APP_STUDENT_IDENTITY_STUDY_SESSION_ENABLED: "true"
+      APP_LIVE_MEMBER_JOIN_ENABLED: "true"
+      APP_MEDIA_ROOT: /var/lib/ramuvi/media
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65"
+    volumes:
+      - media:/var/lib/ramuvi/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/health/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    mem_limit: 1200m
+    cpus: 0.85
+    restart: unless-stopped
+  frontend:
+    image: ramuvi-preview-frontend:${PREVIEW_IMAGE_TAG:?defina a revisao das imagens}
+    environment:
+      INTERNAL_API_URL: http://backend:8080
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    ports:
+      - "127.0.0.1:3101:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    mem_limit: 512m
+    cpus: 0.50
+    restart: unless-stopped
+volumes:
+  db:
+  media:
