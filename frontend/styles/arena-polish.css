@@ -621,7 +621,7 @@
   width: 100%;
   min-height: 3rem !important;
   display: grid;
-  grid-template-columns: 2.35rem minmax(0, 1fr) !important;
+  grid-template-columns: minmax(0, 1fr) !important;
   align-items: center;
   gap: .65rem;
   padding: 0 0 .7rem !important;
@@ -633,21 +633,21 @@
   text-align: left;
   cursor: pointer;
 }
-.arena-nav-brand .topbar-brand-mark {
+/* C4.3: complete environment lockup on the wide rail; only the official
+   symbol in compact rail/mobile. Never split Teach into a second label. */
+.arena-nav-brand .arena-brand-lockup {
+  width: 100%;
+  max-width: 12rem;
+  height: auto;
+}
+.arena-nav-brand .arena-brand-symbol {
+  display: none;
   width: 2.35rem;
   height: 2.35rem;
 }
-.arena-nav-brand-copy {
-  display: grid;
-  gap: .12rem;
-}
-.arena-nav-brand-copy strong {
-  font-size: .9rem !important;
-  letter-spacing: .04em;
-}
-.arena-nav-brand-copy small {
-  color: var(--muted);
-  font-size: .68rem;
+@media (max-width: 72rem) {
+  .arena-nav-brand .arena-brand-lockup { display: none; }
+  .arena-nav-brand .arena-brand-symbol { display: block; }
 }
 .arena-nav-professor {
   width: 100%;

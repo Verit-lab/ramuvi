@@ -8,3 +8,11 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--te
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .45; }
+
+/* C4.3 environment signatures share the same vector geometry. */
+.login-brand-lockup {
+  display: block;
+  width: 12rem;
+  max-width: 100%;
+  height: auto;
+}

@@ -64,6 +64,7 @@ html[data-theme="dark"] {
   --theme-warning-surface: #33260c;
   --theme-danger-surface: #3a1512;
   --theme-focus: #8ab0ff;
+  --theme-marco-mark: #e8b354;
 }
 
 :root,
@@ -122,6 +123,7 @@ html[data-theme="light"] {
   --theme-warning-surface: #fff1d6;
   --theme-danger-surface: #fde8e6;
   --theme-focus: #205de0;
+  --theme-marco-mark: #a87a1e;
 }
 
 /* Legacy compatibility. Prefer --ds-* in new CSS. */

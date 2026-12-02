@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import JourneyManager from "@/components/JourneyManager";
 import LibraryWorkspace from "@/components/LibraryWorkspace";
@@ -15,7 +16,7 @@ import { errorMessage } from "@/components/teacher/format";
 import { EmptyState } from "@/components/teacher/ui";
 import { RankingView } from "@/components/teacher/RankingView";
 import { HistoryView } from "@/components/teacher/HistoryView";
-import { ClassroomWorkspaceTabs, ClassroomHome } from "@/components/teacher/ClassroomHome";
+import { ClassroomWorkspaceTabs, ClassroomHome, ClassroomMobileContextLink } from "@/components/teacher/ClassroomHome";
 import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import { ArenaView } from "@/components/teacher/ArenaView";
 import { ActivitiesView } from "@/components/teacher/ActivitiesView";
@@ -351,12 +352,9 @@ export default function ArenaApp() {
               setView("dashboard");
             }}
             title="Voltar para Turmas"
+            aria-label="Ramuvi Teach, voltar para Turmas"
           >
-            <span className="topbar-brand-mark" aria-hidden="true">R</span>
-            <span>
-              <strong>RAMUVI</strong>
-              <small>Teach</small>
-            </span>
+            <RamuviLockup environment="teach" className="topbar-brand-lockup" />
           </button>
 
           <nav className="topbar-global-nav" aria-label="Navegação global">
@@ -518,31 +516,48 @@ export default function ArenaApp() {
                   onTabChange={setClassroomTab}
                   studentCount={classStudents.length}
                   activityCount={data.activities.filter((activity) => activity.classroomId === activeClassroom.id).length}
+                  onOpenArena={() => setView("arena")}
+                  arenaDisabled={activeClassroom.active === false}
+                  arenaLive={Boolean(currentSession)}
                 />
                 {classroomTab === "home" && (
-                  <ClassroomHome
-                    classroom={activeClassroom}
-                    data={data}
-                    students={classStudents}
-                    currentSession={currentSession}
-                    onOpenArena={() => setView("arena")}
-                    onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
-                    onManageIntegration={() => setView("integrations")}
-                    shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
-                    onShareLinkUnavailable={() => setRecentJoinShare(null)}
-                    notify={notify}
-                    onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
-                    onTabChange={setClassroomTab}
-                    hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
-                  />
+                  <div className="stack-lg">
+                    <ClassroomHome
+                      classroom={activeClassroom}
+                      data={data}
+                      students={classStudents}
+                      currentSession={currentSession}
+                      onOpenArena={() => setView("arena")}
+                      onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
+                      onManageIntegration={() => setView("integrations")}
+                      shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
+                      onShareLinkUnavailable={() => setRecentJoinShare(null)}
+                      notify={notify}
+                      onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
+                      onTabChange={setClassroomTab}
+                      hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
+                    />
+                    <ClassroomMobileContextLink
+                      label="Histórico de atividades e XP"
+                      description="Lançamentos e reversões da turma"
+                      onClick={() => setClassroomTab("history")}
+                    />
+                  </div>
                 )}
                 {classroomTab === "students" && (
-                  <StudentsView
-                    data={data}
-                    classroomId={activeClassroom.id}
-                    notify={notify}
-                    refreshClassroomDomain={refreshClassroomDomain}
-                  />
+                  <div className="stack-lg">
+                    <ClassroomMobileContextLink
+                      label="Ranking da turma"
+                      description="XP total e progressão por nível"
+                      onClick={() => setClassroomTab("ranking")}
+                    />
+                    <StudentsView
+                      data={data}
+                      classroomId={activeClassroom.id}
+                      notify={notify}
+                      refreshClassroomDomain={refreshClassroomDomain}
+                    />
+                  </div>
                 )}
                 {classroomTab === "activities" && (
                   <ActivitiesView
@@ -575,31 +590,37 @@ export default function ArenaApp() {
                   </div>
                 )}
                 {classroomTab === "ranking" && (
-                  <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
+                  <div className="stack-lg">
+                    <ClassroomMobileContextLink back label="Voltar para Alunos" onClick={() => setClassroomTab("students")} />
+                    <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
+                  </div>
                 )}
                 {classroomTab === "history" && (
-                  <HistoryView
-                    classroomId={activeClassroom.id}
-                    events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
-                    students={data.students}
-                    onReverse={(eventId) => {
-                      void (async () => {
-                        try {
-                          const reversal = await reverseScoreEventApi(eventId);
-                          patch((current) => ({
-                            ...current,
-                            scoreEvents: [
-                              ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
-                              reversal,
-                            ],
-                          }));
-                          notify("Lançamento revertido com auditoria preservada.");
-                        } catch (error) {
-                          notify(errorMessage(error), "error");
-                        }
-                      })();
-                    }}
-                  />
+                  <div className="stack-lg">
+                    <ClassroomMobileContextLink back label="Voltar para Início" onClick={() => setClassroomTab("home")} />
+                    <HistoryView
+                      classroomId={activeClassroom.id}
+                      events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
+                      students={data.students}
+                      onReverse={(eventId) => {
+                        void (async () => {
+                          try {
+                            const reversal = await reverseScoreEventApi(eventId);
+                            patch((current) => ({
+                              ...current,
+                              scoreEvents: [
+                                ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
+                                reversal,
+                              ],
+                            }));
+                            notify("Lançamento revertido com auditoria preservada.");
+                          } catch (error) {
+                            notify(errorMessage(error), "error");
+                          }
+                        })();
+                      }}
+                    />
+                  </div>
                 )}
               </div>
             ) : (

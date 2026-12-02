@@ -241,38 +241,7 @@
   }
   .contextual-topbar .topbar-profile-copy,
   .contextual-topbar .topbar-profile-chevron { display: none; }
-  .classroom-section-nav {
-    height: 4rem;
-    min-height: 4rem;
-    max-height: 4rem;
-    overflow: hidden;
-    padding: 0;
-  }
-  .classroom-section-tabs {
-    height: 4rem;
-    min-height: 4rem;
-    max-height: 4rem;
-    align-items: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
-    scroll-padding-inline: .5rem;
-  }
-  .classroom-section-tab {
-    flex: 0 0 auto;
-    min-width: max-content;
-    min-height: 3rem;
-    height: 3rem;
-    max-height: 3rem;
-    padding: .35rem .75rem;
-    box-sizing: border-box;
-    white-space: nowrap;
-    align-self: center;
-  }
-  .classroom-section-tab > strong { white-space: nowrap; overflow-wrap: normal; }
-  .classroom-section-tab.active::after { bottom: 0; }
+  /* Navegação da turma < 1024px: ver bloco I2.1 no fim deste arquivo. */
 }
 
 /* Dashboard mobile: the hidden breadcrumb must not create an implicit grid row.
@@ -643,4 +612,157 @@
   .arena-content-full .arena-session-actions { display: none; }
   .arena-content-full .arena-live-topbar { margin-top: 0; padding: .2rem 0 .4rem; }
   .arena-content-full .arena-live-topbar .arena-live-context { margin-bottom: 0; }
+}
+
+/* I2.1 — Navegação adaptativa Teach.
+ * Uma única árvore (ClassroomWorkspaceTabs). >= 1024px: abas atuais intactas;
+ * a ação Arena e os atalhos contextuais não existem visualmente.
+ * < 1024px: barra inferior fixa com 5 destinos (4 abas + ação Arena), sem
+ * rolagem horizontal; Ranking/Histórico saem da barra e ficam acessíveis por
+ * atalhos contextuais (Alunos / Início). z-index abaixo de modais (200). */
+.classroom-section-arena,
+.classroom-mobile-context { display: none; }
+
+@media (max-width: 1023.98px) {
+  .classroom-workspace {
+    --classroom-bottom-nav-height: 4rem;
+    --classroom-bottom-nav-space: calc(var(--classroom-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--classroom-bottom-nav-space);
+  }
+  .classroom-workspace .classroom-section-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+    align-items: stretch;
+    height: auto;
+    min-height: var(--classroom-bottom-nav-height);
+    max-height: none;
+    margin: 0;
+    padding: 0 max(.25rem, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(.25rem, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--ds-border, var(--border));
+    border-bottom: 0;
+    background: var(--ds-surface-raised, var(--surface));
+    box-shadow: 0 -.5rem 1.25rem rgba(0, 0, 0, .18);
+  }
+  .classroom-workspace .classroom-section-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .classroom-workspace .classroom-section-tabs > .classroom-section-tab-desktop-only { display: none; }
+  .classroom-workspace .classroom-section-tab,
+  .classroom-workspace .classroom-section-arena {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .125rem;
+    width: 100%;
+    min-width: 0;
+    height: var(--classroom-bottom-nav-height);
+    min-height: 2.75rem;
+    max-height: none;
+    padding: .375rem .125rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: .625rem;
+    background: transparent;
+    color: var(--ds-text-secondary);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .classroom-workspace .classroom-section-tab > span,
+  .classroom-workspace .classroom-section-arena > span {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.5rem;
+    border-radius: .5rem;
+    color: var(--ds-text-tertiary);
+  }
+  .classroom-workspace .classroom-section-tab > strong,
+  .classroom-workspace .classroom-section-arena > strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .6875rem;
+    font-weight: var(--font-bold);
+    line-height: 1.1;
+    letter-spacing: 0;
+  }
+  /* Totals are not pending-work badges. Keep totals in the content. */
+  .classroom-workspace .classroom-section-tab > small { display: none; }
+  .classroom-workspace .classroom-section-tab::after { top: 0; bottom: auto; left: 30%; right: 30%; }
+  .classroom-workspace .classroom-section-tab.active,
+  .classroom-workspace .classroom-section-tab.parent-active { color: var(--text); background: var(--ds-selected-surface); }
+  .classroom-workspace .classroom-section-tab.active > span,
+  .classroom-workspace .classroom-section-tab.parent-active > span { color: var(--ds-accent-text); }
+  .classroom-workspace .classroom-section-tab.parent-active::after { background: var(--accent); }
+  .classroom-workspace .classroom-section-arena > span { color: var(--ds-accent-text); }
+  .classroom-workspace .classroom-section-arena:disabled { opacity: .45; cursor: not-allowed; }
+  .classroom-workspace .classroom-section-tab:focus-visible,
+  .classroom-workspace .classroom-section-arena:focus-visible {
+    outline: 2px solid var(--ds-focus);
+    outline-offset: -2px;
+  }
+  .classroom-section-arena-live {
+    position: absolute;
+    top: .45rem;
+    left: calc(50% + .55rem);
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: var(--ds-live);
+  }
+  .classroom-mobile-context { display: block; }
+  .classroom-mobile-context-link {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .625rem .875rem;
+    box-sizing: border-box;
+    border: 1px solid var(--ds-border, var(--border));
+    border-radius: .75rem;
+    background: var(--ds-surface-subtle, transparent);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .classroom-mobile-context-link:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .classroom-mobile-context-copy { display: grid; flex: 1; min-width: 0; gap: .125rem; }
+  .classroom-mobile-context-copy small { color: var(--ds-text-secondary); }
+  /* Rodapé fixo do editor de atividade fica acima da barra inferior. */
+  .classroom-workspace .activity-editor-footer { bottom: var(--classroom-bottom-nav-space); }
+}
+@media (max-width: 22.5rem) {
+  .classroom-workspace .classroom-section-tab > strong,
+  .classroom-workspace .classroom-section-arena > strong { font-size: .625rem; }
+}
+
+/* C4.3 single signature. Preserve global navigation and profile at 320px. */
+.topbar-brand .topbar-brand-lockup {
+  display: block;
+  width: clamp(8rem, 14vw, 12rem);
+  max-width: 100%;
+  height: auto;
+  flex: none;
+}
+@media (max-width: 48rem) {
+  .contextual-topbar .topbar-brand { padding-inline: 0; min-width: 0; }
+  .contextual-topbar .topbar-brand-lockup { width: clamp(7.25rem, 35vw, 10rem); }
 }

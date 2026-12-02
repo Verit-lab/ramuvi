@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import RamuviMark from "@/components/brand/RamuviMark";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { loginTeacher, type TeacherSession } from "@/lib/auth-api";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
@@ -59,8 +59,7 @@ export default function TeacherLogin({ onAuthenticated, mode = "page" }: Props) 
       </Link>
       <section className="teacher-login-card" aria-labelledby="teacher-login-title">
         <p className="teacher-login-product">
-          <RamuviMark size={28} />
-          <span>{BRAND.teach}</span>
+          <RamuviLockup environment="teach" className="login-brand-lockup" />
         </p>
         <h1 id="teacher-login-title">Acesso do professor</h1>
         <p>Entre para organizar turmas, preparar jornadas e conduzir aulas ao vivo.</p>

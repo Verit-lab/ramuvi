@@ -88,12 +88,44 @@ npx playwright test e2e/theme-system-default.spec.ts e2e/classroom-home-responsi
 ### Pendências e decisões não tomadas
 
 - **P7 (rótulo "aula")**: aplicado na Home e nas descrições do CTA; teste de nomenclatura atualizado conforme a decisão do produto. Rotas, contratos de API, estado de sessão e labels dos botões Arena preservados. Demais telas ainda precisam de revisão terminológica.
-- Navegação adaptativa (abas ≥ 1024 px; 5 destinos no mobile; progresso privado em Alunos; histórico na Arena): **adiada** para a segunda fatia com testes; nenhuma rota/destino removido.
+- Navegação adaptativa: entregue na fatia I2.1 (abaixo).
 - Equipes e ranking público top 5: fora do escopo; nada alterado.
 - Paleta base (canvas/surface/accent/shell) e fontes licenciadas: reconciliar no I1 antes de trocar globalmente; avaliar consumidores com cor fixa sobre `--accent`.
 - `no-preference` do SO agora resolve para claro (antes escuro). Usuários com preferência salva não são afetados.
 - O CTA "Criar convite" abre a gestão geral da turma (mesmo destino do antigo "Gerenciar convite"); levar direto à seção de convite é melhoria futura.
 - Revisão visual desktop/mobile, temas claro/escuro, teclado e E2E Chromium/WebKit continuam pendentes.
+
+## Fatia I2.1 — navegação adaptativa Teach
+
+**Contrato**
+- ≥ 1024 px: seis destinos atuais preservados; ordem Início, Jornadas, Atividades, Alunos, Ranking, Histórico. Cinco destinos desktop da Iteração 3 ainda dependem da consolidação de Progresso e Arena/Histórico.
+- < 1024 px: barra inferior fixa com exatamente 5 destinos — Início, Jornadas, Atividades, Alunos (abas) + **Arena** (ação). Grid de colunas iguais, sem rolagem horizontal, todos visíveis em 320 px, alvos ≥ 44 px, `safe-area-inset-*`, foco visível, estado ativo com `aria-selected`.
+- Arena chama o mesmo `setView("arena")` do CTA da Home: abre a view existente, não cria aba/rota nem inicia sessão; desabilitada em turma inativa (mesma regra do CTA).
+- Ranking/Histórico: rotas (`aba=ranking`, `aba=historico`) e abas desktop mantidas. No mobile, atalhos contextuais: "Ranking da turma" em Alunos e "Histórico de atividades e XP" em Início (rótulos da função real; nenhum dado novo). Em deep link/reload, o destino pai (Alunos/Início) recebe `parent-active` e a view mostra "Voltar para Alunos/Início".
+
+**Implementação**
+- Árvore única (`ClassroomWorkspaceTabs`): as abas legadas recebem `classroom-section-tab-desktop-only` (display:none < 1024 px; fora da árvore de acessibilidade e do Tab). Ação Arena e atalhos contextuais existem no DOM, mas com `display:none` ≥ 1024 px. Sem nav duplicada, logo sem seletores ambíguos.
+- CSS isolado no fim de `styles/mobile-reflow.css` (`@media (max-width: 1023.98px)`); removidas as regras antigas de rolagem horizontal (≤ 48rem). z-index 90 (< modais 200, < drawer Arena 10020). `.classroom-workspace` reserva `padding-bottom` = altura da barra + safe-area; o rodapé fixo do editor de atividade sobe acima da barra.
+- Conteúdo das abas Início/Alunos/Ranking/Histórico envolvido em `.stack-lg` para receber o atalho; gutter preservado.
+
+**Testes**
+- E2E `classroom-home-responsive`: o teste "tabs only scroll horizontally" foi substituído pelo contrato da barra inferior (320–1023 px: 5 rótulos em ordem, sem overflow, alvos ≥ 44 px, rótulos não cortados, conteúdo não coberto, perfil e gutter mantidos, ordem de foco até Arena, Ranking via Alunos, Histórico via Início com reload/back, Arena abre a view) + teste desktop (1024/1440: 6 abas, sem affordances mobile, Ranking/Histórico clicáveis).
+- Unitário `tests/teach-adaptive-nav.test.ts`: árvore única, mapa de pais, Arena só abre a view, breakpoint/z-index/sem pan-x.
+
+**Riscos e limites**
+- Ordem DOM e visual alinhada à Iteração 3 (Início, Jornadas, Atividades, Alunos, Arena no mobile).
+- Totais de alunos e atividades não são apresentados como badges de pendência no mobile; contagens permanecem no conteúdo e nas abas desktop.
+- Faixa 768–1023 px (tablet) passa a usar a barra inferior em vez das abas.
+- Preservados: fluxo da Arena e do projetor, política de ranking, equipes, backend, contratos de auth, paleta base e dependências.
+- Typecheck, 682/682 testes automatizados, lint (0 erros; 3 avisos preexistentes de efeitos em ArenaApp e StudentAccountAccess), diff check aprovados pelo supervisor. E2E e inspeção visual desta fatia pendentes. CI 4/4 do commit anterior 0b541ca (run 46857637581) não valida a nova fatia.
+
+## Fatia I2.1 — revisão de marca C4.3 (02/12/2026)
+
+O responsável esclareceu que Ramuvi Teach é uma assinatura única, não marca e rótulo separados. Conferido o ZIP original da Iteração 3: s-base.js, logo('teach', 'neg') e logo('learn', ...), geometria SYM/WORD/WORD_M/TEACH/LEARN. A assinatura agora é um SVG inline com geometria correspondente, nome acessível canônico BRAND[environment], extensão na mesma composição e losango em --theme-marco-mark (claro #A87A1E / escuro #E8B354). Componente único RamuviLockup: cabeçalho Teach, autenticação Teach/Learn e rail amplo da Arena; rail compacto usa símbolo oficial. Não foi alterada a worktree de navegação Learn, a PWA/favicon ou a landing. Cabeçalho ainda usa a paleta/shell legados; migração global, fontes, global nav no menu da conta e cinco destinos no desktop permanecem planejados. Nenhuma mudança de autorização, rota ou modelo de dados.
+
+Revisão I2.1: cores de seleção/foco/ao vivo usam tokens semânticos; pais de ranking/histórico têm nomes acessíveis contextuais; ordem do DOM ajustada para seguir a Iteração 3. E2E de navegação/assinatura adicionado, ainda não executado nesta revisão.
+
+Telemetria da execução Claude I2.1: 58 turnos; input_tokens 84, cache_creation_input_tokens 79.781, cache_read_input_tokens 2.411.935 acumulados, output_tokens 34.644 (thinking_tokens 11.002). Não somar cache lido como novos tokens nem inferir economia sem baseline equivalente. A alta quantidade de turnos e saída indica oportunidade de dividir as próximas tarefas e delimitar leituras. Supervisor revisou diretamente e aplicou as correções pontuais, sem reexecutar o agente para as mesmas mudanças.
 
 ## Verificação local (fatia 1)
 

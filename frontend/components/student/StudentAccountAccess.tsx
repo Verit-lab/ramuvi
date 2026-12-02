@@ -25,7 +25,7 @@ import {
   type StudentOidcProvider,
   type StudentOidcSession,
 } from "@/lib/student-oidc-api";
-import RamuviMark from "@/components/brand/RamuviMark";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./student-account.module.css";
@@ -292,7 +292,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
         <span aria-hidden="true">←</span> Voltar para a {BRAND.name}
       </Link>}
       <section className={styles.card} aria-labelledby="student-login-title" data-view={view.kind}>
-        <p className={styles.brand}><RamuviMark size={28} /><span>{BRAND.learn}</span></p>
+        <p className={styles.brand}><RamuviLockup environment="learn" className="login-brand-lockup" /></p>
         {session && !linked && view.kind !== "joined" && <ol className={styles.steps} aria-label="Etapas do primeiro acesso">
           <li data-state="done">Conta conectada</li>
           <li data-state={view.kind === "request-pending" ? "waiting" : "current"} aria-current="step">

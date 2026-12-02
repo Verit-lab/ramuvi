@@ -571,50 +571,128 @@ test.describe.serial("Classroom Home responsive contract", () => {
     }
   });
 
-  test("iOS: profile aligned right and tabs only scroll horizontally", async ({ browser }, testInfo) => {
-    test.setTimeout(80_000);
+  // I2.1 — < 1024px: barra inferior com 5 destinos, sem rolagem horizontal.
+  test("mobile: bottom nav shows five destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     try {
       await loginAndOpenClassroom(page, fixture.classroom.name);
-      for (const width of [320, 375, 390, 430]) {
+      const nav = page.getByRole("navigation", { name: "Navegação da turma" });
+      for (const width of [320, 375, 390, 430, 768, 1023]) {
         await page.setViewportSize({ width, height: 844 });
+        await expect(nav.locator(".classroom-section-tab").filter({ hasText: "Ranking" })).toBeHidden();
+        await expect(nav.locator(".classroom-section-tab").filter({ hasText: "Histórico" })).toBeHidden();
+        await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeVisible();
+        await expect(page.locator('.topbar-brand svg[aria-label="Ramuvi Teach"]')).toBeVisible();
         for (const tabName of ["Início", "Alunos", "Atividades", "Jornadas"]) {
-          await page.locator(".classroom-section-tab").filter({ hasText: tabName }).click();
+          await nav.getByRole("tab", { name: new RegExp(tabName) }).click();
+          await expect(nav.getByRole("tab", { name: new RegExp(tabName) })).toHaveAttribute("aria-selected", "true");
           const state = await page.evaluate(() => {
-            const nav = document.querySelector<HTMLElement>(".classroom-section-nav")!;
-            const strip = document.querySelector<HTMLElement>(".classroom-section-tabs")!;
-            const selected = document.querySelector<HTMLElement>('.classroom-section-tab[aria-selected="true"]')!;
+            const navEl = document.querySelector<HTMLElement>(".classroom-section-nav")!;
+            const strip = navEl.querySelector<HTMLElement>(".classroom-section-tabs")!;
+            const items = Array.from(navEl.querySelectorAll<HTMLElement>(".classroom-section-tab, .classroom-section-arena"))
+              .filter((item) => getComputedStyle(item).display !== "none");
             const header = document.querySelector<HTMLElement>(".contextual-topbar")!;
             const profile = header.querySelector<HTMLElement>(".topbar-profile")!;
-            const activeBounds = selected.getBoundingClientRect();
-            const stripBounds = strip.getBoundingClientRect();
-            return {
-              navHeight: nav.getBoundingClientRect().height,
-              verticalOverflow: strip.scrollHeight - strip.clientHeight,
-              overflowY: getComputedStyle(strip).overflowY,
-              touchAction: getComputedStyle(strip).touchAction,
-              activeVisible: activeBounds.left >= stripBounds.left - 1 && activeBounds.right <= stripBounds.right + 1,
-              textWrap: getComputedStyle(selected.querySelector("strong")!).whiteSpace,
+            const navBounds = navEl.getBoundingClientRect();
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const workspace = document.querySelector<HTMLElement>(".classroom-workspace")!;
+            const lastContent = Array.from(workspace.children).filter((child) => !child.classList.contains("classroom-section-nav")).at(-1)!;
+            const result = {
+              position: getComputedStyle(navEl).position,
+              navBottomGap: window.innerHeight - navBounds.bottom,
+              navTop: navEl.getBoundingClientRect().top,
+              lastContentBottom: lastContent.getBoundingClientRect().bottom,
+              stripOverflow: strip.scrollWidth - strip.clientWidth,
+              navOverflow: navEl.scrollWidth - navEl.clientWidth,
+              labels: items.map((item) => item.querySelector("strong")!.textContent),
+              items: items.map((item) => {
+                const box = item.getBoundingClientRect();
+                const label = item.querySelector<HTMLElement>("strong")!;
+                return { left: box.left, right: box.right, width: box.width, height: box.height, clipped: label.scrollWidth > label.clientWidth + 1 };
+              }),
               profileGap: header.getBoundingClientRect().right - profile.getBoundingClientRect().right,
               pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
             };
+            window.scrollTo(0, 0);
+            return result;
           });
-          expect(state.navHeight).toBeCloseTo(64, 0);
-          expect(state.verticalOverflow, `tabs have vertical scroll at ${width}px`).toBeLessThanOrEqual(1);
-          expect(state.overflowY).toBe("hidden");
-          expect(state.touchAction).toBe("pan-x");
-          expect(state.activeVisible, `${tabName} clipped at ${width}px`).toBe(true);
-          expect(state.textWrap).toBe("nowrap");
+          expect(state.position).toBe("fixed");
+          expect(Math.abs(state.navBottomGap), `nav ancorada embaixo em ${width}px`).toBeLessThanOrEqual(1);
+          expect(state.labels).toEqual(["Início", "Jornadas", "Atividades", "Alunos", "Arena"]);
+          expect(state.stripOverflow, `sem rolagem horizontal em ${width}px`).toBeLessThanOrEqual(1);
+          expect(state.navOverflow).toBeLessThanOrEqual(1);
+          for (const item of state.items) {
+            expect(item.width, `alvo >= 44px em ${width}px`).toBeGreaterThanOrEqual(44);
+            expect(item.height).toBeGreaterThanOrEqual(44);
+            expect(item.left).toBeGreaterThanOrEqual(-1);
+            expect(item.right).toBeLessThanOrEqual(width + 1);
+            expect(item.clipped, `rótulo cortado em ${width}px`).toBe(false);
+          }
+          expect(state.lastContentBottom, `conteúdo sob a barra em ${tabName} ${width}px`).toBeLessThanOrEqual(state.navTop + 1);
           expect(state.profileGap, `profile inset at ${width}px`).toBeGreaterThanOrEqual(-1);
           expect(state.profileGap).toBeLessThanOrEqual(18);
           expect(state.pageOverflow).toBeLessThanOrEqual(1);
           await assertClassroomGutter(page, `${tabName} ${width}px`);
         }
-        await testInfo.attach(`ios-classroom-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+        await testInfo.attach(`mobile-classroom-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       }
+
+      // Foco segue a ordem visual e chega à ação Arena (WebKit não foca botões com Tab por padrão).
+      await page.setViewportSize({ width: 320, height: 700 });
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      if (browserName !== "webkit") {
+        await nav.getByRole("tab", { name: /Início/ }).focus();
+        for (let index = 0; index < 4; index += 1) await page.keyboard.press("Tab");
+        await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeFocused();
+      }
+
+      // Ranking via Alunos; destino pai marcado e retorno fácil.
+      await nav.getByRole("tab", { name: /Alunos/ }).click();
+      await page.getByTestId("classroom-mobile-context").getByRole("button", { name: /Ranking da turma/ }).click();
+      await expect(page).toHaveURL(/aba=ranking/);
+      await expect(nav.getByRole("tab", { name: /Alunos/ })).toHaveClass(/parent-active/);
+      await expect(nav.getByRole("tab", { name: "Alunos (Ranking aberto)" })).toBeVisible();
+      await page.getByRole("button", { name: "Voltar para Alunos" }).click();
+      await expect(nav.getByRole("tab", { name: /Alunos/ })).toHaveAttribute("aria-selected", "true");
+
+      // Histórico via Início; deep link + reload preservam o pai.
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByTestId("classroom-mobile-context").getByRole("button", { name: /Histórico de atividades e XP/ }).click();
+      await expect(page).toHaveURL(/aba=historico/);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveClass(/parent-active/);
+      await page.goBack();
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
+
+      // Arena abre a view existente, sem iniciar sessão.
+      await nav.getByTestId("classroom-bottom-nav-arena").click();
+      await expect(page).toHaveURL(/tela=arena/);
+      await expect(page.locator(".classroom-section-nav")).toHaveCount(0);
+      await page.goBack();
+      await expect(nav).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test("desktop >= 1024px keeps all classroom tabs and hides mobile-only affordances", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const nav = page.getByRole("navigation", { name: "Navegação da turma" });
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(nav.getByRole("tab")).toHaveText([/Início/, /Jornadas/, /Atividades/, /Alunos/, /Ranking/, /Histórico/]);
+      await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeHidden();
+      expect(await nav.evaluate((element) => getComputedStyle(element).position)).not.toBe("fixed");
+      await expect(page.getByTestId("classroom-mobile-context")).toBeHidden();
+      await nav.getByRole("tab", { name: /Ranking/ }).click();
+      await expect(page).toHaveURL(/aba=ranking/);
+      await expect(page.getByTestId("classroom-mobile-context")).toBeHidden();
+      await nav.getByRole("tab", { name: /Histórico/ }).click();
+      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+      await nav.getByRole("tab", { name: /Início/ }).click();
     }
   });
 });

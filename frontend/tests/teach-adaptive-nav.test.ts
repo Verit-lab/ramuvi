@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+// I2.1 — contrato estático da navegação adaptativa Teach (complementa o E2E).
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+
+test("one nav tree: legacy tabs stay in the tablist and map to a mobile parent", () => {
+  const source = read("components/teacher/ClassroomHome.tsx");
+  for (const id of ["home", "students", "activities", "journeys", "ranking", "history"]) {
+    assert.match(source, new RegExp(`\\{ id: "${id}"`), id);
+  }
+  assert.match(source, /ranking: "students"/);
+  assert.match(source, /history: "home"/);
+  assert.equal((source.match(/className="classroom-section-nav"/g) ?? []).length, 1, "single nav tree");
+  assert.match(source, /classroom-section-tab-desktop-only/);
+});
+
+test("Arena destination only opens the existing arena view", () => {
+  const app = read("components/ArenaApp.tsx");
+  const tabs = app.slice(app.indexOf("<ClassroomWorkspaceTabs"), app.indexOf("/>", app.indexOf("<ClassroomWorkspaceTabs")));
+  assert.match(tabs, /onOpenArena=\{\(\) => setView\("arena"\)\}/);
+  assert.doesNotMatch(tabs, /startSession|createSession/);
+  assert.match(app, /setClassroomTab\("ranking"\)/);
+  assert.match(app, /setClassroomTab\("history"\)/);
+});
+
+test("bottom bar is scoped below 1024px, without horizontal scroll and below modals", () => {
+  const css = read("styles/mobile-reflow.css");
+  const start = css.indexOf("@media (max-width: 1023.98px)");
+  assert.ok(start > 0, "I2.1 breakpoint");
+  const block = css.slice(start, css.indexOf("\n}\n", start));
+  assert.match(block, /position: fixed/);
+  assert.match(block, /env\(safe-area-inset-bottom/);
+  assert.match(block, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(block, /min-height: 2\.75rem/);
+  assert.doesNotMatch(block, /overflow-x: auto|touch-action: pan-x/);
+  const zIndex = Number(block.match(/z-index: (\d+)/)?.[1]);
+  assert.ok(zIndex > 0 && zIndex < 200, "below modal backdrop (200)");
+  // Fora do breakpoint, ação Arena e atalhos não aparecem (desktop intacto).
+  assert.match(css.slice(0, start), /\.classroom-section-arena,\n\.classroom-mobile-context \{ display: none; \}/);
+});
+
+test("C4.3 Teach and Learn use a single accessible signature, not split labels", () => {
+  const lockup = read("components/brand/RamuviLockup.tsx");
+  assert.equal((lockup.slice(lockup.indexOf("export default function RamuviLockup")).match(/<svg /g) ?? []).length, 1);
+  assert.match(lockup, /aria-label=\{BRAND\[environment\]\}/);
+  const app = read("components/ArenaApp.tsx");
+  assert.match(app, /<RamuviLockup environment="teach"/);
+  assert.doesNotMatch(app, /<strong>RAMUVI<\/strong>[\s\S]*?<small>Teach<\/small>/);
+  assert.match(read("components/TeacherLogin.tsx"), /<RamuviLockup environment="teach"/);
+  assert.match(read("components/arena/live/ArenaLiveChrome.tsx"), /<RamuviLockup environment="teach"/);
+  assert.match(read("components/student/StudentAccountAccess.tsx"), /<RamuviLockup environment="learn"/);
+});

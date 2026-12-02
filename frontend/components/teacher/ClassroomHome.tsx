@@ -12,37 +12,59 @@ import type { Notify } from "@/components/ui";
 
 const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[] = [
   { id: "home", label: "Início", icon: "home" },
-  { id: "students", label: "Alunos", icon: "groups" },
-  { id: "activities", label: "Atividades", icon: "activities" },
   { id: "journeys", label: "Jornadas", icon: "journeys" },
+  { id: "activities", label: "Atividades", icon: "activities" },
+  { id: "students", label: "Alunos", icon: "groups" },
   { id: "ranking", label: "Ranking", icon: "ranking" },
   { id: "history", label: "Histórico", icon: "history" },
 ];
 
-export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activityCount }: {
+/**
+ * I2.1 — destinos legados que, abaixo de 1024px, saem da barra inferior e
+ * passam a ser alcançados por links contextuais. O destino pai fica marcado
+ * quando a aba legada está aberta (deep link, reload ou link contextual).
+ */
+export const CLASSROOM_MOBILE_PARENT: Partial<Record<ClassroomTab, ClassroomTab>> = {
+  ranking: "students",
+  history: "home",
+};
+
+export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activityCount, onOpenArena, arenaDisabled = false, arenaLive = false }: {
   tab: ClassroomTab;
   onTabChange: (tab: ClassroomTab) => void;
   studentCount: number;
   activityCount: number;
+  /** Abre a view Arena existente; nunca inicia sessão. Só visível < 1024px. */
+  onOpenArena?: () => void;
+  arenaDisabled?: boolean;
+  arenaLive?: boolean;
 }) {
   const badgeFor = (id: ClassroomTab) => {
     if (id === "students") return studentCount;
     if (id === "activities") return activityCount;
     return undefined;
   };
+  const mobileParent = CLASSROOM_MOBILE_PARENT[tab];
 
   return (
     <nav className="classroom-section-nav" aria-label="Navegação da turma">
       <div className="classroom-section-tabs" role="tablist" aria-label="Conteúdo da turma">
         {CLASSROOM_TABS.map((item) => {
           const badge = badgeFor(item.id);
+          const legacy = item.id in CLASSROOM_MOBILE_PARENT;
+          const classes = ["classroom-section-tab"];
+          if (tab === item.id) classes.push("active");
+          if (legacy) classes.push("classroom-section-tab-desktop-only");
+          if (mobileParent === item.id) classes.push("parent-active");
           return (
             <button
               key={item.id}
               type="button"
               role="tab"
               aria-selected={tab === item.id}
-              className={tab === item.id ? "classroom-section-tab active" : "classroom-section-tab"}
+              aria-label={mobileParent === item.id ? (tab === "ranking" ? "Alunos (Ranking aberto)" : "Início (Histórico aberto)") : undefined}
+              data-tab={item.id}
+              className={classes.join(" ")}
               onClick={() => onTabChange(item.id)}
             >
               <span aria-hidden="true"><ArenaGlyph name={item.icon} /></span>
@@ -52,7 +74,45 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
           );
         })}
       </div>
+      {onOpenArena && (
+        <button
+          type="button"
+          className="classroom-section-arena"
+          data-testid="classroom-bottom-nav-arena"
+          onClick={onOpenArena}
+          disabled={arenaDisabled}
+          aria-label={arenaLive ? "Arena (aula em andamento)" : "Arena"}
+        >
+          <span aria-hidden="true"><ArenaGlyph name="arena" /></span>
+          <strong>Arena</strong>
+          {arenaLive && <i className="classroom-section-arena-live" aria-hidden="true" />}
+        </button>
+      )}
     </nav>
+  );
+}
+
+/**
+ * Atalho contextual (somente < 1024px) para destinos legados fora da barra
+ * inferior. Reaproveita a navegação por aba existente: sem rota nova nem dado novo.
+ */
+export function ClassroomMobileContextLink({ label, description, onClick, back = false }: {
+  label: string;
+  description?: string;
+  onClick: () => void;
+  back?: boolean;
+}) {
+  return (
+    <div className="classroom-mobile-context" data-testid="classroom-mobile-context">
+      <button type="button" className="classroom-mobile-context-link" onClick={onClick}>
+        {back && <span aria-hidden="true">←</span>}
+        <span className="classroom-mobile-context-copy">
+          <strong>{label}</strong>
+          {description && <small>{description}</small>}
+        </span>
+        {!back && <span aria-hidden="true">→</span>}
+      </button>
+    </div>
   );
 }
 
