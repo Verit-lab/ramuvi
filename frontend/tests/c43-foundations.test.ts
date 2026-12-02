@@ -16,7 +16,10 @@ const layout = read("app/layout.tsx");
 type Rgb = [number, number, number];
 
 function block(selector: string): Map<string, string> {
-  const start = theme.indexOf(selector);
+  // Um prefixo "}\n\n" ancora o seletor no início de um bloco, não no fim de uma lista de seletores.
+  const anchor = selector.startsWith("}\n\n") ? 3 : 0;
+  const found = theme.indexOf(selector);
+  const start = found < 0 ? found : found + anchor;
   assert.ok(start >= 0, `bloco ${selector}`);
   const body = theme.slice(theme.indexOf("{", start) + 1, theme.indexOf("}", start));
   return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
@@ -40,8 +43,8 @@ function ratio(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const light = block(':root,\nhtml[data-theme="light"] {');
-const dark = block('html[data-theme="dark"] {');
+const light = block(':root,\nhtml[data-theme="light"],\n[data-projector-theme="light"] {');
+const dark = block('html[data-theme="dark"],\n[data-projector-theme="dark"] {');
 
 test("C4.3: tema claro é o padrão do contrato e o escuro é explícito", () => {
   assert.equal(light.get("--theme-canvas"), "#f5f4ef");
@@ -110,12 +113,13 @@ for (const [name, t] of [["claro", light], ["escuro", dark]] as const) {
 
 test("projetor: escuro por padrão e variante clara reversível, fora do tema pessoal", () => {
   const projectorDark = block(':root,\n[data-projector-theme="dark"] {');
-  const projectorLight = block('[data-projector-theme="light"] {');
+  const projectorLight = block('}\n\n[data-projector-theme="light"] {');
   assert.equal(projectorDark.get("--projector-canvas"), "#121416");
   assert.equal(projectorLight.get("--projector-canvas"), "#f5f4ef");
   assert.ok(ratio(hex(projectorDark.get("--projector-text")), hex(projectorDark.get("--projector-canvas"))) >= 7);
   assert.ok(ratio(hex(projectorLight.get("--projector-text")), hex(projectorLight.get("--projector-canvas"))) >= 7);
-  assert.doesNotMatch(theme, /html\[data-theme="[a-z]+"\][^{]*\[data-projector-theme/);
+  // O projetor nunca é aninhado no tema pessoal: o seletor é independente de html[data-theme].
+  assert.doesNotMatch(theme, /html\[data-theme="[a-z]+"\]\s+\[data-projector-theme/);
 });
 
 test("tema Sistema: sem preferência do aparelho, usa claro", () => {

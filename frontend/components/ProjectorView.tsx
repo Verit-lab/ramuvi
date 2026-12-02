@@ -40,6 +40,9 @@ import {
   PROJECTOR_FONT_SCALE_KEY,
   PROJECTOR_FONT_SCALES,
   PROJECTOR_PIN_KEY,
+  PROJECTOR_THEME_KEY,
+  normalizeProjectorTheme,
+  type ProjectorTheme,
   projectorBarVisible,
   projectorChromeCanAutoHide,
   projectorConnectionLabel,
@@ -49,7 +52,7 @@ import {
   stepProjectorFontScale,
   type ProjectorChromeBar,
 } from "@/lib/projector-chrome";
-import { CollapseIcon, ExpandIcon, MinusIcon, PinIcon, PlusIcon, QrIcon } from "@/components/ProjectorChromeIcons";
+import { CollapseIcon, ExpandIcon, MinusIcon, MoonIcon, PinIcon, PlusIcon, QrIcon, SunIcon } from "@/components/ProjectorChromeIcons";
 import { projectorCommandKey, projectorPresenceKey, PROJECTOR_HEARTBEAT_MS, type ProjectorCloseCommand, type ProjectorPresence } from "@/lib/projector-window-control";
 
 function errorMessage(error: unknown) {
@@ -102,6 +105,7 @@ export default function ProjectorView() {
   const [chromePinned, setChromePinned] = useState(false);
   const [joinEnabled, setJoinEnabled] = useState(true);
   const [fontScale, setFontScale] = useState(1);
+  const [projectorTheme, setProjectorTheme] = useState<ProjectorTheme>("dark");
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   // Each bar is revealed independently: pointer in its edge hot zone (or over
@@ -119,6 +123,7 @@ export default function ProjectorView() {
     try {
       setChromePinned(window.localStorage.getItem(PROJECTOR_PIN_KEY) === "true");
       setFontScale(normalizeProjectorFontScale(window.localStorage.getItem(PROJECTOR_FONT_SCALE_KEY)));
+      setProjectorTheme(normalizeProjectorTheme(window.localStorage.getItem(PROJECTOR_THEME_KEY)));
     } catch { /* Storage blocked: defaults remain in memory for this tab. */ }
     setFullscreenSupported(Boolean(document.fullscreenEnabled));
     const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -621,6 +626,11 @@ export default function ProjectorView() {
     try { window.localStorage.setItem(PROJECTOR_PIN_KEY, String(next)); } catch { /* local only */ }
   }
 
+  function updateProjectorTheme(next: ProjectorTheme) {
+    setProjectorTheme(next);
+    try { window.localStorage.setItem(PROJECTOR_THEME_KEY, next); } catch { /* local only */ }
+  }
+
   function updateFontScale(next: number) {
     setFontScale(next);
     try { window.localStorage.setItem(PROJECTOR_FONT_SCALE_KEY, String(next)); } catch { /* local only */ }
@@ -680,7 +690,7 @@ export default function ProjectorView() {
 
   if (!code || (!snapshot && error)) {
     return (
-      <main className={styles.accessPage}>
+      <main className={styles.accessPage} data-projector-theme={projectorTheme}>
         <section className={styles.accessCard}>
           <div className={styles.brandMark} aria-hidden="true"><RamuviMark size={28} /></div>
           <span className={styles.eyebrow}>RAMUVI · MODO PROJETOR</span>
@@ -723,6 +733,7 @@ export default function ProjectorView() {
     <main ref={mainRef}
       className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""} ${chromeAutoHide ? styles.chromeOverlay : ""}`}
       data-testid="projector-view"
+      data-projector-theme={projectorTheme}
       data-chrome={chromeState}
       data-header={headerVisible ? "visible" : "hidden"}
       data-footer={footerVisible ? "visible" : "hidden"}
@@ -778,6 +789,13 @@ export default function ProjectorView() {
                     aria-label={chromePinned ? "Liberar barras para ocultar automaticamente" : "Fixar barras visíveis"}
                     data-tooltip={chromePinned ? "Liberar barras" : "Fixar barras"}
                     onClick={() => updateChromePinned(!chromePinned)}><PinIcon /></button>
+                  <button type="button" className={styles.tool} aria-pressed={projectorTheme === "light"}
+                    aria-label={projectorTheme === "light" ? "Voltar à projeção escura" : "Usar projeção clara"}
+                    data-tooltip={projectorTheme === "light" ? "Projeção escura" : "Projeção clara"}
+                    data-testid="projector-theme-toggle"
+                    onClick={() => updateProjectorTheme(projectorTheme === "light" ? "dark" : "light")}>
+                    {projectorTheme === "light" ? <MoonIcon /> : <SunIcon />}
+                  </button>
                   {fullscreenSupported && (
                     <button type="button" className={styles.tool} aria-pressed={fullscreen}
                       aria-label={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}

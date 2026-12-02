@@ -107,7 +107,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-for (const [name, selector] of [["escuro", 'html[data-theme="dark"] {'], ["claro", 'html[data-theme="light"] {']] as const) {
+for (const [name, selector] of [["escuro", 'html[data-theme="dark"],\n[data-projector-theme="dark"] {'], ["claro", 'html[data-theme="light"],\n[data-projector-theme="light"] {']] as const) {
   test(`C4.3 (${name}): texto de status >= 4.5:1 na própria superfície e na superfície padrão`, () => {
     const tokens = block(selector);
     const get = (key: string) => { const value = tokens.get(`--theme-${key}`); assert.ok(value, `${key} em ${name}`); return value; };

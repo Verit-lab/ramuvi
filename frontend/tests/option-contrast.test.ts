@@ -55,8 +55,8 @@ function contrast(a: Rgba, b: Rgba): number {
 }
 
 const themes = {
-  escuro: themeTokens('html[data-theme="dark"] {'),
-  claro: themeTokens('html[data-theme="light"] {'),
+  escuro: themeTokens('html[data-theme="dark"],\n[data-projector-theme="dark"] {'),
+  claro: themeTokens('html[data-theme="light"],\n[data-projector-theme="light"] {'),
 };
 
 for (const [name, tokens] of Object.entries(themes)) {

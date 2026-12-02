@@ -91,6 +91,6 @@ test("runtime resolve 'system' com a mesma regra do boot, inclusive sem window (
 });
 
 test("CSS sem atributo de tema (SSR/sem JS) usa o tema claro", () => {
-  assert.match(themeContract, /:root,\s*html\[data-theme="light"\]\s*\{/);
-  assert.doesNotMatch(themeContract, /:root,\s*html\[data-theme="dark"\]\s*\{/);
+  assert.match(themeContract, /:root,\s*html\[data-theme="light"\],\s*\[data-projector-theme="light"\]\s*\{/);
+  assert.doesNotMatch(themeContract, /:root,\s*html\[data-theme="dark"\](?:,\s*\[data-projector-theme="dark"\])?\s*\{/);
 });
