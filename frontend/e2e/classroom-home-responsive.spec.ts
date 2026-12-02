@@ -51,7 +51,7 @@ async function createFixture(api: APIRequestContext, csrfHeaders: Record<string,
   const classroomName = `Organizar e operacionalizar procedimentos de recepção - 76h · Responsividade ${suffix}`;
 
   const classroomResponse = await api.post("/api/classrooms", {
-    data: { name: classroomName, code: `UX-${suffix.slice(-6)}` },
+    data: { name: classroomName, code: `UX-${suffix.slice(-6)}`, themeColor: "teal", themeIcon: "database" },
     headers: csrfHeaders,
   });
   await expectOk(classroomResponse, "Criação da turma responsiva");
@@ -436,6 +436,36 @@ test.describe.serial("Classroom Home responsive contract", () => {
       });
       await expectOk(rollback, "Restaurar flag de estudos do fixture");
     });
+  });
+
+  test("H06: identidade decorativa respeita tema da turma e contorno do card", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const hero = page.getByTestId("classroom-home-hero");
+    const glyph = page.getByTestId("classroom-home-glyph");
+    await expect(glyph).toHaveText("DB");
+    await expect(glyph).toHaveAttribute("aria-hidden", "true");
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        const appearance = await hero.evaluate(el => {
+          const h = getComputedStyle(el);
+          const g = getComputedStyle(el.querySelector('[data-testid="classroom-home-glyph"]')!);
+          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), transform: g.transform, pointer: g.pointerEvents, color: g.color };
+        });
+        expect(appearance.border).toBe("1px");
+        expect(appearance.gradient).toContain("linear-gradient");
+        expect(appearance.stripe).toBe("none");
+        expect(appearance.opacity).toBeGreaterThan(0);
+        expect(appearance.opacity).toBeLessThanOrEqual(0.12);
+        expect(appearance.transform).not.toBe("none");
+        expect(appearance.pointer).toBe("none");
+        expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
+        await expectInsideViewport(page, "classroom-home-hero", width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
+      }
+    }
   });
 
   test("reloads the idle Home through all target breakpoints and themes without overflow or collisions", async ({

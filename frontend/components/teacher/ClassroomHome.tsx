@@ -151,6 +151,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         </div>
       )}
       <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero">
+        <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph">{classroomTheme.glyph}</span>
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
             <span className="eyebrow accent">INÍCIO DA TURMA</span>
