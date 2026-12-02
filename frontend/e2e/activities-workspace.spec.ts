@@ -155,6 +155,29 @@ test("Atividades: editor na página e importação JSON validada sem modal de cr
     await editor.getByRole("button", { name: "Salvar atividade" }).click();
     await expect(page.getByRole("heading", { name: "Revisão SQL" })).toBeVisible();
 
+    // I3.3a: the catalog retains its items and editor actions when filtering.
+    const search = page.getByRole("searchbox", { name: "Buscar atividades" });
+    const kind = page.getByRole("combobox", { name: "Tipo de atividade" });
+    await search.fill("Banco de Dados");
+    await expect(page.getByRole("heading", { name: "Revisão SQL" })).toBeVisible();
+    await kind.selectOption("external");
+    await expect(page.getByText("Nenhuma atividade corresponde à busca ou ao filtro selecionado.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Revisão SQL" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await expect(search).toHaveValue("");
+    await expect(kind).toHaveValue("all");
+    await expect(page.getByRole("heading", { name: "Revisão SQL" })).toBeVisible();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const geometry = await search.evaluate((input) => ({
+        height: input.getBoundingClientRect().height,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }));
+      expect(geometry.height).toBeGreaterThanOrEqual(44);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1600, height: 900 });
+
     await page.getByRole("button", { name: "Copiar de outra turma" }).click();
     await expect(page.getByRole("dialog", { name: "Importar atividade de outra turma" })).toBeVisible();
   } finally {

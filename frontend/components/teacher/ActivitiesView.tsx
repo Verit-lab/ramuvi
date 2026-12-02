@@ -70,11 +70,15 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const [sourceClassroomId, setSourceClassroomId] = useState("");
   const [sourceActivityId, setSourceActivityId] = useState("");
   const [activityBusy, setActivityBusy] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogKind, setCatalogKind] = useState<"all" | "internal" | "external">("all");
   const lastClassroomId = useRef(classroomId);
   useEffect(() => {
     // Do not carry an unfinished draft to a different classroom.
     if (lastClassroomId.current !== classroomId) {
       lastClassroomId.current = classroomId;
+      setCatalogQuery("");
+      setCatalogKind("all");
       resetDraft();
       setEditorOpen(false);
       setModal(null);
@@ -93,6 +97,23 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const activityEvents = data.scoreEvents.filter((event) => event.classroomId === classroomId && (event.source === "ACTIVITY" || event.category === "SUBMISSION"));
   const totalQuestions = classActivities.reduce((sum, activity) => sum + (activity.questions?.length ?? 0), 0);
   const activityXp = activityEvents.reduce((sum, event) => sum + event.points, 0);
+  // Contagem deriva de registros de entrega ("Entrega:"), não de conclusão curricular.
+  const deliveredStudentsByActivity = new Map<string, Set<string>>();
+  for (const event of activityEvents) {
+    if (!event.activityId || !event.description.startsWith("Entrega:")) continue;
+    const set = deliveredStudentsByActivity.get(event.activityId) ?? new Set<string>();
+    set.add(event.studentId);
+    deliveredStudentsByActivity.set(event.activityId, set);
+  }
+  const normalizedQuery = catalogQuery.trim().toLocaleLowerCase("pt-BR");
+  const visibleActivities = classActivities.filter((activity) => {
+    const isExternal = activity.resource?.kind === "EXTERNAL";
+    if (catalogKind === "internal" && isExternal) return false;
+    if (catalogKind === "external" && !isExternal) return false;
+    if (!normalizedQuery) return true;
+    return [activity.title, activity.topic, activity.resource?.platform]
+      .some((value) => value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery));
+  });
 
   function draftInput(): ActivityUpsertInput {
     return {
@@ -501,7 +522,6 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
         <Metric label="Atividades" value={classActivities.length.toString()} hint="nesta turma" />
         <Metric label="Questões" value={totalQuestions.toString()} hint="conteúdo reutilizável na Arena" />
         <Metric label="XP de atividades" value={activityXp.toString()} hint="entregas e bônus registrados" />
-        <Metric label="Integração" value="Arena" hint="atividades podem alimentar desafios" />
       </div>
 
       {dashboardActivity && (
@@ -513,10 +533,28 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       )}
 
       <Panel title="Atividades da turma" subtitle="Abra para editar, acompanhar entregas ou usar as questões diretamente na Arena">
-        {classActivities.length ? (
+        {classActivities.length ? (<>
+          <div className="activity-catalog-filters" role="search" aria-label="Filtrar atividades da turma">
+            <label className="activity-catalog-filter">
+              <span>Buscar atividades</span>
+              <input className="input" type="search" value={catalogQuery} placeholder="Título, tópico ou plataforma"
+                onChange={(event) => setCatalogQuery(event.currentTarget.value)} />
+            </label>
+            <label className="activity-catalog-filter">
+              <span>Tipo de atividade</span>
+              <select className="select" value={catalogKind} onChange={(event) => setCatalogKind(event.currentTarget.value as typeof catalogKind)}>
+                <option value="all">Todos</option>
+                <option value="internal">Internas</option>
+                <option value="external">Externas</option>
+              </select>
+            </label>
+            {(catalogQuery || catalogKind !== "all") && <button type="button" className="button ghost" onClick={() => { setCatalogQuery(""); setCatalogKind("all"); }}>Limpar filtros</button>}
+            <p className="activity-catalog-count" aria-live="polite">{visibleActivities.length} de {classActivities.length} atividades</p>
+          </div>
+          {visibleActivities.length ? (
           <div className="activity-catalog">
-            {classActivities.map((activity) => {
-              const submissionCount = new Set(activityEvents.filter((event) => event.activityId === activity.id && event.description.startsWith("Entrega:")).map((event) => event.studentId)).size;
+            {visibleActivities.map((activity) => {
+              const submissionCount = deliveredStudentsByActivity.get(activity.id)?.size ?? 0;
               return (
                 <article className="activity-catalog-card" key={activity.id}>
                   <div className="activity-card-head">
@@ -531,7 +569,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
                     <span>{activity.questions?.length ?? 0} questões</span>
                     {activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min por tentativa</span>}
                     {activity.individualOptionOrder && <span>{individualOrderLabel(activity.individualQuestionOrder)}</span>}
-                    <span>{submissionCount}/{students.length} entregaram</span>
+                    <span title="Alunos com registro de entrega; não indica conclusão curricular">{submissionCount}/{students.length} com entrega registrada</span>
                     {activity.copiedFromClassroomId && <span>Cópia reutilizada</span>}
                   </div>
                   {activity.resource?.kind === "EXTERNAL" && activity.resource.url && <a className="activity-resource-link" href={activity.resource.url} target="_blank" rel="noreferrer">Abrir recurso externo ↗</a>}
@@ -546,7 +584,10 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
               );
             })}
           </div>
-        ) : (
+          ) : (
+            <MiniEmpty text="Nenhuma atividade corresponde à busca ou ao filtro selecionado." />
+          )}
+        </>) : (
           <EmptyState title="Nenhuma atividade nesta turma" text="Crie uma atividade do zero ou importe uma cópia de outra turma. Questões podem ser reutilizadas depois na Arena." actionLabel="Criar atividade" onAction={openNewActivity} />
         )}
       </Panel>
