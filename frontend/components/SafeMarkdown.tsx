@@ -36,6 +36,7 @@ const urlTransform: UrlTransform = (url, key) =>
 /** Per-reader media resolver; read by stable module-level overrides (no remount on re-render). */
 const InteractiveContext = createContext<ReadonlyMap<string, string> | undefined>(undefined);
 const AssetResolverContext = createContext<AssetResolver | undefined>(undefined);
+const FocusCodeBlocksContext = createContext(false);
 
 /** Managed images only, through the reader's resolver; anything else renders nothing. */
 function MarkdownImage({ src, alt, title }: { src?: string | Blob; alt?: string; title?: string }) {
@@ -59,6 +60,7 @@ function MarkdownImage({ src, alt, title }: { src?: string | Blob; alt?: string;
 function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
   const resolveAsset = useContext(AssetResolverContext);
   const interactive = useContext(InteractiveContext);
+  const focusCodeBlocks = useContext(FocusCodeBlocksContext);
   const code = fencedCode(node as HastNode | undefined);
   const language = code ? blockLanguage(code) : null;
   if (code && language === "ramuvi-interactive" && interactive) {
@@ -68,7 +70,7 @@ function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode 
   }
   if (code && language === "mermaid") return <MermaidFigure source={hastText(code).replace(/\n$/, "")} />;
   if (code && language === HTML_STATIC_FENCE) return <StaticHtml html={hastText(code)} resolveAsset={resolveAsset} />;
-  return <pre>{children}</pre>;
+  return <pre role={focusCodeBlocks ? "region" : undefined} tabIndex={focusCodeBlocks ? 0 : undefined} aria-label={focusCodeBlocks ? "Bloco de código" : undefined}>{children}</pre>;
 }
 
 /**
@@ -85,7 +87,7 @@ function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode 
  * shown as a short "not imported" note (v0.13.1).
  */
 export function SafeMarkdown({
-  children, components, linkMode = "safe", headingIds, resolveAsset, interactive,
+  children, components, linkMode = "safe", headingIds, resolveAsset, interactive, focusCodeBlocks = false,
 }: {
   children: string;
   components?: Components;
@@ -93,6 +95,8 @@ export function SafeMarkdown({
   headingIds?: HeadingIds;
   resolveAsset?: AssetResolver;
   interactive?: ReadonlyMap<string, string>;
+  /** Opt in to keyboard-accessible horizontal scrolling of ordinary code blocks. */
+  focusCodeBlocks?: boolean;
 }) {
   const secureComponents: Components = {
     ...components,
@@ -110,10 +114,12 @@ export function SafeMarkdown({
   return (
     <InteractiveContext.Provider value={interactive}>
     <AssetResolverContext.Provider value={resolveAsset}>
-      <ReactMarkdown skipHtml components={secureComponents} urlTransform={urlTransform}
+      <FocusCodeBlocksContext.Provider value={focusCodeBlocks}>
+        <ReactMarkdown skipHtml components={secureComponents} urlTransform={urlTransform}
         remarkPlugins={headingIds ? [remarkGfm, remarkHeadingIds(headingIds)] : [remarkGfm]}>
-        {children}
-      </ReactMarkdown>
+          {children}
+        </ReactMarkdown>
+      </FocusCodeBlocksContext.Provider>
     </AssetResolverContext.Provider>
     </InteractiveContext.Provider>
   );

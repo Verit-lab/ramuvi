@@ -474,3 +474,98 @@ test("I4b.T: Lista e Trilha compartilham estados, links, progresso e preferênci
   expect(state.writes).toBe(0);
   expect(state.legacy).toBe(0);
 });
+
+test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de conteúdo", async ({ page }, testInfo) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  const asset = "66666666-6666-4666-8666-666666666666";
+  const longCode = "SELECT " + "nome_da_coluna, ".repeat(24) + "id FROM alunos;";
+  const prose = "A consulta relacional permite selecionar os dados de uma tabela, aplicar filtros e revisar os resultados. ".repeat(12);
+  const body = [
+    "## Consultas SQL", "", prose, "", "### Código", "",
+    "~~~sql", longCode, "~~~", "", "### Tabela", "",
+    "| Coluna A | Coluna B | Coluna C | Coluna D | Coluna E |",
+    "| --- | --- | --- | --- | --- |",
+    "| ID | Nome | Matrícula | " + "identificador".repeat(12) + " | Resultado |",
+    "", "### Recursos", "",
+    "![Diagrama autorizado](ramuvi-asset:" + asset + ' "Modelo relacional")',
+    "", "![Imagem não importada](https://example.invalid/image.png)",
+    "", "[Documentação SQL](https://example.com/sql)",
+    "", "<script>window.unsafeReaderExecuted = true;</script>",
+    "", "[Link inválido](javascript:alert(1))",
+  ].join("\n");
+  let assetReads = 0;
+  let externalReads = 0;
+  await page.route("https://example.invalid/**", route => { externalReads++; return route.abort(); });
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId + "/assets/" + asset, route => {
+    assetReads++;
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240"><rect width="1200" height="240" fill="#075f60"/></svg>' });
+  });
+  await page.route("**/api/student-account/study/journeys/" + journeyId + "/contents/" + contentId, route => route.fulfill({ json: {
+    id: contentId, title: "Material de Banco de Dados", description: null,
+    state: "CURRENT", resourceId: null, body, format: "MARKDOWN",
+    sourceUrl: "https://example.com/material", sourceLabel: "Material complementar de SQL",
+    hasExternalSource: true, copyProtected: true,
+  } }));
+  await page.goto("/learn/journeys/" + journeyId + "/content/" + contentId);
+  const article = page.locator("article[data-copy-protected=true]");
+  const code = article.getByRole("region", { name: "Bloco de código" });
+  const table = article.getByRole("region", { name: "Tabela do material com rolagem horizontal" });
+  await expect(code).toHaveText(longCode);
+  await expect(table.getByRole("table")).toBeVisible();
+  await expect(article.getByText("O professor desativou a cópia deste conteúdo.")).toBeVisible();
+  await expect(article.getByRole("link", { name: "Documentação SQL" })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(article.getByRole("link", { name: "Link inválido" })).toHaveCount(0);
+  await expect(article.getByText(/Imagem externa não importada/)).toBeVisible();
+  expect(await page.evaluate(() => Object.hasOwn(window, "unsafeReaderExecuted"))).toBe(false);
+  const image = article.getByRole("button", { name: "Ampliar Diagrama autorizado" });
+  await article.getByRole("figure", { name: "Modelo relacional" }).scrollIntoViewIfNeeded();
+  await expect(image).toBeVisible();
+  expect(assetReads).toBe(1);
+  expect(externalReads).toBe(0);
+  await image.click();
+  await expect(page.getByRole("dialog", { name: "Modelo relacional" })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const region of [code, table]) {
+    await region.focus();
+    await expect(region).toBeFocused();
+    const dimensions = await region.evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
+    expect(dimensions.scroll).toBeGreaterThan(dimensions.width);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  }
+  const paragraph = article.getByText(prose.trim(), { exact: true });
+  const originalFont = await paragraph.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  for (const scale of [1, 2]) {
+    await page.evaluate(value => {
+      localStorage.setItem("arena-dev:study-text-scale", String(value));
+      window.dispatchEvent(new Event("arena:student-preferences"));
+    }, scale);
+    for (const width of [320, 390, 768, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+        const overflow = await page.evaluate(() => ({
+          excess: document.documentElement.scrollWidth - innerWidth,
+          offenders: Array.from(document.querySelectorAll("body *")).filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.right > innerWidth + 2 && !el.closest("pre, table, dialog") && !el.closest("[role=region][tabindex]");
+          }).slice(0, 12).map(el => ({ tag: el.tagName, class: el.className, right: el.getBoundingClientRect().right })),
+        }));
+        expect(overflow.excess, JSON.stringify({scale,width,theme,...overflow})).toBeLessThanOrEqual(2);
+      }
+    }
+  }
+  expect(await paragraph.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(originalFont * 1.9);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    localStorage.setItem("arena-dev:study-text-scale", "1");
+    window.dispatchEvent(new Event("arena:student-preferences"));
+    document.documentElement.dataset.theme = "light";
+    window.scrollTo(0, 0);
+  });
+  await page.screenshot({ path: testInfo.outputPath("reader-mobile.png"), fullPage: true });
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});

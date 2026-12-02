@@ -564,6 +564,34 @@
   margin:0 auto 26px;
 }
 
+/* v0.14 I4b.3 — reader prose legibility. Measure applies only to prose
+   blocks; tables, media, code and interactive blocks keep the column width. */
+.readerView .readerMarkdown,.readerView .readerPlainText{min-width:0;overflow-wrap:break-word}
+.readerView .readerMarkdown> :is(p,ul,ol,dl,blockquote,h1,h2,h3,h4,h5,h6),.readerView .readerPlainText{max-width:75ch}
+.readerView .readerMarkdown> :is(p,ul,ol,dl,blockquote){margin-block:0 1.1em}
+.readerView .readerMarkdown :is(ul,ol){padding-inline-start:1.4em}
+.readerView .readerMarkdown li+li{margin-top:.4em}
+.readerView .readerMarkdown :is(h1,h2,h3,h4,h5,h6){color:var(--study-fg);line-height:1.25;font-weight:750;margin:1.8em 0 .6em;overflow-wrap:break-word}
+.readerView .readerMarkdown> :is(h1,h2,h3,h4,h5,h6):first-child{margin-top:0}
+.readerView .readerMarkdown h1{font-size:1.75em}
+.readerView .readerMarkdown h2{font-size:1.45em}
+.readerView .readerMarkdown h3{font-size:1.22em}
+.readerView .readerMarkdown h4{font-size:1.08em}
+.readerView .readerMarkdown h5{font-size:1em}
+.readerView .readerMarkdown h6{font-size:.92em;color:var(--study-fg-secondary);letter-spacing:.02em}
+.readerView .readerMarkdown blockquote{margin-inline:0;padding:.2em 0 .2em 1em;border-left:3px solid var(--study-line);color:var(--study-fg-secondary)}
+.readerView .readerMarkdown a{color:var(--study-accent-ink);text-decoration:underline;text-underline-offset:.18em;overflow-wrap:anywhere}
+.readerView .readerMarkdown :not(pre)>code{padding:.1em .35em;border:1px solid var(--study-line);border-radius:5px;background:var(--study-panel);color:var(--study-fg);font-size:.9em;overflow-wrap:anywhere}
+.shell .readerView .readerMarkdown pre{max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:pre;margin:1.3em 0;padding:14px 16px;border:1px solid var(--study-line);border-radius:10px;background:var(--study-panel);color:var(--study-fg);font-size:.9em;line-height:1.55;tab-size:2;overscroll-behavior-x:contain}
+.shell .readerView .readerMarkdown pre code{padding:0;border:0;background:none;color:inherit;font-size:inherit;white-space:inherit;overflow-wrap:normal}
+.readerView .readerMarkdown img{max-width:100%;height:auto}
+.readerView .readerMarkdown :is(pre,a,[tabindex]):focus-visible{outline:3px solid var(--study-focus);outline-offset:3px}
+.readerView .readerSource{gap:12px;min-width:0}
+.readerView .readerSource>div{min-width:0;overflow-wrap:anywhere}
+.readerView .readerSource a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;overflow-wrap:anywhere}
+.readerView .readerSource a:focus-visible{outline:3px solid var(--study-focus);outline-offset:3px}
+@media(max-width:600px){.readerView .readerSource a{width:100%}}
+
 
 /* An existing classroom membership should not require another session code. */
 .liveRemembered{display:grid;gap:8px;max-width:640px;margin:20px 0;padding:18px 20px;border:1px solid var(--study-line);border-radius:12px;background:var(--study-panel)}
@@ -715,3 +743,13 @@
 .studyView .studyProgressMeta>span:first-child{display:inline}
 .studyView .studyProgressMeta>span.studyProgressCompactPercent{display:none}
 @media(max-width:700px){.studyView .studyProgressMeta>span.studyProgressCompactPercent{display:inline}.studyView .studyProgressMeta{flex-wrap:wrap;gap:6px 12px}.studyView .studyProgressNumber{display:none}}
+
+
+/* I4b.3: managed media inside Markdown paragraphs keep the full reading column. */
+.readerView .readerMarkdown>p:has([data-asset-state]){max-width:none}
+.readerView .readerMarkdown .readerTableScroll :is(th,td){overflow-wrap:anywhere}
+.readerView .readerSource a{white-space:normal;box-sizing:border-box;max-width:100%;text-align:center;text-decoration:underline}
+.readerView .readerHeading h1{overflow-wrap:anywhere}
+.readerView .readerMarkdown :is(pre,a,[tabindex]):focus-visible,.readerView .readerSource a:focus-visible{outline-color:var(--ds-focus)}
+/* Notices may be inline-block; constrain their padding and text at high zoom. */
+.readerView .readerMarkdown [role="note"]{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}

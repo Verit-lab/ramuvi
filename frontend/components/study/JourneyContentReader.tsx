@@ -34,10 +34,10 @@ export default function JourneyContentReader({ content, resolveAsset }: {
     </p>}
     {content.body ? (isPlainText
       ? <div className={styles.readerPlainText}>{content.body}</div>
-      : <div className={styles.readerMarkdown}><SegmentedMarkdown interactive={interactive} components={{
+      : <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks interactive={interactive} components={{
         table: ({ children }) => <div className={styles.readerTableFrame}>
-          <p className={styles.readerTableHint} aria-hidden="true">Deslize para os lados para ver a tabela completa</p>
-          <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material. Deslize horizontalmente para consultar todas as colunas" tabIndex={0}>
+          <p className={styles.readerTableHint} aria-hidden="true">Role lateralmente para consultar a tabela. Pelo teclado, use Tab e as setas.</p>
+          <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material com rolagem horizontal" tabIndex={0}>
             <table>{children}</table>
           </div>
         </div>,
