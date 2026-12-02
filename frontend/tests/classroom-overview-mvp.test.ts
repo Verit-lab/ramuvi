@@ -45,7 +45,8 @@ test("overview I3.1: clear metric labels, single-pass counts and accessible card
   assert.match(overview, /event\.key !== "Escape"/);
   assert.match(overview, /triggerFor\(\)\?\.focus\(\)/);
   assert.match(overview, /"pointerdown"/);
-  assert.match(css, /\.overview-page \.overview-class-card-foot \.live-pill\.compact \{[^}]*var\(--ds-live\)/);
+  assert.match(css, /\.overview-page \.overview-class-card-foot \.live-pill\.compact \{[^}]*color:\s*var\(--ds-live-text\)/);
+  assert.match(css, /\.overview-page \.overview-class-card-foot \.live-pill\.compact > span \{[^}]*background:\s*var\(--ds-live\)/);
   assert.match(css, /min-height:\s*44px/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });

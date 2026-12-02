@@ -149,6 +149,7 @@
   --ds-info: var(--theme-info);
   --ds-info-surface: var(--theme-info-surface);
   --ds-live: var(--theme-live);
+  --ds-live-text: var(--theme-live-text);
   --ds-live-surface: var(--theme-live-surface);
 
   --motion-fast: 120ms;

@@ -86,6 +86,9 @@ const textPairs: Array<[string, string, number]> = [
   ["--theme-success", "--theme-success-surface", 4.5],
   ["--theme-info", "--theme-info-surface", 4.5],
   ["--theme-live", "--theme-live-surface", 4.5],
+  // I3.2: texto compacto "Ao vivo" exige AAA (e2e/accessibility-wcag-aa.spec.ts).
+  ["--theme-live-text", "--theme-live-surface", 7],
+  ["--theme-live-text", "--theme-surface", 7],
   ["--theme-marco-ink", "--theme-surface", 4.5],
 ];
 const nonTextPairs: Array<[string, string]> = [

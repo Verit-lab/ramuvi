@@ -584,7 +584,7 @@
 }
 /* I3.1: live state uses the semantic live token, scoped to the overview page. */
 .overview-page .overview-class-card-foot .live-pill.compact {
-  color: var(--ds-live);
+  color: var(--ds-live-text);
   font-weight: 700;
 }
 .overview-page .overview-class-card-foot .live-pill.compact > span {

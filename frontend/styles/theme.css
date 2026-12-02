@@ -70,6 +70,8 @@ html[data-theme="light"],
   --theme-info-surface: #e8eef8;
   /* "Ao vivo" é estado, não erro: token próprio (decisão de 02/12). */
   --theme-live: #b42318;
+  /* Texto "Ao vivo": 8.9:1 em #fff, 7.6:1 em live-surface (AAA). Ponto segue --theme-live. */
+  --theme-live-text: #8f1d14;
   --theme-live-surface: #fde8e6;
 }
 
@@ -128,6 +130,7 @@ html[data-theme="dark"],
   --theme-info: #9dbdf0;
   --theme-info-surface: #16243a;
   --theme-live: #ff8b80;
+  --theme-live-text: #ff8b80;
   --theme-live-surface: #3a1512;
 }
 
