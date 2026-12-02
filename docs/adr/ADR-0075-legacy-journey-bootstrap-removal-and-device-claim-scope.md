@@ -72,7 +72,8 @@ resolve, porque a matrícula também é informação conhecida por colegas e pod
 - Instalações **sem OIDC** perdem o primeiro acesso a estudos por dispositivo, até habilitarem OIDC ou o
   opt-in `LIVE_STUDY` (que reintroduz o risco do ADR-0005 por até 30 dias e precisa ser aceito por escrito).
 - O limitador é em memória por instância (mesma limitação do ADR-0070).
-- Claims `LEGACY` comprometidos permanecem válidos até expirar ou até o kill switch ser desligado.
+- Claims `LEGACY` comprometidos permanecem válidos até expirar ou até o kill switch ser desligado. Desde
+  01/12/2026, deixam de valer quando o aluno vincula a conta (ver emenda abaixo).
 
 ## Alternativas consideradas
 
@@ -92,6 +93,37 @@ resolve, porque a matrícula também é informação conhecida por colegas e pod
       Limitador `404 ×5` e depois `429`.
 - [ ] E2E `journey-gradual-release.spec.ts` no stack de CI com o opt-in sintético.
 - [ ] Decisão do operador sobre `APP_STUDY_LEGACY_DEVICE_CLAIMS_STUDY_ENABLED` em produção.
+
+## Emenda de 01/12/2026: o claim não sobrevive ao vínculo da conta
+
+**Achado (I0 da v0.14, flags de produção):** com o código projetado, alguém digitava o nome completo
+de um aluno sem conta e marcava "Lembrar neste dispositivo". O claim `LIVE` (180 dias, renovado no uso)
+continuava entrando como o aluno depois que ele vinculava a conta, contrariando a ADR-0076 D4/D5.
+
+**Decisão:**
+
+1. **Vincular revoga.** Todo fluxo que grava `student_accounts.student_id` (convite individual, link da
+   turma, aprovação do professor) chama `DeviceClaimService.revokeAllForStudent`: todos os claims abertos
+   do aluno, em todas as turmas e de todos os escopos, recebem `revoked_at`. Nada é apagado. A revogação
+   é definitiva: se a conta for desativada depois, os claims não voltam a valer.
+2. **Quem tem conta não usa claim.** `DeviceClaimService.requireUsable` recusa o claim de um aluno com
+   `StudentAccount` ATIVA, com a mesma resposta de um token desconhecido (sem enumerar contas). Vale para
+   `/api/join/{code}/device`, `/api/join/{code}/device/recognize`, `/api/learn/live` e os endpoints de
+   estudo. Cobre os claims emitidos antes desta emenda para alunos que já tinham conta, sem migration.
+3. Isso inclui os claims `LEGACY` com o kill switch ligado: para aluno com conta, a conta é a única prova.
+   Para quem não tem conta, o comportamento anterior desta ADR não muda.
+
+**Efeito para o aluno legítimo:** depois do vínculo, ele entra nas aulas e estuda pela conta (ADR-0076 D4).
+Um dispositivo que guardava o claim passa a cair na tela de entrada; o frontend já descarta o token recusado.
+
+**Limitação que permanece (modelo de identidade declarada, ADR-0076 D5):** quem tem o código da aula ainda
+pode entrar pelo nome de um aluno **sem conta** e lembrar o dispositivo até esse aluno vincular a conta.
+O primeiro dispositivo trava o participante até o professor liberar. Não foi tratado aqui. Mitigações
+candidatas, a decidir: mostrar ao professor como cada aluno entrou; opção por turma "exigir conta para
+entrar nas aulas"; validade menor para o claim `LIVE`.
+
+**Validação:** `DeviceClaimRevocationOnLinkHttpIT` (HTTP, flags equivalentes às de produção; falha sem a
+correção) e `LinkedStudentDeclaredJoinIT`.
 
 ## Relações
 

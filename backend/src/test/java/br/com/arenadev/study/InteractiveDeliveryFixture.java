@@ -41,8 +41,13 @@ abstract class InteractiveDeliveryFixture {
     @Autowired JourneyInteractiveCompositionService placements;
     @Autowired org.springframework.transaction.support.TransactionTemplate transactions;
 
+    /**
+     * {@code identity} is the verified account of {@code studentId}. {@code legacyToken} is a pre-V71
+     * device claim of a classmate without an account ({@code deviceStudentId}): a claim never works
+     * for a Student linked to an ACTIVE account (hotfix /join, 01/12/2026).
+     */
     record Learner(UUID classroomId, UUID studentId, UUID enrollmentId, String legacyToken,
-                   StudentAccountService.VerifiedIdentity identity) {
+                   StudentAccountService.VerifiedIdentity identity, UUID deviceStudentId) {
         StudyPrincipal device() {
             return new StudyPrincipal(studentId, enrollmentId, classroomId, StudyPrincipal.Role.STUDENT);
         }
@@ -56,12 +61,14 @@ abstract class InteractiveDeliveryFixture {
         var student = students.create("I6B-" + suffix, "Aluno sintético " + suffix, null,
                 "aluno." + suffix.toLowerCase() + "@escola.example");
         var enrollment = classrooms.enroll(classroom.id(), student.id());
+        var deviceStudent = students.create("I6B-D-" + suffix, "Colega sem conta " + suffix, null);
+        var deviceEnrollment = classrooms.enroll(classroom.id(), deviceStudent.id());
         String token = "legacy-" + UUID.randomUUID();
         jdbc.update("""
                 insert into enrollment_device_claims
                     (id, enrollment_id, token_hash, created_at, last_used_at, expires_at, scope)
                 values (?, ?, ?, now(), now(), ?, 'LEGACY')
-                """, UUID.randomUUID(), enrollment.enrollmentId(), sha256Hex(token),
+                """, UUID.randomUUID(), deviceEnrollment.enrollmentId(), sha256Hex(token),
                 Timestamp.from(Instant.now().plus(Duration.ofDays(3))));
         var identity = new StudentAccountService.VerifiedIdentity(StudentAccountService.Method.OIDC,
                 "https://accounts.google.com", "synthetic-" + UUID.randomUUID());
@@ -69,7 +76,8 @@ abstract class InteractiveDeliveryFixture {
         accounts.claimEnrollmentInviteForVerifiedOidc(
                 accounts.issueEnrollmentInvite(enrollment.enrollmentId()).token(),
                 identity.issuer(), identity.subject());
-        return new Learner(classroom.id(), student.id(), enrollment.enrollmentId(), token, identity);
+        return new Learner(classroom.id(), student.id(), enrollment.enrollmentId(), token, identity,
+                deviceStudent.id());
     }
 
     /** Published Journey whose stages each reference their own Markdown material. */
