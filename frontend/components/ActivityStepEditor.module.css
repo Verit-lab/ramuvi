@@ -8,9 +8,9 @@
   justify-content: space-between;
   gap: 22px;
   padding: 18px;
-  border: 1px solid rgba(88, 243, 167, .16);
+  border: 1px solid color-mix(in srgb, var(--ds-accent) 16%, transparent);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(88, 243, 167, .07), transparent 58%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ds-accent) 7%, transparent), transparent 58%);
 }
 
 .intro > div:first-child {
@@ -83,8 +83,8 @@
 }
 
 .palette button:hover:not(:disabled) {
-  border-color: rgba(88, 243, 167, .32);
-  background: rgba(88, 243, 167, .055);
+  border-color: color-mix(in srgb, var(--ds-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--ds-accent) 5.5%, transparent);
 }
 
 .palette button:disabled {
@@ -97,7 +97,7 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: rgba(88, 243, 167, .08);
+  background: color-mix(in srgb, var(--ds-accent) 8%, transparent);
   color: var(--ds-accent-text);
   font-size: 14px;
 }
@@ -164,7 +164,7 @@
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(88, 243, 167, .28);
+  border: 1px solid color-mix(in srgb, var(--ds-accent) 28%, transparent);
   border-radius: 9px;
   background: var(--surface-3);
   color: var(--ds-accent-text);
@@ -175,7 +175,7 @@
 .rail > i {
   width: 1px;
   min-height: 18px;
-  background: linear-gradient(var(--border), rgba(88, 243, 167, .16));
+  background: linear-gradient(var(--border), color-mix(in srgb, var(--ds-accent) 16%, transparent));
 }
 
 .card {

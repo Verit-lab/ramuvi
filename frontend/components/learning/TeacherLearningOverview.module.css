@@ -36,7 +36,7 @@
 .header > div { min-width:0; flex:1; }
 .footer button { min-width:0; }
 .secondaryAction { background:var(--ds-surface-subtle); color:var(--ds-text-primary); }
-.primaryAction { border-color:var(--ds-accent, var(--accent)) !important; background:var(--ds-accent, var(--accent)) !important; color:#052014 !important; }
+.primaryAction { border-color:var(--ds-accent, var(--accent)) !important; background:var(--ds-accent, var(--accent)) !important; color: var(--ds-accent-contrast) !important; }
 .primaryAction:hover:not(:disabled) { filter:brightness(1.06); }
 @media(max-width:700px) {
   .footer { display:grid; grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr); }

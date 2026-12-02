@@ -31,7 +31,7 @@
   cursor: pointer;
 }
 
-.primary { border: 1px solid var(--accent); background: var(--accent); color: #04110c; }
+.primary { border: 1px solid var(--accent); background: var(--accent); color: var(--ds-accent-contrast); }
 .secondary { border: 1px solid var(--border-strong, var(--border)); background: var(--surface); color: var(--text); }
 .ghost { border: 1px solid var(--border); background: transparent; color: var(--text); }
 .danger { border: 1px solid color-mix(in srgb, #ff6b75 45%, var(--border)); background: transparent; color: #ff9ba2; }

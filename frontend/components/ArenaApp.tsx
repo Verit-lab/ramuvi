@@ -1,5 +1,6 @@
 "use client";
 
+import RamuviMark from "@/components/brand/RamuviMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
@@ -352,7 +353,7 @@ export default function ArenaApp() {
             }}
             title="Voltar para Turmas"
           >
-            <span className="topbar-brand-mark" aria-hidden="true">R</span>
+            <span className="topbar-brand-mark" aria-hidden="true"><RamuviMark size={24} /></span>
             <span>
               <strong>RAMUVI</strong>
               <small>Teach</small>
@@ -532,6 +533,7 @@ export default function ArenaApp() {
                     onShareLinkUnavailable={() => setRecentJoinShare(null)}
                     notify={notify}
                     onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
+                    onTabChange={setClassroomTab}
                     hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                   />
                 )}

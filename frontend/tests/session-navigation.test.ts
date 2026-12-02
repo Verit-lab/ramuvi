@@ -33,8 +33,10 @@ test("Boss Battle belongs to the primary Arena dynamics", () => {
   assert.match(arena, /Dano manual nesta versão/);
 });
 
-test("status wording uses session terminology", () => {
-  assert.doesNotMatch(arena, /AULA EM ANDAMENTO/);
-  assert.match(arena, /SESSÃO EM ANDAMENTO/);
-  assert.match(cta, /Retomar a sessão atual/);
+// v0.14 (decisão de 02/12): a interface usa "aula"; contratos internos seguem "session".
+test("status wording uses aula terminology on the classroom home", () => {
+  assert.doesNotMatch(arena, /SESSÃO EM ANDAMENTO/);
+  assert.match(arena, /AULA EM ANDAMENTO/);
+  assert.match(cta, /Retomar a aula atual/);
+  assert.doesNotMatch(cta, /sessão/);
 });

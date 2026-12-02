@@ -14,7 +14,7 @@
 .compose { display: grid; gap: .65rem; }
 .compose label { font-weight: 750; }
 .compose textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--ds-border); background: var(--ds-surface-subtle); color: var(--ds-text-primary); padding: .75rem; border-radius: .55rem; font: inherit; }
-.compose button { justify-self: start; min-height: 2.75rem; padding: .7rem 1rem; border: 1px solid var(--ds-accent); border-radius: .55rem; background: var(--ds-accent); color: var(--ds-on-accent, white); font-weight: 750; cursor: pointer; }
+.compose button { justify-self: start; min-height: 2.75rem; padding: .7rem 1rem; border: 1px solid var(--ds-accent); border-radius: .55rem; background: var(--ds-accent); color: var(--ds-accent-contrast); font-weight: 750; cursor: pointer; }
 .compose button:disabled { opacity: .55; cursor: not-allowed; }
 .history { display: grid; gap: .5rem; padding-top: .6rem; border-top: 1px solid var(--ds-border); }
 .history p { padding: .65rem; border-radius: .45rem; background: var(--ds-surface-subtle); white-space: pre-wrap; overflow-wrap: anywhere; }

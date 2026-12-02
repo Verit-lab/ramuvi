@@ -11,8 +11,9 @@ export function loadThemePreference(): ThemePreference {
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   if (preference === "dark" || preference === "light") return preference;
-  if (typeof window === "undefined") return "dark";
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  // v0.14: "Sistema" segue o aparelho; sem preferência declarada, usa claro.
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 export function applyThemePreference(preference: ThemePreference): ResolvedTheme {

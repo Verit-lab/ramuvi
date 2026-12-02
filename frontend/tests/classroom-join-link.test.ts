@@ -84,13 +84,20 @@ test("UI: confirmação explícita, retry, convite como exceção e sem classroo
   assert.doesNotMatch(read("components/teacher/ClassroomManagementPage.tsx"), /selfEnrollment|classCode/);
 });
 
-test("Home oferece somente compartilhar via dois atalhos, sem card; gestão controla o ingresso", () => {
+test("Home mostra o estado do convite; gestão continua a controlar emissão e revogação", () => {
   const home = read("components/teacher/ClassroomHome.tsx");
   const quick = read("components/teacher/ClassroomJoinShareActions.tsx");
   const manage = read("components/teacher/ClassroomJoinLinkPanel.tsx");
   const app = read("components/ArenaApp.tsx");
   assert.match(home, /Identificação interna da turma/);
-  assert.match(home, /ClassroomJoinShareActions/);
+  const ingress = read("components/teacher/ClassroomHomeIngress.tsx");
+  assert.match(home, /ClassroomHomeIngress/);
+  assert.match(ingress, /ClassroomJoinShareActions/);
+  assert.match(ingress, /fetchJoinLinkCapabilities/);
+  assert.match(ingress, /fetchJoinLinkStatus/);
+  assert.match(ingress, /Convite ativo. O link não pode ser exibido novamente/);
+  assert.match(ingress, /canShare && shareLink/);
+  assert.doesNotMatch(ingress, /issueJoinLink|revokeJoinLink|revealJoinLink|localStorage|sessionStorage/);
   assert.match(home, /<div className=\{classroomHomeStyles.headerActions\}>/);
   assert.doesNotMatch(home, /joinCard|classroom-join-quick-card/);
   assert.match(quick, /Copiar link/);
@@ -108,11 +115,12 @@ test("Home oferece somente compartilhar via dois atalhos, sem card; gestão cont
   assert.doesNotMatch(manage, /(?:window\.)?(?:localStorage|sessionStorage)\.(?:setItem|getItem)/);
 });
 
-test("R-26: fila única de decisões em Gerenciar turma e Alunos; Home não exibe pedidos", () => {
+test("I2: fila única de decisões em Gerenciar turma, Alunos e diálogo da Home", () => {
   const queue = read("components/teacher/ClassroomJoinRequestQueue.tsx");
   const users = [
     "components/teacher/ClassroomJoinLinkPanel.tsx",
     "components/teacher/StudentsView.tsx",
+    "components/teacher/ClassroomHomeIngress.tsx",
   ];
   for (const file of users) {
     const source = read(file);

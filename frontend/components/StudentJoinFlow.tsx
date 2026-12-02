@@ -1,5 +1,6 @@
 "use client";
 
+import RamuviMark from "@/components/brand/RamuviMark";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
@@ -494,7 +495,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   return (
     <main className="student-join-shell" style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
       <section className="student-join-card">
-        {!embedded && !access && <div className="student-brand"><span aria-hidden="true">R</span><div><strong>RAMUVI</strong><small>Participação ao vivo</small></div></div>}
+        {!embedded && !access && <div className="student-brand"><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>Participação ao vivo</small></div></div>}
 
         {!embedded && !session && hasRememberedClassroom && !code.trim() && (
           <section className="student-return-access" aria-label="Voltar para minhas turmas">
