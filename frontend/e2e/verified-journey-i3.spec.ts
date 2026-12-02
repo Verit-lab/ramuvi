@@ -411,3 +411,66 @@ test("I4b.2: sair durante uma conclusão pendente não redireciona após respost
     expect(state.writes).toBe(1);
   } finally { release(); }
 });
+
+test("I4b.T: Lista e Trilha compartilham estados, links, progresso e preferência", async ({ page }, testInfo) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(), state);
+  const item = (id: string, title: string, state: string) => ({ id, title, state, description: null, resourceId: null, hasExternalSource: false });
+  const view = { ...journeyView(false), title: "Fundamentos de Banco de Dados",
+    progress: { completedContents: 2, totalContents: 5, percent: 40 }, releasedChapterCount: 2,
+    modules: [
+      { id: "m1", title: "Modelagem relacional", description: null, contents: [item("a", "Entidades", "COMPLETED"), item("b", "Chaves", "COMPLETED")] },
+      { id: "m2", title: "Consultas SQL", description: null, contents: [item(contentId, "Consultas com SELECT", "CURRENT"), item("available", "Filtros e condições de uma consulta relacional", "AVAILABLE")] },
+      { id: "m3", title: "Prática integradora", description: null, contents: [item("blocked", "Relacionamentos com JOIN", "LOCKED")] },
+    ],
+  };
+  let reads = 0;
+  await page.route("**/api/student-account/study/journeys/" + journeyId, route => { reads++; return route.fulfill({ json: view }); });
+  await page.goto("/learn/journeys/" + journeyId);
+  const picker = page.getByRole("group", { name: "Apresentação da jornada" });
+  await expect(picker.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
+  const completed = page.getByRole("region", { name: "Modelagem relacional", exact: true }).getByRole("button");
+  await expect(completed).toHaveAttribute("aria-expanded", "false");
+  const initialReads = reads;
+  await picker.getByRole("button", { name: "Trilha" }).click();
+  await expect(picker.getByRole("button", { name: "Trilha" })).toHaveAttribute("aria-pressed", "true");
+  const trail = page.getByRole("list", { name: "Trilha da jornada" });
+  await expect(trail).toBeVisible();
+  await expect(page.getByRole("button", { name: "Recolher tudo" })).toHaveCount(0);
+  await expect(trail.getByRole("link", { name: /Entidades.*Concluído.*Revisar/ })).toBeVisible();
+  await expect(trail.getByRole("link", { name: /Consultas com SELECT/ })).toHaveAttribute("href", "/learn/journeys/" + journeyId + "/content/" + contentId);
+  await expect(trail.getByRole("link", { name: /Filtros e condições/ })).toBeVisible();
+  await expect(trail.getByRole("link", { name: /Relacionamentos com JOIN/ })).toHaveCount(0);
+  await expect(trail.getByText("Bloqueado · Aguarde a liberação deste capítulo pelo professor.")).toBeVisible();
+  await expect(trail.getByText("1 conteúdo · Bloqueado")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Progresso da jornada" })).toHaveAttribute("aria-valuenow", "40");
+  expect(reads).toBe(initialReads);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+      const geometry = await trail.getByRole("link", { name: /Consultas com SELECT/ }).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return { height: r.height, right: r.right, overflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(geometry.height).toBeGreaterThanOrEqual(44);
+      expect(geometry.right).toBeLessThanOrEqual(width + 1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.documentElement.dataset.theme = "light");
+  await expect(page.getByText("2 de 5 conteúdos concluídos", { exact: true })).toBeVisible();
+  await expect(page.getByText("40%", { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("trail-mobile.png"), fullPage: true });
+  await picker.getByRole("button", { name: "Lista" }).click();
+  await expect(completed).toHaveAttribute("aria-expanded", "false");
+  await expect(trail).toHaveCount(0);
+  await picker.getByRole("button", { name: "Trilha" }).click();
+  await page.reload();
+  await expect(picker.getByRole("button", { name: "Trilha" })).toHaveAttribute("aria-pressed", "true");
+  await expect(trail).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("ramuvi.learn.journeyView"))).toBe("trail");
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});
