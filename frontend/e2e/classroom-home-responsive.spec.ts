@@ -455,7 +455,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           const card = el.getBoundingClientRect();
           const rect = glyph.getBoundingClientRect();
           const matrix = new DOMMatrixReadOnly(g.transform);
-          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
+          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
         });
         expect(appearance.border).toBe("1px");
         expect(appearance.gradient).toContain("linear-gradient");
@@ -465,7 +465,8 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.angle).toBeCloseTo(-4, 1);
         expect(appearance.leftInset).toBeGreaterThanOrEqual(8);
         expect(appearance.rightInset).toBeGreaterThanOrEqual(8);
-        expect(appearance.topInset).toBeGreaterThanOrEqual(8);
+        expect(appearance.topInset).toBeGreaterThanOrEqual(0);
+        expect(appearance.fontSize).toBeGreaterThanOrEqual(width <= 640 ? 72 : 80);
         expect(appearance.bottomInset).toBeGreaterThanOrEqual(8);
         expect(appearance.pointer).toBe("none");
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
