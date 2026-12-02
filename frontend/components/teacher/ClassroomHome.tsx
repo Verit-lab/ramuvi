@@ -15,16 +15,14 @@ const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[
   { id: "journeys", label: "Jornadas", icon: "journeys" },
   { id: "activities", label: "Atividades", icon: "activities" },
   { id: "students", label: "Alunos", icon: "groups" },
-  { id: "ranking", label: "Ranking", icon: "ranking" },
-  { id: "history", label: "Histórico", icon: "history" },
 ];
 
 /**
- * I2.1 — destinos legados que, abaixo de 1024px, saem da barra inferior e
+ * I2.2 — destinos legados que saem da navegação principal e
  * passam a ser alcançados por links contextuais. O destino pai fica marcado
  * quando a aba legada está aberta (deep link, reload ou link contextual).
  */
-export const CLASSROOM_MOBILE_PARENT: Partial<Record<ClassroomTab, ClassroomTab>> = {
+export const CLASSROOM_CONTEXT_PARENT: Partial<Record<ClassroomTab, ClassroomTab>> = {
   ranking: "students",
   history: "home",
 };
@@ -34,7 +32,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   onTabChange: (tab: ClassroomTab) => void;
   studentCount: number;
   activityCount: number;
-  /** Abre a view Arena existente; nunca inicia sessão. Só visível < 1024px. */
+  /** Abre a view Arena existente; nunca inicia sessão. */
   onOpenArena?: () => void;
   arenaDisabled?: boolean;
   arenaLive?: boolean;
@@ -44,25 +42,23 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
     if (id === "activities") return activityCount;
     return undefined;
   };
-  const mobileParent = CLASSROOM_MOBILE_PARENT[tab];
+  const contextParent = CLASSROOM_CONTEXT_PARENT[tab];
 
   return (
     <nav className="classroom-section-nav" aria-label="Navegação da turma">
       <div className="classroom-section-tabs" role="tablist" aria-label="Conteúdo da turma">
         {CLASSROOM_TABS.map((item) => {
           const badge = badgeFor(item.id);
-          const legacy = item.id in CLASSROOM_MOBILE_PARENT;
           const classes = ["classroom-section-tab"];
           if (tab === item.id) classes.push("active");
-          if (legacy) classes.push("classroom-section-tab-desktop-only");
-          if (mobileParent === item.id) classes.push("parent-active");
+          if (contextParent === item.id) classes.push("parent-active");
           return (
             <button
               key={item.id}
               type="button"
               role="tab"
-              aria-selected={tab === item.id}
-              aria-label={mobileParent === item.id ? (tab === "ranking" ? "Alunos (Ranking aberto)" : "Início (Histórico aberto)") : undefined}
+              aria-selected={tab === item.id || contextParent === item.id}
+              aria-label={contextParent === item.id ? (tab === "ranking" ? "Alunos (Ranking aberto)" : "Início (Histórico aberto)") : undefined}
               data-tab={item.id}
               className={classes.join(" ")}
               onClick={() => onTabChange(item.id)}
@@ -93,20 +89,20 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
 }
 
 /**
- * Atalho contextual (somente < 1024px) para destinos legados fora da barra
+ * Atalho contextual para destinos legados fora da barra
  * inferior. Reaproveita a navegação por aba existente: sem rota nova nem dado novo.
  */
-export function ClassroomMobileContextLink({ label, description, onClick, back = false }: {
+export function ClassroomContextLink({ label, description, onClick, back = false }: {
   label: string;
   description?: string;
   onClick: () => void;
   back?: boolean;
 }) {
   return (
-    <div className="classroom-mobile-context" data-testid="classroom-mobile-context">
-      <button type="button" className="classroom-mobile-context-link" onClick={onClick}>
+    <div className="classroom-context" data-testid="classroom-context">
+      <button type="button" className="classroom-context-link" onClick={onClick}>
         {back && <span aria-hidden="true">←</span>}
-        <span className="classroom-mobile-context-copy">
+        <span className="classroom-context-copy">
           <strong>{label}</strong>
           {description && <small>{description}</small>}
         </span>

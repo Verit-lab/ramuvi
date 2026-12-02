@@ -916,7 +916,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         />
       }
     >
-      <div className="arena-cockpit">
+      <div className="arena-cockpit" data-realtime-status={realtimeStatus}>
       <main className="arena-cockpit-main">
 
       {activeDynamic === "runbook" && (

@@ -79,6 +79,9 @@ test.describe("I1 — central da turma", () => {
     await page.getByTestId("hub-start").click();
     await expect(page.getByRole("button", { name: `Voltar para a turma ${name}` })).toBeVisible({ timeout: 15_000 });
 
+    // This scenario verifies a complete live connection before navigating away.
+    // A rapid departure while CONNECTING intentionally cancels the handshake.
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online", { timeout: 15_000 });
     await page.getByRole("button", { name: `Voltar para a turma ${name}` }).click();
     await expect(hub.getByTestId("classroom-hub-primary")).toHaveAttribute("data-state", "resume");
     await expect(hub).toContainText("Aula 1 E2E");
@@ -100,6 +103,9 @@ test.describe("I1 — central da turma", () => {
     await dialog.getByRole("textbox").fill("Aula 2 E2E");
     await page.getByTestId("hub-switch-confirm").click();
     await expect(page.getByRole("button", { name: `Voltar para a turma ${name}` })).toBeVisible({ timeout: 15_000 });
+    // This scenario verifies a complete live connection before navigating away.
+    // A rapid departure while CONNECTING intentionally cancels the handshake.
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online", { timeout: 15_000 });
     await page.getByRole("button", { name: `Voltar para a turma ${name}` }).click();
     await expect(hub).toContainText("Aula 2 E2E");
     await expect(page.getByTestId("hub-history")).toContainText("Aula 1 E2E");

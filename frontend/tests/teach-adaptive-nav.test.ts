@@ -6,15 +6,16 @@ import { resolve } from "node:path";
 // I2.1 — contrato estático da navegação adaptativa Teach (complementa o E2E).
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
-test("one nav tree: legacy tabs stay in the tablist and map to a mobile parent", () => {
+test("one nav tree: four tabs plus Arena; legacy routes map to contextual parents", () => {
   const source = read("components/teacher/ClassroomHome.tsx");
-  for (const id of ["home", "students", "activities", "journeys", "ranking", "history"]) {
+  for (const id of ["home", "students", "activities", "journeys"]) {
     assert.match(source, new RegExp(`\\{ id: "${id}"`), id);
   }
   assert.match(source, /ranking: "students"/);
   assert.match(source, /history: "home"/);
   assert.equal((source.match(/className="classroom-section-nav"/g) ?? []).length, 1, "single nav tree");
-  assert.match(source, /classroom-section-tab-desktop-only/);
+  assert.doesNotMatch(source, /\{ id: "(ranking|history)"/);
+  assert.match(source, /aria-selected=\{tab === item.id \|\| contextParent === item.id\}/);
 });
 
 test("Arena destination only opens the existing arena view", () => {
@@ -38,8 +39,10 @@ test("bottom bar is scoped below 1024px, without horizontal scroll and below mod
   assert.doesNotMatch(block, /overflow-x: auto|touch-action: pan-x/);
   const zIndex = Number(block.match(/z-index: (\d+)/)?.[1]);
   assert.ok(zIndex > 0 && zIndex < 200, "below modal backdrop (200)");
-  // Fora do breakpoint, ação Arena e atalhos não aparecem (desktop intacto).
-  assert.match(css.slice(0, start), /\.classroom-section-arena,\n\.classroom-mobile-context \{ display: none; \}/);
+  // Desktop retains Arena and uses the same contextual links.
+  assert.match(css.slice(0, start), /@media \(min-width: 1024px\)/);
+  assert.match(css.slice(0, start), /\.classroom-workspace \.classroom-section-arena\s*\{[\s\S]*?display: inline-flex/);
+  assert.match(css.slice(0, start), /\.classroom-context \{ display: block; \}/);
 });
 
 test("C4.3 Teach and Learn use a single accessible signature, not split labels", () => {

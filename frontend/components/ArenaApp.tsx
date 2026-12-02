@@ -16,7 +16,7 @@ import { errorMessage } from "@/components/teacher/format";
 import { EmptyState } from "@/components/teacher/ui";
 import { RankingView } from "@/components/teacher/RankingView";
 import { HistoryView } from "@/components/teacher/HistoryView";
-import { ClassroomWorkspaceTabs, ClassroomHome, ClassroomMobileContextLink } from "@/components/teacher/ClassroomHome";
+import { ClassroomWorkspaceTabs, ClassroomHome, ClassroomContextLink } from "@/components/teacher/ClassroomHome";
 import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import { ArenaView } from "@/components/teacher/ArenaView";
 import { ActivitiesView } from "@/components/teacher/ActivitiesView";
@@ -537,7 +537,7 @@ export default function ArenaApp() {
                       onTabChange={setClassroomTab}
                       hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                     />
-                    <ClassroomMobileContextLink
+                    <ClassroomContextLink
                       label="Histórico de atividades e XP"
                       description="Lançamentos e reversões da turma"
                       onClick={() => setClassroomTab("history")}
@@ -546,7 +546,7 @@ export default function ArenaApp() {
                 )}
                 {classroomTab === "students" && (
                   <div className="stack-lg">
-                    <ClassroomMobileContextLink
+                    <ClassroomContextLink
                       label="Ranking da turma"
                       description="XP total e progressão por nível"
                       onClick={() => setClassroomTab("ranking")}
@@ -591,13 +591,13 @@ export default function ArenaApp() {
                 )}
                 {classroomTab === "ranking" && (
                   <div className="stack-lg">
-                    <ClassroomMobileContextLink back label="Voltar para Alunos" onClick={() => setClassroomTab("students")} />
+                    <ClassroomContextLink back label="Voltar para Alunos" onClick={() => setClassroomTab("students")} />
                     <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
                   </div>
                 )}
                 {classroomTab === "history" && (
                   <div className="stack-lg">
-                    <ClassroomMobileContextLink back label="Voltar para Início" onClick={() => setClassroomTab("home")} />
+                    <ClassroomContextLink back label="Voltar para Início" onClick={() => setClassroomTab("home")} />
                     <HistoryView
                       classroomId={activeClassroom.id}
                       events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}

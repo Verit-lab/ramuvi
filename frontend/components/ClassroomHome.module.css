@@ -85,12 +85,8 @@
 }
 
 .sessionPanelLive {
-  border-color: color-mix(in srgb, var(--classroom-accent, var(--accent)) 38%, var(--ds-border));
-  background: color-mix(
-    in srgb,
-    var(--classroom-tint, var(--accent)) 7%,
-    var(--ds-surface-inset)
-  );
+  border-color: color-mix(in srgb, var(--ds-live) 45%, var(--ds-border));
+  background: color-mix(in srgb, var(--ds-live-surface) 55%, var(--ds-surface-inset));
 }
 
 .sessionPanelDisabled {
@@ -358,8 +354,8 @@
 .pendingCount {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
-  background: var(--ds-info-surface);
-  color: var(--ds-info);
+  background: var(--ds-warning-surface);
+  color: var(--ds-warning-text);
   font-weight: var(--font-semibold);
 }
 
@@ -429,6 +425,10 @@
 @media (prefers-reduced-motion: reduce) {
   .sessionAction {
     transition: none;
+  }
+  .sessionAction:hover:not(:disabled),
+  .sessionAction:focus-visible {
+    transform: none;
   }
 }
 

@@ -614,15 +614,58 @@
   .arena-content-full .arena-live-topbar .arena-live-context { margin-bottom: 0; }
 }
 
-/* I2.1 — Navegação adaptativa Teach.
- * Uma única árvore (ClassroomWorkspaceTabs). >= 1024px: abas atuais intactas;
- * a ação Arena e os atalhos contextuais não existem visualmente.
- * < 1024px: barra inferior fixa com 5 destinos (4 abas + ação Arena), sem
- * rolagem horizontal; Ranking/Histórico saem da barra e ficam acessíveis por
- * atalhos contextuais (Alunos / Início). z-index abaixo de modais (200). */
-.classroom-section-arena,
-.classroom-mobile-context { display: none; }
-
+/* I2.2: cinco destinos em qualquer largura; apenas a disposição muda.
+ * Ranking e histórico preservam rotas e atalhos contextuais. */
+.classroom-context { display: block; }
+.classroom-context-link {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .625rem .875rem;
+  box-sizing: border-box;
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: .75rem;
+  background: var(--ds-surface-subtle, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.classroom-context-link:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.classroom-context-copy { display: grid; flex: 1; min-width: 0; gap: .125rem; }
+.classroom-context-copy small { color: var(--ds-text-secondary); }
+@media (min-width: 1024px) {
+  .classroom-workspace .classroom-section-nav {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding-inline: var(--classroom-content-gutter);
+  }
+  .classroom-workspace .classroom-section-tabs { min-width: 0; overflow: visible; }
+  .classroom-workspace .classroom-section-arena {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .875rem;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--radius-md);
+    background: var(--ds-surface-raised);
+    color: var(--ds-accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .classroom-workspace .classroom-section-arena > span { display: grid; place-items: center; }
+  .classroom-workspace .classroom-section-arena > strong { font-size: var(--font-size-xs); }
+  .classroom-workspace .classroom-section-arena:disabled { opacity: .45; cursor: not-allowed; }
+  .classroom-workspace .classroom-section-arena:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .classroom-workspace .classroom-section-arena-live { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ds-live); }
+  .classroom-workspace .classroom-section-tab.parent-active { color: var(--text); background: var(--ds-selected-surface); }
+  .classroom-workspace .classroom-section-tab.parent-active::after { background: var(--accent); }
+}
 @media (max-width: 1023.98px) {
   /* Match the compact workspace header to the profile inset contract at
      tablet widths as well as phones. Keep the desktop gutter untouched. */
@@ -669,7 +712,6 @@
     max-height: none;
     overflow: visible;
   }
-  .classroom-workspace .classroom-section-tabs > .classroom-section-tab-desktop-only { display: none; }
   .classroom-workspace .classroom-section-tab,
   .classroom-workspace .classroom-section-arena {
     position: relative;
@@ -737,26 +779,6 @@
     border-radius: 50%;
     background: var(--ds-live);
   }
-  .classroom-mobile-context { display: block; }
-  .classroom-mobile-context-link {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    width: 100%;
-    min-height: 2.75rem;
-    padding: .625rem .875rem;
-    box-sizing: border-box;
-    border: 1px solid var(--ds-border, var(--border));
-    border-radius: .75rem;
-    background: var(--ds-surface-subtle, transparent);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .classroom-mobile-context-link:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
-  .classroom-mobile-context-copy { display: grid; flex: 1; min-width: 0; gap: .125rem; }
-  .classroom-mobile-context-copy small { color: var(--ds-text-secondary); }
   /* Rodapé fixo do editor de atividade fica acima da barra inferior. */
   .classroom-workspace .activity-editor-footer { bottom: var(--classroom-bottom-nav-space); }
 }
