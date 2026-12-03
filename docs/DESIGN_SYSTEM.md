@@ -29,6 +29,8 @@ A identidade C4.3 (aceita em 01/12/2026) é a base visual a partir da v0.14. Det
 
 - Margem útil de 16 px, respeitando a área segura do dispositivo. Um único shell é responsável por cada inset; não somar novamente em filhos.
 - Navegação global Teach até 768 px: marca e perfil na primeira linha; Turmas e Biblioteca na segunda, com rótulo visível, ícone e indicador ativo. Uma única árvore de navegação, sem barra fixa adicional.
+- Desktop Teach: marca e destinos globais à esquerda; seletor da turma atual à direita, com símbolo temático e separação da conta. Popover não deve ser recortado; nome longo pode ser truncado apenas no seletor, nunca no título da Home.
+- Home da turma: símbolo temático em fluxo ao lado do nome, 64px desktop e 48px mobile, contraste conforme tema. Não usar marca-d’água por trás dos controles.
 - Card de turma: símbolo ao lado do nome, inclusive em contêiner estreito; nome sem truncamento. Estado ativo implícito, inatividade explícita e sessão preservada no rodapé; ação única para abrir a turma. Contagem de resultados visível durante busca textual e anunciada por tecnologia assistiva.
 - Navegação contextual Teach com cinco destinos superiores em fluxo, sem sobrepor conteúdo. Arena: header compacto de 52–56 px de referência, controles >=44 px, sem moldura redundante.
 - Identidade, próxima ação e operações de apoio são seções irmãs. Card representa uma unidade funcional; não usar card para delimitar toda a página nem empilhar bordas decorativas.

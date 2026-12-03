@@ -5,6 +5,8 @@ import {
   classroomContextStatus,
   filterClassroomsForContext,
 } from "@/lib/classroom-context";
+import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
+import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import type { Classroom } from "@/lib/types";
 import styles from "./ClassroomContextSwitcher.module.css";
 
@@ -22,6 +24,7 @@ export default function ClassroomContextSwitcher({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const activeClassroom =
     classrooms.find((classroom) => classroom.id === activeClassroomId)
@@ -38,10 +41,7 @@ export default function ClassroomContextSwitcher({
   );
 
   useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return;
-    }
+    if (!open) return;
 
     function closeOnOutside(event: PointerEvent) {
       if (
@@ -53,7 +53,7 @@ export default function ClassroomContextSwitcher({
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); }
     }
 
     window.addEventListener("pointerdown", closeOnOutside);
@@ -66,25 +66,25 @@ export default function ClassroomContextSwitcher({
   }, [open]);
 
   if (!activeClassroom) return null;
+  const theme = classroomThemePresentation(activeClassroom);
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div className={`${styles.root} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={theme.style} ref={rootRef} data-testid="classroom-context-switcher">
       <button
         type="button"
+        ref={triggerRef}
         className={open ? `${styles.trigger} ${styles.open}` : styles.trigger}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => { if (!open) setQuery(""); setOpen(!open); }}
         aria-haspopup="listbox"
         aria-expanded={open}
         title="Trocar turma"
       >
-        <span className={styles.monogram}>
-          {activeClassroom.name.trim().charAt(0).toUpperCase()}
-        </span>
+        <span className={styles.monogram} aria-hidden="true"><ClassroomSymbol icon={theme.icon} size={20} /></span>
         <span className={styles.triggerCopy}>
           <strong>{activeClassroom.name}</strong>
           {activeClassroom.code && <small>{activeClassroom.code}</small>}
         </span>
-        <span className={styles.chevron}>⌄</span>
+        <span className={styles.chevron} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
       </button>
 
       {open && (
@@ -121,6 +121,7 @@ export default function ClassroomContextSwitcher({
                     onClick={() => {
                       onSelect(classroom.id);
                       setOpen(false);
+                      triggerRef.current?.focus();
                     }}
                   >
                     <span className={styles.itemMonogram}>

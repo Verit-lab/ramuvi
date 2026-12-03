@@ -114,3 +114,45 @@ test("MOB14: hub states use an independent compact panel", async ({ page }) => {
     if (state === "disabled") await expect(panel.getByRole("button")).toHaveCount(0);
   }
 });
+
+test("MOB20: desktop context is distinct and the classroom symbol has visible presence", async ({ page }) => {
+  const classroom = await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma=" + classroom.id);
+  const hero = page.getByTestId("classroom-home-hero");
+  const glyph = hero.getByTestId("classroom-home-glyph");
+  const switcher = page.getByTestId("classroom-context-switcher");
+  for (const width of [320, 390, 768, 1024, 1025, 1280, 1440, 1920]) {
+    await page.setViewportSize({width,height:900});
+    for (const theme of ["light","dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme=value, theme);
+      await expect(glyph.locator("svg")).toHaveAttribute("data-classroom-symbol","security");
+      const geometry = await hero.evaluate(el=>{
+        const glyph=el.querySelector('[data-testid="classroom-home-glyph"]')!;
+        const g=glyph.getBoundingClientRect(), title=el.querySelector("h2")!.getBoundingClientRect(), manage=el.querySelector("button")!.getBoundingClientRect();
+        const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+        return {size:g.width, opacity:getComputedStyle(glyph).opacity, overlaps:overlaps(g,title)||overlaps(g,manage)||overlaps(title,manage), overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      expect(geometry.size).toBe(width<=640?48:64);
+      expect(geometry.opacity).toBe("1");
+      expect(geometry.overlaps).toBe(false);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      if(width>1024){
+        await expect(switcher).toBeVisible();
+        await expect(switcher.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol","security");
+        const nav=await page.getByRole("navigation",{name:"Navegação global"}).boundingBox();
+        const context=await switcher.boundingBox();
+        const profile=await page.getByRole("button",{name:"Abrir menu do professor"}).boundingBox();
+        expect(context!.x).toBeGreaterThanOrEqual(nav!.x+nav!.width-1);
+        expect(context!.x+context!.width).toBeLessThanOrEqual(profile!.x+1);
+        await switcher.getByTitle("Trocar turma").click();
+        const list=page.getByRole("listbox");
+        await expect(list).toBeVisible();
+        await expect(list.getByRole("option")).toHaveCount(1);
+        const option=list.getByRole("option");
+        expect(await option.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect(switcher.getByTitle("Trocar turma")).toBeFocused();
+      }
+    }
+  }
+});

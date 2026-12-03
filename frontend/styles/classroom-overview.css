@@ -878,3 +878,39 @@
 /* Keep the submit action visible within the scrollable creation dialog. */
 .classroom-create-modal .modal-footer{position:sticky;bottom:-20px;z-index:2;background:var(--ds-surface-control);margin-inline:-20px;padding:12px 20px 20px;margin-bottom:-20px}
 @media(max-width:520px){.classroom-create-modal .modal-footer{bottom:-15px;margin-inline:-15px;margin-bottom:-15px;padding:12px 15px 15px}}
+
+/* MOB20: global destinations, classroom context and account are distinct zones.
+   The switcher owns truncation, so its popover must not be clipped by the trail. */
+@media (min-width: 1024.01px) {
+  .contextual-topbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .contextual-topbar .context-trail {
+    display: flex;
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: visible;
+  }
+  .contextual-topbar .context-trail span:has(> [data-testid="classroom-context-switcher"]) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .contextual-topbar .app-topbar-actions {
+    grid-column: 4;
+    grid-row: 1;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--ds-border-subtle);
+  }
+  @container (max-width: 34rem) {
+    :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+      grid-template-columns: 56px minmax(0, 1fr) 60px;
+    }
+    :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
+      width: 56px; height: 56px; font-size: 1.45rem;
+    }
+  }
+}
