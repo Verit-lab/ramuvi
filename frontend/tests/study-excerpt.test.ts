@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isExcerptOfBody, studyExcerpt } from "../lib/study-excerpt";
+import { isExcerptOfBody, studyExcerpt, contentStudyExcerpt } from "../lib/study-excerpt";
+
+test("study excerpt drops image references left by captures and Notion exports", () => {
+  assert.equal(studyExcerpt("Veja !972efa96-1a1a-4c99-bc3e-108135b83103.webp o diagrama ![captura](img/tela.png) abaixo."), "Veja o diagrama abaixo.");
+  assert.equal(studyExcerpt("Atenção! O arquivo foto.png é !important."), "Atenção! O arquivo foto.png é !important.");
+});
+
+test("study excerpt removes HTML residue but keeps the text between tags", () => {
+  const value = '<div class="a>b"><p>Texto <strong>importante</strong>.</p><!-- nota --><script>alert(1)</script><style>p{}</style></div>';
+  assert.equal(studyExcerpt(value), "Texto importante.");
+  assert.equal(studyExcerpt('Início <span style="color:'), "Início");
+});
+
+test("study excerpt keeps legitimate code and comparisons", () => {
+  assert.equal(studyExcerpt("Use `<div>` com List<String> quando a < b."), "Use <div> com List<String> quando a < b.");
+});
+
+test("a repeated title is removed only with clear evidence", () => {
+  assert.equal(contentStudyExcerpt("Modelo lógico: tabelas e chaves.", "Modelo lógico"), "tabelas e chaves.");
+  assert.equal(contentStudyExcerpt("Modelo lógico Nesta aula veremos chaves.", "Modelo lógico"), "Modelo lógico Nesta aula veremos chaves.");
+  assert.equal(contentStudyExcerpt("Modelo lógico\nNesta aula veremos chaves.", "Modelo lógico"), "Nesta aula veremos chaves.");
+  assert.equal(contentStudyExcerpt("Git e GitHub !972efa96-1a1a-4c99-bc3e-108135b83103.webp <aside> ⚡ Consulta rápida sem perder profundidade.</aside>", "Git e GitHub"), "⚡ Consulta rápida sem perder profundidade.");
+  assert.equal(contentStudyExcerpt("Modelo lógico", "Modelo lógico"), "");
+  assert.equal(contentStudyExcerpt("Variáveis são espaços de memória.", "Variáveis"), "Variáveis são espaços de memória.");
+  assert.equal(contentStudyExcerpt("Javascript é uma linguagem.", "Java"), "Javascript é uma linguagem.");
+});
 
 test("study excerpt removes fenced code instead of flattening it into the preview", () => {
   const value = "Dentro do diretório da UC, criar:\n\n```text\ndesenvolver_algoritmos/\n├── modulo_01/\n└── projetos/\n```\n\nUse nomes simples.";

@@ -6,6 +6,7 @@ import { fetchStudentCapabilities } from "@/lib/student-capabilities-api";
 import { LibraryAccessError, fetchMyLibrary, formatLabel, removeMyLibraryItem, type LibraryItemSummary } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
 import libraryStyles from "./MyLibrary.module.css";
+import { contentStudyExcerpt } from "@/lib/study-excerpt";
 import { LibraryItemReader } from "./MyLibraryItemPage";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
@@ -46,7 +47,7 @@ export default function MyLibraryPage() {
 
   const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
   const visibleItems = state.kind === "ready" ? state.items.filter(item =>
-    [item.title, item.summary ?? ""].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedQuery))) : [];
+    [item.title, contentStudyExcerpt(item.summary, item.title, 300)].some(value => value.toLocaleLowerCase("pt-BR").includes(normalizedQuery))) : [];
 
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function MyLibraryPage() {
                 setSelectedId(item.id);
               }}>{item.title}</Link>
             <p>{formatLabel(item.format)} · versão {item.revision} · salvo em {dateFormat.format(new Date(item.savedAt))}</p>
-            {item.summary && <p>{item.summary}</p>}
+            {contentStudyExcerpt(item.summary, item.title, 300) && <p>{contentStudyExcerpt(item.summary, item.title, 300)}</p>}
             <button type="button" className={libraryStyles.action} disabled={removing !== null} onClick={() => void remove(item)}
               aria-label={`Remover ${item.title} da Minha Biblioteca`}>
               {removing === item.id ? "Removendo…" : "Remover"}

@@ -274,7 +274,7 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
   test("I4c: catálogo e leitura divididos, busca, retry e troca de material sem conteúdo obsoleto", async ({ page }) => {
     await mockStudent(page, { liveMemberJoin: false, personalLibrary: true });
     const summary = (id: string, title: string) => ({
-      id, title, summary: id === "sql" ? "Banco de dados" : null, format: "MARKDOWN", revision: 2,
+      id, title, summary: id === "sql" ? "Consultas SQL !972efa96-1a1a-4c99-bc3e-108135b83103.webp <aside>Banco de dados</aside>" : null, format: "MARKDOWN", revision: 2,
       externalReference: false, savedAt: "2026-11-20T12:00:00Z", updatedAt: "2026-11-20T12:00:00Z",
     });
     const items = [summary("sql", "Consultas SQL"), summary("redes", "Redes")];
@@ -297,6 +297,8 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     const catalogue = page.getByRole("region", { name: "Materiais salvos" });
     const reader = page.getByRole("region", { name: "Leitura do material" });
     const search = page.getByRole("searchbox", { name: "Buscar material" });
+    await expect(catalogue.getByText("Banco de dados",{exact:true})).toBeVisible();
+    await expect(catalogue.getByText(/972efa96|<aside>/)).toHaveCount(0);
     await search.fill("banco");
     await expect(catalogue.getByRole("link", { name: "Consultas SQL" })).toBeVisible();
     await expect(catalogue.getByRole("link", { name: "Redes" })).toHaveCount(0);
@@ -315,6 +317,8 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
       await expect(reader.getByTestId("library-material")).toHaveCount(0);
       await reader.getByRole("button", { name: "Tentar novamente" }).click();
       await expect(reader.getByRole("region", { name: "Bloco de código" })).toBeVisible();
+      await expect(reader.getByTestId("library-material").getByText("Banco de dados",{exact:true})).toBeVisible();
+      await expect(reader.getByTestId("library-material").getByText(/972efa96|<aside>/)).toHaveCount(0);
       await expect(reader.getByRole("region", { name: "Tabela do material com rolagem horizontal" })).toBeVisible();
       for (const width of [1440, 1024, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });

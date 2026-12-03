@@ -146,4 +146,4 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 
 - [ADR-0096 — Backup cifrado por streaming e pontos de recuperação pareados](ADR-0096-encrypted-recovery-points.md) — **Proposto**; implementação local, aceite operacional pendente.
 
-- [ADR-0099 — Arena de membros dentro do Learn](ADR-0099-learn-member-arena.md)
+- [ADR-0100 — Arena de membros dentro do Learn](ADR-0100-learn-member-arena.md)

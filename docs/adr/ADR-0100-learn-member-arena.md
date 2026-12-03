@@ -1,4 +1,4 @@
-# ADR-0099 — Arena de membros dentro do Learn
+# ADR-0100 — Arena de membros dentro do Learn
 
 - Status: Aceito
 - Data: 2026-12-03

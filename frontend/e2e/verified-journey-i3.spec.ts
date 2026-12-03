@@ -488,6 +488,9 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
     "| --- | --- | --- | --- | --- |",
     "| ID | Nome | Matrícula | " + "identificador".repeat(12) + " | Resultado |",
     "", "### Recursos", "",
+    "<aside>", "⚡ Consulta importada do Notion.", "</aside>", "",
+    "~~~mermaid", "%% alt: Fluxo de consulta", "flowchart TD", "A[Início] --> B[Fim]", "~~~", "",
+    "~~~html-static", "<details><summary>Ver resposta</summary><p>Resposta estática</p></details>", "~~~", "",
     "![Diagrama autorizado](ramuvi-asset:" + asset + ' "Modelo relacional")',
     "", "![Imagem não importada](https://example.invalid/image.png)",
     "", "[Documentação SQL](https://example.com/sql)",
@@ -512,6 +515,12 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
   const code = article.getByRole("region", { name: "Bloco de código" });
   const table = article.getByRole("region", { name: "Tabela do material com rolagem horizontal" });
   await expect(code).toHaveText(longCode);
+  await expect(article.getByRole("complementary",{name:"Destaque do conteúdo"})).toContainText("Consulta importada do Notion.");
+  const diagram = article.getByRole("img",{name:"Fluxo de consulta"});
+  await article.getByRole("figure",{name:"Fluxo de consulta"}).scrollIntoViewIfNeeded();
+  await expect(diagram).toBeVisible({timeout:20000});
+  await article.getByText("Ver resposta",{exact:true}).click();
+  await expect(article.getByText("Resposta estática",{exact:true})).toBeVisible();
   await expect(table.getByRole("table")).toBeVisible();
   await expect(article.getByText("O professor desativou a cópia deste conteúdo.")).toBeVisible();
   await expect(article.getByRole("link", { name: "Documentação SQL" })).toHaveAttribute("rel", "noopener noreferrer");
@@ -603,4 +612,44 @@ test("LEARN01: device catalog distinguishes unavailable credentials from empty r
   status=200;
   await page.getByRole("button",{name:"Tentar novamente"}).click();
   await expect(page.getByText("Nenhuma Jornada disponível neste dispositivo.")).toBeVisible();
+});
+
+test("I4.R2: preview Lista/Trilha is presentation-only and cleans imported descriptions", async ({page}) => {
+  const description = "Git e GitHub !972efa96-1a1a-4c99-bc3e-108135b83103.webp <aside> ⚡ Consulta rápida sem perder profundidade.</aside>";
+  const view = {...journeyView(false), title:"Git e GitHub", releasedChapterCount:0,
+    modules:[{id:"m1", title:"Conteúdo", description:null,
+      contents:[{...journeyView(false).modules[0].contents[0], title:"Git e GitHub", description, state:"CURRENT"}]}]};
+  let reads=0, writes=0;
+  await page.addInitScript(()=>localStorage.setItem("ramuvi.learn.journeyView","trail"));
+  await page.route("**/api/journeys/"+journeyId+"/study-preview",route=>{reads++;return route.fulfill({json:view});});
+  await page.route("**/api/**/contents/**",route=>{if(route.request().method()==="POST")writes++;return route.fulfill({status:403});});
+  await page.goto("/learn/journeys/"+journeyId+"?preview=teacher");
+  const picker=page.getByRole("group",{name:"Apresentação da jornada"});
+  await expect(picker.getByRole("button",{name:"Lista"})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByText("1 conteúdo",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Recolher tudo"})).toHaveCount(0);
+  await expect(page.getByText("⚡ Consulta rápida sem perder profundidade.",{exact:true})).toBeVisible();
+  const initial=reads;
+  const row=page.getByRole("link",{name:/Git e GitHub.*Consulta rápida/});
+  const expected="/learn/journeys/"+journeyId+"/content/"+contentId+"?preview=teacher";
+  await expect(row).toHaveAttribute("href",expected);
+  await picker.getByRole("button",{name:"Trilha"}).click();
+  const trail=page.getByRole("list",{name:"Trilha da jornada"});
+  await expect(trail).toBeVisible();
+  await expect(trail.getByRole("link",{name:/Git e GitHub.*Consulta rápida/})).toHaveAttribute("href",expected);
+  await expect(trail.getByText("Capítulo ainda não liberado")).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveCount(0);
+  for(const width of [320,390,768,1024,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      const rect=await row.boundingBox();
+      expect(rect!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await picker.getByRole("button",{name:"Lista"}).click();
+  expect(reads).toBe(initial);
+  expect(writes).toBe(0);
+  expect(await page.evaluate(()=>localStorage.getItem("ramuvi.learn.journeyView"))).toBe("trail");
 });

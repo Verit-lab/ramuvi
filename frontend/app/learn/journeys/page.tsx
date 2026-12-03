@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchStudyJourneyCatalog,
   redeemJourneyCode,
@@ -9,18 +9,23 @@ import {
   type MultiClassroomJourneySummary,
 } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
+import { useShellStudentCapabilities } from "@/components/study/StudentCapabilitiesContext";
 import { apiFetch } from "@/lib/auth-api";
-import { StudentAccountSessionUnavailable } from "@/lib/student-oidc-api";
-import { AccountJourneysUnavailable, VerifiedStudyCatalogError } from "@/lib/verified-study-api";
-import { journeyStudyStatus } from "@/lib/learn-home-state";
+import { fetchStudentClassrooms, type StudentActiveClassroom } from "@/lib/student-oidc-api";
+import { journeyStudyStatus, studyCatalogRecovery, learnEmptyState, JOURNEY_STATUS_LABELS, journeyCardDescription } from "@/lib/learn-home-state";
+import EmptyStudyState from "@/components/study/EmptyStudyState";
 
 export default function JourneysPage() {
+  const capabilities = useShellStudentCapabilities();
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
   const [accountRequired, setAccountRequired] = useState(false);
   const [studyMode, setStudyMode] = useState<"ACCOUNT" | "DEVICE">("DEVICE");
   const [offlineFeatureEnabled, setOfflineFeatureEnabled] = useState(false);
+  const [accountClassrooms, setAccountClassrooms] = useState<StudentActiveClassroom[] | null | undefined>(undefined);
+  const [classroomsFailed, setClassroomsFailed] = useState(false);
+  const requestRevision = useRef(0);
   const [query, setQuery] = useState("");
   const [classroom, setClassroom] = useState("ALL");
   const [status, setStatus] = useState("ALL");
@@ -32,25 +37,37 @@ export default function JourneysPage() {
   const [needsAccount, setNeedsAccount] = useState(false);
 
   async function refreshJourneys() {
+    const revision = ++requestRevision.current;
+    const current = () => revision === requestRevision.current;
     setState("loading");
+    setAccountClassrooms(undefined);
+    setClassroomsFailed(false);
+    setOfflineFeatureEnabled(false);
     setLoadError("");
     setAccountRequired(false);
     setJourneys([]);
     try {
       const catalog = await fetchStudyJourneyCatalog();
+      if (!current()) return null;
       setStudyMode(catalog.mode);
+      if (catalog.mode === "ACCOUNT" && catalog.journeys.length === 0) {
+        void fetchStudentClassrooms()
+          .then(items => { if (current()) setAccountClassrooms(items); })
+          .catch(() => { if (current()) setClassroomsFailed(true); });
+      }
       if (catalog.mode === "ACCOUNT") {
         void apiFetch("/api/student-account/study/offline/capabilities")
-          .then((response) => setOfflineFeatureEnabled(response.ok))
-          .catch(() => setOfflineFeatureEnabled(false));
+          .then((response) => { if (current()) setOfflineFeatureEnabled(response.ok); })
+          .catch(() => { if (current()) setOfflineFeatureEnabled(false); });
       } else setOfflineFeatureEnabled(false);
       setJourneys(catalog.journeys);
       setState("ready");
       return catalog.mode;
     } catch (caught) {
-      const identityError = (caught instanceof StudyApiError && [401,403].includes(caught.status)) || caught instanceof StudentAccountSessionUnavailable || caught instanceof AccountJourneysUnavailable || (caught instanceof VerifiedStudyCatalogError && [401,403].includes(caught.status));
-      setAccountRequired(identityError);
-      setLoadError(identityError && caught instanceof Error ? caught.message : "Confira sua conexão e tente novamente.");
+      if (!current()) return null;
+      const recovery = studyCatalogRecovery(caught);
+      setAccountRequired(recovery.accountRequired);
+      setLoadError(recovery.message);
       setState("error");
       return null;
     }
@@ -69,6 +86,7 @@ export default function JourneysPage() {
         void redeem(normalized);
       }
     })();
+    return () => { requestRevision.current++; };
   }, []);
 
   const classrooms = useMemo(
@@ -124,7 +142,6 @@ export default function JourneysPage() {
   }
 
   return <>
-    <p className={styles.eyebrow}>Jornadas</p>
     <h1 className={styles.title}>Seus percursos de estudo</h1>
     <div className={styles.journeyHeading}>
       <p className={styles.lead}>Encontre conteúdos das suas turmas e materiais adicionados ao seu perfil.</p>
@@ -134,7 +151,9 @@ export default function JourneysPage() {
       }} aria-expanded={redeemOpen} aria-controls="journey-redeem-form">{redeemOpen ? "Fechar formulário" : "+ Adicionar com código"}</button>}
     </div>
 
-    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. Para participar de outra turma, abra o link de ingresso da turma ou use o convite individual em <Link href="/learn/conta#entrar-em-turma">Minha conta</Link>.</p>}
+    {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.redeemButton} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
+
+    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. <Link href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
     {studyMode === "DEVICE" && redeemOpen && !needsAccount && <form id="journey-redeem-form" className={styles.redeemPanel} onSubmit={(event) => {
       event.preventDefault();
       void redeem();
@@ -204,7 +223,7 @@ export default function JourneysPage() {
     </div>}
 
     {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
-    {state === "error" && <div className={styles.error} role="status">
+    {state === "error" && <div className={styles.error} role="alert">
       <p>Não foi possível carregar suas Jornadas.</p>
       <p>{loadError}</p>
       <div className={styles.journeyRecovery}>
@@ -216,12 +235,8 @@ export default function JourneysPage() {
       <div className={styles.sectionHead}><div><span className={styles.groupLabel}>TURMA</span><h2>{group.name}</h2></div></div>
       <div className={styles.list}>{group.items.map((journey) => (
         <div className={styles.offlineJourneyRow} key={journey.classroomId + ":" + journey.id}>
-          <Link href={"/learn/journeys/" + journey.id} className={styles.card}>
-            <div><h3>{journey.title}</h3><p>{journeyStudyStatus(journey) === "DONE"
-              ? "Jornada concluída"
-              : journey.currentContentId && journey.currentContentTitle
-                ? (journeyStudyStatus(journey) === "ACTIVE" ? "Continuar: " : "Começar: ") + journey.currentContentTitle
-                : journey.description || "Percurso de estudo"}</p></div>
+          <Link prefetch={false} href={"/learn/journeys/" + journey.id} className={styles.card}>
+            <div><span className={journeyStudyStatus(journey) === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{JOURNEY_STATUS_LABELS[journeyStudyStatus(journey)]}</span><h3>{journey.title}</h3>{journeyStudyStatus(journey) !== "DONE" && <p>{journeyCardDescription(journey)}</p>}</div>
             <span className={styles.percent}>{journey.progress.percent}%</span>
           </Link>
           {studyMode === "ACCOUNT" && offlineFeatureEnabled && journey.offlineAllowed && (
@@ -233,6 +248,9 @@ export default function JourneysPage() {
         </div>
       ))}</div>
     </section>)}
-    {state === "ready" && !filtered.length && <div className={styles.empty}>{journeys.length > 0 ? "Nenhuma jornada corresponde aos filtros atuais." : studyMode === "ACCOUNT" ? "Não há Jornadas publicadas e liberadas para suas matrículas atuais." : "Nenhuma Jornada disponível neste dispositivo."}</div>}
+    {state === "ready" && journeys.length > 0 && !filtered.length && <div className={styles.empty}>Nenhuma jornada corresponde aos filtros atuais.</div>}
+    {state === "ready" && journeys.length === 0 && (studyMode === "ACCOUNT"
+      ? <EmptyStudyState state={learnEmptyState(accountClassrooms, classroomsFailed)} onRetry={() => void refreshJourneys()} />
+      : <div className={styles.empty}>Nenhuma Jornada disponível neste dispositivo.</div>)}
   </>;
 }

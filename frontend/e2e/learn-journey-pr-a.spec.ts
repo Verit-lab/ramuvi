@@ -300,7 +300,7 @@ test("I4a: Home retoma a jornada iniciada com 0% e catálogo classifica o mesmo 
   await page.goto("/learn");
   const hero = page.getByRole("region", { name: "Jornada iniciada" });
   await expect(hero).toBeVisible();
-  await expect(hero.getByText("Jornada em andamento · Turma de estudo")).toBeVisible();
+  await expect(hero.getByText("Em andamento · Turma de estudo")).toBeVisible();
   await expect(hero.getByRole("link", { name: "Continuar", exact: true })).toHaveAttribute("href", "/learn/journeys/retomar/content/r1");
   await expect(hero.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("heading", { name: "Jornada concluída", exact: true })).toHaveCount(0);
@@ -310,7 +310,7 @@ test("I4a: Home retoma a jornada iniciada com 0% e catálogo classifica o mesmo 
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   }
-  await page.getByRole("link", { name: /Estudar no meu ritmo/ }).click();
+  await page.getByRole("link", { name: "Ver todas as Jornadas" }).click();
   const status = page.getByRole("combobox", { name: "Filtrar por estado" });
   await status.selectOption("ACTIVE");
   await expect(page.getByRole("heading", { name: "Jornada iniciada" })).toBeVisible();
@@ -341,4 +341,55 @@ test("I4a: jornada sem conteúdo atual não promete acesso direto e conclusão n
   await page.reload();
   await expect(page.getByText("Você está em dia.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Continue de onde parou." })).toHaveCount(0);
+});
+
+test("I4.R3: Home and catalog share empty states and account recovery", async ({page}) => {
+  const server: Server = {linked:true,classrooms:[classroom("a","Turma A",{studentStudyAccessEnabled:false})],requests:[],journeys:[]};
+  await mockApi(page,server);
+  await page.goto("/learn");
+  await expect(page.getByText("Acesso aos estudos ainda não liberado.")).toBeVisible();
+  await page.goto("/learn/journeys");
+  await expect(page.getByText("Acesso aos estudos ainda não liberado.")).toBeVisible();
+  server.classroomsStatus=503;
+  await page.reload();
+  await expect(page.getByText("Não foi possível verificar suas turmas.")).toBeVisible();
+  server.classroomsStatus=200;
+  server.classrooms=[classroom("a","Turma A")];
+  await page.getByRole("button",{name:"Verificar turmas novamente"}).click();
+  await expect(page.getByText("Nenhuma Jornada disponível no momento.")).toBeVisible();
+  await page.route("**/api/student-account/study/journeys",route=>route.fulfill({status:403}));
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await page.goto("/learn");
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByText("Nenhuma Jornada disponível no momento.")).toHaveCount(0);
+});
+test("I4.R3: Home prioritizes actual sessions and entry failure clears stale sessions", async ({page}) => {
+  const server: Server = {linked:true,classrooms:[],requests:[],journeys:[{id:"j",title:"Git",description:null,started:true,progress:{completedContents:1,totalContents:2,percent:50},currentContentId:"c",currentContentTitle:"Commits",classroomId:"a",classroomName:"Turma A"}]};
+  await mockApi(page,server);
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{liveMemberJoin:true,personalLibrary:false}}));
+  let available=true;
+  await page.route("**/api/student-account/live-sessions",route=>route.fulfill({json:available?[{sessionId:"s1",classroomId:"a",classroomName:"Turma A",sessionTitle:"Sessão disponível",startedAt:"2026-12-03T12:00:00Z"}]:[]}));
+  await page.route("**/api/student-account/live-sessions/s1/join",route=>route.fulfill({status:404}));
+  await page.goto("/learn");
+  const live=page.getByTestId("member-live");
+  const hero=page.getByRole("region",{name:"Git",exact:true});
+  await expect(live).toBeVisible();
+  await expect(hero).toBeVisible();
+  expect(await live.evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(await hero.evaluate(el=>el.getBoundingClientRect().top));
+  await expect(page.getByRole("main").getByRole("link",{name:/Participar da sessão da Arena/})).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link",{name:"Ver todas as Jornadas"})).toHaveCount(1);
+  for(const width of [320,390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    const geometry=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth, nodes:[...document.querySelectorAll("main, main *")].map(el=>({tag:el.tagName,cls:el.getAttribute("class"),right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width,minWidth:getComputedStyle(el).minWidth})).filter(el=>el.right>innerWidth+1).slice(0,12)}));
+    expect(geometry.overflow, JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
+  }
+  await live.getByTestId("member-live-enter").click();
+  await expect(page.getByTestId("member-live-error")).toContainText("Esta sessão foi encerrada");
+  await expect(live).toHaveCount(0);
+  available=false;
+  await page.getByTestId("member-live-error").getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByTestId("member-live-error")).toHaveCount(0);
+  await expect(live).toHaveCount(0);
+  await expect(hero).toBeVisible();
 });

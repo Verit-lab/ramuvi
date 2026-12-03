@@ -199,7 +199,12 @@ test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo 
     try {
       await page.goto(journeyUrl + "?preview=teacher");
       await expect(page.getByText("ⓘ Prévia do professor", {exact: true})).toBeVisible();
-      await expect(page.getByRole("group", {name:"Apresentação da jornada"})).toHaveCount(0);
+      const previewPicker = page.getByRole("group", {name:"Apresentação da jornada"});
+      await expect(previewPicker.getByRole("button", {name:"Lista"})).toHaveAttribute("aria-pressed","true");
+      await previewPicker.getByRole("button", {name:"Trilha"}).click();
+      await expect(page.getByRole("list",{name:"Trilha da jornada"})).toBeVisible();
+      await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveCount(0);
+      await expect(page.getByText("Capítulo ainda não liberado").first()).toBeVisible();
       await page.getByRole("link", {name:/Avançado/}).click();
       await expect(page).toHaveURL(/preview=teacher/);
       await expect(page.getByText("Conteúdo 3", {exact:true})).toBeVisible();

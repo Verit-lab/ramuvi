@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import type { SnapshotInteractive } from "@/lib/student-library-api";
 import type { AssetResolver } from "@/lib/content-media";
 import { blockOutsideEditable } from "@/lib/copy-protection";
+import { contentStudyExcerpt, isExcerptOfBody } from "@/lib/study-excerpt";
 import { safeExternalUrl } from "@/lib/content-links";
 import { formatLabel, type LibraryFormat } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
@@ -23,14 +24,15 @@ type Material = SnapshotInteractive & {
 };
 
 /**
- * Renders a delivered snapshot (ADR-0076 D9). Markdown goes through SafeMarkdown (raw HTML,
- * images and unsafe links never become DOM); plain text stays text; LINK is a reference whose
+ * Renders a delivered snapshot (ADR-0076 D9). Markdown goes through SafeMarkdown (raw HTML and unsafe links are excluded;
+ * managed images use the supplied resolver); plain text stays text; LINK is a reference whose
  * destination may change. Copy restriction is a UI deterrent, not DRM.
  */
 export default function LibraryMaterialView({ material, resolveAsset, embedded = false }: { material: Material; resolveAsset?: AssetResolver; embedded?: boolean }) {
   const interactive=useMemo(()=>new Map((material.interactiveStatus === "AVAILABLE" ? material.interactive ?? [] : []).map(p=>[p.slot,p.documentJson])),[material.interactiveStatus,material.interactive]);
   const Heading = embedded ? "h2" : "h1";
   const external = safeExternalUrl(material.sourceUrl);
+  const summary = isExcerptOfBody(material.summary, material.body) ? "" : contentStudyExcerpt(material.summary, material.title, 300);
   const protection = material.copyProtected ? {
     onCopy: blockOutsideEditable,
     onCut: blockOutsideEditable,
@@ -42,7 +44,7 @@ export default function LibraryMaterialView({ material, resolveAsset, embedded =
     <header className={styles.readerHeading}>
       <p className={styles.eyebrow}>{formatLabel(material.format)} · versão {material.revision}</p>
       <Heading>{material.title}</Heading>
-      {material.summary && <p>{material.summary}</p>}
+      {summary && <p>{summary}</p>}
     </header>
     {material.copyProtected && <p className={styles.readerProtectedNote}>A cópia deste material foi desativada por quem o compartilhou.</p>}
     {material.interactiveStatus === "UNAVAILABLE" && <p role="status">{material.interactiveNotice ?? "Simuladores indisponíveis."}</p>}

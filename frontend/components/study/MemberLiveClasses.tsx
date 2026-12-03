@@ -32,13 +32,13 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
         : await fetchStudentCapabilities();
       if (!active) return;
       setCapabilityChecked(true);
-      if (!capabilities.liveMemberJoin) return;
+      if (!capabilities.liveMemberJoin) { setEnabled(false); setClasses([]); setError(""); return; }
       setEnabled(true);
       try {
         const loaded = await fetchMemberLiveClasses();
         if (active) { setClasses(loaded); setError(""); }
       } catch {
-        if (active) setError("Não foi possível consultar suas sessões da Arena. Confira sua conexão.");
+        if (active) { setClasses([]); setError("Não foi possível consultar suas sessões da Arena. Confira sua conexão."); }
       }
     })();
     return () => { active = false; };
@@ -51,8 +51,8 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
       router.push(await joinMemberLiveClass(sessionId));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível participar da sessão.");
+      setClasses([]);
       setJoining(null);
-      setRetry((value) => value + 1);
     }
   }
 
@@ -75,7 +75,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     : null;
   return <section className={styles.homeLive} aria-label="Suas sessões da Arena" data-testid="member-live">
     <div>
-      <span>SESSÕES DAS SUAS TURMAS</span>
+      <span>SESSÕES DISPONÍVEIS</span>
       {error && <p role="alert">{error}</p>}
       <ul className={styles.memberLiveList}>
         {classes.map((item) => <li key={item.sessionId}>

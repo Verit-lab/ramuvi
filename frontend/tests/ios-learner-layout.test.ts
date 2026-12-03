@@ -12,8 +12,8 @@ const controlCss = readFileSync("components/student/student-accessibility.module
 
 test("iPhone student menu has a single way to Minha conta (settings consolidated)", () => {
   assert.doesNotMatch(shell, /className=\{.*styles\.mobileProfile/);
-  assert.match(shell, /id="student-mobile-navigation"/);
-  assert.match(shell, /href="\/learn\/conta" aria-current=\{accountActive/);
+  assert.match(shell, /className=\{styles\.mobileAccount\}/);
+  assert.match(shell, /href="\/learn\/conta"[^>]*aria-current=\{accountActive/);
   assert.doesNotMatch(shell, /href="\/learn\/profile"|href="\/learn\?account=1"/);
 });
 

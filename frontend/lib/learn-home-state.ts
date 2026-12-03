@@ -1,5 +1,8 @@
 import type { ClassroomJoinResult, StudentActiveClassroom, StudentOidcSession } from "./student-oidc-api";
-import type { JourneyStudySummary } from "./study-api";
+import { StudyApiError, type JourneyStudySummary } from "./study-api";
+import { StudentAccountSessionUnavailable } from "./student-oidc-api";
+import { AccountJourneysUnavailable, VerifiedStudyCatalogError } from "./verified-study-api";
+import { contentStudyExcerpt } from "./study-excerpt";
 
 /**
  * Why the authenticated /learn dashboard has no Journeys to show (R-03).
@@ -76,4 +79,37 @@ export function shouldOpenStudyAfterJoin(
   session: StudentOidcSession | null | undefined,
 ): boolean {
   return Boolean(result && STUDY_READY_JOIN_STATUSES.has(result.status) && session?.studentId);
+}
+
+/** One recovery contract for Home and catalog; never switch identity on failure. */
+export function studyCatalogRecovery(caught: unknown): { message: string; accountRequired: boolean } {
+  const accountRequired = caught instanceof StudentAccountSessionUnavailable
+    || caught instanceof AccountJourneysUnavailable
+    || ((caught instanceof StudyApiError || caught instanceof VerifiedStudyCatalogError) && [401, 403].includes(caught.status));
+  return { accountRequired, message: accountRequired && caught instanceof Error
+    ? caught.message : "Confira sua conexão e tente novamente." };
+}
+
+export const JOURNEY_STATUS_LABELS: Record<JourneyStudyStatus, string> = {
+  NEW: "Não iniciada", ACTIVE: "Em andamento", DONE: "Concluída",
+};
+
+/** Suppress importer metadata and clean display text without mutating the source. */
+export function journeyDescription(journey: Pick<JourneyStudySummary, "title" | "description">) {
+  const description = journey.description?.trim() ?? "";
+  if ([
+    "estrutura preservada a partir do markdown fornecido.",
+    "estrutura preservada a partir do texto fornecido.",
+    "estrutura preservada a partir do notion fornecido.",
+  ].includes(description.toLowerCase())) return "";
+  return contentStudyExcerpt(description, journey.title);
+}
+
+export function journeyCardDescription(journey: JourneyStudySummary) {
+  const state = journeyStudyStatus(journey);
+  if (state === "DONE") return "";
+  if (journey.currentContentId && journey.currentContentTitle) {
+    return (state === "ACTIVE" ? "Continuar: " : "Começar: ") + journey.currentContentTitle;
+  }
+  return journeyDescription(journey) || "Percurso de estudo";
 }
