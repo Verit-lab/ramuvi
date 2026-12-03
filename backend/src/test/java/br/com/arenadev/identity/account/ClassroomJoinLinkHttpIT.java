@@ -197,6 +197,32 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
     }
 
     @Test
+    void achievementsUseOnlyVerifiedStudentAndDoNotLeakBetweenAccounts() throws Exception {
+        var room = studyRoom();
+        var journey = publishJourney(room, "Jornada conquistas");
+        var token = issueLink(teacher(), room, 7, false);
+        var first = student("google", sub(), mail(), true, "Primeira aluna");
+        var other = student("google", sub(), mail(), true, "Outra aluna");
+        String path = "/api/student-account/study/achievements";
+        assertThat(get(first, path).statusCode()).isEqualTo(403);
+        assertThat(accept(first, token).statusCode()).isEqualTo(200);
+        assertThat(accept(other, token).statusCode()).isEqualTo(200);
+        assertThat(get(first, path).body()).contains("\"unlocked\":0");
+        UUID firstId = UUID.fromString(field(get(first, "/api/student-account/session").body(), "studentId"));
+        var principal = StudyPrincipal.verifiedAccount(firstId);
+        UUID stage = study.get(journey, principal).modules().getFirst().contents().getFirst().id();
+        study.complete(journey, stage, principal);
+        var response = get(first, path);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        assertThat(response.body()).contains("\"unlocked\":true", "FIRST_CONTENT_COMPLETED");
+        var secondResponse = get(other, path + "?studentId=" + firstId);
+        assertThat(secondResponse.statusCode()).isEqualTo(200);
+        assertThat(secondResponse.body()).contains("\"unlocked\":0").doesNotContain("\"unlocked\":true");
+        assertThat(get(first, path).body()).isEqualTo(response.body());
+    }
+
+    @Test
     void verifiedEmailOfAnotherClassroomGoesToTeacherReviewAndApprovalKeepsTheSameStudent() throws Exception {
         var roomA = studyRoom();
         var roomB = studyRoom();

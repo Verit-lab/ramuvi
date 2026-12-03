@@ -103,6 +103,7 @@ class StudentOidcRoutesIT {
         HttpClient anonymous = client();
         String anonCsrf = csrf(anonymous);
         assertThat(get(anonymous, "/api/student-account/study/journeys").statusCode()).isEqualTo(401);
+        assertThat(get(anonymous, "/api/student-account/study/achievements").statusCode()).isEqualTo(401);
         assertThat(send(anonymous, "POST",
                 "/api/student-account/study/journeys/11111111-1111-4111-8111-111111111111"
                 + "/contents/22222222-2222-4222-8222-222222222222/complete",
@@ -114,6 +115,7 @@ class StudentOidcRoutesIT {
                 "{\"username\":\"oauth-teacher\",\"password\":\"oauth-test-password\"}",
                 teacherCsrf).statusCode()).isEqualTo(200);
         assertThat(get(teacher, "/api/student-account/study/journeys").statusCode()).isEqualTo(403);
+        assertThat(get(teacher, "/api/student-account/study/achievements").statusCode()).isEqualTo(403);
         assertThat(send(teacher, "POST",
                 "/api/student-account/study/journeys/11111111-1111-4111-8111-111111111111"
                 + "/contents/22222222-2222-4222-8222-222222222222/complete",

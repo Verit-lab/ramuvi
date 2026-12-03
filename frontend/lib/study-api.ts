@@ -1,5 +1,6 @@
 import { apiRequest } from "./http/client";
 import { HttpApiError } from "./http/errors";
+import { fetchStudentOidcSession } from "./student-oidc-api";
 import { verifiedStudyAccess, type VerifiedStudyMode } from "./verified-study-api";
 
 export type StudyState = "COMPLETED" | "CURRENT" | "AVAILABLE" | "LOCKED";
@@ -100,10 +101,30 @@ export function fetchStudyAchievements(token: string) {
   return studyRequest<AchievementSummary>("/api/learn/achievements", token);
 }
 export async function fetchAllStudyAchievements(): Promise<AchievementSummary> {
-  for (const claim of studyDeviceClaims()) {
-    try { return await fetchStudyAchievements(claim.token); } catch { /* try another valid device claim */ }
+  const account = await fetchStudentOidcSession();
+  if (account) {
+    if (!account.studentId) throw new StudyApiError("Vincule sua conta a uma turma para consultar suas conquistas.", 403);
+    return apiRequest<AchievementSummary>("/api/student-account/study/achievements", { cache: "no-store" }, {
+      errorMessage: status => status === 404
+        ? "As conquistas pela conta ainda não estão disponíveis."
+        : status === 401 || status === 403 ? "Verifique sua conta para consultar as conquistas."
+          : "Não foi possível carregar suas conquistas.",
+      errorFactory: (message, status) => new StudyApiError(message, status),
+    });
   }
-  throw new StudyApiError("Não foi possível carregar suas conquistas.", 401);
+  // A verified identity never falls back to claims saved by another student.
+  const claims = studyDeviceClaims();
+  if (!claims.length) throw new StudyApiError("Entre com sua conta ou vincule seu acesso de estudo.", 401);
+  // Legacy API returns all milestones for the student behind one credential.
+  // Never merge milestones from different local credentials.
+  let denied = true;
+  for (const claim of claims) {
+    try { return await fetchStudyAchievements(claim.token); }
+    catch (error) {
+      if (!(error instanceof StudyApiError) || ![401, 403].includes(error.status)) denied = false;
+    }
+  }
+  throw new StudyApiError(denied ? "O acesso de estudo salvo não está mais autorizado." : "Não foi possível carregar suas conquistas.", denied ? 401 : 503);
 }
 
 export function fetchStudyLiveSessions(token: string) {

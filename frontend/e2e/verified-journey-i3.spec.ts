@@ -653,3 +653,42 @@ test("I4.R2: preview Lista/Trilha is presentation-only and cleans imported descr
   expect(writes).toBe(0);
   expect(await page.evaluate(()=>localStorage.getItem("ramuvi.learn.journeyView"))).toBe("trail");
 });
+
+test("I4.R5: achievements follow verified identity with no legacy fallback", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  await page.addInitScript(()=>localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333","other-student"));
+  let legacy=0, status=200;
+  const milestones=[
+    {code:"FIRST_CONTENT_COMPLETED",title:"Primeiro Passo",description:"Conclua seu primeiro conteúdo.",unlocked:true,unlockedAt:"2026-12-03T12:00:00Z"},
+    {code:"FIRST_MODULE_COMPLETED",title:"Primeiro Capítulo",description:"Conclua seu primeiro capítulo.",unlocked:false,unlockedAt:null},
+    {code:"FIRST_JOURNEY_COMPLETED",title:"Primeira Jornada",description:"Conclua sua primeira Jornada.",unlocked:false,unlockedAt:null},
+  ];
+  await page.route("**/api/learn/achievements",route=>{legacy++;return route.fulfill({status:403});});
+  await page.route("**/api/student-account/study/achievements",route=>{
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill(status===200?{json:{unlocked:1,total:3,items:milestones}}:{status});
+  });
+  await page.goto("/learn/achievements");
+  await expect(page.getByRole("heading",{name:"Conquistas",exact:true})).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"Progresso das conquistas"})).toHaveAttribute("aria-valuenow","1");
+  await expect(page.getByText("Ainda não conquistada",{exact:true})).toHaveCount(2);
+  for(const width of [320,390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  status=503; await page.reload();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível carregar suas conquistas");
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toHaveCount(0);
+  status=200; await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toBeVisible();
+  status=404; await page.reload();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("As conquistas pela conta ainda não estão disponíveis");
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toHaveCount(0);
+  expect(legacy).toBe(0);
+  expect(state.writes).toBe(0);
+});

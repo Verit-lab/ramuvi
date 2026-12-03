@@ -36,3 +36,17 @@ test("the runner renders delivered feedback as plain text and still allows read-
   assert.match(runner, /!editable/);
   assert.doesNotMatch(runner, /dangerouslySetInnerHTML/);
 });
+
+test("score-only published feedback is a devolutiva, not a pending state", () => {
+  const publishedScore = {awardedPoints: 8, maxPoints: 10};
+  const review = studentActivityReview({...activity("GRADED",null,"2026-10-25T10:00:00Z"),publishedScore});
+  assert.equal(review?.title,"Devolutiva do professor disponível");
+  assert.equal(review?.pendingMessage,null);
+  assert.deepEqual(review?.publishedScore,publishedScore);
+  for (const status of ["SUBMITTED","UNDER_REVIEW"] as const) {
+    const hidden=studentActivityReview({...activity(status,"rascunho","2026-10-25T10:00:00Z"),publishedScore});
+    assert.equal(hidden?.publishedScore,null);
+    assert.equal(hidden?.publishedFeedback,null);
+  }
+  assert.equal(studentActivityReview({...activity("GRADED"),publishedScore})?.publishedScore,null);
+});

@@ -112,7 +112,14 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
 
   async function load() {
     setBusy(true); setError("");
-    try { setActivities(await fetchParticipantActivities(access.code, access.token)); }
+    try {
+      const loaded = await fetchParticipantActivities(access.code, access.token);
+      const current = activeActivityRef.current;
+      if (current && current.submissionStatus !== "IN_PROGRESS") {
+        activeActivityRef.current = loaded.find(activity => activity.id === current.id) ?? null;
+      }
+      setActivities(loaded);
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível carregar as atividades."); }
     finally { setBusy(false); }
   }
@@ -342,7 +349,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
           <span className={styles.status}>{statusLabel(activity.submissionStatus)}</span>
         </div>
         <button type="button" className={`${styles.action} ${activity.submissionStatus === "NOT_STARTED" ? styles.primary : ""}`} disabled={disabled || busy} onClick={() => void openActivity(activity)}>
-          {activity.submissionStatus === "NOT_STARTED" ? "Iniciar atividade" : activity.submissionStatus === "IN_PROGRESS" ? "Continuar atividade" : activity.feedbackPublishedAt && activity.publishedFeedback?.trim() ? "Ver devolutiva" : "Visualizar entrega"}
+          {activity.submissionStatus === "NOT_STARTED" ? "Iniciar atividade" : activity.submissionStatus === "IN_PROGRESS" ? "Continuar atividade" : studentActivityReview(activity)?.pendingMessage === null ? "Ver devolutiva" : "Visualizar entrega"}
         </button>
 
         {open?.id === activity.id && <div className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
@@ -383,11 +390,11 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
               {error && <div className={styles.runnerError} role="alert">{error} Sua atividade permanece aberta para tentar novamente.</div>}
               {review && <section className={styles.runnerReview} aria-label="Devolutiva da atividade">
                 <strong>{review.title}</strong>
-                {open.publishedScore && <p>Nota publicada: <strong>{open.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {open.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos{open.publishedScore.revisedAt && <small> · Nota atualizada após revisão do gabarito em {new Date(open.publishedScore.revisedAt).toLocaleDateString("pt-BR")}</small>}</p>}
+                {review.publishedScore && <p>Nota publicada: <strong>{review.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {review.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos{review.publishedScore.revisedAt && <small> · Nota atualizada após revisão do gabarito em {new Date(review.publishedScore.revisedAt).toLocaleDateString("pt-BR")}</small>}</p>}
                 <p>Suas respostas foram registradas e podem ser consultadas abaixo, mas não podem mais ser alteradas.</p>
                 {review.publishedFeedback
                   ? <div className={styles.runnerPublishedFeedback}><strong>Feedback publicado pelo professor</strong><p>{review.publishedFeedback}</p></div>
-                  : <p className={styles.runnerReviewPending}>{review.pendingMessage}</p>}
+                  : review.pendingMessage && <p className={styles.runnerReviewPending}>{review.pendingMessage}</p>}
                 <button type="button" className={styles.runnerRefreshReview} disabled={busy} onClick={() => void load()}>
                   {busy ? "Atualizando..." : "Atualizar devolutiva"}
                 </button>
@@ -413,7 +420,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
           </div>}
 
       </article>)}
-      {!activities.length && !busy && <div className={styles.empty}>Nenhuma atividade disponível nesta turma.</div>}
+      {!activities.length && !busy && !error && <div className={styles.empty}>Nenhuma atividade disponível nesta turma.</div>}
     </div>
   </section>;
 }
