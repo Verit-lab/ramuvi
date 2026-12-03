@@ -271,6 +271,65 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByTestId("my-library-empty")).toBeVisible();
   });
 
+  test("I4c: catálogo e leitura divididos, busca, retry e troca de material sem conteúdo obsoleto", async ({ page }) => {
+    await mockStudent(page, { liveMemberJoin: false, personalLibrary: true });
+    const summary = (id: string, title: string) => ({
+      id, title, summary: id === "sql" ? "Banco de dados" : null, format: "MARKDOWN", revision: 2,
+      externalReference: false, savedAt: "2026-11-20T12:00:00Z", updatedAt: "2026-11-20T12:00:00Z",
+    });
+    const items = [summary("sql", "Consultas SQL"), summary("redes", "Redes")];
+    await page.route("**/api/student-account/library/items", route => route.fulfill({ json: items }));
+    let sqlRequests = 0;
+    let releaseFirst!: () => void;
+    const delayed = new Promise<void>(resolve => { releaseFirst = resolve; });
+    const content = (id: string, body: string) => ({
+      ...items.find(item => item.id === id), body, sourceUrl: null, sourceLabel: null, copyProtected: false,
+    });
+    await page.route("**/api/student-account/library/items/sql", async route => {
+      sqlRequests++;
+      if (sqlRequests === 1) { await delayed; await route.fulfill({ json: content("sql", "Material anterior") }).catch(() => undefined); }
+      else if (sqlRequests === 2) await route.fulfill({ status: 404, json: { message: "Material temporariamente indisponível" } });
+      else await route.fulfill({ json: content("sql", "# Consultas\n\n| Coluna 1 | Coluna 2 | Coluna 3 | Coluna 4 |\n| --- | --- | --- | --- |\n| A | B | C | D |\n\n```sql\nSELECT " + "campo_muito_longo_".repeat(20) + " FROM tabela;\n```") });
+    });
+    await page.route("**/api/student-account/library/items/redes", route => route.fulfill({ json: content("redes", "Conteúdo de redes") }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/learn/library");
+    const catalogue = page.getByRole("region", { name: "Materiais salvos" });
+    const reader = page.getByRole("region", { name: "Leitura do material" });
+    const search = page.getByRole("searchbox", { name: "Buscar material" });
+    await search.fill("banco");
+    await expect(catalogue.getByRole("link", { name: "Consultas SQL" })).toBeVisible();
+    await expect(catalogue.getByRole("link", { name: "Redes" })).toHaveCount(0);
+    await search.fill("");
+    try {
+      await catalogue.getByRole("link", { name: "Consultas SQL" }).click();
+      await expect.poll(() => sqlRequests).toBe(1);
+      await catalogue.getByRole("link", { name: "Redes" }).click();
+      await expect(reader.getByTestId("library-material")).toContainText("Conteúdo de redes");
+      releaseFirst();
+      await expect(reader.getByTestId("library-material")).not.toContainText("Material anterior");
+      await expect(page).toHaveURL(/\/learn\/library$/);
+      await expect(catalogue.getByRole("link", { name: "Redes" })).toHaveAttribute("aria-current", "true");
+      await catalogue.getByRole("link", { name: "Consultas SQL" }).click();
+      await expect(reader.getByRole("alert")).toContainText("temporariamente indisponível");
+      await expect(reader.getByTestId("library-material")).toHaveCount(0);
+      await reader.getByRole("button", { name: "Tentar novamente" }).click();
+      await expect(reader.getByRole("region", { name: "Bloco de código" })).toBeVisible();
+      await expect(reader.getByRole("region", { name: "Tabela do material com rolagem horizontal" })).toBeVisible();
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(reader.getByTestId("library-material")).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+      }
+      await expect(catalogue).toBeHidden();
+      await reader.getByRole("link", { name: "← Minha Biblioteca" }).click();
+      await expect(catalogue).toBeVisible();
+      await expect(catalogue.getByRole("link", { name: "Consultas SQL" })).toBeFocused();
+      await page.goto("/learn/library/redes");
+      await expect(page.getByTestId("library-material")).toContainText("Conteúdo de redes");
+    } finally { releaseFirst(); }
+  });
+
   test("link SAVE sem conta pede login e não mostra o conteúdo", async ({ page }) => {
     await page.route("**/api/library/shares/preview", (route) => route.fulfill({
       status: 401, json: { status: 401, code: "ACCOUNT_REQUIRED", message: "Entre com sua conta de estudante para abrir e salvar este material." },

@@ -753,3 +753,11 @@
 .readerView .readerMarkdown :is(pre,a,[tabindex]):focus-visible,.readerView .readerSource a:focus-visible{outline-color:var(--ds-focus)}
 /* Notices may be inline-block; constrain their padding and text at high zoom. */
 .readerView .readerMarkdown [role="note"]{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+
+/* I4c: frozen library snapshots use the same readable measure and local scrolling. */
+.librarySnapshot .readerMarkdown,.librarySnapshot .readerPlainText{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.librarySnapshot .readerMarkdown> :is(p,ul,ol,dl,blockquote,h1,h2,h3,h4,h5,h6),.librarySnapshot .readerPlainText{max-width:75ch}
+.shell .librarySnapshot .readerMarkdown pre{background:var(--study-panel);color:var(--study-fg);border-color:var(--study-line)}
+.librarySnapshot .readerSource{min-width:0;flex-wrap:wrap}
+.librarySnapshot .readerSource>div{min-width:0;overflow-wrap:anywhere}
+.librarySnapshot .readerSource a{display:inline-flex;align-items:center;min-height:44px;white-space:normal}
