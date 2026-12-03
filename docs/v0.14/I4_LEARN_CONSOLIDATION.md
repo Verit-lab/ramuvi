@@ -62,3 +62,7 @@ Supervisor usa architecture-evolution 0.2.1, context-token-engineering 0.2.0 exp
 Plano detalhado: [I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md](I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md).
 Decisão: [ADR-0103](../adr/ADR-0103-participant-credential-provenance-and-async-locks.md).
 V90 candidata, validação de proveniência HTTP/WS, transação MANDATORY com NOWAIT e escopo persistido. 34 IT aprovados na execução final. Nenhuma escrita assíncrona ou deploy; R5e.3–8 pendentes, CI e V88 bloqueiam ativação.
+
+## I4.R5e.3–4 — Runner compartilhado e catálogo discente
+
+[I4_R5E_3_4_RUNNER_AND_CATALOG.md](I4_R5E_3_4_RUNNER_AND_CATALOG.md): ActivityRunnerClient e adapter Arena, catálogo GET paginado e exclusivo de conta, capability asyncActivityCatalog derivada das quatro flags. Sem início/retomada/escrita. 348 unitários backend, 37 IT, 732 unitários frontend, 6 E2E mock Chromium/WebKit. Paridade real do runner, CI e migrações V88–V90 ainda bloqueiam promoção. Próximos E5–E7: transações, tentativa, prazo e envio, juntos; E8 homologação.

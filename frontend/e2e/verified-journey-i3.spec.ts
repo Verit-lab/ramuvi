@@ -744,3 +744,54 @@ test("I4.R5: submission history is account-only, paginated and published feedbac
   expect(calls).toBe(before);
   expect(legacy).toBe(0);
 });
+
+test("I4.R5e: activity catalog is feature-gated, account-only and metadata-only", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let enabled=false, status=200, calls=0;
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{
+    liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:enabled
+  }}));
+  await page.route("**/api/join/**",route=>{state.legacy++;return route.fulfill({status:403});});
+  await page.route("**/api/student-account/study/activities?*",route=>{
+    calls++;
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().headers()["x-participant-token"]).toBeUndefined();
+    const n=Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill(status===200?{json:{page:n,hasNext:n===0,serverNow:"2026-12-03T12:00:00Z",items:n===0?[
+      {id:"a1",title:"Prática de SQL",topic:"Consultas",classroomName:"Turma autenticada",timeLimitMinutes:30,closesAt:"2026-12-10T21:00:00Z",deadlineAt:null,submissionStatus:"NOT_STARTED"},
+      {id:"a2",title:"Prática anterior",topic:null,classroomName:"Turma autenticada",timeLimitMinutes:15,closesAt:null,deadlineAt:"2026-12-03T11:00:00Z",submissionStatus:"IN_PROGRESS"},
+    ]:[]}}:{status});
+  });
+  await page.goto("/learn/activities");
+  await expect(page.getByText("O catálogo de atividades ainda não está disponível para este acesso.")).toBeVisible();
+  expect(calls).toBe(0);
+  enabled=true;
+  await page.goto("/learn");
+  await page.getByRole("link",{name:/Atividades disponíveis/}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  await expect(page.getByText("Prazo individual encerrado",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:/Iniciar|Enviar|Continuar/})).toHaveCount(0);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button",{name:"Próxima",exact:true}).click();
+  await expect(page.getByText("Nenhuma atividade nesta página.")).toBeVisible();
+  await page.getByRole("button",{name:"Anterior",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  status=503;
+  await page.getByRole("button",{name:"Atualizar atividades"}).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível consultar suas atividades");
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toHaveCount(0);
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  status=401;
+  await page.getByRole("button",{name:"Atualizar atividades"}).click();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toHaveCount(0);
+  expect(state.legacy).toBe(0);
+  expect(state.writes).toBe(0);
+});

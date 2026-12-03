@@ -23,3 +23,7 @@ E1/E2 -> E3 -> E4 -> E5/E6/E7 (contratos e testes juntos; não expor escrita par
 - E1 cobre recusas após vínculo/revogação e guard WS, não torna atômico todo comando legado em curso. E2 é pré-condição transacional testada, não escrita autorizada ponta a ponta; revisar lock order de correção objetiva, itens, avaliação e REQUIRES_NEW. Não abrir E5/E6 antes desses gates.
 - E3 deve extrair primeiro os contratos do cliente, sem reescrever UI; usar Sonnet delimitado apenas se necessário, registrar tokens/custo reais, revisar diff/testes. Nesta fatia execução direta, sem Claude adicional. Não reconsultado Notion/Figma; fonte principal é ADR e código da branch.
 - CI 0f864b7 consultada: backend e frontend FAILURE, E2E SKIPPED; passos não indicam falha executada na resposta disponível, causa não comprovada. CI integral permanece bloqueadora. Sem alteração de VPS, merge main ou release.
+
+## E3–E4: execução subsequente
+
+Contrato de transporte extraído e catálogo discente somente leitura implementado. Evidências e limites em [I4_R5E_3_4_RUNNER_AND_CATALOG.md](I4_R5E_3_4_RUNNER_AND_CATALOG.md). 348 unitários backend, 37 IT, 732 unitários frontend, 6 E2E mock, build/typecheck aprovados; paridade real do runner e CI integral pendentes. E5–E7 permanecem condicionados à autorização transacional e expiração. Sem deploy.

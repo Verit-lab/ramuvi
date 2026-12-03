@@ -17,13 +17,13 @@ test("concurrent mounts share one capabilities request", async () => {
   const calls = respondWith([{ liveMemberJoin: true, personalLibrary: false }]);
   const [shell, live] = await Promise.all([fetchStudentCapabilities(), fetchStudentCapabilities()]);
   assert.equal(calls.length, 1);
-  assert.deepEqual(shell, { liveMemberJoin: true, personalLibrary: false, submissionHistory: false });
+  assert.deepEqual(shell, { liveMemberJoin: true, personalLibrary: false, submissionHistory: false, asyncActivityCatalog: false });
   assert.deepEqual(live, shell);
 });
 
 test("nothing is cached after the request settles (account switch / sign-out ask again)", async () => {
   const calls = respondWith([{ liveMemberJoin: true, personalLibrary: true }, 401]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true, submissionHistory: false });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true, submissionHistory: false, asyncActivityCatalog: false });
   assert.deepEqual(await fetchStudentCapabilities(), STUDENT_CAPABILITIES_OFF);
   assert.equal(calls.length, 2);
 });
@@ -32,5 +32,5 @@ test("network failure means OFF and does not poison the next request", async () 
   globalThis.fetch = async () => { throw new TypeError("offline"); };
   assert.deepEqual(await fetchStudentCapabilities(), STUDENT_CAPABILITIES_OFF);
   respondWith([{ liveMemberJoin: false, personalLibrary: true }]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: true, submissionHistory: false });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: true, submissionHistory: false, asyncActivityCatalog: false });
 });

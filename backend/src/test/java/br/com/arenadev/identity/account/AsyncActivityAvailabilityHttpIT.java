@@ -36,6 +36,7 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
     @Autowired private ClassroomRepository rooms;
     @Autowired private ActivityRepository activities;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private StudentAccountService accounts;
     @Autowired private AsyncActivityAuthorizationTransaction authorization;
     @Autowired private org.springframework.transaction.PlatformTransactionManager txManager;
     @Override int port() { return port; }
@@ -74,7 +75,78 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         assertThat(post(teacher,path+"/publish","{}").statusCode()).isEqualTo(409);
         assertThat(jdbc.queryForObject("select count(*) from activity_availability where activity_id=?",Integer.class,activity.getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,activity.getId())).isZero();
-        assertThat(get(student,"/api/student-account/study/activities").statusCode()).isEqualTo(404);
+        assertThat(get(student,"/api/student-account/study/activities").statusCode()).isEqualTo(403);
+    }
+
+    @Test void catalogIsReadOnlyPaginatedAndScopedToVerifiedEnrollmentAndOpenWindow() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        String subject="catalog-"+UUID.randomUUID();
+        var learner=student("google",subject,null,null,"Catálogo");
+        UUID studentId=UUID.randomUUID(), enrollment=UUID.randomUUID(), otherId=UUID.randomUUID(), otherEnrollment=UUID.randomUUID();
+        jdbc.update("insert into students(id,name) values (?,?),(?,?)",studentId,"Catálogo",otherId,"Outro");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?),(?,?,?)",enrollment,room,studentId,otherEnrollment,room,otherId);
+        UUID account=accounts.findActiveVerifiedOidcAccount(GOOGLE,subject).orElseThrow().accountId();
+        jdbc.update("update student_accounts set student_id=? where id=?",studentId,account);
+        var teacher=teacher();
+        String path="/api/student-account/study/activities";
+        assertThat(get(learner,"/api/student-account/capabilities").body()).contains("\"asyncActivityCatalog\":true");
+        assertThat(get(new Browser(client(),null),path).statusCode()).isEqualTo(401);
+        assertThat(get(teacher,path).statusCode()).isEqualTo(403);
+        assertThat(get(learner,path+"?page=-1").statusCode()).isEqualTo(400);
+        assertThat(get(learner,path+"?page=10001").statusCode()).isEqualTo(400);
+        assertThat(post(teacher,"/api/activities/"+id+"/availability/publish","{}").statusCode()).isEqualTo(200);
+        jdbc.update("update activities set title='Atividade própria', time_limit_minutes=30 where id=?",id);
+        jdbc.update("insert into activity_submissions(id,activity_id,enrollment_id,status,source,attempt_number,deadline_at) values (?,?,?,'IN_PROGRESS','ARENA',1,now()+interval '20 minutes')",UUID.randomUUID(),id,enrollment);
+        jdbc.update("insert into activity_submissions(id,activity_id,enrollment_id,status,source,attempt_number,submitted_at) values (?,?,?,'SUBMITTED','ARENA',1,now())",UUID.randomUUID(),id,otherEnrollment);
+        // These rows deliberately bypass the publication UI to check defense in depth.
+        var hiddenTitles=List.of("Sem janela","Agendada","Encerrada","Retirada","Externa","Sem questões");
+        for(String title:hiddenTitles){
+            UUID hidden=UUID.randomUUID();
+            jdbc.update("insert into activities(id,classroom_id,title,resource_kind) values (?,?,?,?)",hidden,room,title,title.equals("Externa")?"EXTERNAL":"INTERNAL");
+            if(!title.equals("Sem questões")) jdbc.update("insert into activity_questions(id,activity_id,type,statement,difficulty,position) values (?,?,'OPEN','SEGREDO_ENUNCIADO','EASY',0)",UUID.randomUUID(),hidden);
+            if(!title.equals("Sem janela")) jdbc.update("""
+                    insert into activity_availability(id,activity_id,published_at,opens_at,closes_at,revoked_at,published_by,revoked_by)
+                    values (?,?,now()-interval '2 days',
+                    case when ?='Agendada' then now()+interval '1 day' else null end,
+                    case when ?='Encerrada' then now()-interval '1 day' else null end,
+                    case when ?='Retirada' then now() else null end,'qa',case when ?='Retirada' then 'qa' else null end)
+                    """,UUID.randomUUID(),hidden,title,title,title,title);
+        }
+        var foreign=activity(true,true);
+        assertThat(post(teacher,"/api/activities/"+foreign.getId()+"/availability/publish","{}").statusCode()).isEqualTo(200);
+        var before=jdbc.queryForObject("select count(*) from activity_submissions",Integer.class);
+        var visible=get(learner,path);
+        assertThat(visible.statusCode()).isEqualTo(200);
+        assertThat(visible.headers().firstValue("Cache-Control").orElse("")).contains("no-store","private");
+        assertThat(visible.body()).contains(id.toString(),"Atividade própria","IN_PROGRESS","\"timeLimitMinutes\":30")
+                .doesNotContain(foreign.getId().toString(),otherEnrollment.toString(),"SUBMITTED","SEGREDO_ENUNCIADO","questions","answer","publishedFeedback");
+        var itemJson=tools.jackson.databind.json.JsonMapper.builder().build().readTree(visible.body()).get("items").get(0);
+        assertThat(itemJson.has("items")).isFalse();
+        for(String title:hiddenTitles) assertThat(visible.body()).doesNotContain(title);
+        assertThat(post(learner,path+"/"+id+"/start","{}").statusCode()).isEqualTo(404);
+        for(int i=0;i<25;i++){
+            UUID extra=UUID.randomUUID();
+            jdbc.update("insert into activities(id,classroom_id,title) values (?,?,?)",extra,room,"Extra "+i);
+            jdbc.update("insert into activity_questions(id,activity_id,type,statement,difficulty,position) values (?,?,'OPEN','Enunciado','EASY',0)",UUID.randomUUID(),extra);
+            jdbc.update("insert into activity_availability(id,activity_id,published_at,published_by) values (?,?,now()-interval '1 minute','qa')",UUID.randomUUID(),extra);
+        }
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        var first=mapper.readTree(get(learner,path+"?page=0").body());
+        var next=mapper.readTree(get(learner,path+"?page=1").body());
+        assertThat(first.get("items").size()).isEqualTo(25);
+        assertThat(first.get("hasNext").asBoolean()).isTrue();
+        assertThat(next.get("items").size()).isEqualTo(1);
+        assertThat(next.get("hasNext").asBoolean()).isFalse();
+        assertThat(first.get("items").toString()).doesNotContain(next.get("items").get(0).get("id").asText());
+        jdbc.update("update enrollments set active=false where id=?",enrollment);
+        assertThat(get(learner,path).body()).contains("\"items\":[]");
+        jdbc.update("update enrollments set active=true where id=?",enrollment);
+        jdbc.update("update classrooms set student_study_access_enabled=false where id=?",room);
+        assertThat(get(learner,path).body()).contains("\"items\":[]");
+        jdbc.update("update student_account_identities set revoked_at=now() where account_id=?",account);
+        assertThat(get(learner,path).statusCode()).isIn(401,403);
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions",Integer.class)).isEqualTo(before);
     }
 
     @Test void transactionLocksActualIdentityWindowAndAttemptWithoutCreatingSubmissions() throws Exception {

@@ -7,15 +7,11 @@ import { secureId } from "@/lib/secure-id";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudentJoinAccess } from "@/lib/realtime-api";
 import {
-  fetchParticipantActivities,
-  saveParticipantSubmissionItem,
-  startParticipantActivity,
-  submitParticipantActivity,
-  recordParticipantPaste,
   type ParticipantActivity,
   type ParticipantQuestion,
   type ParticipantSubmissionKind,
 } from "@/lib/participant-submission-api";
+import { arenaActivityRunnerClient, type ActivityRunnerClient } from "@/lib/activity-runner-client";
 import styles from "./StudentActivitiesPanel.module.css";
 import ParticipantDeadlineTimer from "./ParticipantDeadlineTimer";
 import { DialogCloseButton } from "@/components/ui";
@@ -71,6 +67,14 @@ function statusLabel(status: ParticipantActivity["submissionStatus"]) {
 }
 
 export default function StudentActivitiesPanel({ access, disabled, visible = true }: { access: StudentJoinAccess; disabled?: boolean; visible?: boolean }) {
+  const client = useMemo(() => arenaActivityRunnerClient(access.code, access.token), [access.code, access.token]);
+  // A changed credential must never inherit another runner's drafts or pending UI state.
+  return <ActivityRunner key={access.sessionId + ":" + access.token} client={client} classroomName={access.classroomName} disabled={disabled} visible={visible} />;
+}
+
+export function ActivityRunner({ client, classroomName, disabled, visible = true }: {
+  client: ActivityRunnerClient; classroomName: string; disabled?: boolean; visible?: boolean;
+}) {
   const [activities, setActivities] = useState<ParticipantActivity[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -80,6 +84,8 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
   const [savedAt, setSavedAt] = useState<string>("");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [questionIndex, setQuestionIndex] = useState(0);
+  const mountedRef = useRef(false);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const activeActivityRef = useRef<ParticipantActivity | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const itemIdsRef = useRef(new Map<string, string>());
@@ -113,7 +119,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
   async function load() {
     setBusy(true); setError("");
     try {
-      const loaded = await fetchParticipantActivities(access.code, access.token);
+      const loaded = await client.list();
       const current = activeActivityRef.current;
       if (current && current.submissionStatus !== "IN_PROGRESS") {
         activeActivityRef.current = loaded.find(activity => activity.id === current.id) ?? null;
@@ -124,11 +130,11 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
     finally { setBusy(false); }
   }
 
-  useEffect(() => { if (visible) void load(); }, [access.code, access.token, visible]);
+  useEffect(() => { if (visible) void load(); }, [client, visible]);
 
   const refreshAfterDeadline = useCallback(async () => {
     try {
-      const loaded = await fetchParticipantActivities(access.code, access.token);
+      const loaded = await client.list();
       setActivities(loaded);
       const id = activeActivityRef.current?.id;
       const updated = loaded.find((activity) => activity.id === id);
@@ -146,7 +152,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível atualizar o status do prazo.");
     }
-  }, [access.code, access.token]);
+  }, [client]);
   const onDeadlineExpired = useCallback(() => { void refreshAfterDeadline(); }, [refreshAfterDeadline]);
 
   const open = useMemo(() => activities.find((activity) => activity.id === openId) ?? null, [activities, openId]);
@@ -158,7 +164,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
 
   async function ensureStarted(activity: ParticipantActivity) {
     if (activity.submissionId) return activity;
-    const next = await startParticipantActivity(access.code, access.token, activity.id);
+    const next = await client.start(activity.id);
     replaceActivity(next);
     return next;
   }
@@ -187,6 +193,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
   }
 
   async function saveQuestion(question: ParticipantQuestion, value: string): Promise<void> {
+    if (!mountedRef.current) throw new Error("O contexto da atividade mudou.");
     const activity = activeActivityRef.current;
     if (!activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
       throw new Error("Esta atividade não aceita alterações.");
@@ -199,8 +206,8 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
       itemIdsRef.current.set(key, itemId);
     }
     try {
-      const next = await saveParticipantSubmissionItem(
-        access.code, access.token, activity.id, activity.submissionId,
+      const next = await client.saveItem(
+        activity.id, activity.submissionId,
         itemId,
         { kind: "QUESTION_RESPONSE", questionId: question.id, position: question.position, content: { value } },
       );
@@ -215,6 +222,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
   }
 
   async function saveGeneric(): Promise<void> {
+    if (!mountedRef.current) throw new Error("O contexto da atividade mudou.");
     const activity = activeActivityRef.current;
     if (!activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
       throw new Error("Esta atividade não aceita alterações.");
@@ -226,8 +234,8 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
       itemIdsRef.current.set("generic", itemId);
     }
     try {
-      const next = await saveParticipantSubmissionItem(
-        access.code, access.token, activity.id, activity.submissionId,
+      const next = await client.saveItem(
+        activity.id, activity.submissionId,
         itemId,
         { kind: genericKind, position: 1000, content: { value: drafts.generic ?? "" } },
       );
@@ -249,9 +257,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
 
   function registerPaste(itemId: string | null, characterCount: number) {
     if (!open?.submissionId || open.submissionStatus !== "IN_PROGRESS" || characterCount <= 0) return;
-    void recordParticipantPaste(
-      access.code,
-      access.token,
+    void client.recordPaste(
       open.id,
       open.submissionId,
       itemId,
@@ -314,7 +320,8 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
       );
       const activity = activeActivityRef.current ?? open;
       if ((drafts.generic ?? "") !== contentValue(genericItem(activity)?.content)) await saveGeneric();
-      const next = await submitParticipantActivity(access.code, access.token, open.id, open.submissionId);
+      if (!mountedRef.current) return;
+      const next = await client.submit(open.id, open.submissionId);
       replaceActivity(next);
       setSaveState("saved");
     } catch (caught) {
@@ -354,7 +361,7 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
 
         {open?.id === activity.id && <div className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
             <header className={styles.runnerTop}>
-              <div className={styles.runnerBrand}><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>{access.classroomName}</small></div></div>
+              <div className={styles.runnerBrand}><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>{classroomName}</small></div></div>
               <div className={styles.runnerTitle}><span>ATIVIDADE</span><strong>{open.title}</strong></div>
               <div className={styles.mobileProgress}>
                 <strong>{total ? `Questão ${questionIndex + 1} de ${total}` : "Atividade"}</strong>

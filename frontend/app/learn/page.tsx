@@ -103,6 +103,7 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     </section>}
 
     {!loading && !error && current && others.length === 0 && <p className={styles.homeCatalogLink}><Link prefetch={false} href="/learn/journeys" className={styles.sectionLink}>Ver todas as Jornadas</Link></p>}
+    {session.studentId && capabilities?.asyncActivityCatalog && <Link prefetch={false} href="/learn/activities" className={styles.historyEntry}><strong>Atividades disponíveis</strong><span>Consulte as atividades publicadas nas suas turmas.</span></Link>}
     {session.studentId && capabilities?.submissionHistory && <Link prefetch={false} href="/learn/submissions" className={styles.historyEntry}><strong>Minhas entregas</strong><span>Consulte suas atividades enviadas e devolutivas.</span></Link>}
     {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.sectionLink} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
 

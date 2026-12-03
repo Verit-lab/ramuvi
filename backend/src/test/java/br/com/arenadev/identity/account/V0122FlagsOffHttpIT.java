@@ -65,7 +65,8 @@ class V0122FlagsOffHttpIT extends OidcHttpSupport {
 
         var student = student("google", "sub-" + UUID.randomUUID(), null, null, "Aluna flags");
         assertThat(get(student, "/api/student-account/capabilities").body())
-                .contains("\"liveMemberJoin\":false").contains("\"personalLibrary\":false");
+                .contains("\"liveMemberJoin\":false").contains("\"personalLibrary\":false").contains("\"asyncActivityCatalog\":false");
+        assertThat(get(student, "/api/student-account/study/activities").statusCode()).isEqualTo(404);
         assertThat(get(student, "/api/student-account/live-sessions").statusCode()).isEqualTo(404);
         assertThat(get(student, "/api/student-account/library/items").statusCode()).isEqualTo(404);
 
