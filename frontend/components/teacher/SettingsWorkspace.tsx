@@ -1,7 +1,9 @@
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import type { InterfaceSymbolId } from "@/lib/interface-symbols";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function SettingsWorkspace<T extends string>({ sections, initialSection, sectionPrefix, label, children, contentId }: {
-  sections: readonly { id: T; label: string; group: string }[];
+  sections: readonly { id: T; label: string; group: string; icon?: InterfaceSymbolId }[];
   initialSection: T;
   sectionPrefix: string;
   label: string;
@@ -87,7 +89,7 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
               <button key={section.id} type="button" aria-controls={sectionPrefix + section.id}
                 className={active === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
                 aria-current={active === section.id ? "location" : undefined}
-                onClick={() => select(section.id)}>{section.label}</button>
+                onClick={() => select(section.id)}>{section.icon && <InterfaceSymbol icon={section.icon} size={18} />}<span>{section.label}</span></button>
             ))}
           </div>
         ))}

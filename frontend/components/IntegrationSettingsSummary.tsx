@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { Badge, Button } from "@/components/ui";
 import {
   fetchMicrosoftReadiness,
@@ -23,6 +24,7 @@ export default function IntegrationSettingsSummary({
   const [connections, setConnections] = useState<IntegrationConnection[]>([]);
   const [notionReadiness, setNotionReadiness] = useState<NotionReadiness | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -36,10 +38,12 @@ export default function IntegrationSettingsSummary({
         setReadiness(ready);
         setConnections(state.connections);
         setNotionReadiness(notionReady);
+        setLoading(false);
       })
       .catch((cause) => {
         if (!active) return;
         setError(cause instanceof Error ? cause.message : "Falha ao consultar integrações.");
+        setLoading(false);
       });
 
     return () => {
@@ -57,20 +61,20 @@ export default function IntegrationSettingsSummary({
     <div className="integration-settings-grid">
       <article className="integration-provider-card">
         <div className="integration-provider-head">
-          <div className="integration-provider-icon">T</div>
+          <div className="integration-provider-icon"><InterfaceSymbol icon="integrations"/></div>
           <div>
             <strong>Microsoft Teams</strong>
             <small>Turmas, alunos, atividades e entregas.</small>
           </div>
           <Badge
-            variant={activeTeams ? "success" : readiness?.applicationCredentialsConfigured ? "warning" : "neutral"}
+            variant={activeTeams ? "success" : readiness?.delegatedOAuthConfigured ? "warning" : "neutral"}
             dot={Boolean(activeTeams)}
           >
             {activeTeams
               ? "Conectado"
-              : readiness?.applicationCredentialsConfigured
+              : readiness?.delegatedOAuthConfigured
                 ? "Pronto para conectar"
-                : "Não configurado"}
+                : loading ? "Consultando…" : !readiness ? "Não verificado" : readiness.applicationCredentialsConfigured ? "Configuração incompleta" : "Não configurado"}
           </Badge>
         </div>
 
@@ -81,9 +85,8 @@ export default function IntegrationSettingsSummary({
           </div>
         )}
 
-        {error && <small className="integration-provider-error">{error}</small>}
 
-        <Button
+        {(activeTeams || readiness?.delegatedOAuthConfigured) && <Button
           size="sm"
           onClick={() => {
             if (activeTeams) {
@@ -99,39 +102,38 @@ export default function IntegrationSettingsSummary({
           disabled={!activeTeams && !readiness?.delegatedOAuthConfigured}
         >
           {activeTeams ? "Gerenciar integração" : "Entrar com Microsoft 365"}
-        </Button>
+        </Button>}
       </article>
 
       <article className="integration-provider-card">
         <div className="integration-provider-head">
-          <div className="integration-provider-icon">N</div>
+          <div className="integration-provider-icon"><InterfaceSymbol icon="validate"/></div>
           <div><strong>Notion</strong><small>Importe páginas e transforme sua hierarquia em jornadas.</small></div>
           <Badge variant={activeNotion ? "success" : notionReadiness?.delegatedOAuthConfigured ? "warning" : "neutral"} dot={Boolean(activeNotion)}>
-            {activeNotion ? "Conectado" : notionReadiness?.delegatedOAuthConfigured ? "Pronto para conectar" : "Não configurado"}
+            {activeNotion ? "Conectado" : notionReadiness?.delegatedOAuthConfigured ? "Pronto para conectar" : loading ? "Consultando…" : !notionReadiness ? "Não verificado" : "Não configurado"}
           </Badge>
         </div>
         {activeNotion && <div className="integration-provider-meta"><span>{activeNotion.displayName}</span><small>Workspace autorizado</small></div>}
-        <div className="integration-provider-actions">
+        {(activeNotion || notionReadiness?.delegatedOAuthConfigured) && <div className="integration-provider-actions">
           <Button size="sm" disabled={!activeNotion && !notionReadiness?.delegatedOAuthConfigured} onClick={() => {
             if (activeNotion) { void disableIntegrationConnection(activeNotion.id).then(() => setConnections((items) => items.map((item) => item.id === activeNotion.id ? {...item,status:"DISABLED"} : item))).catch((cause)=>setError(cause instanceof Error?cause.message:"Falha ao desconectar Notion.")); return; }
             void startNotionOAuth().then(({authorizationUrl})=>window.location.assign(authorizationUrl)).catch((cause)=>setError(cause instanceof Error?cause.message:"Falha ao iniciar conexão com Notion."));
           }}>{activeNotion ? "Desconectar" : "Conectar Notion"}</Button>
-        </div>
+        </div>}
       </article>
 
       <article className="integration-provider-card integration-provider-card-muted">
         <div className="integration-provider-head">
-          <div className="integration-provider-icon">G</div>
+          <div className="integration-provider-icon"><InterfaceSymbol icon="device"/></div>
           <div>
             <strong>Google Classroom</strong>
-            <small>Provider mantido em standby para uma etapa futura.</small>
+            <small>Integração prevista para uma etapa futura.</small>
           </div>
-          <Badge>Standby</Badge>
+          <Badge>Planejado</Badge>
         </div>
-        <p className="integration-provider-note">
-          O foco operacional desta versão permanece no Microsoft Teams.
-        </p>
+
       </article>
+      {error && <p role="alert" className="integration-provider-error">{error}</p>}
     </div>
   );
 }

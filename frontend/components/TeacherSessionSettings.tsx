@@ -45,7 +45,7 @@ export default function TeacherSessionSettings() {
   return (
     <div className="teacher-session-settings">
       <label className="field" htmlFor="teacher-session-timeout">
-        <span>Encerrar o acesso depois de</span>
+        <span>Encerrar o acesso após inatividade</span>
         <select
           id="teacher-session-timeout"
           className="select"
@@ -53,16 +53,16 @@ export default function TeacherSessionSettings() {
           disabled={!preferences || saving}
           onChange={(event) => { void choose(Number(event.target.value)); }}
         >
-          {!preferences && <option value="">Carregando…</option>}
+          {!preferences && <option value="">{status?.tone === "error" ? "Não foi possível carregar" : "Carregando…"}</option>}
           {options.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {formatSessionTimeout(minutes)} sem uso{preferences?.defaultSessionTimeoutMinutes === minutes ? " (padrão da instalação)" : ""}
+              {formatSessionTimeout(minutes)}
             </option>
           ))}
         </select>
       </label>
       <small className="settings-theme-note">
-        O tempo conta a partir da última ação. Use uma duração maior que a aula para não precisar entrar de novo no meio dela.
+        A contagem começa na última ação. A preferência vale em todos os dispositivos da conta. {preferences && `Padrão da instalação: ${formatSessionTimeout(preferences.defaultSessionTimeoutMinutes)}.`}
       </small>
       {status && (
         <p className={status.tone === "error" ? "api-alert" : "settings-theme-note"} role={status.tone === "error" ? "alert" : "status"}>
