@@ -47,8 +47,15 @@ class V0122FlagsOffHttpIT extends OidcHttpSupport {
         UUID room = classrooms.create("Turma flags " + UUID.randomUUID().toString().substring(0, 6), null).id();
         var teacher = teacher();
         assertThat(get(teacher, "/api/teacher/capabilities").body())
-                .contains("\"classroomHub\":false").contains("\"librarySharing\":false");
+                .contains("\"classroomHub\":false").contains("\"librarySharing\":false").contains("\"asyncActivities\":false");
         assertThat(get(teacher, "/api/classrooms/" + room + "/hub").statusCode()).isEqualTo(404);
+        var activityId = UUID.randomUUID();
+        jdbc.update("insert into activities(id,classroom_id,title,points,on_time_bonus,resource_kind) values (?,?,?,0,0,'INTERNAL')",activityId,room,"Atividade protegida");
+        String availability = "/api/activities/" + activityId + "/availability";
+        assertThat(get(teacher, availability).statusCode()).isEqualTo(404);
+        assertThat(post(teacher, availability + "/publish", "{}").statusCode()).isEqualTo(404);
+        assertThat(jdbc.queryForObject("select count(*) from activity_availability where activity_id=?",Integer.class,activityId)).isZero();
+
         assertThat(post(teacher, "/api/classrooms/" + room + "/sessions", "{}").statusCode()).isEqualTo(404);
         assertThat(post(teacher, "/api/library/resources/" + UUID.randomUUID() + "/shares",
                 "{\"permission\":\"VIEW\",\"validDays\":7}").statusCode()).isEqualTo(404);

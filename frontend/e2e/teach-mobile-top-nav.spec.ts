@@ -159,3 +159,62 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
     }
   }
 });
+
+test("I4.R5d: saved activity publication is explicit, versioned and feature-gated", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  const id="44444444-4444-4444-8444-444444444444";
+  const activity={id,classroomId:classroom.id,title:"Prática de Python",topic:null,points:10,onTimeBonus:0,resource:{kind:"INTERNAL"},questions:[],createdAt:"2026-12-03T12:00:00Z",updatedAt:"2026-12-03T12:00:00Z",timeLimitMinutes:null};
+  let enabled=false, writes=0, reads=0;
+  const draft={state:"DRAFT",publishedAt:null,opensAt:null,closesAt:null,revokedAt:null,version:null,canPublish:true,serverNow:"2026-12-03T12:00:00Z"};
+  let availability:Record<string,unknown>={...draft};
+  await page.route("**/api/teacher/capabilities",route=>route.fulfill({json:{classroomHub:false,librarySharing:false,interactive:false,asyncActivities:enabled}}));
+  await page.route("**/api/dashboard/bootstrap",route=>route.fulfill({json:{classrooms:[classroom],students:[],enrollments:[],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[activity]}}));
+  await page.route("**/api/activities/"+id,route=>route.fulfill({json:activity}));
+  await page.route("**/api/auth/csrf",route=>route.fulfill({json:{token:"test-csrf"}}));
+  await page.route("**/api/activities/"+id+"/availability",route=>{reads++;return route.fulfill({json:availability});});
+  await page.route("**/api/activities/"+id+"/availability/publish",route=>{
+    writes++;
+    expect(route.request().method()).toBe("POST");
+    const body=route.request().postDataJSON();
+    expect(body.opensAt).toBeNull();
+    expect(body.closesAt).toMatch(/Z$/);
+    availability={...draft,state:"AVAILABLE",publishedAt:"2026-12-03T12:00:00Z",closesAt:body.closesAt,version:0,canPublish:false};
+    return route.fulfill({json:availability});
+  });
+  await page.route("**/api/activities/"+id+"/availability/revoke",route=>{
+    writes++;
+    expect(route.request().postDataJSON()).toEqual({version:0});
+    availability={...availability,state:"REVOKED",revokedAt:"2026-12-03T12:30:00Z",version:1};
+    return route.fulfill({json:availability});
+  });
+  async function openReview(){
+    await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=atividades");
+    await page.getByRole("button",{name:"Abrir / editar",exact:true}).click();
+    await page.getByRole("navigation",{name:"Etapas do cadastro"}).getByRole("button",{name:/Conferir e salvar/}).click();
+  }
+  await openReview();
+  await expect(page.getByText("Disponibilização assíncrona",{exact:true})).toHaveCount(0);
+  expect(reads).toBe(0);
+  enabled=true;
+  await openReview();
+  const panel=page.getByRole("group",{name:"Disponibilização assíncrona"});
+  await expect(panel.getByText("Não publicada",{exact:true})).toBeVisible();
+  expect(writes).toBe(0);
+  await panel.getByLabel("Encerramento (opcional)").fill("2099-12-10T18:00");
+  await expect(panel.getByRole("button",{name:"Publicar janela"})).toBeEnabled();
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  page.once("dialog",d=>d.dismiss());
+  await panel.getByRole("button",{name:"Publicar janela"}).click();
+  expect(writes).toBe(0);
+  page.once("dialog",d=>d.accept());
+  await panel.getByRole("button",{name:"Publicar janela"}).click();
+  await expect(panel.getByText("Janela aberta",{exact:true})).toBeVisible();
+  page.once("dialog",d=>d.accept());
+  await panel.getByRole("button",{name:"Retirar janela"}).click();
+  await expect(panel.getByText("Retirada",{exact:true})).toBeVisible();
+  await expect(panel.getByRole("button",{name:"Publicar janela"})).toHaveCount(0);
+  expect(writes).toBe(2);
+});
