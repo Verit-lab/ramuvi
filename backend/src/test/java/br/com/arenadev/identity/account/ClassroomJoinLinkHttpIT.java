@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * ADR-0074 end-to-end over HTTP, all rollout flags ON including auto-email-link.
@@ -58,6 +59,10 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
     @Autowired private JourneyService journeys;
     @Autowired private JourneyStudyService study;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private AsyncActivityAccessPolicy asyncPolicy;
+    @Autowired private StudentAccountService accounts;
+    @Autowired private br.com.arenadev.study.StudyAccessPolicy studyPolicy;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired private br.com.arenadev.classroom.ClassroomRepository rooms;
     @Autowired private br.com.arenadev.classroom.EnrollmentRepository enrollments;
     @Autowired private br.com.arenadev.activity.ActivityRepository activities;
@@ -227,6 +232,56 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
         assertThat(secondResponse.statusCode()).isEqualTo(200);
         assertThat(secondResponse.body()).contains("\"unlocked\":0").doesNotContain("\"unlocked\":true");
         assertThat(get(first, path).body()).isEqualTo(response.body());
+    }
+
+    @Test
+    void asyncFoundationUsesRealEnrollmentAndRevocationWithoutExposingWriteRoutes() throws Exception {
+        var room = studyRoom();
+        var otherRoom = studyRoom();
+        var subject = sub();
+        var otherSubject = sub();
+        var first = student("google", subject, mail(), true, "Política A");
+        var other = student("google", otherSubject, mail(), true, "Política B");
+        assertThat(accept(first, issueLink(teacher(), room, 7, false)).statusCode()).isEqualTo(200);
+        assertThat(accept(other, issueLink(teacher(), otherRoom, 7, false)).statusCode()).isEqualTo(200);
+        var activity = activities.saveAndFlush(new br.com.arenadev.activity.Activity(rooms.findById(room).orElseThrow(), "Atividade futura"));
+        var now = java.time.Instant.now();
+        var window = new br.com.arenadev.activity.ActivityAvailabilityWindow(activity.getId(), now.minusSeconds(30), null, now.plusSeconds(60), null);
+        var firstId = UUID.fromString(field(get(first, "/api/student-account/session").body(), "studentId"));
+        var enrollment = enrollments.findByClassroomIdAndStudentId(room, firstId).orElseThrow();
+        // Actual application bean is disabled, even with the three account-study prerequisites enabled.
+        assertThat(asyncPolicy.enabled()).isFalse();
+        // Only this test constructs the enabled policy; repositories and transaction are real.
+        var enabled = new AsyncActivityAccessPolicy(accounts, activities, enrollments, studyPolicy, true, true, true, true);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        tx.setReadOnly(true);
+        long countBefore = submissions.count();
+        AsyncActivityAccessPolicy.Context authorized = tx.execute(t -> enabled.requireAvailable(policyPrincipal(subject, now), activity.getId(), window, now));
+        assertThat(authorized).isEqualTo(new AsyncActivityAccessPolicy.Context(activity.getId(), enrollment.getId(), firstId));
+        assertThatThrownBy(() -> tx.execute(t -> enabled.requireAvailable(policyPrincipal(otherSubject, now), activity.getId(), window, now)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+        assertThat(get(first, "/api/student-account/study/activities").statusCode()).isEqualTo(404);
+        String startPath = "/api/student-account/study/activities/" + activity.getId() + "/start";
+        assertThat(send(first.client(), "POST", startPath, "{}", null).statusCode()).isEqualTo(403);
+        assertThat(post(first, startPath, "{}").statusCode()).isEqualTo(404);
+        assertThat(submissions.count()).isEqualTo(countBefore);
+        jdbc.update("update enrollments set active=false where id=?", enrollment.getId());
+        assertThatThrownBy(() -> tx.execute(t -> enabled.requireAvailable(policyPrincipal(subject, now), activity.getId(), window, now)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+        jdbc.update("update student_accounts set status='DISABLED', disabled_at=now() where student_id=?", firstId);
+        assertThatThrownBy(() -> tx.execute(t -> enabled.requireAvailable(policyPrincipal(subject, now), activity.getId(), window, now)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(401));
+        assertThat(submissions.count()).isEqualTo(countBefore);
+    }
+
+    private static org.springframework.security.oauth2.core.oidc.user.OidcUser policyPrincipal(String subject, java.time.Instant now) {
+        return new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_STUDENT")),
+                new org.springframework.security.oauth2.core.oidc.OidcIdToken("policy-fixture", now.minusSeconds(60),
+                        now.plusSeconds(300), java.util.Map.of("iss", GOOGLE, "sub", subject)));
     }
 
     @Test

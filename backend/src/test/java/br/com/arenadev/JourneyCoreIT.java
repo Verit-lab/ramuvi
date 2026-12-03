@@ -244,6 +244,28 @@ class JourneyCoreIT {
     }
 
     @Test
+    void automaticStagesCannotBeCompletedManuallyByEitherStudyIdentity() {
+        Fixture f = fixture("Etapa automática", "R5C-AUTO");
+        var account = StudyPrincipal.verifiedAccount(f.enrollment().getStudent().getId());
+        var device = new StudyPrincipal(f.enrollment().getStudent().getId(), f.enrollment().getId(),
+                f.classroom().getId(), StudyPrincipal.Role.STUDENT);
+        for (var rule : List.of(JourneyCompletionRule.ACTIVITY_SUBMITTED, JourneyCompletionRule.ACTIVITY_GRADED)) {
+            var journey = createPublishedJourney(f, List.of(
+                    stage("Etapa automática", f.activity().getId(), JourneyUnlockRule.IMMEDIATE, rule)));
+            for (var principal : List.of(account, device)) {
+                assertThatThrownBy(() -> journeyStudyService.complete(journey.id(), journey.stages().getFirst().id(), principal))
+                        .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
+                            assertThat(e.getStatusCode().value()).isEqualTo(409);
+                            assertThat(e.getReason()).contains("entrega ou avaliação");
+                        });
+                assertThat(journeyStudyService.get(journey.id(), principal).progress().completedContents()).isZero();
+            }
+            assertThat(journeyService.progress(journey.id(), f.enrollment().getId()).completedStages()).isZero();
+        }
+        assertThat(achievementService.list(f.enrollment().getStudent().getId()).unlocked()).isZero();
+    }
+
+    @Test
     void submittedActivityCompletesStageFromTheSubmissionSourceOfTruth() {
         Fixture fixture = fixture("Entrega", "JRNY-S");
         JourneyService.JourneyView journey = createPublishedJourney(fixture,

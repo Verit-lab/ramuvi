@@ -357,6 +357,12 @@ public class JourneyStudyService {
         if (state == StudyState.LOCKED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este conteúdo ainda está bloqueado.");
         }
+        // Automatic completion belongs to the submission/assessment source of truth.
+        // Do not manufacture a manual progress row or achievement in the Learn path.
+        if (stage.getCompletionRule() != JourneyCompletionRule.MANUAL) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esta etapa depende da entrega ou avaliação da atividade.");
+        }
         requireInteractiveDeliverable(stage);
         saveComplete(stage, access);
         List<AchievementService.AchievementView> unlocked = achievements.evaluate(principal.userId());

@@ -66,6 +66,8 @@ app:
       keys: ${APP_JOIN_LINK_RECOVERY_KEYS:}
       active-key-id: ${APP_JOIN_LINK_RECOVERY_ACTIVE_KEY_ID:}
     study-session-enabled: ${APP_STUDENT_IDENTITY_STUDY_SESSION_ENABLED:false}
+    # I4.R5c: foundation only; no async activity routes or writes yet.
+    async-activities-enabled: ${APP_STUDENT_IDENTITY_ASYNC_ACTIVITIES_ENABLED:false}
     offline-download-enabled: ${APP_STUDENT_IDENTITY_OFFLINE_DOWNLOAD_ENABLED:false}
     # v0.12.4 PR D (R-05): inatividade máxima da sessão do aluno OIDC (30 a 10080 min).
     # 720 = 12 h: cobre turno de aula + estudo em casa sem novo login; aplicado só no login.
