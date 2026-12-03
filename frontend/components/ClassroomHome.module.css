@@ -2,7 +2,8 @@
   position: relative;
   display: grid;
   gap: var(--space-4);
-  min-height: 4.5rem;
+  --home-glyph-size: clamp(5.5rem, 6vw, 7rem);
+  min-height: calc(var(--home-glyph-size) + .5rem);
   padding: 0;
   overflow: hidden;
   isolation: isolate;
@@ -10,26 +11,31 @@
   background: transparent;
 }
 
-/* MOB20: the themed symbol belongs to the identity, not to a watermark. */
+/* MOB23: restore the enlarged decorative symbol without adding a tile or
+   competing with the classroom title and operational controls. */
 .heroGlyph {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--classroom-tint) 14%, var(--ds-surface));
-  border: 1px solid color-mix(in srgb, var(--classroom-accent) 35%, var(--ds-border));
-  color: var(--classroom-accent);
-  font-size: 36px;
+  width: var(--home-glyph-size);
+  height: var(--home-glyph-size);
+  font-size: var(--home-glyph-size);
+  color: var(--classroom-accent, var(--accent));
+  opacity: .07;
   line-height: 1;
   pointer-events: none;
   user-select: none;
 }
 
 .heroHeader {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
@@ -396,7 +402,7 @@
   }
 
   .heroHeader {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     align-items: start;
   }
@@ -447,7 +453,8 @@
   .hero { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 16px; }
   .heroHeader { gap: 8px; }
   .identity h2 { font-size: clamp(1.3rem, 5.7vw, 1.65rem); line-height: 1.2; overflow-wrap: anywhere; }
-  .heroGlyph { width: 48px; height: 48px; font-size: 28px; }
+  .hero { --home-glyph-size: 4.5rem; }
+  .heroGlyph { top: .25rem; transform: none; right: .5rem; }
   .headerActions { width: auto; }
   .manageButton { min-height: 44px; }
   .sessionPanel { gap: 12px; padding: 14px; border-radius: 14px; }

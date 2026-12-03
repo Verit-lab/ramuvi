@@ -514,7 +514,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await expect(start).toBeEnabled();
   });
 
-  test("H06: símbolo da identidade visível respeita tema da turma e seção independente", async ({ page }) => {
+  test("H06: símbolo decorativo ampliado respeita tema e seção independente", async ({ page }) => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const hero = page.getByTestId("classroom-home-hero");
     const glyph = page.getByTestId("classroom-home-glyph");
@@ -530,20 +530,23 @@ test.describe.serial("Classroom Home responsive contract", () => {
           const g = getComputedStyle(glyph);
           const card = el.getBoundingClientRect();
           const rect = glyph.getBoundingClientRect();
-          const title = el.querySelector("h2")!.getBoundingClientRect();
-          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), width: rect.width, height: rect.height, titleBeside: title.left >= rect.right - 1, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
+          const svg = glyph.querySelector("svg")!.getBoundingClientRect();
+          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), width: rect.width, height: rect.height, svgWidth: svg.width, position: g.position, tile: g.backgroundColor, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
         });
         expect(appearance.border).toBe("0px");
         expect(appearance.gradient).toBe("none");
         expect(appearance.stripe).toBe("none");
-        expect(appearance.opacity).toBe(1);
-        expect(appearance.width).toBe(width <= 640 ? 48 : 64);
+        expect(appearance.opacity).toBeCloseTo(.07, 2);
+        expect(appearance.position).toBe("absolute");
+        expect(appearance.tile).toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.width).toBeGreaterThanOrEqual(width <= 640 ? 72 : 88);
+        expect(appearance.width).toBeLessThanOrEqual(112);
         expect(appearance.height).toBe(appearance.width);
-        expect(appearance.titleBeside).toBe(true);
+        expect(appearance.svgWidth).toBeCloseTo(appearance.width, 1);
         expect(appearance.leftInset).toBeGreaterThanOrEqual(0);
         expect(appearance.rightInset).toBeGreaterThanOrEqual(0);
         expect(appearance.topInset).toBeGreaterThanOrEqual(0);
-        expect(appearance.fontSize).toBe(width <= 640 ? 28 : 36);
+        expect(appearance.fontSize).toBeCloseTo(appearance.width, 1);
         expect(appearance.bottomInset).toBeGreaterThanOrEqual(-1);
         expect(appearance.pointer).toBe("none");
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");

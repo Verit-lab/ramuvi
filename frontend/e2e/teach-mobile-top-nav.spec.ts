@@ -115,7 +115,7 @@ test("MOB14: hub states use an independent compact panel", async ({ page }) => {
   }
 });
 
-test("MOB20: desktop context is distinct and the classroom symbol has visible presence", async ({ page }) => {
+test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged", async ({ page }) => {
   const classroom = await mockTeacher(page);
   await page.goto("/teach?tela=turma&turma=" + classroom.id);
   const hero = page.getByTestId("classroom-home-hero");
@@ -130,12 +130,15 @@ test("MOB20: desktop context is distinct and the classroom symbol has visible pr
         const glyph=el.querySelector('[data-testid="classroom-home-glyph"]')!;
         const g=glyph.getBoundingClientRect(), title=el.querySelector("h2")!.getBoundingClientRect(), manage=el.querySelector("button")!.getBoundingClientRect();
         const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-        return {size:g.width, opacity:getComputedStyle(glyph).opacity, overlaps:overlaps(g,title)||overlaps(g,manage)||overlaps(title,manage), overflow:document.documentElement.scrollWidth-innerWidth};
+        return {size:g.width, opacity:getComputedStyle(glyph).opacity, overlaps:overlaps(title,manage), pointer:getComputedStyle(glyph).pointerEvents, overflow:document.documentElement.scrollWidth-innerWidth};
       });
-      expect(geometry.size).toBe(width<=640?48:64);
-      expect(geometry.opacity).toBe("1");
+      expect(geometry.size).toBeGreaterThanOrEqual(width<=640?72:88);
+      expect(geometry.size).toBeLessThanOrEqual(112);
+      expect(Number(geometry.opacity)).toBeCloseTo(.07, 2);
+      expect(geometry.pointer).toBe("none");
       expect(geometry.overlaps).toBe(false);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
+      expect(await hero.getByRole("button", {name:"Gerenciar turma"}).evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
       if(width>1024){
         await expect(switcher).toBeVisible();
         await expect(switcher.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol","security");
