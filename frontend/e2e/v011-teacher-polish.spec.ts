@@ -18,7 +18,7 @@ async function login(page: Page) {
     headers: { "X-XSRF-TOKEN": token },
   }), "Login navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
 }
 
 test.describe("v0.11 / 11.4 — navegação acessível dos participantes e edição segura de turma", () => {

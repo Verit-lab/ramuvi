@@ -26,7 +26,7 @@ test("Dashboard initializes from one batched snapshot, hydrates mechanics only o
   const bootstrapResponse = await responsePromise;
   expect(bootstrapResponse.status()).toBe(200);
   const snapshot = (await bootstrapResponse.json()) as BootstrapResponse;
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
   await expect(page.locator("article.overview-class-card")).toHaveCount(snapshot.classrooms.length);
   expect(page.getByText("Backend indisponível")).toHaveCount(0);
 

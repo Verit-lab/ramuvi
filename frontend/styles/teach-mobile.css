@@ -28,7 +28,7 @@
   .overview-page { gap: 14px; }
   .overview-page .overview-page-header { flex-direction: row; align-items: center; gap: 8px; }
   .overview-page-header > div { min-width: 0; }
-  .overview-page-header .eyebrow, .overview-page-header p { display: none; }
+  .overview-page-header .eyebrow { display: block; font-size: var(--font-size-2xs); line-height: 1.4; overflow-wrap: anywhere; }
   .overview-page-header h1 { font-size: 1.4rem; }
   .overview-page .overview-new-classroom { width: auto; min-height: 44px; padding-inline: 12px; white-space: nowrap; }
   .overview-page .overview-metrics {
@@ -37,23 +37,20 @@
     border-block: 1px solid var(--ds-border);
   }
   .overview-page .overview-metrics .metric {
-    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
-    gap: 6px; padding: 10px 8px; min-width: 0; min-height: 42px;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+    gap: 2px; padding: 6px 8px; min-width: 0; min-height: 48px;
     border: 0; border-radius: 0; background: transparent; box-shadow: none;
   }
   .overview-page .overview-metrics .metric:nth-child(-n+2) { border-bottom: 1px solid var(--ds-border); }
   .overview-page .overview-metrics .metric:nth-child(odd) { border-right: 1px solid var(--ds-border); }
-  .overview-page .overview-metrics .metric span { font-size: .7rem; letter-spacing: 0; text-transform: none; }
+  .overview-page .overview-metrics .metric span { font-size: var(--font-size-2xs); letter-spacing: 0; text-transform: none; }
   .overview-page .overview-metrics .metric strong { font-size: 1.05rem; margin: 0; flex-shrink: 0; }
-  .overview-page .overview-toolbar-main { grid-template-columns: minmax(0,1fr) 44px; gap: 8px; }
+  .overview-page .overview-toolbar-main { grid-template-columns: minmax(0,1fr) minmax(7rem, 42%); gap: 8px; }
   .overview-page .overview-toolbar-main .segmented-control { grid-column: 1/-1; grid-row: 2; }
   .overview-page .overview-search { grid-column: 1; grid-row: 1; min-height: 44px; }
-  .overview-page .overview-sort-control { grid-column: 2; grid-row: 1; min-height: 44px; overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--control-radius); background: var(--ds-surface-control); box-sizing: border-box; }
-  .overview-sort-symbol { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--ds-text-primary); }
-  /* Clip only the transparent native select to its 44px touch target. WebKit
-     may otherwise paint an intrinsic-width control beyond the wrapper. */
-  .overview-page .overview-sort-control .overview-sort { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; appearance: none; -webkit-appearance: none; padding: 0; opacity: 0; cursor: pointer; }
-  .overview-sort-control:focus-within { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .overview-page .overview-sort-control { grid-column: 2; grid-row: 1; min-height: 44px; min-width: 0; }
+  .overview-page .overview-sort-control .overview-sort { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding-inline: .35rem; font-size: var(--control-font); }
+  .overview-page .overview-toolbar-main .segmented-control button { min-height: 44px; }
   .overview-page .overview-results-meta { flex-direction: row; align-items: center; margin: 0; min-height: 0; }
   .classroom-workspace .classroom-context-link { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; background: transparent; padding-inline: 0; }
 }

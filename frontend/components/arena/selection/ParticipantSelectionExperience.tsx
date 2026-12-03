@@ -158,12 +158,13 @@ export default function ParticipantSelectionExperience({
           </div>
         )}
         secondaryActions={(
-          <button type="button" className={styles.settings} onClick={onOpenSettings}>
-            ⚙ Ajustes
+          <button type="button" className={styles.settings} onClick={onOpenSettings} aria-label="Ajustes do sorteio" title="Ajustes do sorteio" data-draw-action="settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /><circle cx="9" cy="7" r="2" fill="var(--ds-surface)" /><circle cx="15" cy="12" r="2" fill="var(--ds-surface)" /><circle cx="10" cy="17" r="2" fill="var(--ds-surface)" /></svg>
+            <span>Ajustes</span>
           </button>
         )}
         primaryAction={canStartNextRound ? (
-          <button type="button" className={styles.drawButton} disabled={busy} onClick={onNextRound}>
+          <button type="button" className={styles.drawButton} data-draw-action="primary" disabled={busy} onClick={onNextRound}>
             Iniciar próxima rodada
           </button>
         ) : (
@@ -171,6 +172,7 @@ export default function ParticipantSelectionExperience({
             ref={drawButtonRef}
             type="button"
             className={styles.drawButton}
+            data-draw-action="primary"
             onClick={onDraw}
             disabled={drawDisabled}
           >
@@ -180,6 +182,7 @@ export default function ParticipantSelectionExperience({
       />
 
       <div className={styles.gridViewport} data-testid="participant-grid-viewport">
+        <div className={styles.gridHeading}><strong>Participantes</strong><span>{presentStudents.length} {presentStudents.length === 1 ? "presente" : "presentes"}</span></div>
         {gridStudents.length === 0 ? (
           <div className={styles.emptyState}>
             <strong>Nenhum participante disponível</strong>

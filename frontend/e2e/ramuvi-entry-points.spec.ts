@@ -38,8 +38,8 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   await expect(page.getByText(/Arena Dev/i)).toHaveCount(0);
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: /Acessar como aluno/ })).toHaveAttribute("href", "/learn");
-  await expect(main.getByRole("link", { name: /Acessar como professor/ })).toHaveAttribute("href", "/teach");
+  await expect(main.getByRole("link", { name: /Entrar como aluno/ })).toHaveAttribute("href", "/learn");
+  await expect(main.getByRole("link", { name: /Entrar como professor/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("link", { name: /Conhecer o Learn/ })).toHaveAttribute("href", "/learn");
   await expect(page.getByRole("link", { name: /Conhecer o Teach/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
@@ -158,7 +158,7 @@ test("v0.12 / Ramuvi: a student session does not open Teach; teacher APIs stay c
   await page.goto("/teach");
   // ...still meets the teacher login: the route name is not an authorization.
   await expect(page.getByRole("heading", { name: "Acesso do professor" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toHaveCount(0);
 
   // The backend enforces ROLE_TEACHER regardless of the interface.
   const anonymous = await request.newContext({ baseURL: apiBaseUrl });
@@ -173,7 +173,7 @@ test("v0.12 / Ramuvi: a student session does not open Teach; teacher APIs stay c
 test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and logs out in place", async ({ page }) => {
   await loginTeacher(page);
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
   const brand = page.getByRole("button", { name: "Ramuvi Teach, voltar para Turmas" });
   await expect(brand).toBeVisible();
   await expect(brand.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
@@ -186,9 +186,9 @@ test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and
 
   // The landing page does not log the teacher out and links back to Teach.
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: /Acessar como professor/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Entrar como professor/ }).click();
   await expect(page).toHaveURL(/\/teach$/);
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole("button", { name: "Abrir menu do professor" }).click();
   await page.getByRole("menuitem", { name: /Sair/ }).click();

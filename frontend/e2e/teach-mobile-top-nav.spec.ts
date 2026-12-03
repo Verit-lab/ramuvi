@@ -1,20 +1,31 @@
-import { expect, test } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import type { ClassroomHub } from "@/lib/classroom-hub";
 
 // Presentation-only test: synthetic teacher and classroom responses, no real session or backend.
 test.use({ serviceWorkers: "block" });
-test("MOB07: compact top tabs preserve five destinations and content flow", async ({ page }) => {
-  const classroom = { id: "11111111-1111-4111-8111-111111111111", name: "Aprendizagem Profissional em Serviços de Vigilância", code: "TEST01", active: true, themeColor: "teal", themeIcon: "security", studentStudyAccessEnabled: true, createdAt: "2026-11-01T00:00:00Z" };
+async function mockTeacher(page: Page, { classroomHub = false, active = true } = {}) {
+  const classroom = { id: "11111111-1111-4111-8111-111111111111", name: "Aprendizagem Profissional em Serviços de Vigilância", code: "TEST01", active, themeColor: "teal", themeIcon: "security", studentStudyAccessEnabled: true, createdAt: "2026-11-01T00:00:00Z" };
   await page.route("**/api/auth/session", route => route.fulfill({ json: { username: "Professor de teste", role: "TEACHER" } }));
-  await page.route("**/api/teacher/capabilities", route => route.fulfill({ json: { classroomHub: false, librarySharing: false, interactive: false } }));
+  await page.route("**/api/teacher/capabilities", route => route.fulfill({ json: { classroomHub, librarySharing: false, interactive: false } }));
   await page.route("**/api/dashboard/bootstrap", route => route.fulfill({ json: { classrooms: [classroom], students: [], enrollments: [], sessions: [], sessionParticipants: [], scoreEvents: [], activities: [] } }));
   await page.route("**/api/student-account-invitations/capabilities", route => route.fulfill({ json: { classroomJoinLinksEnabled: false } }));
   await page.route("**/api/integrations/classrooms/*/summary", route => route.fulfill({ json: { integrations: [] } }));
   await page.route("**/api/journeys?**", route => route.fulfill({ json: [] }));
   await page.route("**/api/integrations/connections", route => route.fulfill({ json: [] }));
+  return classroom;
+}
+
+test("MOB07: compact top tabs preserve five destinations and content flow", async ({ page }) => {
+  const classroom = await mockTeacher(page);
   await page.goto("/teach?tela=turma&turma=" + classroom.id);
   const nav = page.getByRole("navigation", { name: "Navegação da turma" });
   await expect(nav).toBeVisible();
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  const hero = page.getByTestId("classroom-home-hero");
+  const session = page.getByTestId("classroom-session-panel");
+  await expect(session).toBeVisible();
+  expect(await hero.evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
+  await expect(hero.getByTestId("classroom-session-panel")).toHaveCount(0);
   for (const width of [320, 390, 430, 768, 1023, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ["light", "dark"]) {
@@ -25,6 +36,8 @@ test("MOB07: compact top tabs preserve five destinations and content flow", asyn
         const content = el.nextElementSibling!.getBoundingClientRect();
         return { position: getComputedStyle(el).position, top: rect.top, bottom: rect.bottom, headerBottom: header.bottom, contentTop: content.top, overflow: document.documentElement.scrollWidth-innerWidth, items: [...el.querySelectorAll("button")].map(btn => { const b = btn.getBoundingClientRect(); return { text: btn.querySelector("strong")?.textContent, width: b.width, height: b.height, left: b.left, right: b.right }; }) };
       });
+      expect(await hero.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
+      expect(await session.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("1px");
       expect(geometry.position).not.toBe("fixed");
       expect(geometry.top).toBeGreaterThanOrEqual(geometry.headerBottom - 1);
       expect(geometry.bottom).toBeLessThanOrEqual(geometry.contentTop + 1);
@@ -53,4 +66,51 @@ test("MOB07: compact top tabs preserve five destinations and content flow", asyn
   }
   await page.keyboard.press("Escape");
   await expect(profile).toBeFocused();
+});
+
+test("MOB14: hub states use an independent compact panel", async ({ page }) => {
+  const classroom = await mockTeacher(page, { classroomHub: true });
+  const activeSession = {
+    id: "22222222-2222-4222-8222-222222222222",
+    title: "Sessão de teste",
+    status: "ACTIVE" as const,
+    startedAt: "2026-12-03T12:00:00Z",
+    endedAt: null,
+    participantCount: 1,
+    presentCount: 1,
+    connectedCount: 1,
+    activeMinutes: 10,
+    stale: false,
+  };
+  const hub: ClassroomHub = {
+    classroom,
+    activeSession: null,
+    recentSessions: [],
+    totals: { activeStudents: 1, publishedJourneys: 0, draftJourneys: 0, activities: 0, sessions: 0 },
+  };
+  await page.route("**/api/classrooms/*/hub", route => route.fulfill({ json: hub }));
+  for (const state of ["start", "resume", "stale", "disabled"] as const) {
+    hub.classroom.active = state !== "disabled";
+    hub.activeSession = state === "start" || state === "disabled" ? null : { ...activeSession, stale: state === "stale" };
+    await page.goto("/teach?tela=turma&turma=" + classroom.id);
+    const hero = page.getByTestId("classroom-home-hero");
+    const panel = page.getByTestId("classroom-hub-primary");
+    await expect(panel).toHaveAttribute("data-state", state);
+    await expect(hero.getByTestId("classroom-hub")).toHaveCount(0);
+    expect(await hero.evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-home-operations");
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+        for (const button of await panel.getByRole("button").all()) {
+          const box = await button.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
+    }
+    if (state === "disabled") await expect(panel.getByRole("button")).toHaveCount(0);
+  }
 });

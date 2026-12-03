@@ -105,7 +105,7 @@ async function login(page: Page) {
   });
   await expectOk(loginResponse, "Login do navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 }
 
 async function setThemeAndReload(page: Page, theme: "dark" | "light") {
@@ -114,7 +114,7 @@ async function setThemeAndReload(page: Page, theme: "dark" | "light") {
   }, theme);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
 }
 
 test.describe("Classroom overview MVP contract", () => {
@@ -164,7 +164,7 @@ test.describe("Classroom overview MVP contract", () => {
     ).toHaveAttribute("aria-current", "page");
 
     await navigation.getByRole("button", { name: "Turmas" }).click();
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
 
     const search = page.getByLabel("Buscar turma por nome ou código");
     await search.fill(activeClassroom.name);
@@ -189,7 +189,7 @@ test.describe("Classroom overview MVP contract", () => {
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
 
     await navigation.getByRole("button", { name: "Turmas" }).click();
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
 
     const selectedCard = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
     await expect(selectedCard).toHaveClass(/selected/);
@@ -222,7 +222,7 @@ test.describe("Classroom overview MVP contract", () => {
       await expect(lifecycle.getByRole("button", { name: classroom.active ? "Arquivar turma" : "Reativar turma", exact: true })).toBeVisible();
       await expect(page.locator("#classroom-settings-danger").getByRole("button", { name: "Excluir esta turma" })).toBeVisible();
       await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Turmas" }).click();
-      await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
     }
   });
 

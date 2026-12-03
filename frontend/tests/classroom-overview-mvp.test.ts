@@ -25,7 +25,7 @@ test("classroom overview stays focused on discovery and entry", () => {
   const overview = overviewSource();
 
   assert.match(overview, /Buscar turma por nome ou código/);
-  assert.match(overview, /Acesso recente/);
+  assert.match(overview, /Recentes/);
   assert.match(overview, /ClassroomSignature/);
   assert.match(read("components/teacher/ClassroomSignature.tsx"), /classroom\.active \? "Turma ativa" : "Turma inativa"/);
   assert.doesNotMatch(overview, /onOpenIntegrations/);
@@ -37,7 +37,7 @@ test("overview I3.1: clear metric labels, single-pass counts and centralized man
   const overview = read("components/teacher/OverviewView.tsx");
   const css = read("styles/classroom-overview.css");
 
-  assert.match(overview, /label="Sessões da Arena"/);
+  assert.match(overview, /label="Sessões ativas"/);
   assert.doesNotMatch(overview, /Sessões agora/);
   assert.match(overview, /vínculos, não alunos únicos/);
   assert.match(overview, /buildClassroomCardCounts\(data\.enrollments, data\.activities\)/);

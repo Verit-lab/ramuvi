@@ -66,9 +66,8 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
     <div className="stack-lg overview-page">
       <header className="overview-page-header">
         <div>
-          <span className="eyebrow accent">TURMAS</span>
-          <h1>Suas turmas</h1>
-          <p>Encontre rapidamente uma turma e continue o trabalho no contexto certo.</p>
+          <span className="eyebrow accent">GESTÃO DE ENSINO</span>
+          <h1>Turmas</h1>
         </div>
         <button className="button primary overview-new-classroom" onClick={() => setCreateOpen(true)}>
           + Nova turma
@@ -79,7 +78,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
         <Metric label="Turmas ativas" value={activeCount.toString()} hint={`${data.classrooms.length} cadastradas`} />
         <Metric label="Matrículas ativas" value={activeEnrollments.length.toString()} hint="vínculos, não alunos únicos" />
         <Metric label="Atividades" value={data.activities.length.toString()} hint="conteúdo preparado" />
-        <Metric label="Sessões da Arena" value={activeSessions.length.toString()} hint="em andamento agora" />
+        <Metric label="Sessões ativas" value={activeSessions.length.toString()} hint="em andamento agora" />
       </div>
 
       <div className="overview-toolbar">
@@ -95,7 +94,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por nome ou código"
+              placeholder="Buscar turma"
               aria-label="Buscar turma por nome ou código"
             />
             {query && (
@@ -118,7 +117,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             onChange={(event) => setSortMode(event.target.value as ClassroomSortMode)}
             aria-label="Ordenar cards das turmas"
           >
-            <option value="RECENT">Acesso recente</option>
+            <option value="RECENT">Recentes</option>
             <option value="NAME_ASC">Nome A–Z</option>
             <option value="NAME_DESC">Nome Z–A</option>
             <option value="CODE_ASC">Código A–Z</option>
@@ -140,7 +139,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
       {!data.classrooms.length ? (
         <EmptyState
           title="Crie sua primeira turma"
-          text="Turmas é o ponto de entrada da Ramuvi. Crie uma turma e adicione alunos quando estiver pronto."
+          text="Crie uma turma para organizar jornadas, atividades e convidar alunos."
           actionLabel="+ Nova turma"
           onAction={() => setCreateOpen(true)}
         />

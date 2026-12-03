@@ -88,7 +88,7 @@ async function loginAndOpenClassroom(page: Page, classroomName: string) {
   });
   await expectOk(loginResponse, "Login do navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 
   const card = page.locator("article.overview-class-card").filter({ hasText: classroomName });
   await expect(card).toBeVisible();
@@ -142,6 +142,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
   await assertClassroomGutter(page, `Início ${viewport.width}px`);
   await expect(page.getByText("INÍCIO DA TURMA", { exact: true })).toBeVisible();
   await expect(page.getByTestId("classroom-session-panel")).toBeVisible();
+  expect(await page.getByTestId("classroom-home-hero").evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
   await expect(page.getByTestId("classroom-session-action")).toBeVisible();
   await expect(page.getByTestId("classroom-summary")).toBeVisible();
   await expect(page.getByTestId("classroom-integration-workspace")).toBeVisible();
@@ -179,7 +180,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
 
   const panel = page.getByTestId("classroom-session-panel");
   const action = page.getByTestId("classroom-session-action");
-  const state = panel.getByText(/Nenhuma sessão em andamento|SESSÃO EM ANDAMENTO/).first();
+  const state = panel.getByText(/Nenhuma sessão ativa|SESSÃO EM ANDAMENTO/).first();
   const copy = state.locator("..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
   expect(copyBox).not.toBeNull();
@@ -513,7 +514,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await expect(start).toBeEnabled();
   });
 
-  test("H06: identidade decorativa respeita tema da turma e contorno do card", async ({ page }) => {
+  test("H06: identidade decorativa respeita tema da turma e seção independente", async ({ page }) => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const hero = page.getByTestId("classroom-home-hero");
     const glyph = page.getByTestId("classroom-home-glyph");
@@ -532,9 +533,8 @@ test.describe.serial("Classroom Home responsive contract", () => {
           const matrix = new DOMMatrixReadOnly(g.transform);
           return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
         });
-        expect(appearance.border).toBe(width <= 640 ? "0px" : "1px");
-        if (width <= 640) expect(appearance.gradient).toBe("none");
-        else expect(appearance.gradient).toContain("linear-gradient");
+        expect(appearance.border).toBe("0px");
+        expect(appearance.gradient).toBe("none");
         expect(appearance.stripe).toBe("none");
         expect(appearance.opacity).toBeGreaterThan(0);
         expect(appearance.opacity).toBeLessThanOrEqual(0.12);
@@ -542,9 +542,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.leftInset).toBeGreaterThanOrEqual(8);
         expect(appearance.rightInset).toBeGreaterThanOrEqual(8);
         expect(appearance.topInset).toBeGreaterThanOrEqual(0);
-        expect(appearance.fontSize).toBeGreaterThanOrEqual(width <= 640 ? 56 : 80);
-        expect(appearance.fontSize).toBeLessThanOrEqual(120);
-        if (width >= 1440) expect(appearance.fontSize).toBe(120);
+        expect(appearance.fontSize).toBe(48);
         expect(appearance.bottomInset).toBeGreaterThanOrEqual(8);
         expect(appearance.pointer).toBe("none");
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
@@ -573,7 +571,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
           await expect(
-            page.getByText("Nenhuma sessão em andamento", { exact: true }),
+            page.getByText("Nenhuma sessão ativa", { exact: true }),
           ).toBeVisible();
           await expect(page.getByRole("button", { name: /Abrir Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);

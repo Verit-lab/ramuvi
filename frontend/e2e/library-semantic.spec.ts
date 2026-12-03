@@ -48,7 +48,7 @@ async function login(page: Page) {
   });
   await expectOk(response, "Login navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 }
 
 test.describe("Semantic Library v0.8", () => {

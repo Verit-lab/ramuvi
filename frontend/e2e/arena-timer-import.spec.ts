@@ -35,7 +35,7 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   expect(session.ok()).toBe(true);
 
   await page.goto("/teach");
-  await expect(page.getByRole("heading",{name:"Suas turmas"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Turmas",exact:true})).toBeVisible();
   await page.locator("article.overview-class-card").filter({hasText:name}).click();
   await page.getByRole("tab",{name:"Atividades"}).click();
   await page.getByRole("button",{name:"Colar JSON",exact:true}).click();
@@ -53,7 +53,7 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   // Reload deliberately discards the synthetic unsaved draft; no activity is persisted.
   await page.goto("/teach");
   await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Turmas",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Suas turmas"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Turmas",exact:true})).toBeVisible();
   await page.locator("article.overview-class-card").filter({hasText:name}).click();
   await page.getByRole("tab",{name:"Início",exact:true}).click();
   await page.getByRole("button",{name:/Retomar sessão/}).click();

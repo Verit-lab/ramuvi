@@ -58,7 +58,7 @@ async function login(page: Page, targetPath = "/teach") {
   );
   await page.goto(targetPath);
   if (targetPath === "/teach") {
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
   }
 }
 
@@ -73,7 +73,7 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
     await expect(page).toHaveURL(/\?tela=biblioteca$/);
 
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/teach$/);
 
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroom.name }).click();
@@ -93,7 +93,7 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
     await expect(page).toHaveURL(new RegExp(`tela=turma&turma=${fixture.classroom.id}$`));
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
 
     await page.goForward();
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
@@ -178,7 +178,7 @@ test.describe("Journey catalogue failure", () => {
 test("a link to a classroom that no longer exists falls back to the classroom list", async ({ page }) => {
   await login(page);
   await page.goto("/teach?tela=turma&turma=00000000-0000-0000-0000-000000000000&aba=jornadas");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/teach$/);
 });
 

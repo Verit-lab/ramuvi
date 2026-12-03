@@ -25,6 +25,17 @@ A identidade C4.3 (aceita em 01/12/2026) é a base visual a partir da v0.14. Det
 - Tema: Sistema por padrão, fallback claro.
 - Marca: SVG é o formato mestre. Reutilizar `components/brand/RamuviMark.tsx` (Marco, geometria de redução) e `components/brand/RamuviLockup.tsx` (assinaturas Ramuvi, Teach e Learn); não substituir por letras, fontes de catálogo, emoji ou PNG em superfícies HTML. Preservar proporções, viewBox, antialiasing padrão, contraste nos temas e nome acessível. Usar assinatura integral quando houver espaço; em áreas compactas, usar o símbolo oficial e preservar o contexto acessível. PNG somente para compatibilidade (Apple Touch, PWA maskable, fallback) ou exportações que exijam raster, sempre derivado do vetor. Não fixar um mínimo de largura sem validação visual e responsiva.
 
+## Composição mobile e conteúdo operacional (v0.14)
+
+- Margem útil de 16 px, respeitando a área segura do dispositivo. Um único shell é responsável por cada inset; não somar novamente em filhos.
+- Navegação contextual Teach com cinco destinos superiores em fluxo, sem sobrepor conteúdo. Arena: header compacto de 52–56 px de referência, controles >=44 px, sem moldura redundante.
+- Identidade, próxima ação e operações de apoio são seções irmãs. Card representa uma unidade funcional; não usar card para delimitar toda a página nem empilhar bordas decorativas.
+- Usar títulos responsivos, espaços de 4/8 px e intervalos de 16–24 px entre seções, reconciliando tokens e largura real. Não reduzir fonte para forçar uma linha; campos nativos mantêm 16 px.
+- Eyebrow contextualiza; título identifica; descrição explica algo não evidente; CTA comunica ação. Estado vazio recebe orientação; fluxos recorrentes não repetem instruções. Estado live usa texto e cor localizada, não fundo de alerta integral.
+- Landing: header “Sou aluno / Sou professor”; CTAs “Entrar como aluno / Entrar como professor”; ingresso por código preserva GET /join. Marca integral quando couber, símbolo oficial em largura estreita.
+- Métricas da visão de turmas têm ordem vertical estável; filtros e ordenação mantêm seleção acessível. Em largura extrema, permitir reflow sem ocultar funcionalidade.
+- Evidências de revisão vinculadas ao SHA, breakpoint, tema e cenário. Automação não substitui homologação física.
+
 ## Tipografia
 
 | Papel | Token | Referência |

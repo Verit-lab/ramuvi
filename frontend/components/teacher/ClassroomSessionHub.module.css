@@ -13,11 +13,11 @@
 }
 
 .primaryLive {
-  border-color: var(--success, #2f9e6e);
+  border-color: var(--ds-border);
 }
 
 .primaryStale {
-  border-color: var(--warning, #c98a00);
+  border-color: var(--ds-border);
 }
 
 .kicker {
@@ -131,4 +131,24 @@
   display: grid;
   gap: 0.25rem;
   margin: 0.75rem 0;
+}
+
+/* MOB14: state is communicated locally; only the primary operation is boxed. */
+.hub { min-width: 0; }
+.hub > h3 { margin: 0; font-size: var(--font-size-section-title); }
+.primaryLive .kicker { color: var(--ds-live); }
+.primaryLive .kicker::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .45rem; border-radius: 50%; background: currentColor; vertical-align: .08em; }
+.primaryStale .kicker { color: var(--ds-warning-text, var(--warning)); }
+@media (max-width: 640px) {
+  .hub { gap: .75rem; }
+  .primary { gap: .55rem; padding: .875rem; }
+  .hint { font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+  .startRow, .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .startRow input { box-sizing: border-box; min-width: 0; }
+  .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-block: 1px solid var(--ds-border); }
+  .totals div { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; padding: .65rem .25rem; min-width: 0; overflow-wrap: anywhere; }
+  .totals dt { text-transform: none; letter-spacing: 0; }
+  .totals dd { font-size: 1.1rem; }
+  .history { gap: 0; }
+  .history li { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; padding: .65rem 0; }
 }

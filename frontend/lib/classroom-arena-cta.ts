@@ -5,7 +5,6 @@ export type ClassroomArenaCta = {
   title: string;
   description: string;
   buttonLabel: string;
-  supportingLabel: string;
   disabled: boolean;
   live: boolean;
   tone: ClassroomArenaCtaTone;
@@ -18,11 +17,10 @@ export function classroomArenaCtaState(
 ): ClassroomArenaCta {
   if (!classroomActive) {
     return {
-      eyebrow: "ARENA INDISPONÍVEL",
-      title: "Reative a turma para iniciar uma sessão",
+      eyebrow: "TURMA INATIVA",
+      title: "Arena indisponível",
       description: "O histórico continua disponível, mas novas sessões ficam bloqueadas enquanto a turma estiver inativa.",
       buttonLabel: "Arena indisponível",
-      supportingLabel: "Reative a turma para voltar a iniciar sessões.",
       disabled: true,
       live: false,
       tone: "disabled",
@@ -34,9 +32,8 @@ export function classroomArenaCtaState(
     return {
       eyebrow: "SESSÃO EM ANDAMENTO",
       title: sessionTitle,
-      description: "Retome a condução da sessão exatamente do ponto em que ela está.",
+      description: "",
       buttonLabel: "Retomar sessão",
-      supportingLabel: "Retomar a sessão atual",
       disabled: false,
       live: true,
       tone: "resume",
@@ -45,11 +42,10 @@ export function classroomArenaCtaState(
   }
 
   return {
-    eyebrow: "PRONTO PARA A SESSÃO",
-    title: "Preparar uma nova sessão",
-    description: "Abra a sessão da Arena para usar sorteio, Timer, Nuvem de Palavras, Buzzer e demais dinâmicas.",
+    eyebrow: "ARENA",
+    title: "Nenhuma sessão ativa",
+    description: "",
     buttonLabel: "Abrir Arena",
-    supportingLabel: "Preparar uma nova sessão agora",
     disabled: false,
     live: false,
     tone: "start",

@@ -35,6 +35,8 @@ test("Boss Battle belongs to the primary Arena dynamics", () => {
 
 test("v0.14 Home uses sessão for the meeting, Arena for the module", () => {
   assert.doesNotMatch(arena, /AULA EM ANDAMENTO/);
-  assert.match(arena, /SESSÃO EM ANDAMENTO/);
-  assert.match(cta, /Retomar a sessão atual/);
+  assert.match(cta, /SESSÃO EM ANDAMENTO/);
+  assert.match(arena, /arenaCta.eyebrow/);
+  assert.match(cta, /buttonLabel: "Retomar sessão"/);
+  assert.doesNotMatch(cta, /Retomar a sessão atual/);
 });

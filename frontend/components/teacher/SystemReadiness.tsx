@@ -42,6 +42,7 @@ export function SystemReadiness({ apiError, refreshClassroomDomain }: {
     <dl className="settings-health-grid">
       <div><dt>Backend</dt><dd>{result ? result.status === "UP" ? "Disponível" : "Indisponível" : "Não verificado"}</dd></div>
       <div><dt>Banco de dados</dt><dd>{result ? result.database === "UP" ? "Disponível" : result.database === "DOWN" ? "Indisponível" : "Não verificado" : "Não verificado"}</dd></div>
+      <div><dt>Build da interface</dt><dd data-testid="frontend-build-identity">{process.env.RAMUVI_BUILD_IDENTITY ?? "unknown+unknown"}</dd></div>
       <div><dt>Versão da API</dt><dd>{result?.version && result.version !== "unknown" ? result.version : "Não informada"}</dd></div>
       <div><dt>Revisão da API</dt><dd>{result?.buildSha && result.buildSha !== "unknown" ? result.buildSha.slice(0, 12) : "Não informada"}</dd></div>
     </dl>

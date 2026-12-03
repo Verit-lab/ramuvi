@@ -1087,6 +1087,20 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       const trigger = page.getByRole("button", { name: "Abrir menu da Arena" });
       await expect(trigger).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      const chrome = await page.locator(".arena-cockpit-nav").evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const parent = el.closest(".arena-content-full")!;
+        const style = getComputedStyle(el);
+        const shellStyle = getComputedStyle(parent);
+        return { height: box.height, top: box.top, border: style.borderTopWidth, padding: parseFloat(shellStyle.paddingTop), left: box.left, right: box.right };
+      });
+      expect(chrome.height, `compact header at ${width}px`).toBeLessThanOrEqual(56);
+      expect(chrome.top).toBeGreaterThanOrEqual(chrome.padding - 1);
+      expect(chrome.padding).toBeGreaterThanOrEqual(8);
+      expect(chrome.border).toBe("0px");
+      expect(chrome.left).toBeGreaterThanOrEqual(15);
+      expect(chrome.right).toBeLessThanOrEqual(width - 15);
+      await expect(trigger).toBeInViewport();
       await trigger.click();
       const drawer = page.getByRole("dialog", { name: "Menu da Arena" });
       await expect(drawer).toBeVisible();
@@ -1463,6 +1477,17 @@ test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compac
       });
       expect(structure.immediatelyFollowedByGrid, "Sorteio should not introduce a second toolbar card").toBe(true);
       expect(structure.headerHeight, `Sorteio header too tall at ${width}px`).toBeLessThan(225);
+      if (width <= 768) {
+        const draw = drawHeader.getByRole("button", { name: "Sortear participante" });
+        const settings = drawHeader.getByRole("button", { name: /Ajustes/ });
+        const [headerBox, drawBox, settingsBox] = await Promise.all([drawHeader.boundingBox(), draw.boundingBox(), settings.boundingBox()]);
+        expect(drawBox!.width).toBeGreaterThanOrEqual(headerBox!.width - 2);
+        expect(drawBox!.height).toBeGreaterThanOrEqual(44);
+        expect(settingsBox!.width).toBeGreaterThanOrEqual(44);
+        expect(settingsBox!.height).toBeGreaterThanOrEqual(44);
+        expect(await page.getByTestId("participant-grid-viewport").evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
+      }
+
       await selectArenaNavigation(page, "Enquete");
       const pollHeader = page.getByTestId("dynamic-header");
       const size = await pollHeader.boundingBox();
@@ -1489,7 +1514,18 @@ test("v0.10 projector: global toggle tracks a real projector tab and closes it",
     await enable.click();
     const projector = await opened;
     await projector.waitForLoadState("domcontentloaded");
-    await expect(projector.getByText("Modo Projetor", { exact: true })).toBeVisible();
+    await expect(projector.getByTestId("projector-view")).toBeVisible();
+    // Chrome may auto-retract; the compact brand hides its text below 761px.
+    // Verify the actual projector connection instead of a decorative label.
+    await expect(projector.getByTestId("projector-connection")).toHaveText("Sincronizado", { timeout: 15000 });
+    const view = projector.getByTestId("projector-view");
+    const brandText = projector.getByText("Modo Projetor", { exact: true });
+    await expect(brandText).toHaveCount(1);
+    if (await projector.evaluate(() => innerWidth) <= 760) {
+      await expect(brandText).toBeHidden();
+    } else if (await view.getAttribute("data-header") === "visible") {
+      await expect(brandText).toBeVisible();
+    }
     const disable = page.getByRole("button", { name: "Desativar projetor" });
     await expect(disable).toHaveAttribute("aria-pressed", "true", { timeout: 9000 });
     await selectArenaNavigation(page, "Quiz");

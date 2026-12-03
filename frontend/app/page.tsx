@@ -96,6 +96,7 @@ export default function LandingPage() {
             aria-label={`${BRAND.name}, página inicial`}
           >
             <RamuviLockup className={styles.logoVector} />
+            <RamuviMark size={28} className={styles.compactMark} />
           </Link>
           <nav className={styles.nav} aria-label="Navegação principal">
             <a href="#como-funciona" className={styles.navAnchor}>
@@ -122,20 +123,16 @@ export default function LandingPage() {
               <span>Aprenda no seu ritmo.</span>
             </h1>
             <p className={styles.heroText}>
-              Da preparação da aula ao progresso de cada aluno: turmas, jornadas, atividades e
-              sessões da Arena em uma só plataforma.
+              Organize aulas, participe de atividades e acompanhe a aprendizagem em uma só plataforma.
             </p>
             <div className={styles.heroActions} aria-label="Escolha seu ambiente">
               <Link href={ENTRY_ROUTES.learn} className={styles.primary}>
-                Acessar como aluno <span aria-hidden="true">→</span>
+                Entrar como aluno <span aria-hidden="true">→</span>
               </Link>
               <Link href={ENTRY_ROUTES.teach} className={styles.secondary}>
-                Acessar como professor <span aria-hidden="true">→</span>
+                Entrar como professor <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <p className={styles.heroHint}>
-              Já participa de uma turma? Continue pelo Learn.
-            </p>
           </div>
 
           <section className={styles.quickJoin} aria-labelledby="code-title">

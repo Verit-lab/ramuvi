@@ -22,7 +22,7 @@ test("v0.13.4 I4: import, literal rendering, local transitions, revision isolati
   }
   expect(enabled).toBe(true);
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
   await page.getByRole("button", { name: "Recursos interativos" }).click();
   await expect(page.getByRole("heading", { name: "Recursos interativos" })).toBeVisible();

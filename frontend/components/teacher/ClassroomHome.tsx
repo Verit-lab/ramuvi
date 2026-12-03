@@ -169,48 +169,56 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             </button>
           </div>
         </div>
-
-        {!hub && <div className={`${classroomHomeStyles.sessionPanel} ${arenaCta.live ? classroomHomeStyles.sessionPanelLive : ""} ${arenaCta.disabled ? classroomHomeStyles.sessionPanelDisabled : ""}`} data-testid="classroom-session-panel">
-          <div className={classroomHomeStyles.sessionCopy}>
-            <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
-              {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
-              {arenaCta.live ? "SESSÃO EM ANDAMENTO" : "ARENA"}
-            </span>
-            <strong className={classroomHomeStyles.sessionTitle}>
-              {arenaCta.live
-                ? arenaCta.title
-                : arenaCta.disabled
-                  ? "Arena indisponível"
-                  : "Nenhuma sessão em andamento"}
-            </strong>
-            <p>{arenaCta.description}</p>
-            {arenaCta.live && sessionParticipants.length > 0 && (
-              <small className={classroomHomeStyles.sessionMeta}>
-                {presentParticipantCount} de {students.length} {students.length === 1 ? "aluno" : "alunos"} · {presentParticipantCount === 1 ? "presente" : "presentes"}
-              </small>
-            )}
-          </div>
-
-          <button
-            className={`${classroomHomeStyles.sessionAction} ${
-              arenaCta.tone === "start"
-                ? classroomHomeStyles.sessionActionStart
-                : arenaCta.tone === "resume"
-                  ? classroomHomeStyles.sessionActionResume
-                  : classroomHomeStyles.sessionActionDisabled
-            }`}
-            onClick={onOpenArena}
-            disabled={arenaCta.disabled}
-            data-testid="classroom-session-action"
-          >
-            <span className={classroomHomeStyles.sessionActionIcon} aria-hidden>{arenaCta.icon}</span>
-            <span className={classroomHomeStyles.sessionActionContent}>
-              <strong>{arenaCta.buttonLabel}</strong>
-              <small>{arenaCta.supportingLabel}</small>
-            </span>
-          </button>
-        </div>}
       </section>
+
+      {!hub && <section aria-label="Sessão da Arena" style={classroomTheme.style} className={`${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroomHomeStyles.sessionPanel} ${arenaCta.live ? classroomHomeStyles.sessionPanelLive : ""} ${arenaCta.disabled ? classroomHomeStyles.sessionPanelDisabled : ""}`} data-testid="classroom-session-panel">
+        <div className={classroomHomeStyles.sessionCopy}>
+          <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
+            {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
+            {arenaCta.eyebrow}
+          </span>
+          <strong className={classroomHomeStyles.sessionTitle}>
+            {arenaCta.title}
+          </strong>
+          {arenaCta.description && <p>{arenaCta.description}</p>}
+          {arenaCta.live && sessionParticipants.length > 0 && (
+            <small className={classroomHomeStyles.sessionMeta}>
+              {presentParticipantCount} de {students.length} {students.length === 1 ? "aluno" : "alunos"} · {presentParticipantCount === 1 ? "presente" : "presentes"}
+            </small>
+          )}
+        </div>
+
+        <button
+          className={`${classroomHomeStyles.sessionAction} ${
+            arenaCta.tone === "start"
+              ? classroomHomeStyles.sessionActionStart
+              : arenaCta.tone === "resume"
+                ? classroomHomeStyles.sessionActionResume
+                : classroomHomeStyles.sessionActionDisabled
+          }`}
+          onClick={onOpenArena}
+          disabled={arenaCta.disabled}
+          data-testid="classroom-session-action"
+        >
+          <span className={classroomHomeStyles.sessionActionIcon} aria-hidden>{arenaCta.icon}</span>
+          <span className={classroomHomeStyles.sessionActionContent}>
+            <strong>{arenaCta.buttonLabel}</strong>
+          </span>
+        </button>
+      </section>}
+
+      {/* Keep the existing hub capability and lifecycle contract. */}
+      {hub && (
+        <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
+          <ClassroomSessionHub
+            key={classroom.id}
+            classroomId={classroom.id}
+            onOpenArena={onOpenArena}
+            refreshClassroomDomain={hub.refreshClassroomDomain}
+            notify={hub.notify}
+          />
+        </div>
+      )}
 
       <ClassroomStudyAccessNotice
         classroom={classroom}
@@ -228,19 +236,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         onDecided={onStudyAccessUpdated}
         notify={notify}
       />
-
-      {/* Keep the existing hub capability and lifecycle contract. */}
-      {hub && (
-        <div className={classroomHomeStyles.operationsGrid} data-testid="classroom-home-operations">
-          <ClassroomSessionHub
-            key={classroom.id}
-            classroomId={classroom.id}
-            onOpenArena={onOpenArena}
-            refreshClassroomDomain={hub.refreshClassroomDomain}
-            notify={hub.notify}
-          />
-        </div>
-      )}
 
       <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
         <div className={classroomHomeStyles.summaryCard}>
