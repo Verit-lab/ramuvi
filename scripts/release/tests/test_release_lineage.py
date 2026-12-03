@@ -42,6 +42,8 @@ class ReleaseLineageTests(unittest.TestCase):
         self.assertTrue(inherited_ok("0.13.6", "0.13.6"))
         self.assertTrue(inherited_ok("0.13.7", "0.13.7"))
         self.assertFalse(inherited_ok("0.13.8", "0.13.8"), "unregistered version")
+        self.assertTrue(inherited_ok("0.14.0", "0.14.0"))
+        self.assertFalse(inherited_ok("0.14.0", "0.13.7"))
 
     def test_historical_pins_still_fail_closed_without_the_heir(self):
         result = run("verify-v0.10-contract.sh")
@@ -50,31 +52,33 @@ class ReleaseLineageTests(unittest.TestCase):
         self.assertNotEqual(run("verify-v0.10-contract.sh", heir="0.13.8").returncode, 0)
 
     def test_head_contract_runs_the_full_chain_and_passes(self):
-        result = run("verify-v0.13.7-contract.sh")
+        result = run("verify-v0.14.0-contract.sh")
+        self.assertNotEqual(run("verify-v0.13.7-contract.sh").returncode, 0)
+        self.assertEqual(run("verify-v0.13.7-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.6-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.13.6-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.6-contract.sh", heir="0.14.0").returncode, 0)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Contrato v0.13.7", result.stdout)
+        self.assertIn("Contrato v0.14.0", result.stdout)
 
     def test_previous_head_fails_closed_alone_and_passes_only_for_its_heir(self):
         self.assertNotEqual(run("verify-v0.13.5-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.13.5-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.5-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.5-contract.sh", heir="0.13.5").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.2-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.13.2-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.2-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.2-contract.sh", heir="0.13.2").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.3-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.13.3-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.3-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.3-contract.sh", heir="0.13.3").returncode, 0)
         alone = run("verify-v0.13.0-contract.sh")
         self.assertNotEqual(alone.returncode, 0, alone.stdout)
         self.assertNotEqual(run("verify-v0.13.1-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.13.1-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.1-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.13.0-contract.sh", heir="0.13.1").returncode, 0)
-        self.assertEqual(run("verify-v0.13.0-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.13.0-contract.sh", heir="0.14.0").returncode, 0)
         # The older head still accepts only an exact registered heir equal to the artifacts.
         self.assertNotEqual(run("verify-v0.12.7-contract.sh").returncode, 0)
-        self.assertEqual(run("verify-v0.12.7-contract.sh", heir="0.13.7").returncode, 0)
+        self.assertEqual(run("verify-v0.12.7-contract.sh", heir="0.14.0").returncode, 0)
         self.assertNotEqual(run("verify-v0.12.7-contract.sh", heir="0.13.0").returncode, 0)
 
     def test_heads_sharing_a_schema_are_told_apart_by_version(self):
@@ -104,6 +108,7 @@ class ReleaseLineageTests(unittest.TestCase):
             self.assertTrue(check("0.13.4", "0.13.4"))
             self.assertTrue(check("0.13.6", "0.13.6"))
             self.assertTrue(check("0.13.7", "0.13.7"))
+            self.assertTrue(check("0.14.0", "0.14.0"))
             self.assertFalse(check("0.13.5", "0.13.5"))
             self.assertFalse(check(None, "0.13.4"))
             self.assertFalse(check("0.13.3", "0.13.3"))
@@ -147,6 +152,39 @@ class ReleaseLineageTests(unittest.TestCase):
             result = subprocess.run(["bash", "-c", function + f'\nramuvi_sql_has_destructive_statement "{handle.name}"'])
             os.unlink(handle.name)
             self.assertEqual(result.returncode == 0, destructive, sql)
+
+    def test_candidate_rejects_changed_duplicate_and_future_migrations(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+            extra = ["scripts/release/verify-v0.14.0-contract.sh", "docs/v0.14/RELEASE_ACCEPTANCE_TEMPLATE.json"]
+            for name in set(tracked + extra) - {""}:
+                source = ROOT / name
+                if source.is_file():
+                    dest = root / name
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, dest)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            contract = root / "scripts/release/verify-v0.14.0-contract.sh"
+            migrations = root / "backend/src/main/resources/db/migration"
+            original = migrations / "V87__expand_classroom_symbols.sql"
+            sql = original.read_text()
+            def verify():
+                return subprocess.run([str(contract)], cwd=root, capture_output=True, text=True)
+            baseline = verify()
+            self.assertEqual(baseline.returncode, 0, baseline.stderr)
+            original.write_text(sql + "\ndelete from classrooms;\n")
+            self.assertNotEqual(verify().returncode, 0)
+            original.write_text(sql)
+            duplicate = migrations / "V87__duplicate.sql"
+            duplicate.write_text("select 1;\n")
+            self.assertNotEqual(verify().returncode, 0)
+            duplicate.unlink()
+            (migrations / "V88__unexpected.sql").write_text("select 1;\n")
+            self.assertNotEqual(verify().returncode, 0)
 
     def test_every_registered_heir_has_an_executable_contract(self):
         script = f'source "{RELEASE}/release-lineage.sh"; printf "%s\\n" "${{RAMUVI_RELEASE_HEIRS[@]}}"'

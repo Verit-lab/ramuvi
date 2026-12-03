@@ -8,7 +8,16 @@ fail(){ printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 VERSION=0.13.6
 [[ "$(ramuvi_heir_entry "$VERSION")" == "0.13.6|86|verify-v0.13.6-contract.sh" ]] || fail "release não registrada"
 heir="${RAMUVI_CONTRACT_HEIR:-$VERSION}"
-if [[ "$heir" != "$VERSION" ]]; then ramuvi_inherited_version_ok "$heir" || fail "herdeira não registrada"; fi
+max_head=86
+if [[ "$heir" != "$VERSION" ]]; then
+  ramuvi_inherited_version_ok "$heir" || fail "herdeira não registrada"
+  # A registered heir may exceed V86 only up to its own registered schema head;
+  # its own contract must then pin the newer migrations exactly.
+  heir_entry="$(ramuvi_heir_entry "$heir")" || fail "herdeira não registrada"
+  heir_head="${heir_entry#*|}"; heir_head="${heir_head%%|*}"
+  [[ "$heir_head" =~ ^[0-9]+$ ]] && (( 10#$heir_head >= 86 )) || fail "cabeça da herdeira inválida"
+  max_head=$((10#$heir_head))
+fi
 ARENA_RELEASE_VERSION="$heir" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
 RAMUVI_CONTRACT_HEIR="$heir" "$SCRIPT_DIR/verify-v0.13.5-contract.sh" >/dev/null
 MIGRATIONS=backend/src/main/resources/db/migration
@@ -18,7 +27,7 @@ for version in 84 85 86; do
 done
 for file in "$MIGRATIONS"/V*__*.sql; do
   name="${file##*/}"
-  if [[ "$name" =~ ^V([0-9]+)__ ]] && (( 10#${BASH_REMATCH[1]} > 86 )); then fail "$name exige nova decisão"; fi
+  if [[ "$name" =~ ^V([0-9]+)__ ]] && (( 10#${BASH_REMATCH[1]} > max_head )); then fail "$name exige nova decisão"; fi
 done
 eval "$(awk '/^ramuvi_sql_has_destructive_statement\(\) \{/,/^\}/' "$SCRIPT_DIR/verify-v0.12.7-contract.sh")"
 v85="$MIGRATIONS/V85__live_lesson_material_grants.sql"
