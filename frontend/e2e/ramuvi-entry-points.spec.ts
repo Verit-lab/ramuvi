@@ -80,6 +80,44 @@ test("v0.12 / Ramuvi: landing is usable at 320px and by keyboard", async ({ page
   expect(outline).not.toBe("none");
 });
 
+test("v0.14 / PUB: compact header, session entry before demo and illustrative trail", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  const join = page.getByRole("region", { name: "Recebeu um código de sessão?" });
+  const story = page.getByRole("region", { name: "Uma turma. Dois ambientes." });
+  await expect(story.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
+  await expect(story.getByText("1 de 3 concluídos")).toBeVisible();
+  await expect(story.getByText("Bloqueado", { exact: true })).toBeVisible();
+  await expect(story.getByText(/Exemplo ilustrativo da experiência/)).toBeVisible();
+  await expect(join.locator("form")).toHaveAttribute("action", "/join");
+  await expect(join.locator("form")).toHaveAttribute("method", "get");
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const geometry = await page.evaluate(() => {
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const code = document.querySelector("#code-title")!.getBoundingClientRect();
+        const demo = document.querySelector("#ambientes")!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll("header nav a")).filter(el => getComputedStyle(el).display !== "none").map(el => el.getBoundingClientRect().height);
+        return { height: header.height, codeTop: code.top, demoTop: demo.top, ctas, overflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(geometry.overflow, `${width}px ${theme}`).toBeLessThanOrEqual(1);
+      for (const height of geometry.ctas) expect(height).toBeGreaterThanOrEqual(44);
+      if (width < 832) {
+        expect(geometry.height).toBeLessThanOrEqual(68);
+        expect(geometry.codeTop).toBeLessThan(geometry.demoTop);
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(nav.getByRole("link", { name: "Sou aluno" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Sou professor" })).toBeVisible();
+  const faq = page.getByText("A Ramuvi funciona sem internet?", { exact: true });
+  await faq.click();
+  await expect(page.getByText(/As sessões da Arena precisam de conexão/)).toBeVisible();
+});
+
 test("v0.12 / Ramuvi: anonymous teacher at /teach gets the Ramuvi Teach login", async ({ page }) => {
   await page.goto("/teach");
   await expect(page).toHaveURL(/\/teach$/);

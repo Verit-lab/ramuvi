@@ -27,18 +27,19 @@ test("Arena destination only opens the existing arena view", () => {
   assert.match(app, /setClassroomTab\("history"\)/);
 });
 
-test("bottom bar is scoped below 1024px, without horizontal scroll and below modals", () => {
+test("compact top navigation is in flow below 1024px, without horizontal scroll", () => {
   const css = read("styles/mobile-reflow.css");
   const start = css.indexOf("@media (max-width: 1023.98px)");
   assert.ok(start > 0, "I2.1 breakpoint");
   const block = css.slice(start, css.indexOf("\n}\n", start));
-  assert.match(block, /position: fixed/);
-  assert.match(block, /env\(safe-area-inset-bottom/);
+  assert.match(block, /\.classroom-workspace \.classroom-section-nav\s*\{\s*position: relative/);
+  assert.match(block, /env\(safe-area-inset-left/);
+  assert.match(block, /env\(safe-area-inset-right/);
+  assert.doesNotMatch(block, /position: fixed|classroom-bottom-nav-space/);
   assert.match(block, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(block, /min-height: 2\.75rem/);
   assert.doesNotMatch(block, /overflow-x: auto|touch-action: pan-x/);
-  const zIndex = Number(block.match(/z-index: (\d+)/)?.[1]);
-  assert.ok(zIndex > 0 && zIndex < 200, "below modal backdrop (200)");
+  assert.doesNotMatch(block, /z-index: \d+/);
   // Desktop retains Arena and uses the same contextual links.
   assert.match(css.slice(0, start), /@media \(min-width: 1024px\)/);
   assert.match(css.slice(0, start), /\.classroom-workspace \.classroom-section-arena\s*\{[\s\S]*?display: inline-flex/);

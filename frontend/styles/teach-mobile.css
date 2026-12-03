@@ -1,4 +1,4 @@
-/* Teach overlay layer: preserve header stacking above workspace and bottom nav,
+/* Teach overlay layer: preserve header stacking above workspace and navigation,
    below the modal layer. The menu remains anchored to its actual trigger. */
 .contextual-topbar {
   z-index: var(--z-dropdown);
@@ -15,7 +15,6 @@
     border-radius: 0;
     background: transparent;
     overflow: visible;
-    --classroom-bottom-nav-height: 3.5rem;
   }
   .classroom-workspace .classroom-section-tab,
   .classroom-workspace .classroom-section-arena { border-radius: 0; padding-block: 4px; }

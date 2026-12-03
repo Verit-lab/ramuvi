@@ -688,7 +688,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     }
   });
 
-  // I2.1 — < 1024px: barra inferior com 5 destinos, sem rolagem horizontal.
+  // MOB07 — < 1024px: abas superiores com 5 destinos, sem rolagem horizontal.
   test("MOB: mobile profile overlays and flat classroom surface", async ({ page }, testInfo) => {
     await page.setViewportSize({width:390,height:844});
     await loginAndOpenClassroom(page, fixture.classroom.name);
@@ -724,7 +724,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await expect(page.getByRole("heading",{name:"Professor e sistema"})).toBeVisible();
   });
 
-  test("mobile: bottom nav shows five destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
+  test("mobile: top nav shows five destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
     test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
@@ -747,15 +747,17 @@ test.describe.serial("Classroom Home responsive contract", () => {
               .filter((item) => getComputedStyle(item).display !== "none");
             const header = document.querySelector<HTMLElement>(".contextual-topbar")!;
             const profile = header.querySelector<HTMLElement>(".topbar-profile")!;
+            window.scrollTo(0, 0);
             const navBounds = navEl.getBoundingClientRect();
-            window.scrollTo(0, document.documentElement.scrollHeight);
             const workspace = document.querySelector<HTMLElement>(".classroom-workspace")!;
-            const lastContent = Array.from(workspace.children).filter((child) => !child.classList.contains("classroom-section-nav")).at(-1)!;
+            const firstContent = Array.from(workspace.children).find((child) => !child.classList.contains("classroom-section-nav"))!;
+            const contentTop = firstContent.getBoundingClientRect().top;
             const result = {
               position: getComputedStyle(navEl).position,
-              navBottomGap: window.innerHeight - navBounds.bottom,
-              navTop: navEl.getBoundingClientRect().top,
-              lastContentBottom: lastContent.getBoundingClientRect().bottom,
+              navTop: navBounds.top,
+              navBottom: navBounds.bottom,
+              headerBottom: header.getBoundingClientRect().bottom,
+              contentTop,
               stripOverflow: strip.scrollWidth - strip.clientWidth,
               navOverflow: navEl.scrollWidth - navEl.clientWidth,
               labels: items.map((item) => item.querySelector("strong")!.textContent),
@@ -770,8 +772,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
             window.scrollTo(0, 0);
             return result;
           });
-          expect(state.position).toBe("fixed");
-          expect(Math.abs(state.navBottomGap), `nav ancorada embaixo em ${width}px`).toBeLessThanOrEqual(1);
+          expect(state.position).toBe("relative");
+          expect(state.navTop, `nav abaixo do cabeçalho em ${width}px`).toBeGreaterThanOrEqual(state.headerBottom - 1);
+          expect(state.navBottom, `nav antes do conteúdo em ${width}px`).toBeLessThanOrEqual(state.contentTop + 1);
           expect(state.labels).toEqual(["Início", "Jornadas", "Atividades", "Alunos", "Arena"]);
           expect(state.stripOverflow, `sem rolagem horizontal em ${width}px`).toBeLessThanOrEqual(1);
           expect(state.navOverflow).toBeLessThanOrEqual(1);
@@ -782,7 +785,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
             expect(item.right).toBeLessThanOrEqual(width + 1);
             expect(item.clipped, `rótulo cortado em ${width}px`).toBe(false);
           }
-          expect(state.lastContentBottom, `conteúdo sob a barra em ${tabName} ${width}px`).toBeLessThanOrEqual(state.navTop + 1);
+
           expect(state.profileGap, `profile inset at ${width}px`).toBeGreaterThanOrEqual(-1);
           expect(state.profileGap, `profile inset at ${width}px / ${tabName}`).toBeLessThanOrEqual(18);
           expect(state.pageOverflow).toBeLessThanOrEqual(1);

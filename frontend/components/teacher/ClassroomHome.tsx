@@ -90,8 +90,8 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
 }
 
 /**
- * Atalho contextual para destinos legados fora da barra
- * inferior. Reaproveita a navegação por aba existente: sem rota nova nem dado novo.
+ * Atalho contextual para destinos legados fora da navegação
+ * principal. Reaproveita a navegação por aba existente: sem rota nova nem dado novo.
  */
 export function ClassroomContextLink({ label, description, onClick, back = false }: {
   label: string;

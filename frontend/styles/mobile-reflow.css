@@ -660,28 +660,19 @@
     justify-self: end;
   }
   .classroom-workspace {
-    --classroom-bottom-nav-height: 4rem;
-    --classroom-bottom-nav-space: calc(var(--classroom-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
-    padding-bottom: var(--classroom-bottom-nav-space);
+    --classroom-nav-height: 3.25rem;
+    padding-bottom: 0;
   }
   .classroom-workspace .classroom-section-nav {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 90;
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
     align-items: stretch;
-    height: auto;
-    min-height: var(--classroom-bottom-nav-height);
-    max-height: none;
+    min-height: var(--classroom-nav-height);
     margin: 0;
-    padding: 0 max(.25rem, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(.25rem, env(safe-area-inset-left, 0px));
-    border-top: 1px solid var(--ds-border, var(--border));
-    border-bottom: 0;
-    background: var(--ds-surface-raised, var(--surface));
-    box-shadow: 0 -.5rem 1.25rem rgba(0, 0, 0, .18);
+    padding: 0 max(.25rem, env(safe-area-inset-right, 0px)) 0 max(.25rem, env(safe-area-inset-left, 0px));
+    border-bottom: 1px solid var(--ds-border, var(--border));
+    background: var(--ds-surface, var(--surface));
   }
   .classroom-workspace .classroom-section-tabs {
     display: grid;
@@ -703,7 +694,7 @@
     gap: .125rem;
     width: 100%;
     min-width: 0;
-    height: var(--classroom-bottom-nav-height);
+    height: var(--classroom-nav-height);
     min-height: 2.75rem;
     max-height: none;
     padding: .375rem .125rem;
@@ -738,7 +729,7 @@
   }
   /* Totals are not pending-work badges. Keep totals in the content. */
   .classroom-workspace .classroom-section-tab > small { display: none; }
-  .classroom-workspace .classroom-section-tab::after { top: 0; bottom: auto; left: 30%; right: 30%; }
+  .classroom-workspace .classroom-section-tab::after { top: auto; bottom: 0; left: 30%; right: 30%; }
   .classroom-workspace .classroom-section-tab.active,
   .classroom-workspace .classroom-section-tab.parent-active { color: var(--text); background: var(--ds-selected-surface); }
   .classroom-workspace .classroom-section-tab.active > span,
@@ -760,8 +751,7 @@
     border-radius: 50%;
     background: var(--ds-live);
   }
-  /* Rodapé fixo do editor de atividade fica acima da barra inferior. */
-  .classroom-workspace .activity-editor-footer { bottom: var(--classroom-bottom-nav-space); }
+  /* The activity footer owns its own bottom inset; navigation is in flow. */
 }
 @media (max-width: 22.5rem) {
   .classroom-workspace .classroom-section-tab > strong,
