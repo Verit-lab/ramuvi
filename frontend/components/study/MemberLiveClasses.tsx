@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { fetchStudentCapabilities } from "@/lib/student-capabilities-api";
 import { useShellStudentCapabilities } from "./StudentCapabilitiesContext";
 import { fetchMemberLiveClasses, joinMemberLiveClass, type MemberLiveClass } from "@/lib/member-live-api";
@@ -12,6 +13,7 @@ import styles from "./study.module.css";
  * Renders nothing while the switch is OFF, so the v0.12.1 flow stays unchanged.
  */
 export default function MemberLiveClasses({ showEmptyState = false }: { showEmptyState?: boolean }) {
+  const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [capabilityChecked, setCapabilityChecked] = useState(false);
   const [classes, setClasses] = useState<MemberLiveClass[]>([]);
@@ -46,7 +48,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     setJoining(sessionId);
     setError("");
     try {
-      window.location.assign(await joinMemberLiveClass(sessionId));
+      router.push(await joinMemberLiveClass(sessionId));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível participar da sessão.");
       setJoining(null);

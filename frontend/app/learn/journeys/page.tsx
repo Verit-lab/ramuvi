@@ -10,13 +10,15 @@ import {
 } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 import { apiFetch } from "@/lib/auth-api";
-import { AccountJourneysUnavailable } from "@/lib/verified-study-api";
+import { StudentAccountSessionUnavailable } from "@/lib/student-oidc-api";
+import { AccountJourneysUnavailable, VerifiedStudyCatalogError } from "@/lib/verified-study-api";
 import { journeyStudyStatus } from "@/lib/learn-home-state";
 
 export default function JourneysPage() {
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
+  const [accountRequired, setAccountRequired] = useState(false);
   const [studyMode, setStudyMode] = useState<"ACCOUNT" | "DEVICE">("DEVICE");
   const [offlineFeatureEnabled, setOfflineFeatureEnabled] = useState(false);
   const [query, setQuery] = useState("");
@@ -30,6 +32,10 @@ export default function JourneysPage() {
   const [needsAccount, setNeedsAccount] = useState(false);
 
   async function refreshJourneys() {
+    setState("loading");
+    setLoadError("");
+    setAccountRequired(false);
+    setJourneys([]);
     try {
       const catalog = await fetchStudyJourneyCatalog();
       setStudyMode(catalog.mode);
@@ -42,7 +48,9 @@ export default function JourneysPage() {
       setState("ready");
       return catalog.mode;
     } catch (caught) {
-      setLoadError(caught instanceof AccountJourneysUnavailable ? caught.message : "");
+      const identityError = (caught instanceof StudyApiError && [401,403].includes(caught.status)) || caught instanceof StudentAccountSessionUnavailable || caught instanceof AccountJourneysUnavailable || (caught instanceof VerifiedStudyCatalogError && [401,403].includes(caught.status));
+      setAccountRequired(identityError);
+      setLoadError(identityError && caught instanceof Error ? caught.message : "Confira sua conexão e tente novamente.");
       setState("error");
       return null;
     }
@@ -197,7 +205,12 @@ export default function JourneysPage() {
 
     {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
     {state === "error" && <div className={styles.error} role="status">
-      {loadError || <>Não foi possível carregar suas Jornadas. Verifique sua conta ou <Link href="/learn">entre novamente</Link>.</>}
+      <p>Não foi possível carregar suas Jornadas.</p>
+      <p>{loadError}</p>
+      <div className={styles.journeyRecovery}>
+        <button type="button" className={styles.button} onClick={() => void refreshJourneys()}>Tentar novamente</button>
+        {accountRequired && <Link href="/learn?account=1">Verificar minha conta</Link>}
+      </div>
     </div>}
     {state === "ready" && groups.map((group) => <section className={styles.journeyGroup} key={group.items[0].classroomId}>
       <div className={styles.sectionHead}><div><span className={styles.groupLabel}>TURMA</span><h2>{group.name}</h2></div></div>

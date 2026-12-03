@@ -45,12 +45,16 @@ function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
 }
 
-export default function StudentJoinFlow({ embedded = false, initialCode = "" }: { embedded?: boolean; initialCode?: string }) {
+export default function StudentJoinFlow({ embedded = false, initialCode = "", memberAccess, onMemberExit }: {
+  embedded?: boolean; initialCode?: string; memberAccess?: StudentJoinAccess; onMemberExit?: (reason?: string) => void;
+}) {
+  const memberMode = memberAccess !== undefined;
+  const [focusMode, setFocusMode] = useState(false);
   const [code, setCode] = useState(() => normalizeJoinCode(initialCode));
   const { scale: studentScale, reducedMotion } = useStudentPreferences();
   const [session, setSession] = useState<PublicSession | null>(null);
   const [identity, setIdentity] = useState("");
-  const [access, setAccess] = useState<StudentJoinAccess | null>(null);
+  const [access, setAccess] = useState<StudentJoinAccess | null>(memberAccess ?? null);
   const [recognizedDevice, setRecognizedDevice] = useState<DeviceRecognition | null>(null);
   const [deviceToken, setDeviceToken] = useState<string | null>(null);
   const [rememberDevice, setRememberDevice] = useState(true);
@@ -124,6 +128,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   }
 
   async function recoverParticipantAccess(message: string) {
+    if (memberMode) { onMemberExit?.(message); return; }
     if (!session) {
       setAccess(null);
       setError(message);
@@ -180,10 +185,11 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   }, [embedded]);
 
   useEffect(() => {
+    if (memberMode) return;
     const queryCode = new URLSearchParams(window.location.search).get("code");
     const entryCode = queryCode || initialCode;
     if (entryCode) void resolveCode(entryCode);
-  }, [initialCode]);
+  }, [initialCode, memberMode]);
 
   useEffect(() => {
     if (!access || sessionFinished) return;
@@ -278,7 +284,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
       }
       if (event.type === "SESSION_FINISHED") {
         setSessionFinished(true);
-        window.sessionStorage.removeItem(studentAccessStorageKey(access.code));
+        if (!memberMode) window.sessionStorage.removeItem(studentAccessStorageKey(access.code));
         setBuzzer({ status: "CLOSED", presses: [] });
         setPollParticipant(emptyPollParticipantState());
         setQuizParticipant(emptyQuizParticipantState());
@@ -381,8 +387,9 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
   function leaveSession() {
     if (!access) return;
+    if (memberMode) { onMemberExit?.(); return; }
     // Leave this short-lived session, while preserving the optional remembered enrolment.
-    window.sessionStorage.removeItem(studentAccessStorageKey(access.code));
+    if (!memberMode) window.sessionStorage.removeItem(studentAccessStorageKey(access.code));
     socketRef.current?.close();
     setAccess(null);
     setSession(null);
@@ -484,7 +491,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
       : undefined,
     [buzzer.roundId, buzzerParticipant.roundId, buzzerParticipant.position],
   );
-  const materialsOnline = Boolean(access && session && !sessionFinished && browserOnline && socketState === "online");
+  const materialsOnline = Boolean(access && (session || memberMode) && !sessionFinished && browserOnline && socketState === "online");
   const materialCatalog = useLessonMaterialCatalog(access?.code ?? "", access?.token ?? "", materialsOnline);
   const winner = buzzer.presses[0];
   const activeQuizRound = quiz.round;
@@ -494,8 +501,9 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
     setQuizDraftAnswer(null);
   }, [activeQuizRound?.id]);
 
+  const Shell = embedded ? "div" : "main";
   return (
-    <main className="student-join-shell" data-live-session={session && access ? "true" : undefined} style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
+    <Shell className="student-join-shell" data-arena-focus={memberMode && focusMode ? "true" : undefined} data-member-arena={memberMode ? "true" : undefined} data-live-session={access ? "true" : undefined} style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
       <section className="student-join-card">
         {!embedded && !access && <div className="student-brand"><RamuviLockup className="student-join-lockup" /><small>Participação na Arena</small></div>}
 
@@ -513,7 +521,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
           </section>
         )}
 
-        {!session && (
+        {!session && !memberMode && (
           <form className="student-join-form" onSubmit={submitCode}>
             <div className="student-join-heading"><span>ENTRAR</span><h1>Código de acesso</h1><p>Use o código da sessão da Arena ou o código J-... de uma Jornada compartilhada pelo professor.</p></div>
             <input className="student-code-input" aria-label="Código da sessão" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" autoFocus />
@@ -542,11 +550,12 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
           </form>
         )}
 
-        {session && access && (
+        {access && (
           <div className="student-live-view">
             <header className="student-live-header">
               <div className="student-live-brand-row">
-                <div className="student-live-brand"><RamuviLockup className="student-live-lockup" /><span>Arena</span></div>
+                <div className="student-live-brand">{!memberMode && <RamuviLockup className="student-live-lockup" />}<span>Arena</span></div>
+                {memberMode && <button type="button" className="student-leave-session" aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>{focusMode ? "Sair do modo foco" : "Modo foco"}</button>}
                 <span className={`student-connection ${socketState}`} role="status" aria-live="polite"><i aria-hidden="true" />{socketState === "online" ? "Conectado" : socketState === "connecting" ? "Conectando…" : socketState === "reconnecting" ? "Reconectando…" : "Offline"}</span>
               </div>
               <div className="student-live-top">
@@ -594,7 +603,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               {!sessionFinished && liveStage.sessionId === access.sessionId
                 && liveStage.primary.type === "MATERIAL" && liveStage.primary.sourceId && (
                 <StudentPresentedMaterial key={access.sessionId + ":" + liveStage.primary.sourceId}
-                  code={session.code} publicationId={liveStage.primary.sourceId}
+                  code={access.code} publicationId={liveStage.primary.sourceId}
                   anchor={liveStage.primary.sectionAnchor ?? null} connected={socketState === "online"}
                   reducedMotion={reducedMotion} />
               )}
@@ -961,6 +970,6 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
         {error && <div className="student-error" role="alert">{error}</div>}
       </section>
-    </main>
+    </Shell>
   );
 }

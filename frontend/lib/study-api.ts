@@ -202,10 +202,15 @@ export async function fetchAllStudyJourneys(): Promise<MultiClassroomJourneySumm
 
 async function fetchDeviceStudyJourneys(): Promise<MultiClassroomJourneySummary[]> {
   const claims = studyDeviceClaims();
-  const groups = await Promise.all(claims.map(async (claim) => {
-    try { const journeys = await fetchStudyJourneys(claim.token); return journeys.map((journey) => ({ ...journey, studyToken: claim.token, classroomId: journey.classroomId ?? claim.classroomId })); }
-    catch { return []; }
+  const results = await Promise.allSettled(claims.map(async (claim) => {
+    const journeys = await fetchStudyJourneys(claim.token);
+    return journeys.map((journey) => ({ ...journey, studyToken: claim.token, classroomId: journey.classroomId ?? claim.classroomId }));
   }));
+  if (results.length && results.every(result => result.status === "rejected")) {
+    const allDenied = results.every(result => result.status === "rejected" && result.reason instanceof StudyApiError && [401,403].includes(result.reason.status));
+    throw new StudyApiError(allDenied ? "O acesso de estudo salvo não está mais autorizado." : "Não foi possível consultar as Jornadas deste dispositivo.", allDenied ? 401 : 503);
+  }
+  const groups = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
   const unique = new Map<string, MultiClassroomJourneySummary>();
   groups.flat().forEach((journey) => unique.set(`${journey.classroomId}:${journey.id}`, journey));
   return [...unique.values()].sort((a,b) => (b.lastStudiedAt ?? "").localeCompare(a.lastStudiedAt ?? ""));

@@ -761,3 +761,14 @@
 .librarySnapshot .readerSource{min-width:0;flex-wrap:wrap}
 .librarySnapshot .readerSource>div{min-width:0;overflow-wrap:anywhere}
 .librarySnapshot .readerSource a{display:inline-flex;align-items:center;min-height:44px;white-space:normal}
+
+/* LEARN03: the same runtime, with a single Learn navigation and no nested card. */
+.memberArena { min-width:0; width:100%; }
+.memberArena :global(.student-join-shell) { display:block; min-height:0; padding:0; background:transparent; }
+.memberArena :global(.student-join-card) { zoom:1; width:100%; max-width:none; padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+.memberArena :global(.student-live-brand-row) { flex-wrap:wrap; }
+.shell:has([data-arena-focus="true"]) { grid-template-columns:minmax(0,1fr); }
+.shell:has([data-arena-focus="true"]) :is(.studySidebar,.mobileHeader,.mobileNavigation,.sidebarRevealBar) { display:none; }
+.shell:has([data-arena-focus="true"]) .studyWorkspace { grid-column:1 / -1; margin:0; width:100%; }
+
+.journeyRecovery{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.journeyRecovery button{min-height:44px}

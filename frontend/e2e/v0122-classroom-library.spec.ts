@@ -340,7 +340,7 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByTestId("library-material")).toHaveCount(0);
   });
 
-  test("membro vê a sessão da Arena e entra sem digitar código", async ({ page }) => {
+  test("LEARN03: membro vê a sessão da Arena e entra sem digitar código", async ({ page }) => {
     await page.route("**/api/student-account/session", (route) => route.fulfill({ json: { ...session, studentId: "55555555-5555-4555-8555-555555555555" } }));
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: { liveMemberJoin: true, personalLibrary: true } }));
     await page.route("**/api/student-account/study/journeys", (route) => route.fulfill({ json: [] }));
@@ -358,15 +358,57 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
         present: true, expiresAt: "2099-01-01T00:00:00Z", profileComplete: true,
       } });
     });
-    await page.route("**/api/join/ABC234**", (route) => route.fulfill({ status: 404, json: { message: "fim do teste" } }));
+    let guestCalls = 0;
+    await page.route("**/api/join/ABC234**", route => { guestCalls++; return route.fulfill({ status: 404 }); });
+    await page.route("**/api/join/ABC234/lesson-materials", route => route.fulfill({json:[]}));
+    await page.routeWebSocket(/\/ws\/sessions?\//, ws => {
+      ws.onMessage(raw => {
+        if (JSON.parse(String(raw)).type === "AUTH_PARTICIPANT") ws.send(JSON.stringify({type:"AUTH_OK",sessionId:"66666666-6666-4666-8666-666666666666",occurredAt:new Date().toISOString(),payload:{}}));
+      });
+    });
     await page.route("**/api/auth/csrf", (route) => route.fulfill({ json: { token: "csrf-e2e" } }));
     await page.goto("/learn");
     const live = page.getByTestId("member-live");
     await expect(live).toContainText("Turma do membro");
     await expect(live).toContainText("não precisa digitar o código");
     await live.getByTestId("member-live-enter").click();
-    await expect(page).toHaveURL(/\/join\?code=ABC234/);
+    await expect(page).toHaveURL(/\/learn\/live\/66666666-6666-4666-8666-666666666666/);
+    await expect(page.getByRole("heading", {name:"Aluna",exact:true})).toBeVisible();
+    await page.setViewportSize({width:1440,height:900});
+    await expect(page.getByRole("navigation", { name: "Navegação de estudos", exact: true })).toBeVisible();
     expect(joinBody).toBe("{}");
-    expect(await page.evaluate(() => sessionStorage.getItem("arena-dev-student:ABC234"))).toContain("participant-token");
+    expect(await page.evaluate(() => sessionStorage.getItem("arena-dev-student:ABC234"))).toBeNull();
+    await expect(page.getByText("Conectado", {exact:true})).toBeVisible();
+    for (const width of [320,390,768,1440,1920]) {
+      await page.setViewportSize({width,height:900});
+      await expectNoHorizontalOverflow(page);
+      const navigation=page.getByRole("navigation",{name:width<=820?"Navegação principal":"Navegação de estudos",exact:true});
+      await expect(navigation).toBeVisible();
+      await expect(navigation.getByRole("link",{name:"Arena",exact:true})).toHaveAttribute("aria-current","page");
+      await page.getByRole("button",{name:"Modo foco",exact:true}).click();
+      await expect(navigation).toBeHidden();
+      await page.getByRole("button",{name:"Sair do modo foco",exact:true}).click();
+      await expect(navigation).toBeVisible();
+    }
+    const menu=page.getByRole("navigation",{name:"Navegação de estudos",exact:true});
+    await page.getByRole("button",{name:"Modo foco",exact:true}).click();
+    await expect(menu).toBeHidden();
+    await page.getByRole("button",{name:"Sair do modo foco",exact:true}).click();
+    await expect(menu).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button",{name:"Retomar sessão"})).toBeVisible();
+    await page.getByRole("button",{name:"Retomar sessão"}).click();
+    await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Sair da sessão"}).click();
+    await expect(page).toHaveURL(/\/learn\/live$/);
+    expect(guestCalls).toBe(0);
+    await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+    await page.goto("/learn/live/66666666-6666-4666-8666-666666666666");
+    await expect(page.getByRole("link",{name:"Entrar com sua conta"})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Retomar sessão"})).toHaveCount(0);
+    await expect(page.getByRole("heading",{name:"Aluna",exact:true})).toHaveCount(0);
+    expect(guestCalls).toBe(0);
+
+
   });
 });

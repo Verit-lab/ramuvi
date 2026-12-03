@@ -569,3 +569,38 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
   expect(state.writes).toBe(0);
   expect(state.legacy).toBe(0);
 });
+
+test("LEARN01: retry recovers catalog and revoked identity never falls back", async ({page}) => {
+  const state = { completed: false, writes: 0, legacy: 0 };
+  await mockAccount(page.context(),state);
+  await page.addInitScript(() => localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333","other-student-token"));
+  let status=503;
+  await page.route("**/api/student-account/study/journeys", route => route.fulfill(status===200?{json:[summary(false)]}:{status}));
+  await page.goto("/learn/journeys");
+  await expect(page.getByText("Confira sua conexão e tente novamente.")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toHaveCount(0);
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByText("Jornada entre dispositivos")).toBeVisible();
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+  await page.reload();
+  await expect(page.getByText(/sessão de conta foi encerrada ou revogada/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toHaveAttribute("href","/learn?account=1");
+  await expect(page.getByText("Jornada entre dispositivos")).toHaveCount(0);
+  expect(state.legacy).toBe(0);
+});
+
+test("LEARN01: device catalog distinguishes unavailable credentials from empty results", async ({page}) => {
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:401}));
+  await page.addInitScript(()=>localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333","synthetic-claim"));
+  let status=503;
+  await page.route("**/api/learn/journeys**",route=>route.fulfill(status===200?{json:[]}:{status}));
+  await page.goto("/learn/journeys");
+  await expect(page.getByText("Confira sua conexão e tente novamente.")).toBeVisible();
+  status=401;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByText("O acesso de estudo salvo não está mais autorizado.")).toBeVisible();
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByText("Nenhuma Jornada disponível neste dispositivo.")).toBeVisible();
+});
