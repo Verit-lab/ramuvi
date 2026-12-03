@@ -92,7 +92,8 @@ class DeviceClaimRevocationOnLinkHttpIT extends OidcHttpSupport {
         String impostorDevice = field(typed.body(), "deviceToken");
         assertThat(impostorDevice).isNotBlank();
         String bystanderDevice = joins.join(firstCode, "Bruno Teixeira " + suffix, true).deviceToken();
-        sessions.finish(firstClass);
+        String legacyBearer=field(typed.body(),"token");
+        assertThat(getWithParticipant(impostor,firstCode,legacyBearer).statusCode()).isEqualTo(200);
 
         // A Ana real entra pelo link da turma; o professor vincula o pedido ao cadastro dela.
         var teacher = teacher();
@@ -105,6 +106,15 @@ class DeviceClaimRevocationOnLinkHttpIT extends OidcHttpSupport {
         assertThat(approved.statusCode()).as(approved.body()).isEqualTo(200);
         assertThat(openClaims(ana.id())).as("o vínculo revoga os dispositivos lembrados da Ana").isZero();
         assertThat(openClaims(bystander.id())).as("os de outros alunos ficam intactos").isEqualTo(1);
+
+        // The legacy bearer from the still-active session is denied without relying on session end.
+        assertThat(getWithParticipant(impostor,firstCode,legacyBearer).statusCode()).isBetween(400,499);
+        var memberInSameSession=post(real,LIVE+"/"+firstClass+"/join","{}");
+        assertThat(memberInSameSession.statusCode()).isEqualTo(200);
+        String memberBearer=field(memberInSameSession.body(),"token");
+        assertThat(getWithParticipant(impostor,firstCode,memberBearer).statusCode()).isEqualTo(200);
+        assertThat(getWithParticipant(impostor,firstCode,legacyBearer).statusCode()).isBetween(400,499);
+        sessions.finish(firstClass);
 
         // Aula 2: o dispositivo lembrado do impostor não entra, não revela o nome nem descobre aulas.
         UUID secondClass = sessions.start(room, "Aula 2", Set.of()).id();
@@ -183,6 +193,11 @@ class DeviceClaimRevocationOnLinkHttpIT extends OidcHttpSupport {
 
     private HttpResponse<String> postJson(HttpClient client, String path, String body) throws Exception {
         return send(client, "POST", path, body, null);
+    }
+
+    private HttpResponse<String> getWithParticipant(HttpClient client,String code,String token) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/join/"+code+"/activities"))
+                .header("X-Participant-Token",token).GET().build(),HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> getWithStudyToken(HttpClient client, String path, String token) throws Exception {

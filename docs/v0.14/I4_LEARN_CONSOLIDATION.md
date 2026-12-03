@@ -56,3 +56,9 @@ Supervisor usa architecture-evolution 0.2.1, context-token-engineering 0.2.0 exp
 - Plano/evidências: I4_R5D_TEACH_ACTIVITY_AVAILABILITY.md. Janela 1:1 persistida, publicação/retirada versionada por operador docente (ADR-0053), configuração integrada ao editor com capability derivada das flags existentes. Nenhuma concessão ou rota de escrita discente. Janela aberta não significa runner disponível.
 - V89 candidata, V88 proposta reservada para equipes. #210 ainda possui V87 conflitante: integração e migração conjunta são bloqueadores de deploy; não alterar migração aplicada ou ligar outOfOrder. R5d parcialmente fechado quanto a D01/D08 (ordem conjunta e CI).
 - 346 unitários backend, 54 IT, 731 unitários frontend, 4 E2E mock Chromium/WebKit, TypeScript/build OK, lint 0 erros/2 avisos preexistentes. CI 6a373b8 backend/frontend aprovados, dois E2E completos reprovados. Sem Claude, deploy ou alteração de flag. Próximo: resolver identidade e transações de R5e antes de disponibilizar escrita.
+
+## I4.R5e.1–2 — Fundação de identidade e autorização transacional
+
+Plano detalhado: [I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md](I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md).
+Decisão: [ADR-0103](../adr/ADR-0103-participant-credential-provenance-and-async-locks.md).
+V90 candidata, validação de proveniência HTTP/WS, transação MANDATORY com NOWAIT e escopo persistido. 34 IT aprovados na execução final. Nenhuma escrita assíncrona ou deploy; R5e.3–8 pendentes, CI e V88 bloqueiam ativação.

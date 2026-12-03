@@ -101,6 +101,15 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         if (sessionId == null) return;
         gateway.touch(socket);
         try {
+            String authenticatedToken = (String) socket.getAttributes().get(ATTR_TOKEN);
+            if (authenticatedToken != null) {
+                try {
+                    joinService.validateParticipantToken(sessionId, authenticatedToken);
+                } catch (RuntimeException revoked) {
+                    rejectAuthentication(socket, sessionId, new IllegalArgumentException("Credencial de participante inválida."));
+                    return;
+                }
+            }
             enforceRateLimit(socket);
             @SuppressWarnings("unchecked")
             Map<String, Object> payload = json.readValue(message.getPayload(), Map.class);
@@ -184,12 +193,14 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         if (socket.getAttributes().get(ATTR_TOKEN) != null) return;
         SessionParticipant participant = joinService.validateParticipantToken(sessionId, token);
         synchronized (socket) {
+            socket.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                    (java.util.function.BooleanSupplier) () -> joinService.credentialCurrent(sessionId, token));
             int connections = gateway.registerParticipant(sessionId, participant.getId(), socket);
             socket.getAttributes().put(ATTR_TOKEN, token);
             socket.getAttributes().put(ATTR_PARTICIPANT_ID, participant.getId());
             log.info("realtime connect role=PARTICIPANT session={} participant={} sockets={}",
                     sessionId, participant.getId(), connections);
-            SessionJoinService.ParticipantConnectionView view = connections == 1
+            SessionJoinService.ParticipantConnectionView view = connections == 1 || !participant.isConnected()
                     ? joinService.markConnected(sessionId, token)
                     : SessionJoinService.ParticipantConnectionView.from(participant);
             // The view carries the civil name: teachers only (ADR-0028), never other students.
@@ -213,7 +224,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
                 ? "Não foi possível autenticar este canal."
                 : error.getMessage();
         log.info("realtime auth rejected session={} reason={}", sessionId, error.getClass().getSimpleName());
-        gateway.send(socket, "AUTH_FAILED", sessionId, Map.of("message", message));
+        if (socket.getAttributes().get(ATTR_TOKEN) == null) gateway.send(socket, "AUTH_FAILED", sessionId, Map.of("message", message));
         try {
             if (socket.isOpen()) {
                 socket.close(CloseStatus.POLICY_VIOLATION.withReason(message));

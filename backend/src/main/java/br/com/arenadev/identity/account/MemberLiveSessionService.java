@@ -24,7 +24,7 @@ import java.util.UUID;
 public class MemberLiveSessionService {
     private static final String ELIGIBLE = """
             select s.id as session_id, c.id as classroom_id, c.name as classroom_name,
-                   s.title as session_title, s.started_at, st.id as student_id
+                   s.title as session_title, s.started_at, st.id as student_id, i.id as identity_id
               from student_account_identities i
               join student_accounts a on a.id = i.account_id
               join students st on st.id = a.student_id
@@ -55,13 +55,15 @@ public class MemberLiveSessionService {
     @Transactional
     public SessionJoinService.JoinAccessView join(String issuer, String subject, UUID sessionId) {
         // FOR SHARE on the identity: a concurrent revocation waits for (or blocks) this join.
-        var eligible = jdbc.query(ELIGIBLE + " and s.id = ? for share of i",
-                (rs, row) -> rs.getObject("student_id", UUID.class), issuer, subject, sessionId);
+        var eligible = jdbc.query(ELIGIBLE + " and s.id = ? for share of i, a",
+                (rs, row) -> new MemberIdentity(rs.getObject("student_id", UUID.class), rs.getObject("identity_id", UUID.class)), issuer, subject, sessionId);
         if (eligible.size() != 1) {
             throw new ResourceNotFoundException("Aula não encontrada ou indisponível.");
         }
-        return joins.issueMemberAccess(sessionId, eligible.getFirst());
+        return joins.issueMemberAccess(sessionId, eligible.getFirst().studentId(), eligible.getFirst().identityId());
     }
+
+    private record MemberIdentity(UUID studentId, UUID identityId) {}
 
     public record LiveClass(UUID sessionId, UUID classroomId, String classroomName, String sessionTitle,
                             Instant startedAt) { }

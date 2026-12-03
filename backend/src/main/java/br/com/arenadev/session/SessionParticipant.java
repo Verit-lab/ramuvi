@@ -51,6 +51,9 @@ public class SessionParticipant {
     @Column(name = "access_token_hash", unique = true, length = 64)
     private String accessTokenHash;
 
+    @Column(name = "access_identity_id")
+    private UUID accessIdentityId;
+
     protected SessionParticipant() {
     }
 
@@ -92,12 +95,14 @@ public class SessionParticipant {
         return accessTokenHash;
     }
 
-    public void issueAccessToken(String accessTokenHash) {
+    public void issueAccessToken(String accessTokenHash, UUID identityId) {
         this.accessTokenHash = accessTokenHash;
+        this.accessIdentityId = identityId;
     }
 
     public void releaseDevice() {
         this.accessTokenHash = null;
+        this.accessIdentityId = null;
         this.connected = false;
         this.leftAt = Instant.now();
     }

@@ -36,6 +36,8 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
     @Autowired private ClassroomRepository rooms;
     @Autowired private ActivityRepository activities;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private AsyncActivityAuthorizationTransaction authorization;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager txManager;
     @Override int port() { return port; }
 
     private Activity activity(boolean study, boolean question) {
@@ -73,6 +75,63 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         assertThat(jdbc.queryForObject("select count(*) from activity_availability where activity_id=?",Integer.class,activity.getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,activity.getId())).isZero();
         assertThat(get(student,"/api/student-account/study/activities").statusCode()).isEqualTo(404);
+    }
+
+    @Test void transactionLocksActualIdentityWindowAndAttemptWithoutCreatingSubmissions() throws Exception {
+        var activity=activity(true,true);
+        UUID activityId=activity.getId();
+        UUID room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,activityId);
+        UUID studentId=UUID.randomUUID(), otherId=UUID.randomUUID(), enrollment=UUID.randomUUID(), otherEnrollment=UUID.randomUUID();
+        UUID account=UUID.randomUUID(), otherAccount=UUID.randomUUID(), identity=UUID.randomUUID(), otherIdentity=UUID.randomUUID();
+        String subject="tx-"+identity, otherSubject="tx-"+otherIdentity;
+        jdbc.update("insert into students(id,name) values (?,?),(?,?)",studentId,"Autorizado",otherId,"Outro aluno");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?),(?,?,?)",enrollment,room,studentId,otherEnrollment,room,otherId);
+        jdbc.update("insert into student_accounts(id,student_id,status) values (?,?,'ACTIVE'),(?,?,'ACTIVE')",account,studentId,otherAccount,otherId);
+        jdbc.update("insert into student_account_identities(id,account_id,method,issuer,subject,verified_at) values (?,?,'OIDC',?,?,now()),(?,?,'OIDC',?,?,now())",identity,account,GOOGLE,subject,otherIdentity,otherAccount,GOOGLE,otherSubject);
+        var actor=principal(subject);
+        var otherActor=principal(otherSubject);
+        var teacher=teacher();
+        String path="/api/activities/"+activityId+"/availability";
+        assertThat(post(teacher,path+"/publish","{}").statusCode()).isEqualTo(200);
+        var tx=new org.springframework.transaction.support.TransactionTemplate(txManager);
+        assertThatThrownBy(()->authorization.lockAvailable(actor,activityId))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        var context=tx.execute(status->authorization.lockAvailable(actor,activityId));
+        assertThat(context.enrollmentId()).isEqualTo(enrollment);
+        UUID submission=UUID.randomUUID();
+        jdbc.update("insert into activity_submissions(id,activity_id,enrollment_id,status,source,attempt_number) values (?,?,?,'IN_PROGRESS','ARENA',1)",submission,activityId,enrollment);
+        assertThat(tx.execute(status->authorization.lockEditableAttempt(actor,activityId,submission)).enrollmentId()).isEqualTo(enrollment);
+        assertThatThrownBy(()->tx.execute(status->authorization.lockEditableAttempt(otherActor,activityId,submission)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+        // Concurrent revocation holds the identity row; NOWAIT fails rather than authorizing stale state.
+        var locked=new CountDownLatch(1);var release=new CountDownLatch(1);
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var revoke=pool.submit(()->tx.executeWithoutResult(status->{
+                jdbc.update("update student_account_identities set revoked_at=now() where id=?",identity);
+                locked.countDown();
+                try{ if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("test timeout");}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
+            }));
+            assertThat(locked.await(10,TimeUnit.SECONDS)).isTrue();
+            try {
+                assertThatThrownBy(()->tx.execute(status->authorization.lockAvailable(actor,activityId)))
+                        .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(409));
+            } finally { release.countDown(); }
+            revoke.get(10,TimeUnit.SECONDS);
+        }
+        assertThatThrownBy(()->tx.execute(status->authorization.lockAvailable(actor,activityId)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+        assertThat(post(teacher,path+"/revoke","{\"version\":0}").statusCode()).isEqualTo(200);
+        assertThatThrownBy(()->tx.execute(status->authorization.lockAvailable(otherActor,activityId)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,activityId)).isEqualTo(1);
+    }
+
+    private static org.springframework.security.oauth2.core.oidc.user.OidcUser principal(String subject){
+        Instant now=Instant.now();
+        return new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_STUDENT")),
+                new org.springframework.security.oauth2.core.oidc.OidcIdToken("test-fixture",now.minusSeconds(30),now.plusSeconds(300),Map.of("iss",GOOGLE,"sub",subject)));
     }
 
     @Test void invalidActivityAndConcurrentPublishDoNotCreateExtraRows() throws Exception {
