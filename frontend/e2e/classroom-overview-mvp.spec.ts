@@ -183,6 +183,10 @@ test.describe("Classroom overview MVP contract", () => {
     ).toHaveCount(0);
 
     await page.getByRole("button", { name: /Todas/ }).click();
+    const inactiveCard = page.getByTestId("classroom-overview-card").filter({ hasText: inactiveClassroom.name });
+    await expect(inactiveCard.getByText("Turma inativa", { exact: true })).toBeVisible();
+    await expect(inactiveCard.getByRole("button")).toHaveAccessibleDescription(/Turma inativa/);
+    await expect(page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name }).getByText("Turma ativa", { exact: true })).toHaveCount(0);
     await page
       .getByRole("button", { name: `Abrir turma ${activeClassroom.name}` })
       .click();
@@ -334,7 +338,7 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
-  test("iOS: topbar remains one row and status filters use three equal columns", async ({ page }, testInfo) => {
+  test("MOB16: mobile global navigation has two compact rows and title beside symbol", async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     await login(page);
     for (const width of [320, 375, 390, 430]) {
@@ -352,7 +356,10 @@ test.describe("Classroom overview MVP contract", () => {
         return {
           headerHeight: header.height,
           profileCentered: Math.abs(profile.top + profile.height / 2 - brand.top - brand.height / 2),
-          navigationCentered: Math.abs(navigation.top + navigation.height / 2 - brand.top - brand.height / 2),
+          navigationBelow: navigation.top >= Math.max(brand.bottom, profile.bottom) - 1,
+          navWidth: navigation.width,
+          headerWidth: header.width,
+          navButtons: [...document.querySelectorAll<HTMLElement>(".topbar-global-nav-item")].map(button => ({ height: button.getBoundingClientRect().height, width: button.getBoundingClientRect().width, label: getComputedStyle(button.querySelector("strong")!).display })),
           profileRightGap: header.right - profile.right,
           filtersOneRow: buttons.every(entry => Math.abs(entry.top - buttons[0].top) < 2),
           firstCardHeight: firstCard.height,
@@ -360,25 +367,33 @@ test.describe("Classroom overview MVP contract", () => {
           documentOverflow: document.documentElement.scrollWidth - innerWidth,
         };
       });
-      expect(layout.headerHeight, `header wrapped at ${width}px`).toBeLessThanOrEqual(92);
+      expect(layout.headerHeight, `header too tall at ${width}px`).toBeLessThanOrEqual(112);
       expect(layout.profileCentered, `profile misaligned at ${width}px`).toBeLessThanOrEqual(3);
-      expect(layout.navigationCentered, `global menu misaligned at ${width}px`).toBeLessThanOrEqual(3);
+      expect(layout.navigationBelow, `global menu must be below brand and profile at ${width}px`).toBe(true);
+      expect(layout.navWidth).toBeGreaterThanOrEqual(layout.headerWidth - 34);
+      for (const button of layout.navButtons) {
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.label).not.toBe("none");
+      }
       expect(layout.profileRightGap, `profile not right-aligned at ${width}px`).toBeGreaterThanOrEqual(-1);
       expect(layout.profileRightGap).toBeLessThanOrEqual(18);
       expect(layout.filtersOneRow, `filters wrapped at ${width}px`).toBe(true);
-      // Signature v2 includes a full-width title, metadata and session row.
+      // Signature v3 uses the first row for title and symbol; footer retains action.
       expect(layout.firstCardHeight, `card has excess whitespace at ${width}px`).toBeLessThanOrEqual(320);
       expect(layout.cardTouchTarget).toBeGreaterThanOrEqual(44);
       const card = page.getByTestId("classroom-overview-card").filter({ hasText: activeClassroom.name });
       const geometry = await card.evaluate(el => {
         const r = (s: string) => el.querySelector(s)!.getBoundingClientRect();
-        const title = r(".overview-class-title"), kicker = r(".overview-class-kicker"), arrow = r(".overview-class-card-arrow"), meta = r(".overview-class-meta");
-        return { titleBelow: title.top >= kicker.bottom, arrowBelow: arrow.top >= meta.bottom, arrowWidth: arrow.width };
+        const title = r(".overview-class-title"), symbol = r(".classroom-monogram"), arrow = r(".overview-class-card-arrow"), meta = r(".overview-class-meta");
+        return { titleBeside: title.left >= symbol.right - 1 && Math.abs(title.top-symbol.top) <= 2, titleInside: title.right <= el.getBoundingClientRect().right, arrowBelow: arrow.top >= meta.bottom, arrowWidth: arrow.width };
       });
-      expect(geometry.titleBelow).toBe(true);
+      expect(geometry.titleBeside).toBe(true);
+      expect(geometry.titleInside).toBe(true);
+      await expect(card.getByText("Turma ativa", { exact: true })).toHaveCount(0);
       expect(geometry.arrowBelow).toBe(true);
       expect(geometry.arrowWidth).toBeGreaterThanOrEqual(60);
-      if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v2-mobile.png"), scale: "css"});
+      if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v3-mobile.png"), scale: "css"});
       await expect(card.getByRole("button")).toHaveCount(1);
       await page.locator('.contextual-topbar button[aria-label="Abrir menu do professor"]').click();
       const profileMenu = page.getByRole("menu");

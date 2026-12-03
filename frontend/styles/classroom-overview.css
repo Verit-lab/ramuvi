@@ -471,17 +471,6 @@
   .contextual-topbar .context-trail {
     display: none;
   }
-  .topbar-global-nav {
-    justify-self: center;
-  }
-  .topbar-global-nav-item {
-    width: var(--target-comfortable);
-    padding: 0;
-    justify-content: center;
-  }
-  .topbar-global-nav-item strong {
-    display: none;
-  }
   .contextual-topbar .app-topbar-actions {
     grid-column: auto;
     flex-wrap: nowrap;
@@ -682,7 +671,7 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 92px;
   grid-template-rows: 1fr auto;
-  align-items: center;
+  align-items: start;
   min-height: 12rem;
   height: 100%;
   gap: 18px 22px;
@@ -710,12 +699,6 @@
   align-items: stretch;
   min-width: 0;
   gap: 5px;
-}
-.overview-class-kicker {
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
 }
 .overview-class-title {
   display: block;
@@ -784,6 +767,8 @@
 .overview-class-session > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .overview-class-session { color: var(--signature-secondary); }
 .overview-class-session-live { color: var(--signature-live); font-weight: 600; }
+.overview-class-inactive { font-weight: 600; color: var(--signature-secondary); }
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-card-foot { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 
 /* The entire card is one keyboard-accessible action. */
 :is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--signature-ink); outline-offset: -5px; border-radius: inherit; }
@@ -793,7 +778,7 @@
   :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
     grid-template-columns: 52px minmax(0, 1fr) 60px;
     grid-template-rows: auto auto auto;
-    gap: 14px 12px;
+    gap: 12px;
     padding: 17px;
     min-height: 0;
   }
@@ -806,9 +791,8 @@
     border-radius: 13px;
   }
   :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity { display: contents; }
-  .overview-class-kicker { grid-column: 2; grid-row: 1; }
-  .overview-class-title { grid-column: 1 / -1; grid-row: 2; font-size: 1.125rem; }
-  .overview-class-code { grid-column: 1 / -1; grid-row: auto; }
+  .overview-class-title { grid-column: 2 / -1; grid-row: 1; align-self: start; font-size: 1.125rem; }
+  .overview-class-code { grid-column: 2 / -1; grid-row: auto; }
   :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta { grid-column: 1 / -1; grid-row: auto; margin: 0; }
   :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges { grid-column: 1 / -1; grid-row: auto; }
   :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {

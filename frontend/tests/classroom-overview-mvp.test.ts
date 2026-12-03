@@ -27,7 +27,10 @@ test("classroom overview stays focused on discovery and entry", () => {
   assert.match(overview, /Buscar turma por nome ou código/);
   assert.match(overview, /Recentes/);
   assert.match(overview, /ClassroomSignature/);
-  assert.match(read("components/teacher/ClassroomSignature.tsx"), /classroom\.active \? "Turma ativa" : "Turma inativa"/);
+  const signature = read("components/teacher/ClassroomSignature.tsx");
+  assert.match(signature, /!classroom\.active && <span className="overview-class-inactive">Turma inativa/);
+  assert.doesNotMatch(signature, /Turma ativa|overview-class-kicker/);
+  assert.match(signature, /aria-describedby=\{statusId\}/);
   assert.doesNotMatch(overview, /onOpenIntegrations/);
   assert.doesNotMatch(overview, /eventos XP/);
   assert.doesNotMatch(overview, /Arquivada do fluxo ativo/);

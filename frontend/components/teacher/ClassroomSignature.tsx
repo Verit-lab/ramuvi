@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Badge } from "@/components/ui";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
@@ -8,10 +9,10 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
   selected?: boolean; platforms?: string[]; onOpen?: () => void;
 }) {
   const theme = classroomThemePresentation(classroom);
+  const statusId = useId();
   const body = <>
                   <span className="classroom-monogram" aria-hidden="true"><ClassroomSymbol icon={theme.icon} size="1.4em" /></span>
                   <span className="overview-class-identity">
-                    <span className="overview-class-kicker">{classroom.active ? "Turma ativa" : "Turma inativa"}</span>
                     <span className="overview-class-title">{classroom.name}</span>
                     {classroom.code ? <span className="overview-class-code">{classroom.code}</span> : null}
                     <span className="overview-class-meta">
@@ -34,12 +35,13 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
 
 
                   </span>
-                  <span className="overview-class-card-foot">
+                  <span className="overview-class-card-foot" id={statusId}>
+                    {!classroom.active && <span className="overview-class-inactive">Turma inativa</span>}
                     {sessionActive ? (
                       <span className="overview-class-session overview-class-session-live"><span aria-hidden="true" />Sessão em andamento</span>
-                    ) : (
+                    ) : classroom.active ? (
                       <span className="overview-class-session"><span aria-hidden="true" />Nenhuma sessão em andamento</span>
-                    )}
+                    ) : null}
                   </span>
                   <span className="overview-class-card-cta">
                     <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
@@ -56,7 +58,7 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                   <path d="M480 0H640V125C556 114 509 61 480 0Z" fill="#ffffff" opacity=".05" />
                 </svg>
 
-      {onOpen ? <button type="button" className="overview-class-card-open" aria-label={`Abrir turma ${classroom.name}`} onClick={onOpen}>{body}</button> : <div className="overview-class-card-open">{body}</div>}
+      {onOpen ? <button type="button" className="overview-class-card-open" aria-label={`Abrir turma ${classroom.name}`} aria-describedby={statusId} onClick={onOpen}>{body}</button> : <div className="overview-class-card-open">{body}</div>}
     </article>
   );
 }

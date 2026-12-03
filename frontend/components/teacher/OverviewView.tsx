@@ -128,8 +128,8 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
       </div>
 
       {data.classrooms.length > 0 && (
-        <div className="overview-results-meta" aria-live="polite">
-          <span>{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
+        <div className={hasActiveFilters ? "overview-results-meta" : "sr-only"} aria-live="polite">
+          <span className={query.trim() ? undefined : "sr-only"}>{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
           {hasActiveFilters && (
             <button type="button" onClick={clearOverviewFilters}>Limpar filtros</button>
           )}
