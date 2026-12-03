@@ -148,7 +148,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
       setPlacement(saved);
       const resource = resources.find((item) => item.id === resourceId);
       if (resource) setSelected(resource);
-      notify("Material vinculado a esta sessão. O palco e o roteiro permanecem inalterados.");
+      notify("Material vinculado. Para os alunos consultarem, use Liberar para os alunos; para conduzir a leitura, use Apresentar na sessão.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Falha ao vincular material.");
     } finally { setBusy(false); }
@@ -280,7 +280,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
             <header className={styles.header}>
               <div>
                 <h2 id={headingId}>Biblioteca nesta sessão</h2>
-                <p>Vincule um material para preparar a aula. Apresentar no palco e liberar para consulta dos alunos são ações independentes.</p>
+                <p>Selecione um material. Vincular prepara a aula; liberar disponibiliza na aba Materiais da sessão; apresentar exibe no palco. Conteúdos da Jornada continuam no Learn.</p>
               </div>
               <DialogCloseButton onClick={() => setOpen(false)} label="Fechar biblioteca" />
             </header>
@@ -319,7 +319,8 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
                 {selected && placement?.available ? (
                   <>
                     <h3>{selected.title}</h3>
-                    <button type="button" className={styles.withdrawAction} disabled={busy}
+                    <p className={styles.explanation} role="status">{grants.some(grant => grant.resourceId === selected.id) ? "Disponível na aba Materiais dos alunos desta sessão." : "Ainda não disponível na aba Materiais dos alunos."}</p>
+                    <button type="button" className={styles.presentAction} disabled={busy}
                       onClick={() => void releaseForLesson()}>
                       {grants.some((grant) => grant.resourceId === selected.id) ? "Atualizar material liberado" : "Liberar para os alunos"}
                     </button>

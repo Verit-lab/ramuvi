@@ -3189,3 +3189,18 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 }
 
 .timer-focus-header .timer-focus-brand-mark { background: var(--ds-shell); color: var(--ds-on-shell); --ds-marco-mark: var(--ds-marco); flex-shrink: 0; }
+
+/* MOB24–25: only the joined workspace starts at the top; code entry remains centered. */
+.student-join-shell[data-live-session="true"] { align-content: start; }
+.student-live-header { display: grid; gap: 12px; min-width: 0; }
+.student-live-brand-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.student-live-brand { display:flex; align-items:center; gap:8px; min-width:0; font-weight:650; color:var(--ds-text-secondary); }
+.student-live-lockup { display:block; width:108px; max-width:100%; height:auto; color:var(--ds-text-primary); flex-shrink:0; }
+.student-live-top { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding-bottom:0; border-bottom:0; }
+.student-live-top > div { min-width:0; overflow-wrap:anywhere; }
+.student-live-sections button { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px; overflow-wrap:anywhere; }
+.student-material-count { display:inline-flex; min-width:1.35rem; min-height:1.35rem; padding:0 .25rem; align-items:center; justify-content:center; border-radius:999px; background:var(--ds-surface-control); color:var(--ds-accent-text); font-size:.75rem; font-variant-numeric:tabular-nums; }
+.student-material-notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between; padding:8px 12px; border-inline-start:3px solid var(--ds-accent); background:var(--ds-surface-raised); color:var(--ds-text-primary); }
+.student-material-notice button { min-height:44px; border:0; background:transparent; color:var(--ds-accent-text); font:inherit; font-weight:650; cursor:pointer; }
+@media (min-width:721px) { .student-join-shell[data-live-session="true"] { padding-top:clamp(16px,3vh,32px); } .student-live-view { gap:20px; } }
+@media (max-width:720px) { .student-join-shell[data-live-session="true"] { padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px)); } .student-live-top { padding-bottom:0; } }

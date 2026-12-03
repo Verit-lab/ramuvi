@@ -4,7 +4,7 @@ import RamuviLockup from "@/components/brand/RamuviLockup";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
-import StudentLessonMaterials from "@/components/student/StudentLessonMaterials";
+import StudentLessonMaterials, { useLessonMaterialCatalog } from "@/components/student/StudentLessonMaterials";
 import StudentActivitiesPanel from "@/components/StudentActivitiesPanel";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
 import { recordSelfConfidence, type SelfConfidence } from "@/lib/learner-confidence-api";
@@ -484,6 +484,8 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
       : undefined,
     [buzzer.roundId, buzzerParticipant.roundId, buzzerParticipant.position],
   );
+  const materialsOnline = Boolean(access && session && !sessionFinished && browserOnline && socketState === "online");
+  const materialCatalog = useLessonMaterialCatalog(access?.code ?? "", access?.token ?? "", materialsOnline);
   const winner = buzzer.presses[0];
   const activeQuizRound = quiz.round;
   const activeQuizQuestion = activeQuizRound?.question ?? null;
@@ -493,7 +495,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
   }, [activeQuizRound?.id]);
 
   return (
-    <main className="student-join-shell" style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
+    <main className="student-join-shell" data-live-session={session && access ? "true" : undefined} style={{ "--student-content-scale": studentScale } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
       <section className="student-join-card">
         {!embedded && !access && <div className="student-brand"><RamuviLockup className="student-join-lockup" /><small>Participação na Arena</small></div>}
 
@@ -542,11 +544,16 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
         {session && access && (
           <div className="student-live-view">
-            <div className="student-live-top">
-              <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p></div>
-              <button type="button" className="student-leave-session" onClick={leaveSession}>Sair da sessão</button>
-              <span className={`student-connection ${socketState}`} role="status" aria-live="polite"><i aria-hidden="true" />{socketState === "online" ? "Conectado" : socketState === "connecting" ? "Conectando…" : socketState === "reconnecting" ? "Reconectando…" : "Offline"}</span>
-            </div>
+            <header className="student-live-header">
+              <div className="student-live-brand-row">
+                <div className="student-live-brand"><RamuviLockup className="student-live-lockup" /><span>Arena</span></div>
+                <span className={`student-connection ${socketState}`} role="status" aria-live="polite"><i aria-hidden="true" />{socketState === "online" ? "Conectado" : socketState === "connecting" ? "Conectando…" : socketState === "reconnecting" ? "Reconectando…" : "Offline"}</span>
+              </div>
+              <div className="student-live-top">
+                <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p></div>
+                <button type="button" className="student-leave-session" onClick={leaveSession}>Sair da sessão</button>
+              </div>
+            </header>
 
             {!browserOnline && (
               <div className="student-network-warning" role="status">
@@ -577,9 +584,11 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
             <nav className="student-live-sections" aria-label="Seções da sessão">
               {([["dynamic", "Dinâmica"], ["materials", "Materiais"], ["activities", "Atividades"]] as const).map(([id, label]) => (
                 <button type="button" key={id} aria-pressed={liveSection === id}
-                  onClick={() => setLiveSection(id)}>{label}</button>
+                  onClick={() => setLiveSection(id)} aria-describedby={id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading ? "student-material-count" : undefined}>{label}{id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading && <span className="student-material-count" aria-hidden="true">{materialCatalog.items.length}</span>}</button>
               ))}
             </nav>
+            <span className="sr-only" id="student-material-count">{materialCatalog.items.length === 1 ? "1 material disponível" : materialCatalog.items.length + " materiais disponíveis"}</span>
+            <div className={materialCatalog.notice && liveSection !== "materials" ? "student-material-notice" : "sr-only"}><span role="status" aria-live="polite">{materialCatalog.notice}</span>{materialCatalog.notice && liveSection !== "materials" && <button type="button" onClick={() => setLiveSection("materials")}>Ver materiais</button>}</div>
 
             <div className="student-live-section" hidden={liveSection !== "dynamic" || liveStage.primary.type !== "MATERIAL"}>
               {!sessionFinished && liveStage.sessionId === access.sessionId
@@ -593,8 +602,8 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
 
             {liveSection === "materials" && (sessionFinished
               ? <p role="status">A sessão foi encerrada. Os materiais desta sessão não estão mais disponíveis.</p>
-              : !browserOnline ? <p role="status">Conecte-se à internet para consultar os materiais da sessão.</p>
-              : <StudentLessonMaterials key={access.sessionId + ":" + access.token} code={access.code} token={access.token} />)}
+              : !materialsOnline ? <p role="status">Conecte-se à sessão para consultar os materiais.</p>
+              : <StudentLessonMaterials key={access.sessionId + ":" + access.token} code={access.code} token={access.token} catalog={materialCatalog} />)}
 
             <div className="student-live-section" hidden={liveSection !== "dynamic"}>
             {!sessionFinished && liveStage.primary.type === "QUESTION" && liveStage.primary.step?.question && (
@@ -937,7 +946,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "" }: 
               <div className={wordStyles.waiting}>
                 <span>{liveStage.primary.type === "IDLE" ? "RAMUVI" : liveStage.primary.type.replaceAll("_", " ")}</span>
                 <strong>Aguardando próxima dinâmica</strong>
-                <p>O celular acompanha o mesmo estado da sessão, exibindo apenas as ações destinadas aos participantes.</p>
+                <p>Aguarde a orientação do professor. Você também pode consultar os materiais e atividades disponíveis.</p>
               </div>
             ) : null}
 

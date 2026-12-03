@@ -120,7 +120,7 @@ export default function LibrarySharePanel({
           <div>
             <span>COMPARTILHAR MATERIAL</span>
             <h3 id="share-title">{resourceTitle}</h3>
-            <p className={styles.note}>Gera um link ou QR para esta versão do material, sem turma. Não adiciona à Jornada nem apresenta na aula, e não revela quem abriu ou salvou.</p>
+            <p className={styles.note}>Gera um link ou QR para esta versão do material, sem turma. Não adiciona à Jornada nem libera na aba Materiais da Arena. Para consulta na sessão, use Material da sessão → Liberar para os alunos. Não revela quem abriu ou salvou.</p>
           </div>
           <DialogCloseButton label="Fechar compartilhamento" onClick={onClose} />
         </header>

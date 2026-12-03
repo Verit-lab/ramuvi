@@ -580,11 +580,11 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               {interactiveEnabled && selected.format === "MARKDOWN" && <MenuItem icon={<EditIcon />} onSelect={() => setCompositionOpen(true)}>Compor simuladores</MenuItem>}
               <MenuSeparator />
               <MenuItem icon={<JourneyIcon />} disabled={classrooms.length === 0} onSelect={() => setJourneyBuilderOpen(true)}
-                description={classrooms.length === 0 ? "Crie uma turma primeiro" : undefined}>Criar Jornada</MenuItem>
-              <MenuItem icon={<AddToIcon />} onSelect={() => void openReuse()}>Adicionar a uma Jornada</MenuItem>
+                description={classrooms.length === 0 ? "Crie uma turma primeiro" : "Estudo no Learn"}>Criar Jornada</MenuItem>
+              <MenuItem icon={<AddToIcon />} onSelect={() => void openReuse()} description="Estudo no Learn">Adicionar a uma Jornada</MenuItem>
               <MenuItem icon={<UsageIcon />} testId="library-usage-open" onSelect={() => setUsageOpen(true)}
                 description={updateCount > 0 ? `${updateCount} ${updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}` : undefined}>Uso em Jornadas</MenuItem>
-              {sharingEnabled && <MenuItem icon={<ShareIcon />} testId="library-share-open" onSelect={() => setShareOpen(true)}>Compartilhar</MenuItem>}
+              {sharingEnabled && <MenuItem icon={<ShareIcon />} testId="library-share-open" onSelect={() => setShareOpen(true)} description="Link independente da turma e da Arena">Compartilhar</MenuItem>}
               <MenuSeparator />
               <MenuItem icon={<InfoIcon />} onSelect={() => setDetailsOpen(true)}>Detalhes e revisão</MenuItem>
               {selected.body && <MenuItem icon={<DownloadIcon />} disabled={hybrid} description={hybrid ? "O Markdown isolado perderia as revisões" : undefined} onSelect={() => exportMarkdown(selected)}>Exportar Markdown</MenuItem>}

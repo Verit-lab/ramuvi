@@ -1630,6 +1630,7 @@ test("v0.10 Spotlight: uma ação primária confirma sem XP ou com XP explicitam
 });
 
 test("materiais da sessão: liberar e retirar consulta sem modificar o palco", async ({ page, browser }) => {
+  test.setTimeout(100_000);
   const { api, csrfHeaders } = await authenticatedApi();
   const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const student = await studentContext.newPage();
@@ -1666,18 +1667,26 @@ test("materiais da sessão: liberar e retirar consulta sem modificar o palco", a
     await student.getByRole("button", { name: "Atualizar materiais" }).click();
     await expect(student.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
 
+    await student.getByRole("button", { name: "Dinâmica", exact: true }).click();
     await dialog.getByRole("button", { name: "Liberar para os alunos" }).click();
     await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toBeVisible();
-    await student.getByRole("button", { name: "Atualizar materiais" }).click();
+    await expect(student.getByText("Novo material disponível na sessão.", { exact: false })).toBeVisible({ timeout: 20_000 });
+    const materialTab = student.getByRole("navigation", { name: "Seções da sessão" }).getByRole("button", { name: "Materiais", exact: true });
+    await expect(materialTab).toHaveAccessibleDescription("1 material disponível");
+    await materialTab.click();
     await student.getByRole("button", { name: new RegExp(title) }).click();
     await expect(student.getByTestId("library-material").getByText(body)).toBeVisible();
-    expect(await student.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    for (const width of [320, 390, 768, 1440, 1920]) {
+      await student.setViewportSize({width,height:900});
+      expect(await student.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      const top = await student.locator(".student-live-header").boundingBox();
+      expect(top!.y).toBeLessThanOrEqual(60);
+    }
     expect(await (await api.get(stagePath)).json()).toEqual(before);
 
     await dialog.getByRole("button", { name: `Retirar acesso a ${title}` }).click();
     await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toHaveCount(0);
-    await student.getByRole("button", { name: "Atualizar materiais" }).click();
-    await expect(student.getByTestId("library-material")).toHaveCount(0);
+    await expect(student.getByTestId("library-material")).toHaveCount(0, { timeout: 20_000 });
     await expect(student.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
     expect(await (await api.get(stagePath)).json()).toEqual(before);
   } finally {
