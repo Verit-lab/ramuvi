@@ -667,8 +667,8 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                         <div className={styles.releaseControls}>
                           <label htmlFor="journey-release-count">Modo de liberação</label>
                           <select id="journey-release-count" disabled={busy} value={releaseInput === "auto" ? "auto" : "teacher"} onChange={event => setReleaseInput(event.target.value === "auto" ? "auto" : String(draft.releasedChapterCount ?? Math.min(1, chapterCount)))}>
-                            <option value="auto">Progressão original (por conclusão)</option>
-                            <option value="teacher">Controlar por quantidade</option>
+                            <option value="auto">Por conclusão</option>
+                            <option value="teacher">Por quantidade</option>
                           </select>
                           {releaseInput !== "auto" && <label className={styles.releaseCountField} htmlFor="journey-released-amount">Liberar os primeiros
                             <input id="journey-released-amount" type="number" inputMode="numeric" min={0} max={chapterCount} step={1} value={releaseInput} disabled={busy} onChange={event => setReleaseInput(event.target.value)} />

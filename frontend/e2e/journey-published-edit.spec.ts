@@ -106,7 +106,16 @@ test("the teacher corrects a published Journey's text and title without unpublis
       });
       expect(geometry.height).toBeGreaterThanOrEqual(44);
       expect(geometry.right).toBeLessThanOrEqual(width + 1);
-      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      expect(geometry.overflow, `overflow em ${width}px`).toBeLessThanOrEqual(1);
+      const addContent = page.getByRole("button", { name: "+ Adicionar conteúdo", exact: true });
+      await expect(addContent).toBeVisible();
+      const control = await addContent.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return { height: rect.height, left: rect.left, right: rect.right };
+      });
+      expect(control.height).toBeGreaterThanOrEqual(44);
+      expect(control.left).toBeGreaterThanOrEqual(0);
+      expect(control.right).toBeLessThanOrEqual(width + 1);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByText("Publicada e editável.", { exact: false })).toBeVisible();
