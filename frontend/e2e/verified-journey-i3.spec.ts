@@ -692,3 +692,55 @@ test("I4.R5: achievements follow verified identity with no legacy fallback", asy
   expect(legacy).toBe(0);
   expect(state.writes).toBe(0);
 });
+
+test("I4.R5: submission history is account-only, paginated and published feedback is read-only", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:true}}));
+  let status=200, calls=0, legacy=0;
+  await page.route("**/api/join/**",route=>{legacy++;return route.fulfill({status:403});});
+  const base={classroomName:"Turma autenticada",attemptNumber:1,submittedAt:"2026-12-03T12:00:00Z"};
+  await page.route("**/api/student-account/study/submissions?*",route=>{
+    calls++;
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().headers()["x-participant-token"]).toBeUndefined();
+    const n=Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill(status===200?{json:{page:n,hasNext:n===0,items:n===0?[
+      {...base,id:"s1",title:"Entrega corrigida",submissionStatus:"GRADED",publishedFeedback:"Revise a função main.",feedbackPublishedAt:"2026-12-03T13:00:00Z",publishedScore:{awardedPoints:8,maxPoints:10}},
+      {...base,id:"s2",title:"Entrega em correção",submissionStatus:"UNDER_REVIEW",publishedFeedback:null,feedbackPublishedAt:null,publishedScore:null}
+    ]:[{...base,id:"s3",title:"Entrega anterior",submissionStatus:"SUBMITTED",publishedFeedback:null,feedbackPublishedAt:null,publishedScore:null}]}}:{status});
+  });
+  await page.goto("/learn");
+  await page.getByRole("link",{name:/Minhas entregas/}).click();
+  await expect(page.getByRole("heading",{name:"Minhas entregas"})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  await expect(page.getByText("O professor está avaliando sua entrega.")).toBeVisible();
+  await page.getByText("Ver devolutiva",{exact:true}).click();
+  await expect(page.getByText("Revise a função main.")).toBeVisible();
+  await expect(page.getByText("8 / 10",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  for(const width of [320,390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button",{name:"Próxima",exact:true}).click();
+  await expect(page.getByText("Entrega anterior",{exact:true})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Anterior",exact:true}).click();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  status=503;
+  await page.getByRole("button",{name:"Atualizar entregas"}).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível consultar suas entregas");
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+  const before=calls;
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  expect(calls).toBe(before);
+  expect(legacy).toBe(0);
+});

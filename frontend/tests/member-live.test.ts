@@ -62,9 +62,9 @@ test("aula encerrada ou de outra turma vira mensagem honesta, sem fallback por c
 test("capacidades do aluno falham fechadas sem sessão OIDC", async () => {
   fakeWindow();
   mockFetch([{ status: 401, body: {} }]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: false });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: false, submissionHistory: false });
   mockFetch([{ status: 200, body: { liveMemberJoin: true, personalLibrary: true } }]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true, submissionHistory: false });
 });
 
 test("handoff rejects another student and is single use", async () => {

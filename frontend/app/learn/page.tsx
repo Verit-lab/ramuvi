@@ -103,6 +103,7 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     </section>}
 
     {!loading && !error && current && others.length === 0 && <p className={styles.homeCatalogLink}><Link prefetch={false} href="/learn/journeys" className={styles.sectionLink}>Ver todas as Jornadas</Link></p>}
+    {session.studentId && capabilities?.submissionHistory && <Link prefetch={false} href="/learn/submissions" className={styles.historyEntry}><strong>Minhas entregas</strong><span>Consulte suas atividades enviadas e devolutivas.</span></Link>}
     {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.sectionLink} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
 
     {!loading && !error && others.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Outras jornadas</h2><Link href="/learn/journeys" className={styles.sectionLink}>Ver todas as Jornadas</Link></div><div className={styles.list}>{others.map(({ journey, status }) => <Link prefetch={false} key={`${journey.classroomId}:${journey.id}`} href={`/learn/journeys/${journey.id}`} className={styles.card}><div><span className={status === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{JOURNEY_STATUS_LABELS[status]}</span><h3>{journey.title}</h3><p>{journeyCardDescription(journey)}</p></div><span className={styles.percent}>{journey.progress.percent}%</span></Link>)}</div></section>}

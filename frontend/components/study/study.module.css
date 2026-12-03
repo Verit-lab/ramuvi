@@ -783,3 +783,17 @@
 @media(min-width:821px){.main .mobileLibraryLink{display:none}}
 
 .achievementRow{grid-template-columns:56px minmax(0,1fr);overflow-wrap:anywhere}.achievementView>.sectionLink{display:inline-flex;align-items:center;min-height:44px;margin-top:16px}
+
+/* I4.R5: account-only, read-only submission history; no new primary nav destination. */
+.historyEntry{display:flex;flex-direction:column;gap:4px;margin-block:16px;padding:14px 0;border-bottom:1px solid var(--study-border);color:var(--study-fg);text-decoration:none;min-height:48px}
+.historyEntry strong{color:var(--study-accent-ink)}.historyEntry span{color:var(--study-fg-secondary);font-size:.9em}
+.submissionHistory{max-width:980px;min-width:0;overflow-wrap:anywhere}
+.submissionHistory>.sectionLink{display:inline-flex;min-height:44px;align-items:center;margin-bottom:8px}
+.historyItem{min-width:0;padding:18px 0;border-bottom:1px solid var(--study-border)}
+.historyHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.historyHeading>div{min-width:0;flex:1 1 220px}.historyHeading h2{font-size:1.1em;margin:4px 0}
+.historyHeading small,.historyFeedback small{color:var(--study-fg-secondary)}
+.historyFeedback{margin-top:12px}.historyFeedback summary{min-height:44px;cursor:pointer;color:var(--study-accent-ink);padding-block:10px;font-weight:600}
+.historyText{white-space:pre-wrap;overflow-wrap:anywhere}
+.historyPagination{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-block:20px}
+.historyPagination button{min-width:0;min-height:44px}.historyPagination button:disabled{opacity:.5;cursor:default}

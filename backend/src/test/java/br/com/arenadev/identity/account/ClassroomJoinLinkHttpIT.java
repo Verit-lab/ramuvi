@@ -58,6 +58,13 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
     @Autowired private JourneyService journeys;
     @Autowired private JourneyStudyService study;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private br.com.arenadev.classroom.ClassroomRepository rooms;
+    @Autowired private br.com.arenadev.classroom.EnrollmentRepository enrollments;
+    @Autowired private br.com.arenadev.activity.ActivityRepository activities;
+    @Autowired private br.com.arenadev.submission.ActivitySubmissionRepository submissions;
+    @Autowired private br.com.arenadev.submission.SubmissionAssessmentRepository assessments;
+    @Autowired private br.com.arenadev.submission.ActivityRubricCriterionRepository rubric;
+    @Autowired private br.com.arenadev.submission.AssessmentCriterionRepository criteria;
 
     @Override int port() { return port; }
 
@@ -220,6 +227,55 @@ class ClassroomJoinLinkHttpIT extends OidcHttpSupport {
         assertThat(secondResponse.statusCode()).isEqualTo(200);
         assertThat(secondResponse.body()).contains("\"unlocked\":0").doesNotContain("\"unlocked\":true");
         assertThat(get(first, path).body()).isEqualTo(response.body());
+    }
+
+    @Test
+    void submissionHistoryIsReadOnlyAndScopedToActiveEnrollmentWithPublishedFeedback() throws Exception {
+        var room = studyRoom();
+        var token = issueLink(teacher(), room, 7, false);
+        var first = student("google", sub(), mail(), true, "Histórico A");
+        var other = student("google", sub(), mail(), true, "Histórico B");
+        String path = "/api/student-account/study/submissions";
+        assertThat(get(first, path).statusCode()).isEqualTo(403);
+        assertThat(accept(first, token).statusCode()).isEqualTo(200);
+        assertThat(accept(other, token).statusCode()).isEqualTo(200);
+        UUID studentId = UUID.fromString(field(get(first, "/api/student-account/session").body(), "studentId"));
+        var enrollment = enrollments.findByClassroomIdAndStudentId(room, studentId).orElseThrow();
+        var activity = activities.saveAndFlush(new br.com.arenadev.activity.Activity(rooms.findById(room).orElseThrow(), "Entrega registrada"));
+        var submission = new br.com.arenadev.submission.ActivitySubmission(activity, enrollment, 1, br.com.arenadev.submission.SubmissionSource.ARENA);
+        submission.submit(java.time.Instant.now());
+        submission.beginReview(java.time.Instant.now());
+        submission.grade(java.time.Instant.now());
+        submission = submissions.saveAndFlush(submission);
+        var assessment = new br.com.arenadev.submission.SubmissionAssessment(submission);
+        assessment.updateTeacherNotes("ANOTACAO_PRIVADA");
+        assessment.updateFeedbackDraft("RASCUNHO_PRIVADO");
+        assessment = assessments.saveAndFlush(assessment);
+        var criterion = rubric.saveAndFlush(new br.com.arenadev.submission.ActivityRubricCriterion(activity, "Critério", null, java.math.BigDecimal.TEN, 0));
+        var score = new br.com.arenadev.submission.AssessmentCriterion(assessment, criterion);
+        score.score(java.math.BigDecimal.valueOf(8), "COMENTARIO_INTERNO");
+        criteria.saveAndFlush(score);
+        var pending = activities.saveAndFlush(new br.com.arenadev.activity.Activity(rooms.findById(room).orElseThrow(), "Tentativa não enviada"));
+        submissions.saveAndFlush(new br.com.arenadev.submission.ActivitySubmission(pending, enrollment, 1, br.com.arenadev.submission.SubmissionSource.ARENA));
+
+        var before = get(first, path);
+        assertThat(before.statusCode()).isEqualTo(200);
+        assertThat(before.body()).contains("Entrega registrada", "\"publishedScore\":null", "\"publishedFeedback\":null")
+                .doesNotContain("Tentativa não enviada", "ANOTACAO_PRIVADA", "RASCUNHO_PRIVADO", "COMENTARIO_INTERNO");
+        assessment.updateFeedbackDraft("Devolutiva publicada");
+        assessment.publishFeedback(java.time.Instant.now());
+        assessments.saveAndFlush(assessment);
+        var after = get(first, path);
+        assertThat(after.statusCode()).isEqualTo(200);
+        assertThat(after.headers().firstValue("Cache-Control").orElse("")).contains("private","no-store");
+        assertThat(after.body()).contains("Devolutiva publicada", "\"awardedPoints\":8", "\"maxPoints\":10")
+                .doesNotContain("ANOTACAO_PRIVADA", "COMENTARIO_INTERNO", "feedbackDraft", "questions", "items\":{");
+        assertThat(get(other, path + "?studentId=" + studentId).body()).contains("\"items\":[]").doesNotContain("Entrega registrada");
+        assertThat(get(first, path + "?page=-1").statusCode()).isEqualTo(400);
+        assertThat(get(first, path + "?page=1").body()).contains("\"items\":[]");
+        assertThat(get(first, path).body()).isEqualTo(after.body());
+        jdbc.update("update enrollments set active=false where id=?", enrollment.getId());
+        assertThat(get(first, path).body()).contains("\"items\":[]").doesNotContain("Devolutiva publicada");
     }
 
     @Test

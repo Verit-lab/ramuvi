@@ -780,6 +780,7 @@ class JourneyCoreIT {
         assertThat(applicationContext.getBeansOfType(
                 br.com.arenadev.identity.account.VerifiedStudentStudyController.class)).isEmpty();
         assertThat(applicationContext.getBeansOfType(br.com.arenadev.identity.account.VerifiedStudentAchievementController.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(br.com.arenadev.identity.account.VerifiedStudentSubmissionHistoryController.class)).isEmpty();
         assertThat(applicationContext.getBeansOfType(
                 br.com.arenadev.identity.account.VerifiedOfflineJourneyController.class)).isEmpty();
     }
