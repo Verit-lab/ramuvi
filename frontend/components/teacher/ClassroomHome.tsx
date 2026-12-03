@@ -186,7 +186,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             <p>{arenaCta.description}</p>
             {arenaCta.live && sessionParticipants.length > 0 && (
               <small className={classroomHomeStyles.sessionMeta}>
-                {presentParticipantCount} de {students.length} aluno(s) presente(s)
+                {presentParticipantCount} de {students.length} {students.length === 1 ? "aluno" : "alunos"} · {presentParticipantCount === 1 ? "presente" : "presentes"}
               </small>
             )}
           </div>
@@ -246,14 +246,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         <div className={classroomHomeStyles.summaryCard}>
           <div className={classroomHomeStyles.summaryCopy}>
             <strong>Alunos</strong>
-            <small>{students.length} vínculos ativos nesta turma</small>
+            <small>{students.length} {students.length === 1 ? "matrícula ativa" : "matrículas ativas"}</small>
           </div>
           <button type="button" className="button ghost small" onClick={() => onTabChange("students")}>{students.length ? "Ver alunos" : "Adicionar alunos"}</button>
         </div>
         <div className={classroomHomeStyles.summaryCard}>
           <div className={classroomHomeStyles.summaryCopy}>
             <strong>Atividades</strong>
-            <small>{activityCount} conteúdos preparados</small>
+            <small>{activityCount} {activityCount === 1 ? "atividade preparada" : "atividades preparadas"}</small>
           </div>
           <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>{activityCount ? "Ver atividades" : "Preparar atividades"}</button>
         </div>

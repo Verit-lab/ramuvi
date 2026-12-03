@@ -457,6 +457,13 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(panel.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
         expect(panel.x).toBeGreaterThanOrEqual(0);
         expect(panel.x + panel.width).toBeLessThanOrEqual(width + 1);
+        // A menu can be geometrically visible but painted underneath another card.
+        for (const item of await menu.getByRole("menuitem").all()) {
+          expect(await item.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }), `menu must receive pointer at ${width}px`).toBe(true);
+        }
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
         await expect(trigger).toBeFocused();
@@ -525,8 +532,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
           const matrix = new DOMMatrixReadOnly(g.transform);
           return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
         });
-        expect(appearance.border).toBe("1px");
-        expect(appearance.gradient).toContain("linear-gradient");
+        expect(appearance.border).toBe(width <= 640 ? "0px" : "1px");
+        if (width <= 640) expect(appearance.gradient).toBe("none");
+        else expect(appearance.gradient).toContain("linear-gradient");
         expect(appearance.stripe).toBe("none");
         expect(appearance.opacity).toBeGreaterThan(0);
         expect(appearance.opacity).toBeLessThanOrEqual(0.12);
@@ -534,7 +542,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.leftInset).toBeGreaterThanOrEqual(8);
         expect(appearance.rightInset).toBeGreaterThanOrEqual(8);
         expect(appearance.topInset).toBeGreaterThanOrEqual(0);
-        expect(appearance.fontSize).toBeGreaterThanOrEqual(width <= 640 ? 72 : 80);
+        expect(appearance.fontSize).toBeGreaterThanOrEqual(width <= 640 ? 56 : 80);
         expect(appearance.fontSize).toBeLessThanOrEqual(120);
         if (width >= 1440) expect(appearance.fontSize).toBe(120);
         expect(appearance.bottomInset).toBeGreaterThanOrEqual(8);
@@ -681,6 +689,41 @@ test.describe.serial("Classroom Home responsive contract", () => {
   });
 
   // I2.1 — < 1024px: barra inferior com 5 destinos, sem rolagem horizontal.
+  test("MOB: mobile profile overlays and flat classroom surface", async ({ page }, testInfo) => {
+    await page.setViewportSize({width:390,height:844});
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const trigger = page.getByRole("button",{name:"Abrir menu do professor"});
+    for (const width of [320,390,430,768,1440]) {
+      await page.setViewportSize({width,height:844});
+      for (const theme of ["light","dark"]) {
+        await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        for (const item of await menu.getByRole("menuitem").all()) {
+          expect(await item.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}), `${width} ${theme} overlay`).toBe(true);
+        }
+        if(width===390) await page.screenshot({path:testInfo.outputPath(`mobile-menu-${theme}.png`),scale:"css"});
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+        await expect(menu).toHaveCount(0);
+        if(width<=430) {
+          const geometry=await page.getByTestId("classroom-home-hero").evaluate(el=>{
+            const workspace=el.closest(".classroom-workspace")!;
+            const hero=getComputedStyle(el), outer=getComputedStyle(workspace);
+            return {border:hero.borderTopWidth,outerBorder:outer.borderTopWidth,padding:hero.paddingLeft,inset:el.getBoundingClientRect().left,overflow:document.documentElement.scrollWidth-innerWidth};
+          });
+          expect(geometry).toEqual({border:"0px",outerBorder:"0px",padding:"0px",inset:16,overflow:0});
+        }
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:testInfo.outputPath("mobile-home.png"),scale:"css"});
+    await trigger.click();
+    await page.getByRole("menuitem",{name:"Configurações"}).click();
+    await expect(page.getByRole("heading",{name:"Professor e sistema"})).toBeVisible();
+  });
+
   test("mobile: bottom nav shows five destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
     test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

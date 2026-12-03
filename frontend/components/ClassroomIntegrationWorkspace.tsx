@@ -63,7 +63,13 @@ export default function ClassroomIntegrationWorkspace({
     );
   }
 
-  const integration = summary?.integrations[0];
+  if (!summary) {
+    return <section className={`${styles.workspace} ${styles.subtle}`} data-testid="classroom-integration-workspace">
+      <div className={styles.copy}><span className="eyebrow">INTEGRAÇÕES</span><strong>Não foi possível verificar a integração</strong></div>
+      <Button size="sm" variant="ghost" onClick={onManage}>Gerenciar integração</Button>
+    </section>;
+  }
+  const integration = summary.integrations[0];
 
   if (!integration) {
     return (
@@ -74,7 +80,7 @@ export default function ClassroomIntegrationWorkspace({
         <div className={styles.copy}>
           <span className="eyebrow">INTEGRAÇÕES</span>
           <strong>Nenhuma plataforma conectada</strong>
-          <small>Opcional — a turma funciona normalmente sem integração externa.</small>
+          <small>Integração opcional.</small>
         </div>
         <Button size="sm" variant="ghost" onClick={onManage}>
           Vincular plataforma

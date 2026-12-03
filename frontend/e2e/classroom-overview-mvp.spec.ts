@@ -392,6 +392,32 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
+  test("MOB: compact overview keeps all controls and cards reachable", async ({ page }, testInfo) => {
+    await login(page);
+    for (const width of [320,390,430,640]) {
+      await page.setViewportSize({width,height:844});
+      const metrics=page.locator(".overview-metrics");
+      const geometry=await metrics.evaluate(el=>{const items=Array.from(el.querySelectorAll(".metric"));return {height:el.getBoundingClientRect().height, borders:items.map(item=>getComputedStyle(item).borderRadius),overflow:document.documentElement.scrollWidth-innerWidth,offenders:Array.from(document.querySelectorAll("body *")).filter(e=>e.clientWidth>0&&e.scrollWidth>e.clientWidth+3).slice(0,25).map(e=>({cls:String(e.className).slice(0,120),tag:e.tagName,width:e.clientWidth,scroll:e.scrollWidth,right:e.getBoundingClientRect().right}))};});
+      expect(geometry.height).toBeLessThanOrEqual(114);
+      expect(geometry.borders).toEqual(["0px","0px","0px","0px"]);
+      expect(geometry.overflow,JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
+      const search=(await page.locator(".overview-search").boundingBox())!;
+      const sort=(await page.locator(".overview-sort-control").boundingBox())!;
+      expect(Math.abs(search.y-sort.y)).toBeLessThanOrEqual(2);
+      expect(sort.width).toBeGreaterThanOrEqual(44);
+      expect(await page.locator(".overview-sort-control").evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })).toBe(true);
+      await page.getByLabel("Ordenar cards das turmas").selectOption("NAME_ASC");
+      await expect(page.getByLabel("Ordenar cards das turmas")).toHaveValue("NAME_ASC");
+      await page.getByLabel("Buscar turma por nome ou código").fill(activeClassroom.name);
+      await expect(page.getByTestId("classroom-overview-card")).toHaveCount(1);
+      if(width===390) await page.screenshot({path:testInfo.outputPath("mobile-overview.png"),scale:"css"});
+      await page.getByLabel("Buscar turma por nome ou código").fill("");
+    }
+  });
+
   test("Create classroom: single-step form, real SVG preview, persistence and direct Home", async ({ page }, testInfo) => {
     test.setTimeout(70_000);
     const classroomName = `Modal UI ${Date.now().toString(36)}`;

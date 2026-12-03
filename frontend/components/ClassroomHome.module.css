@@ -103,8 +103,8 @@
 }
 
 .sessionPanelLive {
-  border-color: color-mix(in srgb, var(--ds-live) 45%, var(--ds-border));
-  background: color-mix(in srgb, var(--ds-live-surface) 55%, var(--ds-surface-inset));
+  border-color: var(--ds-border);
+  background: var(--ds-surface-inset);
 }
 
 .sessionPanelDisabled {
@@ -461,3 +461,24 @@
   min-width: 0;
 }
 .operationsGrid > * { min-width: 0; }
+
+/* Mobile: the workspace is a document, not a card enclosing other cards. */
+@media (max-width: 640px) {
+  .hero { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 16px; }
+  .heroHeader { gap: 8px; }
+  .identity h2 { font-size: clamp(1.3rem, 5.7vw, 1.65rem); line-height: 1.2; overflow-wrap: anywhere; }
+  .heroGlyph { right: 12px; top: 8px; font-size: 3.5rem; opacity: .07; }
+  .headerActions { width: auto; }
+  .manageButton { min-height: 44px; }
+  .sessionPanel { gap: 12px; padding: 14px; border-radius: 14px; }
+  .sessionPanelLive .sessionCopy p { display: none; }
+  .sessionAction { min-height: 48px; justify-content: center; gap: 8px; padding: 8px 12px; }
+  .sessionActionIcon { width: 28px; height: 28px; background: transparent; }
+  .sessionActionContent small { display: none; }
+  .summaryGrid { gap: 0; }
+  .summaryCard { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; background: transparent; padding: 12px 0; }
+  .summaryCopy { flex: 1 1 9rem; }
+  .summaryCard button { min-height: 44px; }
+  .ingressCard { border-radius: 0; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; padding: 12px 0; }
+  .ingressCard[data-tone="info"], .ingressCard[data-tone="warning"], .ingressCard[data-tone="danger"] { border-left: 0; background: transparent; }
+}

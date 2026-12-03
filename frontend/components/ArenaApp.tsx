@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import RamuviLockup from "@/components/brand/RamuviLockup";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import JourneyManager from "@/components/JourneyManager";
@@ -463,7 +464,7 @@ export default function ArenaApp() {
                 <div><strong>{teacherSession.username}</strong><small>Professor</small></div>
               </div>
               <MenuItem
-                icon="⚙"
+                icon={<InterfaceSymbol icon="settings" size={20} />}
                 onSelect={() => {
                   setView("settings");
                 }}
@@ -471,7 +472,7 @@ export default function ArenaApp() {
                 Configurações
               </MenuItem>
               <MenuItem
-                icon="↪"
+                icon={<InterfaceSymbol icon="logout" size={20} />}
                 danger
                 onSelect={() => {
                   void logoutTeacher().finally(() => {

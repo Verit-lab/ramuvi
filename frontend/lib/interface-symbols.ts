@@ -14,6 +14,7 @@ export const INTERFACE_SYMBOLS = {
   device: "M3 4h18v13H3zM12 17v4m-5 0h10",
   logout: "M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4",
   check: "m5 12 4 4L19 6",
+  sort: "M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4",
   refresh: "M20 8a8 8 0 1 0 .1 8M20 3v5h-5"
 } as const;
 export type InterfaceSymbolId = keyof typeof INTERFACE_SYMBOLS;

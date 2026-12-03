@@ -4,6 +4,7 @@ import { EmptyState, Metric } from "./ui";
 import { ClassroomCreateModal } from "./ClassroomCreateModal";
 import { buildClassroomCardCounts, loadRecentClassroomIds, orderOverviewClassrooms, type ClassroomSortMode } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { ClassroomSignature } from "./ClassroomSignature";
 
 export function OverviewView({ data, onSelectClassroom, notify, refreshClassroomDomain }: {
@@ -109,6 +110,8 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             )}
           </label>
 
+          <div className="overview-sort-control">
+          <span className="overview-sort-symbol" aria-hidden="true"><InterfaceSymbol icon="sort" /></span>
           <select
             className="select overview-sort"
             value={sortMode}
@@ -121,6 +124,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             <option value="CODE_ASC">Código A–Z</option>
             <option value="CODE_DESC">Código Z–A</option>
           </select>
+          </div>
         </div>
       </div>
 
@@ -136,7 +140,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
       {!data.classrooms.length ? (
         <EmptyState
           title="Crie sua primeira turma"
-          text="Turmas é o ponto de entrada da Ramuvi. Crie a turma e, na etapa seguinte, inclua os alunos."
+          text="Turmas é o ponto de entrada da Ramuvi. Crie uma turma e adicione alunos quando estiver pronto."
           actionLabel="+ Nova turma"
           onAction={() => setCreateOpen(true)}
         />

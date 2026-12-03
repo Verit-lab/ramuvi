@@ -123,3 +123,9 @@
     border-left: 0;
   }
 }
+
+@media (max-width: 640px) {
+  .workspace, .empty, .subtle { background: transparent; border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; padding: 12px 0; gap: 10px; }
+  .workspace button { min-height: 44px; align-self: flex-start; }
+  .main { gap: 12px; }
+}
