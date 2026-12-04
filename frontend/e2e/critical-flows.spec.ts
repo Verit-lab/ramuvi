@@ -1439,7 +1439,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await page.getByRole("button", { name: "+ Nova atividade", exact: true }).click();
     const footer = page.locator(".activity-editor-footer");
-    await expect(footer.getByRole("button", { name: "Continuar para questões →" })).toBeVisible();
+    await expect(footer.getByRole("button", { name: "Continuar para questões" })).toBeVisible();
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const bounds = await footer.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,

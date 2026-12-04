@@ -736,12 +736,12 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
             <button type="button" className="button primary" onClick={() => {
                 if (!title.trim()) { notify("Informe o título para continuar.", "error"); document.getElementById("activity-editor-title")?.focus(); return; }
                 setEditorTab(resourceKind === "EXTERNAL" ? "review" : "questions");
-              }}>{resourceKind === "EXTERNAL" ? "Conferir atividade →" : "Continuar para questões →"}</button>
+              }}>{resourceKind === "EXTERNAL" ? "Conferir atividade" : "Continuar para questões"} <InterfaceSymbol icon="forward" /></button>
           ) : editorTab === "questions" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab("general")}>← Dados</button>
-              <button type="button" className="button primary" onClick={() => goToEditorStep("review")}>Conferir atividade →</button></>
+            <><button type="button" className="button ghost" onClick={() => setEditorTab("general")}><InterfaceSymbol icon="back" /> Dados</button>
+              <button type="button" className="button primary" onClick={() => goToEditorStep("review")}>Conferir atividade <InterfaceSymbol icon="forward" /></button></>
           ) : editorTab === "review" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab(resourceKind === "EXTERNAL" ? "general" : "questions")}>{resourceKind === "EXTERNAL" ? "← Dados" : "← Questões"}</button>
+            <><button type="button" className="button ghost" onClick={() => setEditorTab(resourceKind === "EXTERNAL" ? "general" : "questions")}><InterfaceSymbol icon="back" /> {resourceKind === "EXTERNAL" ? "Dados" : "Questões"}</button>
               <button type="button" className="button primary" disabled={activityBusy} onClick={() => {
                 if (!title.trim()) { setEditorTab("general"); notify("Informe o título da atividade para salvar.", "error"); return; }
                 void saveActivity(true);
@@ -750,7 +750,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
             <><button type="button" className="button ghost" disabled={activityBusy || stepsLoading} onClick={() => {
               if (stepsDirty && !window.confirm("Descartar alterações não salvas no roteiro?")) return;
               setEditorTab("review");
-            }}>← Voltar à revisão</button>
+            }}><InterfaceSymbol icon="back" /> Voltar à revisão</button>
               <button type="button" className="button primary" disabled={!activityId || activityBusy || stepsLoading || !stepsDirty} onClick={() => { void saveFlow(); }}>
                 {activityBusy ? "Salvando..." : stepsDirty ? "Salvar roteiro" : "Roteiro salvo"}
               </button></>

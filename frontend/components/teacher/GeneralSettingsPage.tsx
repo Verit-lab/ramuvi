@@ -40,7 +40,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           <p>Gerencie sua conta, preferências, integrações e dados.</p>
         </div>
         <button className="button ghost" onClick={onBack}>
-          ← Turmas
+          <InterfaceSymbol icon="back" /> Turmas
         </button>
       </div>
 

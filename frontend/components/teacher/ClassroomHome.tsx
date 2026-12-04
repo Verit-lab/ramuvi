@@ -1,3 +1,4 @@
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { useId } from "react";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { ArenaGlyph, type ArenaGlyphName } from "@/components/arena/live/ArenaLiveChrome";
@@ -99,12 +100,12 @@ export function ClassroomContextLink({ label, description, onClick, back = false
   return (
     <div className="classroom-context" data-testid="classroom-context">
       <button type="button" className="classroom-context-link" onClick={onClick}>
-        {back && <span aria-hidden="true">←</span>}
+        {back && <InterfaceSymbol icon="back" />}
         <span className="classroom-context-copy">
           <strong>{label}</strong>
           {description && <small>{description}</small>}
         </span>
-        {!back && <span aria-hidden="true">→</span>}
+        {!back && <InterfaceSymbol icon="forward" />}
       </button>
     </div>
   );

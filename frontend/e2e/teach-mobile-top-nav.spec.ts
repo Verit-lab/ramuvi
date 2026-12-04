@@ -230,11 +230,16 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(projector.locator(".arena-projector-toggle-label")).toHaveText("Projetar dinâmica");
     await expect(projector).toHaveAccessibleName(/Projetar dinâmica/);
     await expect(trigger).toContainText("Sorteio");
-    await expect(page.locator(".arena-nav-mobile-title")).toContainText(classroom.name);
+    const contextNav=page.locator(".arena-nav-mobile-title");
+    await expect(contextNav).toContainText(classroom.name);
+    await expect(contextNav.getByText("Voltar para a turma",{exact:true})).toBeVisible();
+    await expect(contextNav.locator('svg[data-interface-symbol="back"]')).toHaveCount(1);
+    await expect(trigger.locator('svg[data-interface-symbol="expand"]')).toHaveCount(1);
     await expect(page.locator(".arena-live-topbar")).toBeHidden();
     await trigger.click();
     const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
     await expect(sheet).toBeVisible();
+    await expect(trigger.locator('svg[data-interface-symbol="collapse"]')).toHaveCount(1);
     await expect(code).toBeInViewport();
     await expect(sheet.locator("[data-nav-group]")).toHaveCount(4);
     expect(await sheet.locator("[data-nav-group]").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("data-nav-group")))).toEqual(["conduct","interactions","content","followup"]);
@@ -810,6 +815,7 @@ test("Visual hierarchy: neutral Signature, compound library filters and dedicate
   await page.goto("/teach");
   const cards=page.getByTestId("classroom-overview-card");
   await expect(cards).toHaveCount(8);
+  await expect(cards.locator('svg[data-interface-symbol="forward"]')).toHaveCount(8);
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:900});
     for(const theme of ["light","dark"]) {

@@ -1537,3 +1537,6 @@ button.mindRoot.mindNodeSelected {
  .catalogActions > button:first-child { grid-column:1/-1; }
  .catalogActions > button:only-of-type,.catalogActions > button:nth-child(2):last-child { grid-column:1/-1; }
 }
+
+.back { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; text-align:left; }
+.back > svg { flex:none; }

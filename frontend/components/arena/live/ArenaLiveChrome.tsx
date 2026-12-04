@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ARENA_NAV_GROUPS, arenaNavEntryActive, type ArenaNavEntry } from "./arena-navigation";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { Button, Menu, MenuItem } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import RamuviLockup from "@/components/brand/RamuviLockup";
 import RamuviMark from "@/components/brand/RamuviMark";
 import styles from "./ArenaLiveChrome.module.css";
@@ -168,7 +169,7 @@ export function ArenaSidebar({
       <nav className="arena-nav-mobile-title" aria-label="Turma atual">
         <button type="button" className="arena-live-classroom-link" onClick={onBack}
           aria-label={`Voltar para a turma ${classroomName}`} title={`Voltar para a turma ${classroomName}`}>
-          <span aria-hidden="true">←</span><strong>{classroomName}</strong>
+          <span className="arena-mobile-return"><InterfaceSymbol icon="back" size={20}/> Voltar para a turma</span><strong>{classroomName}</strong>
         </button>
       </nav>
       <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
@@ -180,7 +181,7 @@ export function ArenaSidebar({
           <span>Dinâmicas da Arena</span>
           <strong id="arena-current-dynamic">{currentLabel}</strong>
         </span>
-        <span className="arena-nav-selector-chevron"><ArenaGlyph name="chevron-down" /></span>
+        <span className="arena-nav-selector-chevron"><InterfaceSymbol icon={menuOpen ? "collapse" : "expand"} size={20}/></span>
       </button>
       <div className="arena-nav-mobile-projector">{projectorAction}</div>
       {menuOpen && <button type="button" className="arena-nav-menu-backdrop"
@@ -327,7 +328,7 @@ export function ArenaSessionHeader({
           aria-label={`Voltar para a turma ${classroomName}`}
           title={`Voltar para a turma ${classroomName}`}
         >
-          <span aria-hidden="true">←</span>
+          <InterfaceSymbol icon="back" size={20}/>
           <strong>{classroomName}</strong>
         </button>
       </nav>

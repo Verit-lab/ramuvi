@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Badge } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
 import type { Classroom } from "@/lib/types";
@@ -49,7 +50,7 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                         <path d="M0 36C29 36 24 1 50 1H88V17Q88 36 69 36Z" fill="currentColor" fillOpacity=".12"/>
                         <path d="M0 35.5C29 35.5 24 1 50 1H88" fill="none" stroke="currentColor" strokeWidth="1.2" strokeOpacity=".8"/>
                       </svg>
-                      <svg className="overview-class-card-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                      <InterfaceSymbol icon="forward" size={22} className="overview-class-card-chevron" />
                     </span>
                   </span>
 

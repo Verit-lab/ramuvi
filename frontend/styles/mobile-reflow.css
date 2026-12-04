@@ -327,10 +327,9 @@
   white-space: nowrap;
   font-weight: 700;
 }
-.arena-live-classroom-link > span {
+.arena-live-classroom-link > svg {
   flex: 0 0 auto;
   color: var(--ds-accent-text);
-  font-size: 1.1rem;
 }
 .arena-live-classroom-link:focus-visible {
   outline: 2px solid var(--ds-accent, var(--accent));
@@ -459,8 +458,10 @@
   .arena-nav-mobile-title > .arena-live-classroom-link {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: .4rem;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: .2rem;
     width: 100%;
     min-width: 0;
     min-height: 44px;
@@ -473,6 +474,8 @@
     font: inherit;
     font-size: .875rem;
   }
+  .arena-mobile-return { display: inline-flex; align-items: center; gap: .3rem; color: var(--ds-accent-text); font-size: .75rem; font-weight: 600; }
+  .arena-mobile-return svg { flex: none; }
   .arena-nav-mobile-title > .arena-live-classroom-link > strong {
     display: block;
     white-space: normal;
@@ -507,7 +510,6 @@
   .arena-nav-selector-copy { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
   .arena-nav-selector-copy > span { font-size: .75rem; color: var(--ds-text-secondary, var(--text)); }
   .arena-nav-selector-copy > strong { font-size: .95rem; line-height: 1.2; }
-  .arena-nav-menu-trigger[aria-expanded="true"] .arena-nav-selector-chevron { transform: rotate(180deg); }
   .arena-content-full .arena-nav-mobile-projector {
     grid-column: 1 / -1;
     grid-row: 3;

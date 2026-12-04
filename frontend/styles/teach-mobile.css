@@ -293,3 +293,9 @@
 .teach-activities-workspace > .panel > .empty-state > :is(h2, p) {
   overflow-wrap: anywhere;
 }
+
+/* Navigation glyphs share the canonical modular pack. */
+.classroom-context-link > svg[data-interface-symbol] { flex: none; color: var(--ds-accent-text); }
+.general-settings-page .settings-heading > button,
+.activity-editor-footer button:has(> svg[data-interface-symbol]) { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+.activity-editor-footer button > svg[data-interface-symbol] { flex: none; }

@@ -232,3 +232,7 @@ Aprovada em 04/12/2026: curva contínua em SVG no canto inferior direito, preenc
 ### Arena — navegação contextual (opção D)
 
 No mobile até 48rem, o cabeçalho reúne símbolo e contexto da turma (retorno explícito), seguido de seletor de dinâmicas em largura integral (mín. 58px) e projeção secundária abaixo (mín. 44px). Seletor indica a dinâmica ativa; usa o mesmo painel de ferramentas com grupos, código de ingresso, QR e gestão. A projeção mantém seu contrato; nome acessível inclui o texto visível. Desktop preserva rail e barra horizontal de sessão, sem seletor duplicado. Cabeçalhos de dinâmica dispensam categoria genérica; categorias específicas permanecem.
+
+### Navegação modular — família E
+
+Back/forward/expand/collapse usam símbolos canônicos Ramuvi Interface, eixo segmentado e terminação transversal. Usar texto para indicar destino em retornos contextuais, ícone decorativo com alvo no controle, preservar chevron para detalhes e X para fechamento. Arena mobile mantém logo (Turmas) e Voltar para a turma (Home da turma), sem seta isolada. Não confundir navegação com ordenação, transferência ou mudança de versão.

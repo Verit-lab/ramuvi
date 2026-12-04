@@ -739,7 +739,7 @@
 }
 .overview-class-card-arrow { position: relative; display: block; width: 100%; height: 100%; }
 .overview-class-card-corner { position: absolute; inset: 0; width: 100%; height: 100%; }
-.overview-class-card-chevron { position: absolute; right: 16px; bottom: 8px; transition: transform var(--motion-base) var(--ease-standard); }
+.overview-class-card-chevron { position: absolute; right: 15px; bottom: 7px; transition: transform var(--motion-base) var(--ease-standard); }
 .overview-class-card-open:hover .overview-class-card-chevron { transform: translateX(2px); }
 :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
   grid-column: 1 / -1;

@@ -44,7 +44,7 @@ import { IconButton, Menu, MenuItem, MenuSeparator } from "@/components/ui";
 import LibraryDialog from "./LibraryDialog";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { StatusFilter } from "@/components/ui/StatusFilter";
-import { AddToIcon, ArchiveIcon, BackIcon, DownloadIcon, EditIcon, InfoIcon, JourneyIcon, MoreIcon, RestoreIcon, ShareIcon, UsageIcon } from "./ContentExplorerIcons";
+import { AddToIcon, ArchiveIcon, DownloadIcon, EditIcon, InfoIcon, JourneyIcon, MoreIcon, RestoreIcon, ShareIcon, UsageIcon } from "./ContentExplorerIcons";
 import type { Notify } from "@/components/ui";
 
 type Props = { classrooms: Classroom[]; notify: Notify; sharingEnabled?: boolean; interactiveEnabled?: boolean };
@@ -481,7 +481,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   if (journeyBuilderOpen && selected) {
     return (
       <section className={styles.workspace} aria-labelledby="library-journey-title">
-        <button className={styles.back} type="button" onClick={() => setJourneyBuilderOpen(false)}>← {selected.title}</button>
+        <button className={styles.back} type="button" onClick={() => setJourneyBuilderOpen(false)}><InterfaceSymbol icon="back" /> {selected.title}</button>
         <header className={styles.heading}>
           <div><span>NOVA JORNADA</span><h2 id="library-journey-title">Criar Jornada com este material</h2>
             <p>Escolha a turma e como organizar. A Jornada é criada como rascunho; nada é publicado antes da sua revisão.</p></div>
@@ -495,7 +495,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   if (editor) {
     return (
       <section className={styles.workspace}>
-        <button className={styles.back} type="button" onClick={() => setEditor(null)}>← Biblioteca</button>
+        <button className={styles.back} type="button" onClick={() => setEditor(null)}><InterfaceSymbol icon="back" /> Biblioteca</button>
         <header className={styles.heading}>
           <div><span>MATERIAL</span><h2>{editor.id ? "Editar material" : "Novo material"}</h2>
             <p>Metadados organizam o acervo; a revisão avança somente quando o conteúdo muda.</p></div>
@@ -578,7 +578,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     return (
       <section className={`${styles.workspace} ${styles.materialPage}`}>
         <header className={styles.materialBar}>
-          <IconButton label="Voltar à Biblioteca" className={styles.barIcon} onClick={() => setSelected(null)}><BackIcon /></IconButton>
+          <IconButton label="Voltar à Biblioteca" className={styles.barIcon} onClick={() => setSelected(null)}><InterfaceSymbol icon="back" /></IconButton>
           {/* Truncated visually; the full title stays in the heading text and its tooltip. */}
           <h2 className={styles.materialTitle} title={selected.title}>{selected.title}</h2>
           <nav className={styles.viewSwitch} aria-label="Visualizações do material">
