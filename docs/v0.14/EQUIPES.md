@@ -55,3 +55,43 @@ Identidade visual: cor + forma de vocabulário fechado (6 cores × 6 formas). As
 2. Testes de concorrência da atribuição e e2e com axe para identificar equipes sem depender da cor.
 
 **Ordem de integração:** V91 sucede V89/V90 do PR #205. A V87 de símbolos já está aplicada na homologação; não alterar o SQL da migração de equipes nem promover este PR antes da reconciliação com #205.
+
+## I5.1 — Segurança e integridade (04/12/2026)
+
+Base 530551e (PR #212). A flag permanece desligada. Não há mudança de migração,
+contrato de endpoints, frontend ou dependência nesta fatia.
+
+- Edição de equipe utiliza o mesmo bloqueio pessimista da aula que a formação
+  e o encerramento. Duas edições concorrentes não podem reivindicar o mesmo nome:
+  uma vence, a outra recebe erro de domínio. A atualização de apresentação também
+  utiliza esse bloqueio quando Teams está ativo.
+- Mudança de modo não herda a visibilidade do modo anterior. Exibir o novo modo
+  exige comando explícito; atualizações no modo individual sob a flag ativa
+  aplicam Top 5 anônimo. A leitura de JSON legado e o contrato com flag desligada
+  permanecem compatíveis.
+- Formação, arquivamento e edição da equipe solicitam atualização do placar
+  pelas projeções existentes, notificadas após commit; não enviam membros ao projetor.
+- HTTP: professor autenticado + CSRF; anônimo recebe 401, aluno OIDC recebe 403;
+  equipe de outra aula recebe 404. O modelo atual tem um único professor
+  configurado por instância, sem propriedade por professor/turma; isto não
+  comprova isolamento multi-docente.
+- Migração V90→V91 em PostgreSQL 17 isolado com dados anteriores: presença e XP
+  preservados, team_id nulo sem backfill, tabelas de equipe vazias e Flyway validado.
+  SQL de V91 e hash de release permanecem intactos.
+
+Evidência local: 12/12 testes unitários direcionados de ranking e 17/17
+integrações (SessionTeamsHttpIT, SessionTeamFormationIT, SessionTeamScoreSnapshotIT,
+SessionTeamsDisabledIT, SessionTeamsMigrationIT, ActivityAvailabilityMigrationIT,
+ParticipantCredentialMigrationIT) aprovados em PostgreSQL 17.11. OIDC utiliza
+provedor de teste, não conta Google real. CI anterior do PR #212
+(run 47374514194) sem logs/steps; causa não comprovada.
+
+Pendências I5.1: concorrência de atribuição de XP versus reorganização,
+inclusive lote/Quiz, análise da ordem de bloqueios (Quiz já bloqueia rodada
+antes de lançar XP, enquanto finalizar aula bloqueia aula antes da rodada),
+integridade relacional entre aulas em nível de banco, testes de entrega
+WebSocket e revalidação integral de CI. Não introduzir lock de aula no caminho
+genérico de pontuação sem reconciliar essa ordem, para evitar deadlock.
+Interface e teste físico permanecem pendentes. NO-GO para merge/release/deploy.
+
+Regressão unitária completa após as alterações: 361/361; contrato v0.14.0 aprovado.

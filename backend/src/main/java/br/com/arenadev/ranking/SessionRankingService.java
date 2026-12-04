@@ -136,14 +136,17 @@ public class SessionRankingService {
         if (mode == RankingMode.TEAMS && !teamsEnabled) {
             throw new IllegalArgumentException("O placar por equipes não está disponível.");
         }
-        boolean visible = command.visible() == null ? current.visible() : command.visible();
+        // Consent to project one mode does not authorize projecting another.
+        boolean visible = command.visible() == null
+                ? mode == current.mode() && current.visible() : command.visible();
         if (mode == RankingMode.OFF && Boolean.TRUE.equals(command.visible())) {
             throw new IllegalArgumentException("Ative o placar antes de projetá-lo.");
         }
+        boolean individualTeamsPolicy = teamsEnabled && mode == RankingMode.INDIVIDUAL;
         StoredPresentation next = new StoredPresentation(
                 mode == RankingMode.OFF ? false : visible,
-                command.anonymized() == null ? current.anonymized() : command.anonymized(),
-                command.limit() == null ? current.limit() : command.limit(),
+                individualTeamsPolicy || (command.anonymized() == null ? current.anonymized() : command.anonymized()),
+                individualTeamsPolicy ? RankingLimit.TOP_5 : (command.limit() == null ? current.limit() : command.limit()),
                 mode
         );
         savePresentation(session, next);
@@ -420,7 +423,10 @@ public class SessionRankingService {
     }
 
     private ClassSession requireActiveSession(UUID sessionId) {
-        ClassSession session = requireSession(sessionId);
+        ClassSession session = teamsEnabled
+                ? sessionRepository.findByIdForUpdate(sessionId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."))
+                : requireSession(sessionId);
         if (session.getStatus() != SessionStatus.ACTIVE) {
             throw new IllegalArgumentException("Sessão não está ativa.");
         }

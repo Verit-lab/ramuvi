@@ -1,5 +1,6 @@
 package br.com.arenadev.team;
 
+import br.com.arenadev.ranking.SessionRankingService;
 import br.com.arenadev.session.ClassSession;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipant;
@@ -34,12 +35,14 @@ public class SessionTeamService {
     private final SessionParticipantRepository participantRepository;
     private final ClassSessionRepository sessionRepository;
     private final boolean enabled;
+    private final SessionRankingService rankingService;
 
     public SessionTeamService(
             SessionTeamRepository teamRepository,
             SessionTeamMemberRepository memberRepository,
             SessionParticipantRepository participantRepository,
             ClassSessionRepository sessionRepository,
+            SessionRankingService rankingService,
             @Value("${app.session-teams.enabled:false}") boolean enabled
     ) {
         this.teamRepository = teamRepository;
@@ -47,6 +50,7 @@ public class SessionTeamService {
         this.participantRepository = participantRepository;
         this.sessionRepository = sessionRepository;
         this.enabled = enabled;
+        this.rankingService = rankingService;
     }
 
     public boolean isEnabled() {
@@ -87,6 +91,7 @@ public class SessionTeamService {
             memberRepository.deleteAll(current.values());
             memberRepository.flush();
             teamRepository.flush();
+            rankingService.publishScoreChange(sessionId);
             return;
         }
 
@@ -133,6 +138,7 @@ public class SessionTeamService {
                 .toList());
         memberRepository.saveAll(created);
         memberRepository.flush();
+        rankingService.publishScoreChange(sessionId);
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +166,8 @@ public class SessionTeamService {
     @Transactional
     public TeamView update(UUID sessionId, UUID teamId, String name, String colorKey, String shapeKey) {
         requireEnabled();
-        ClassSession session = requireSession(sessionId);
+        ClassSession session = sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."));
         if (session.getStatus() != SessionStatus.ACTIVE) {
             throw new IllegalArgumentException("Sessão não está ativa.");
         }
@@ -188,6 +195,7 @@ public class SessionTeamService {
             team.changeIdentity(next);
         }
         teamRepository.flush();
+        rankingService.publishScoreChange(sessionId);
         return list(sessionId).stream().filter(view -> view.id().equals(teamId)).findFirst().orElseThrow();
     }
 

@@ -124,6 +124,22 @@ class SessionRankingTeamsTest {
     }
 
     @Test
+    void changingModeRequiresExplicitProjectionAndIndividualModeIsAnonymousTopFive() {
+        Fixture fx = new Fixture(true);
+        fx.stored("{\"visible\":true,\"anonymized\":false,\"limit\":\"ALL\",\"mode\":\"TEAMS\"}");
+        var hidden = fx.service.updatePresentation(fx.sessionId,
+                new SessionRankingService.PresentationCommand(null, false, RankingLimit.ALL, RankingMode.INDIVIDUAL));
+        assertThat(hidden.presentation().visible()).isFalse();
+        assertThat(hidden.presentation().anonymized()).isTrue();
+        assertThat(hidden.presentation().limit()).isEqualTo(RankingLimit.TOP_5);
+        var explicit = fx.service.updatePresentation(fx.sessionId,
+                new SessionRankingService.PresentationCommand(true, false, RankingLimit.ALL, RankingMode.INDIVIDUAL));
+        assertThat(explicit.presentation().visible()).isTrue();
+        assertThat(explicit.presentation().anonymized()).isTrue();
+        assertThat(explicit.presentation().limit()).isEqualTo(RankingLimit.TOP_5);
+    }
+
+    @Test
     void offModeCannotBeProjected() {
         Fixture fx = new Fixture(true);
         fx.stored("{\"visible\":true,\"anonymized\":true,\"limit\":\"TOP_5\",\"mode\":\"INDIVIDUAL\"}");
@@ -157,6 +173,7 @@ class SessionRankingTeamsTest {
             when(session.getStatus()).thenReturn(SessionStatus.ACTIVE);
             ClassSessionRepository sessions = mock(ClassSessionRepository.class);
             when(sessions.findById(sessionId)).thenReturn(Optional.of(session));
+            when(sessions.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
             SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
             when(participants.findBySessionIdOrderByStudentNameAsc(sessionId)).thenReturn(List.of());
             when(scoreEvents.findBySessionIdOrderByCreatedAtAsc(sessionId)).thenReturn(List.of());

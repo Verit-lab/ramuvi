@@ -22,6 +22,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -134,6 +137,30 @@ class SessionTeamFormationIT {
                     assertThat(team.score()).isEqualTo(15);
                     assertThat(team.position()).isEqualTo(1);
                 });
+    }
+
+    @Test
+    void simultaneousRenamesSerializeAndOnlyOneCanClaimTheSameName() throws Exception {
+        var fx = fixture(4);
+        mechanics.organizeGroups(fx.sessionId(), 2);
+        var formed = teams.list(fx.sessionId());
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var attempts = formed.stream().map(team -> pool.submit(() -> {
+                start.await();
+                try {
+                    teams.update(fx.sessionId(), team.id(), "Nome compartilhado", null, null);
+                    return true;
+                } catch (IllegalArgumentException duplicate) {
+                    assertThat(duplicate.getMessage()).contains("Já existe");
+                    return false;
+                }
+            })).toList();
+            start.countDown();
+            assertThat(List.of(attempts.get(0).get(15, TimeUnit.SECONDS),
+                    attempts.get(1).get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
+        }
+        assertThat(teams.list(fx.sessionId()).stream().filter(team -> team.name().equals("Nome compartilhado"))).hasSize(1);
     }
 
     @Test
