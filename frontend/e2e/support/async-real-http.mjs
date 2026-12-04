@@ -59,6 +59,13 @@ try{
   await page.waitForURL("**/learn?connected=1");
   await write(page.request,"POST","/api/student-account/classroom-links/accept",{token:fixture.joinToken});
   assert.ok((await read(page.request,"/api/student-account/session")).studentId);
+  const journeyPath="/api/student-account/study/journeys/"+fixture.journeyId;
+  const achievementPath="/api/student-account/study/achievements";
+  async function assertProgress(percent, achievements){
+    assert.equal((await read(page.request,journeyPath)).progress.percent,percent);
+    assert.equal((await read(page.request,achievementPath)).unlocked,achievements);
+  }
+  await assertProgress(0,0);
   assert.equal((await anonymous.get(path)).status(),401);
   assert.equal((await page.request.get(path)).status(),404);
   await page.goto("/learn/activities");
@@ -108,11 +115,13 @@ try{
   await expect(dialog.getByText("Suas respostas foram registradas",{exact:false})).toBeVisible();
   const delivered=await read(page.request,path);
   assert.equal(delivered.submissionStatus,"SUBMITTED");
+  await assertProgress(50,1);
   const assessment="/api/activities/"+fixture.activityId+"/submissions/"+start.submissionId+"/assessment";
   for(const criterion of (await read(teach.request,assessment)).criteria){
     if(criterion.awardedPoints==null)await write(teach.request,"PUT",assessment+"/criteria/"+criterion.id,{awardedPoints:1,teacherComment:"NOTA_PRIVADA_QA"});
   }
   await write(teach.request,"POST",assessment+"/grade");
+  await assertProgress(100,3);
   await write(teach.request,"PUT",assessment+"/feedback/draft",{feedback:"Bom trabalho no exercício."});
   assert.ok(!JSON.stringify(await read(page.request,path)).includes("Bom trabalho no exercício."));
   await write(teach.request,"POST",assessment+"/feedback/publish");
@@ -130,6 +139,9 @@ try{
   await expect(page.getByText("Bom trabalho no exercício.")).toBeVisible();
   assert.ok(!(await page.locator("body").innerText()).includes("NOTA_PRIVADA_QA"));
   assert.equal((await page.request.get(pub)).status(),403);
+  await assertProgress(100,3);
+  await page.goto("/learn/journeys/"+fixture.journeyId);
+  await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveAttribute("aria-valuenow","100");
   assert.deepEqual(errors,[]);
   console.log("ASYNC_REAL_BROWSER_PASS "+fixture.engine);
 }catch(error){

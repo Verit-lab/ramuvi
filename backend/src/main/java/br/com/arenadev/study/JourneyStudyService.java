@@ -33,6 +33,7 @@ public class JourneyStudyService {
     private final StudentJourneyAccessRepository redeemedAccess;
     private final StudentJourneyStageProgressRepository redeemedProgress;
     private final AchievementService achievements;
+    private final JourneyCompletionPolicy completionPolicy;
     private final JdbcTemplate jdbc;
     private final EntityManager entityManager;
     private final JourneyInteractiveCompositionService composition;
@@ -46,6 +47,7 @@ public class JourneyStudyService {
             StudentJourneyAccessRepository redeemedAccess,
             StudentJourneyStageProgressRepository redeemedProgress,
             AchievementService achievements,
+            JourneyCompletionPolicy completionPolicy,
             JdbcTemplate jdbc,
             EntityManager entityManager,
             br.com.arenadev.content.media.ContentAssetService assets,
@@ -62,6 +64,7 @@ public class JourneyStudyService {
         this.redeemedAccess = redeemedAccess;
         this.redeemedProgress = redeemedProgress;
         this.achievements = achievements;
+        this.completionPolicy = completionPolicy;
         this.jdbc = jdbc;
         this.entityManager = entityManager;
     }
@@ -410,13 +413,14 @@ public class JourneyStudyService {
             redeemedProgress.findByStageJourneyIdAndAccessId(journey.getId(), access.redeemed().getId())
                     .forEach(item -> persisted.put(item.getStage().getId(), new ProgressState(item.getCompletedAt(), item.getUpdatedAt())));
         }
+        var automatic = completionPolicy.automatic(access.enrollment(), journey.getStages());
         Map<UUID, StudyState> states = new LinkedHashMap<>(); boolean currentAssigned = false; int completed = 0;
         Integer released = journey.getReleasedChapterCount();
         Map<JourneySection, Integer> chapterPositions = new LinkedHashMap<>();
         for (JourneyStage stage : journey.getStages()) {
             int chapterIndex = chapterPositions.computeIfAbsent(stage.getSection(), ignored -> chapterPositions.size());
             ProgressState item = persisted.get(stage.getId());
-            boolean done = item != null && item.completedAt() != null;
+            boolean done = completionPolicy.completedAt(stage, item == null ? null : item.completedAt(), automatic) != null;
             if (done) completed++;
             // A teacher gate overrides the legacy completion sequence only inside
             // the explicitly released prefix. Prior completed progress remains recorded.
@@ -437,8 +441,9 @@ public class JourneyStudyService {
             states.put(stage.getId(), state);
         }
         int total = journey.getStages().size(); int percent = total == 0 ? 0 : Math.round(completed * 100f / total);
-        Instant lastStudiedAt = persisted.values().stream().map(ProgressState::updatedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        return new Projection(states, new JourneyProgressSummary(completed, total, percent), !persisted.isEmpty(), lastStudiedAt);
+        Instant lastStudiedAt = java.util.stream.Stream.concat(persisted.values().stream().map(ProgressState::updatedAt), automatic.values().stream())
+                .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        return new Projection(states, new JourneyProgressSummary(completed, total, percent), !persisted.isEmpty() || !automatic.isEmpty(), lastStudiedAt);
     }
 
     private AccessContext requireAccess(Journey journey, StudyPrincipal principal) {
@@ -574,7 +579,7 @@ public class JourneyStudyService {
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceUrl() : resource == null ? null : resource.getSourceUrl(),
                 stage.getResourceSnapshotFormat() != null ? stage.getResourceSnapshotSourceLabel() : resource == null ? null : resource.getSourceLabel(),
                 stage.getJourney().isCopyProtected() || (resource != null && resource.isCopyProtected()),
-                interactive.placements(), interactive.status(), interactive.notice()
+                interactive.placements(), interactive.status(), interactive.notice(), stage.getCompletionRule()
         );
     }
 
@@ -627,7 +632,7 @@ public class JourneyStudyService {
     public record JourneyContentView(UUID id, String title, String description, StudyState state, UUID resourceId, boolean hasExternalSource) {}
     /** copyProtected: the Journey or the linked material forbids copying in the reader. */
     public record JourneyContentDetailView(UUID id, String title, String description, StudyState state, UUID resourceId, String body, String format, String sourceUrl, String sourceLabel, boolean copyProtected, List<JourneyInteractiveCompositionService.StudyPlacement> interactive,
-                                           InteractiveStatus interactiveStatus, String interactiveNotice) {}
+                                           InteractiveStatus interactiveStatus, String interactiveNotice, JourneyCompletionRule completionRule) {}
     /** NONE: conventional stage. UNAVAILABLE: explicit notice; start/complete refused (ADR-0090). */
     public enum InteractiveStatus { NONE, AVAILABLE, UNAVAILABLE }
     private record InteractiveDelivery(InteractiveStatus status, String notice,

@@ -287,6 +287,74 @@ class JourneyCoreIT {
     }
 
     @Test
+    void automaticEvidenceAgreesAcrossTeachLearnAndAchievementsWithoutWritesOnRead() {
+        Fixture f = fixture("Evidência acadêmica", "R5F");
+        var journey = createPublishedJourney(f, List.of(
+                new JourneyService.StageInput(null,"Entrega",null,f.activity().getId(),JourneyUnlockRule.IMMEDIATE,
+                        JourneyCompletionRule.ACTIVITY_SUBMITTED,null,"Prática",JourneyItemType.ACTIVITY,null),
+                new JourneyService.StageInput(null,"Correção",null,f.activity().getId(),JourneyUnlockRule.PREVIOUS_STAGE_COMPLETED,
+                        JourneyCompletionRule.ACTIVITY_GRADED,null,"Prática",JourneyItemType.ACTIVITY,null)));
+        UUID enrollmentId=f.enrollment().getId(), studentId=f.enrollment().getStudent().getId();
+        var verified=StudyPrincipal.verifiedAccount(studentId);
+        var device=new StudyPrincipal(studentId,enrollmentId,f.classroom().getId(),StudyPrincipal.Role.STUDENT);
+        UUID first=journey.stages().getFirst().id(), second=journey.stages().getLast().id();
+        var other=studentRepository.saveAndFlush(new Student("R5F-OTHER","Outra pessoa",null));
+        var otherEnrollment=enrollmentRepository.saveAndFlush(new Enrollment(f.classroom(),other));
+        var foreignAttempt=new ActivitySubmission(f.activity(),otherEnrollment,1,SubmissionSource.ARENA);
+        foreignAttempt.submit(Instant.now());foreignAttempt.beginReview(Instant.now());foreignAttempt.grade(Instant.now());
+        submissionRepository.saveAndFlush(foreignAttempt);
+        var attempt=submissionRepository.saveAndFlush(new ActivitySubmission(f.activity(),f.enrollment(),1,SubmissionSource.ARENA));
+        // Invalid historical manual completion must not satisfy an automatic rule.
+        jdbc.update("insert into journey_stage_progress(id,journey_stage_id,enrollment_id,started_at,completed_at) values (?,?,?,now(),now())",
+                UUID.randomUUID(),first,enrollmentId);
+        var originalProgress=jdbc.queryForList("select * from journey_stage_progress where enrollment_id=?",enrollmentId);
+        assertThat(journeyService.progress(journey.id(),enrollmentId).completedStages()).isZero();
+        assertThat(journeyStudyService.get(journey.id(),verified).progress().completedContents()).isZero();
+        assertThat(achievementService.list(studentId).unlocked()).isZero();
+        assertThat(journeyStudyService.content(journey.id(),first,verified).completionRule()).isEqualTo(JourneyCompletionRule.ACTIVITY_SUBMITTED);
+
+        Instant submitted=Instant.now().minusSeconds(15).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        attempt.submit(submitted);attempt=submissionRepository.saveAndFlush(attempt);
+        var teacher=journeyService.progress(journey.id(),enrollmentId);
+        assertThat(teacher.completedStages()).isEqualTo(1);
+        assertThat(teacher.stages().getFirst().completedAt()).isEqualTo(submitted);
+        for(var principal:List.of(verified,device)){
+            var view=journeyStudyService.get(journey.id(),principal);
+            assertThat(view.progress().completedContents()).isEqualTo(1);
+            assertThat(view.modules().stream().flatMap(m->m.contents().stream()).map(JourneyStudyService.JourneyContentView::state))
+                    .containsExactly(JourneyStudyService.StudyState.COMPLETED,JourneyStudyService.StudyState.CURRENT);
+        }
+        assertThat(achievementService.list(studentId).unlocked()).isEqualTo(1);
+        attempt.beginReview(Instant.now());attempt=submissionRepository.saveAndFlush(attempt);
+        assertThat(journeyService.progress(journey.id(),enrollmentId).stages().getFirst().completedAt()).isEqualTo(submitted);
+        assertThat(journeyStudyService.get(journey.id(),verified).progress().percent()).isEqualTo(50);
+        attempt.grade(Instant.now());attempt=submissionRepository.saveAndFlush(attempt);
+        assertThat(journeyService.progress(journey.id(),enrollmentId).completedStages()).isEqualTo(2);
+        assertThat(journeyStudyService.get(journey.id(),verified).progress().percent()).isEqualTo(100);
+        assertThat(achievementService.list(studentId).unlocked()).isEqualTo(3);
+        assertThat(achievementService.list(studentId).unlocked()).isEqualTo(3);
+        assertThat(studentAchievementRepository.findByStudentIdOrderByUnlockedAtAsc(studentId)).isEmpty();
+        assertThat(jdbc.queryForList("select * from journey_stage_progress where enrollment_id=?",enrollmentId)).isEqualTo(originalProgress);
+
+        journeyService.changeRelease(journey.id(),0);
+        assertThat(journeyService.progress(journey.id(),enrollmentId).stages()).allMatch(s->s.status()==JourneyStageProgressStatus.LOCKED);
+        assertThat(journeyStudyService.get(journey.id(),verified).modules().stream().flatMap(m->m.contents().stream()))
+                .allMatch(s->s.state()==JourneyStudyService.StudyState.LOCKED);
+        assertThat(journeyStudyService.get(journey.id(),verified).progress().completedContents()).isEqualTo(2);
+        assertThatThrownBy(()->journeyStudyService.content(journey.id(),first,verified)).hasMessageContaining("bloqueado");
+        journeyService.changeRelease(journey.id(),1);
+
+        // Preserve existing accepted statuses, even if a historical row was completed manually.
+        jdbc.update("update activity_submissions set status='RETURNED',returned_at=now() where id=?",attempt.getId());
+        assertThat(journeyService.progress(journey.id(),enrollmentId).completedStages()).isZero();
+        assertThat(journeyStudyService.get(journey.id(),verified).progress().completedContents()).isZero();
+        assertThat(achievementService.list(studentId).unlocked()).isZero();
+        // Another learner's graded attempt remains isolated and a read never writes.
+        assertThat(journeyService.progress(journey.id(),otherEnrollment.getId()).completedStages()).isEqualTo(2);
+        assertThat(jdbc.queryForList("select * from journey_stage_progress where enrollment_id=?",enrollmentId)).isEqualTo(originalProgress);
+    }
+
+    @Test
     void participantCatalogReturnsOnlyPublishedJourneysWithCurrentStage() {
         Fixture fixture = fixture("Catálogo", "JRNY-C");
         journeyService.create(new JourneyService.JourneyInput(

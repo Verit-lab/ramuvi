@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import JourneyContentReader from "@/components/study/JourneyContentReader";
-import { completeStudyContent, fetchStudyContent, fetchStudyJourney, fetchTeacherContentPreview, fetchTeacherStudyPreview, isInteractiveUnavailable, shouldStartStudy, startStudyContent, studyDeviceClaims, type JourneyContentDetailView, type JourneyStudyView } from "@/lib/study-api";
+import { completeStudyContent, fetchStudyContent, fetchStudyJourney, fetchTeacherContentPreview, fetchTeacherStudyPreview, isInteractiveUnavailable, requiresActivityCompletion, shouldStartStudy, startStudyContent, studyDeviceClaims, type JourneyContentDetailView, type JourneyStudyView } from "@/lib/study-api";
 import { completeVerifiedContent, fetchVerifiedContent, fetchVerifiedJourney, startVerifiedContent, verifiedStudyAccess } from "@/lib/verified-study-api";
 import styles from "@/components/study/study.module.css";
 import { journeyAccountAssets, journeyDeviceAssets, teacherAssets } from "@/lib/content-media";
@@ -160,7 +160,7 @@ function ContentReader({ journeyId, contentId, teacherPreview }: { journeyId: st
 
   const canComplete = !!data && data.mode !== "TEACHER" && !loading && !loadError && completionError === null
     && (data.content.state === "CURRENT" || data.content.state === "AVAILABLE")
-    && !isInteractiveUnavailable(data.content);
+    && !isInteractiveUnavailable(data.content) && !requiresActivityCompletion(data.content);
 
   async function conclude() {
     if (!data || !canComplete || completingRef.current) return;
@@ -249,6 +249,14 @@ function ContentReader({ journeyId, contentId, teacherPreview }: { journeyId: st
             </button>
             : data.content.state === "LOCKED"
             ? <Link prefetch={false} className={styles.readerPrimary} href={journeyHref}>Voltar à Jornada</Link>
+            : requiresActivityCompletion(data.content)
+            ? <div className={styles.readerErrorAction}>
+                <p role="status">{data.content.completionRule === "ACTIVITY_GRADED"
+                  ? "Esta etapa será concluída após a avaliação da atividade."
+                  : "Esta etapa será concluída após a entrega da atividade."}</p>
+                {data.mode === "ACCOUNT" && <Link prefetch={false} className={styles.sectionLink} href="/learn/activities">Consultar atividades disponíveis</Link>}
+                <button type="button" className={styles.readerPrimary} disabled={loading} onClick={reloadGetOnly}>Verificar progresso</button>
+              </div>
             : <button type="button" className={styles.readerPrimary} disabled={completing || !canComplete} aria-busy={completing} onClick={conclude}>
               {completing ? "Concluindo…" : nextOpen ? "Concluir e continuar" : "Concluir conteúdo"}
               {!completing && nextOpen && <span aria-hidden="true">→</span>}

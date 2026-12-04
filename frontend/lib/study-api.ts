@@ -52,7 +52,13 @@ export type JourneyContentDetailView = JourneyContentView & {
   /** ADR-0090: absent on older servers. UNAVAILABLE is explicit, never an empty success. */
   interactiveStatus?: "NONE" | "AVAILABLE" | "UNAVAILABLE";
   interactiveNotice?: string | null;
+  /** Absent on older servers; manual remains the backwards-compatible default. */
+  completionRule?: "MANUAL" | "ACTIVITY_SUBMITTED" | "ACTIVITY_GRADED";
 };
+
+export function requiresActivityCompletion(content: Pick<JourneyContentDetailView, "completionRule">): boolean {
+  return content.completionRule === "ACTIVITY_SUBMITTED" || content.completionRule === "ACTIVITY_GRADED";
+}
 
 export function isInteractiveUnavailable(content: Pick<JourneyContentDetailView, "interactiveStatus">): boolean {
   return content.interactiveStatus === "UNAVAILABLE";

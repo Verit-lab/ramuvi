@@ -859,3 +859,28 @@ test("I4.R5e: account runner starts explicitly, restores saved answers, and reco
   await expect(dialog.getByRole("textbox",{name:"Sua resposta"})).toBeDisabled();
   expect(state.legacy).toBe(0);
 });
+
+
+test("I4.R5f: automatic stage offers no manual completion and refreshes real server state",async({page})=>{
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let rule="ACTIVITY_SUBMITTED";
+  await page.route(`**/api/student-account/study/journeys/${journeyId}/contents/${contentId}`,route=>route.fulfill({json:{
+    id:contentId,title:"Conteúdo único",description:null,state:state.completed?"COMPLETED":"CURRENT",resourceId:null,
+    body:"# Material da turma",format:"MARKDOWN",sourceUrl:null,sourceLabel:null,copyProtected:false,
+    completionRule:rule,
+  }}));
+  await page.goto("/learn/journeys/"+journeyId+"/content/"+contentId);
+  await expect(page.getByText("Esta etapa será concluída após a entrega da atividade.")).toBeVisible();
+  await expect(page.getByRole("button",{name:/Concluir/})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Consultar atividades disponíveis"})).toHaveAttribute("href","/learn/activities");
+  rule="ACTIVITY_GRADED";
+  await page.getByRole("button",{name:"Verificar progresso",exact:true}).click();
+  await expect(page.getByText("Esta etapa será concluída após a avaliação da atividade.")).toBeVisible();
+  state.completed=true;
+  await page.getByRole("button",{name:"Verificar progresso",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Verificar progresso",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/Concluir/})).toHaveCount(0);
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});

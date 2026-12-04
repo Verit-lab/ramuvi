@@ -52,4 +52,24 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
     List<ActivitySubmission> findByActivityIdOrderByUpdatedAtDesc(UUID activityId);
     boolean existsByActivityIdAndEnrollmentIdAndStatusIn(UUID activityId, UUID enrollmentId, Collection<ActivitySubmissionStatus> statuses);
     Optional<ActivitySubmission> findFirstByActivityIdAndEnrollmentIdAndStatusInOrderByUpdatedAtDesc(UUID activityId, UUID enrollmentId, Collection<ActivitySubmissionStatus> statuses);
+    /** One scoped batch for Journey projections; no answers or assessment details. */
+    @Query("""
+            select s.activity.id as activityId, s.status as status, s.submittedAt as submittedAt,
+                   s.updatedAt as updatedAt
+            from ActivitySubmission s
+            where s.enrollment.id = :enrollmentId and s.activity.id in :activityIds
+              and s.activity.classroom.id = s.enrollment.classroom.id
+              and s.status in :statuses
+            order by s.updatedAt desc, s.id desc
+            """)
+    List<JourneyEvidence> findJourneyEvidence(@Param("enrollmentId") UUID enrollmentId,
+            @Param("activityIds") Collection<UUID> activityIds,
+            @Param("statuses") Collection<ActivitySubmissionStatus> statuses);
+
+    interface JourneyEvidence {
+        UUID getActivityId();
+        ActivitySubmissionStatus getStatus();
+        Instant getSubmittedAt();
+        Instant getUpdatedAt();
+    }
 }

@@ -3,6 +3,7 @@ package br.com.arenadev.identity.account;
 import br.com.arenadev.classroom.ClassroomRepository;
 import br.com.arenadev.classroom.ClassroomService;
 import br.com.arenadev.activity.*;
+import br.com.arenadev.journey.*;
 import br.com.arenadev.support.SharedPostgres;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -72,6 +73,7 @@ class AsyncActivityBrowserIT extends OidcHttpSupport {
     @Autowired ClassroomService classrooms;
     @Autowired ClassroomRepository classroomRepository;
     @Autowired ActivityRepository activities;
+    @Autowired JourneyService journeys;
     @Autowired JdbcTemplate jdbc;
 
     @ParameterizedTest
@@ -84,12 +86,19 @@ class AsyncActivityBrowserIT extends OidcHttpSupport {
         var saved = activities.saveAndFlush(activity);
         UUID id = saved.getId();
         jdbc.update("update activities set time_limit_minutes=30 where id=?", id);
+        var draft = journeys.create(new JourneyService.JourneyInput(room.id(), "Jornada da prática", null, List.of(
+                new JourneyService.StageInput(null,"Entrega",null,id,JourneyUnlockRule.IMMEDIATE,
+                        JourneyCompletionRule.ACTIVITY_SUBMITTED,null,"Prática",JourneyItemType.ACTIVITY,null),
+                new JourneyService.StageInput(null,"Correção",null,id,JourneyUnlockRule.PREVIOUS_STAGE_COMPLETED,
+                        JourneyCompletionRule.ACTIVITY_GRADED,null,"Prática",JourneyItemType.ACTIVITY,null))));
+        var journey = journeys.publish(draft.id());
         String joinToken = issueLink(teacher(), room.id(), 7, false);
-        var fixture = Map.of(
+        var fixture = new java.util.HashMap<String,Object>(Map.of(
                 "origin", ORIGIN, "backend", "http://127.0.0.1:" + port,
                 "frontend", System.getenv("RAMUVI_ASYNC_BROWSER_FRONTEND"),
                 "activityId", id, "roomId", room.id(), "roomName", room.name(), "joinToken", joinToken,
-                "engine", engine, "teacherUser", TEACHER_USER, "teacherPassword", TEACHER_PASSWORD);
+                "engine", engine, "teacherUser", TEACHER_USER, "teacherPassword", TEACHER_PASSWORD));
+        fixture.put("journeyId", journey.id());
         Path root = Path.of("..").toAbsolutePath().normalize();
         try (var authorization = PROVIDER.browserAuthorization(GOOGLE, UUID.randomUUID().toString(),
                 UUID.randomUUID() + "@school.example", "Aluno async sintético", ORIGIN + "/api/student-oidc/callback/google")) {
@@ -124,5 +133,7 @@ class AsyncActivityBrowserIT extends OidcHttpSupport {
         assertThat(jdbc.queryForObject("select count(*) from submission_items where submission_id=?",Integer.class,attempt)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select content_json from submission_items where submission_id=?",String.class,attempt)).contains("encapsula comportamento");
         assertThat(jdbc.queryForObject("select status from activity_submissions where id=?",String.class,attempt)).isEqualTo("GRADED");
+        assertThat(jdbc.queryForObject("select count(*) from journey_stage_progress where journey_stage_id in (select id from journey_stages where journey_id=?)",Integer.class,journey.id())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from student_achievements where student_id in (select e.student_id from enrollments e join activity_submissions s on s.enrollment_id=e.id where s.id=?)",Integer.class,attempt)).isZero();
     }
 }
