@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Candidate only: exact V87 expansion; all historical contracts remain mandatory.
+# Candidate only: exact V87/V89/V90; all historical contracts remain mandatory.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/../.."
 source "$SCRIPT_DIR/release-lineage.sh"
 fail(){ printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 VERSION=0.14.0
-[[ "$(ramuvi_heir_entry "$VERSION")" == "0.14.0|87|verify-v0.14.0-contract.sh" ]] || fail "release não registrada"
+[[ "$(ramuvi_heir_entry "$VERSION")" == "0.14.0|90|verify-v0.14.0-contract.sh" ]] || fail "release não registrada"
 ARENA_RELEASE_VERSION="$VERSION" "$SCRIPT_DIR/check-metadata.sh" >/dev/null
 RAMUVI_CONTRACT_HEIR="$VERSION" "$SCRIPT_DIR/verify-v0.13.7-contract.sh" >/dev/null
 MIGRATIONS=backend/src/main/resources/db/migration
@@ -19,5 +19,27 @@ alter table classrooms add constraint ck_classrooms_theme_icon
         'security', 'food', 'health', 'education', 'design', 'languages', 'environment', 'industry'));
 SQL
 ) <(grep -vE '^[[:space:]]*(--|$)' "${found[0]}") || fail "V87 deve ampliar somente o catálogo de símbolos"
+# Pin the complete candidate migration set, including the security invalidation
+# in V90. Do not permit an arbitrary new migration below the registered head.
+for file in "$MIGRATIONS"/V*__*.sql; do
+  name="${file##*/}"
+  if [[ "$name" =~ ^V([0-9]+)__ ]] && (( 10#${BASH_REMATCH[1]} > 86 )); then
+    case "$name" in
+      V87__expand_classroom_symbols.sql|V89__activity_availability.sql|V90__participant_credential_provenance.sql) ;;
+      *) fail "$name não pertence à candidata R5e" ;;
+    esac
+  fi
+done
+# Hashes are pinned to the reviewed and tested DDL (ADR-0102/0103). Do not
+# edit a migration that has already been applied, even to update its comments.
+(
+  cd "$MIGRATIONS"
+  sha256sum -c --status <<'HASHES'
+632bf2c5a13721db8ff28a0809d07b9f89681ca2c6b8fbe24f151c7d5ed741f9  V89__activity_availability.sql
+56a4c5c5b4466e07f56421950d3f2a4cb1b2bf774b39ede7acc1db9f6bf29bcd  V90__participant_credential_provenance.sql
+HASHES
+) || fail "V89/V90 ausente ou divergente do SQL revisado"
+test -s docs/adr/ADR-0102-async-activity-authorization.md || fail "ADR-0102 ausente"
+test -s docs/adr/ADR-0103-participant-credential-provenance-and-async-locks.md || fail "ADR-0103 ausente"
 python3 "$SCRIPT_DIR/v011-readiness.py" --attestation docs/v0.14/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version "$VERSION" --check-template >/dev/null
-printf 'Contrato v%s: V87 exata, cadeia histórica, candidata com aceite NO-GO.\n' "$VERSION"
+printf 'Contrato v%s: V87/V89/V90 exatas, cadeia histórica, candidata com aceite NO-GO.\n' "$VERSION"
