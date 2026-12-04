@@ -884,3 +884,104 @@ test("I4.R5f: automatic stage offers no manual completion and refreshes real ser
   expect(state.writes).toBe(0);
   expect(state.legacy).toBe(0);
 });
+
+test("I4.R5h: academic work navigation, accessible list and published revision", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let enabled=true, activityReads=0, historyReads=0;
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{
+    liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:enabled,
+  }}));
+  await page.route("**/api/student-account/study/activities?*",route=>{
+    activityReads++;
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({json:{page:0,hasNext:false,serverNow:"2026-12-04T13:00:00Z",items:[
+      {id:"a1",title:"Prática de SQL",topic:"Consultas relacionais",classroomName:"Turma de Desenvolvimento de Sistemas",timeLimitMinutes:30,closesAt:"2026-12-10T21:00:00Z",deadlineAt:null,submissionStatus:"NOT_STARTED"},
+      {id:"a2",title:"Prática de revisão",topic:null,classroomName:"Outra turma",timeLimitMinutes:15,closesAt:null,deadlineAt:"2026-12-04T12:00:00Z",submissionStatus:"IN_PROGRESS"},
+    ]}});
+  });
+  await page.route("**/api/student-account/study/submissions?*",route=>{
+    historyReads++;
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({json:{page:0,hasNext:false,items:[
+      {id:"s1",title:"Entrega corrigida",classroomName:"Turma de Desenvolvimento de Sistemas",attemptNumber:1,submittedAt:"2026-12-03T12:00:00Z",submissionStatus:"GRADED",publishedFeedback:"Revise a função main.",feedbackPublishedAt:"2026-12-03T13:00:00Z",publishedScore:{awardedPoints:8,maxPoints:10,revisedAt:"2026-12-04T12:00:00Z"}},
+      {id:"s2",title:"Entrega privada",classroomName:"Outra turma",attemptNumber:1,submittedAt:"2026-12-03T12:00:00Z",submissionStatus:"UNDER_REVIEW",publishedFeedback:"PRIVADO",feedbackPublishedAt:null,publishedScore:{awardedPoints:9,maxPoints:10}},
+    ]}});
+  });
+  await page.goto("/learn/activities");
+  const nav=page.getByRole("navigation",{name:"Atividades e entregas"});
+  await expect(nav.getByRole("link",{name:"Atividades disponíveis"})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  await expect(page.getByRole("navigation",{name:"Paginação das atividades"})).toHaveCount(0);
+  await expect(page.getByText("Prazo individual encerrado",{exact:true})).toBeVisible();
+  expect(historyReads).toBe(0);
+  const {readFileSync}=await import("node:fs");
+  await page.addScriptTag({content:readFileSync("node_modules/axe-core/axe.min.js","utf8")});
+  async function checkSurface(){
+    for(const width of [320,390,768,1440]){
+      await page.setViewportSize({width,height:900});
+      for(const theme of ["light","dark"]){
+        await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+        const targets=await page.getByRole("main").locator("a:visible,button:visible,summary:visible").evaluateAll(nodes=>nodes.map(n=>({height:n.getBoundingClientRect().height,text:n.textContent})));
+        expect(targets.filter(t=>t.height<43.5)).toEqual([]);
+      }
+    }
+    for(const theme of ["light","dark"]){
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+      const violations=await page.evaluate(async()=>{
+        const axe=(window as unknown as {axe:{run:(s:string,o:object)=>Promise<{violations:Array<{id:string;nodes:Array<{target:string[];failureSummary:string}>}>}>}}).axe;
+        const result=await axe.run("main",{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}});
+        return result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}));
+      });
+      expect(violations).toEqual([]);
+    }
+  }
+  await checkSurface();
+  await nav.getByRole("link",{name:"Minhas entregas"}).click();
+  await expect(nav.getByRole("link",{name:"Minhas entregas"})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("heading",{name:"Entrega corrigida"})).toBeVisible();
+  await page.getByText("Ver devolutiva",{exact:true}).click();
+  await expect(page.getByText(/Nota atualizada após revisão do gabarito/)).toBeVisible();
+  await expect(page.getByText("PRIVADO",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("navigation",{name:"Paginação das entregas"})).toHaveCount(0);
+  // A client navigation may create a new document; always install axe for that document.
+  if(!await page.evaluate(()=>Boolean((window as unknown as {axe?:unknown}).axe)))
+    await page.addScriptTag({content:readFileSync("node_modules/axe-core/axe.min.js","utf8")});
+  await checkSurface();
+  expect(activityReads).toBeGreaterThan(0);
+  expect(historyReads).toBeGreaterThan(0);
+  await nav.getByRole("link",{name:"Atividades disponíveis"}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  enabled=false;
+  await page.reload();
+  await expect(page.getByText("O catálogo de atividades ainda não está disponível para este acesso.")).toBeVisible();
+  await expect(nav).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Minhas entregas"})).toBeVisible();
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});
+
+test("I4.R5h: history rejects a response after the authenticated identity changes", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let current=session, reads=0;
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{submissionHistory:true,asyncActivityCatalog:true}}));
+  await page.route("**/api/student-account/session",route=>route.fulfill({json:current}));
+  await page.route("**/api/student-account/study/submissions?*",route=>{
+    reads++;
+    current={...session,accountId:"66666666-6666-4666-8666-666666666666",studentId:"77777777-7777-4777-8777-777777777777"};
+    return route.fulfill({json:{page:0,hasNext:false,items:[
+      {id:"s1",title:"ENTREGA CONTA ANTERIOR",classroomName:"Turma antiga",attemptNumber:1,submittedAt:"2026-12-03T12:00:00Z",submissionStatus:"GRADED",publishedFeedback:"DADO DA CONTA ANTERIOR",feedbackPublishedAt:"2026-12-03T13:00:00Z",publishedScore:{awardedPoints:8,maxPoints:10}},
+    ]}});
+  });
+  await page.goto("/learn/submissions");
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(page.getByText("ENTREGA CONTA ANTERIOR")).toHaveCount(0);
+  await expect(page.getByText("DADO DA CONTA ANTERIOR")).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  expect(reads).toBe(1);
+  expect(state.legacy).toBe(0);
+});

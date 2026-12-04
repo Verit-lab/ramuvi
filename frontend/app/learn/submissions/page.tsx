@@ -7,6 +7,7 @@ import { StudentAccountSessionUnavailable } from "@/lib/student-oidc-api";
 import { StudyApiError } from "@/lib/study-api";
 import { studentActivityReview } from "@/lib/student-activity-review";
 import styles from "@/components/study/study.module.css";
+import AcademicWorkNavigation, { AcademicWorkPagination } from "@/components/study/AcademicWorkNavigation";
 
 const statusLabels = { SUBMITTED: "Entregue", UNDER_REVIEW: "Em correção", GRADED: "Corrigida", RETURNED: "Devolvida" } as const;
 type State = {kind:"loading"} | {kind:"ready"; data:SubmissionHistoryPage} | {kind:"error"; message:string; accountRequired:boolean};
@@ -42,13 +43,17 @@ export default function SubmissionHistoryPage() {
   return <div className={styles.submissionHistory}>
     <Link href="/learn" className={styles.sectionLink} prefetch={false}>Voltar ao início</Link>
     <h1 className={styles.title}>Minhas entregas</h1>
-    <p className={styles.lead}>Consulte atividades enviadas nas suas turmas ativas e devolutivas publicadas pelo professor, mesmo após a sessão.</p>
+    <AcademicWorkNavigation current="submissions"/>
+    <div className={styles.academicToolbar}>
+      <p className={styles.lead}>Consulte suas entregas e devolutivas publicadas pelo professor, mesmo após a sessão.</p>
+      <button type="button" className={styles.academicSecondary} disabled={state.kind==="loading"} onClick={()=>load(page)}>Atualizar entregas</button>
+    </div>
     {state.kind === "loading" && <p className={styles.empty} role="status">Carregando suas entregas…</p>}
     {state.kind === "error" && <div className={styles.error} role="alert">
       <p>{state.message}</p>
       <div className={styles.journeyRecovery}>
         <button className={styles.button} type="button" onClick={() => load(page)}>Tentar novamente</button>
-        {state.accountRequired && <Link href="/learn?account=1">Verificar minha conta</Link>}
+        {state.accountRequired && <Link prefetch={false} href="/learn?account=1">Verificar minha conta</Link>}
       </div>
     </div>}
     {data && <>
@@ -58,26 +63,22 @@ export default function SubmissionHistoryPage() {
           const review = studentActivityReview(item);
           return <article key={item.id} className={styles.historyItem}>
             <div className={styles.historyHeading}><div>
-              <span className={styles.muted}>{item.classroomName}</span>
+              <span className={styles.academicClassroom}>{item.classroomName}</span>
               <h2>{item.title}</h2>
               <small>Entregue em <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>{item.attemptNumber > 1 ? ` · Tentativa ${item.attemptNumber}` : ""}</small>
-            </div><span className={styles.journeyStatus}>{statusLabels[item.submissionStatus]}</span></div>
-            {review?.pendingMessage && <p className={styles.muted}>{review.pendingMessage}</p>}
+            </div><span className={styles.academicStatus} data-status={item.submissionStatus}>{statusLabels[item.submissionStatus]}</span></div>
+            {review?.pendingMessage && <p className={styles.academicPending}>{review.pendingMessage}</p>}
             {review && !review.pendingMessage && <details className={styles.historyFeedback}>
               <summary>Ver devolutiva</summary>
               {review.publishedScore && <p>Nota publicada: <strong>{review.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {review.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos</p>}
+              {review.publishedScore?.revisedAt && <p className={styles.academicPending}>Nota atualizada após revisão do gabarito em <time dateTime={review.publishedScore.revisedAt}>{formatDate(review.publishedScore.revisedAt)}</time>.</p>}
               {review.publishedFeedback && <p className={styles.historyText}>{review.publishedFeedback}</p>}
               {item.feedbackPublishedAt && <small>Publicada em <time dateTime={item.feedbackPublishedAt}>{formatDate(item.feedbackPublishedAt)}</time></small>}
             </details>}
           </article>;
         })}
       </div>}
-      <div className={styles.historyPagination} aria-label="Paginação das entregas">
-        <button type="button" className={styles.button} disabled={page === 0} onClick={() => load(page-1)}>Anterior</button>
-        <span>Página {page+1}</span>
-        <button type="button" className={styles.button} disabled={!data.hasNext} onClick={() => load(page+1)}>Próxima</button>
-      </div>
-      <button type="button" className={styles.sectionLink} onClick={() => load(page)}>Atualizar entregas</button>
+      <AcademicWorkPagination page={page} hasNext={data.hasNext} onLoad={load} label="Paginação das entregas"/>
     </>}
   </div>;
 }

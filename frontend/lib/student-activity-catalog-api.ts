@@ -20,7 +20,9 @@ export async function fetchStudentActivityCatalog(page: number, signal?: AbortSi
       errorMessage: "Não foi possível consultar suas atividades.",
       errorFactory: (message,status) => new StudyApiError(message,status),
     });
+  if (signal?.aborted) throw new DOMException("Consulta cancelada.", "AbortError");
   const current = await fetchStudentOidcSession();
+  if (signal?.aborted) throw new DOMException("Consulta cancelada.", "AbortError");
   if (!current || current.accountId !== session.accountId || current.studentId !== session.studentId)
     throw new StudentAccountSessionUnavailable();
   return { ...data, accountId: session.accountId };
