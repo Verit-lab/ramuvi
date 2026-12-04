@@ -52,6 +52,24 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
     List<ActivitySubmission> findByActivityIdOrderByUpdatedAtDesc(UUID activityId);
     boolean existsByActivityIdAndEnrollmentIdAndStatusIn(UUID activityId, UUID enrollmentId, Collection<ActivitySubmissionStatus> statuses);
     Optional<ActivitySubmission> findFirstByActivityIdAndEnrollmentIdAndStatusInOrderByUpdatedAtDesc(UUID activityId, UUID enrollmentId, Collection<ActivitySubmissionStatus> statuses);
+    /** A configured rubric cannot be replaced while a pending attempt still depends on it.
+     * Called with the activity row locked; submit seals criteria and status atomically.
+     */
+    @Query(value = """
+            select exists (
+                select 1 from activity_submissions s
+                where s.activity_id = :activityId and (
+                    s.status = 'IN_PROGRESS'
+                    or (s.status in ('SUBMITTED', 'UNDER_REVIEW') and not exists (
+                        select 1 from submission_assessments a
+                        join assessment_criteria c on c.assessment_id = a.id
+                        where a.submission_id = s.id
+                    ))
+                )
+            )
+            """, nativeQuery = true)
+    boolean hasUnsealedRubricAttempts(@Param("activityId") UUID activityId);
+
     /** One scoped batch for Journey projections; no answers or assessment details. */
     @Query("""
             select s.activity.id as activityId, s.status as status, s.submittedAt as submittedAt,

@@ -25,7 +25,7 @@ public class SubmissionDeadlineService {
         Instant deadline = submission.getDeadlineAt();
         if (submission.isEditable() && deadline != null && !Instant.now().isBefore(deadline)) {
             submission.submit(deadline);
-            objectiveGrading.prepareAssessment(submission, deadline);
+            objectiveGrading.prepareFinalizedAssessment(submission, deadline);
             ActivitySubmission saved = submissions.saveAndFlush(submission);
             evidence.recordSubmitted(saved);
             return saved;

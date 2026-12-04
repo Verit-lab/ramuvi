@@ -248,6 +248,78 @@ class ParticipantAnswerKeyIT {
     }
 
     @Autowired
+    private br.com.arenadev.submission.SubmissionDeadlineService deadlineService;
+
+    private List<br.com.arenadev.submission.AssessmentRubricService.RubricCriterionInput> rubric(String title, String points) {
+        return List.of(new br.com.arenadev.submission.AssessmentRubricService.RubricCriterionInput(
+                title, "Critério de teste", new java.math.BigDecimal(points)));
+    }
+
+    @Test
+    void configuredRubricIsSealedAtDeliveryBeforeAnyReviewAndFutureRubricIsIndependent() throws Exception {
+        Fixture f=fixture(2);
+        var original=rubricService.replaceRubric(f.activityId(),rubric("Original","10"));
+        String token=f.tokens().getFirst();
+        UUID sub=UUID.fromString((String)parse(post(f,token,"/"+f.activityId()+"/start")).get("submissionId"));
+        // No-op save is allowed and preserves identity even during a live attempt.
+        var unchanged=rubricService.replaceRubric(f.activityId(),rubric("Original","10.00"));
+        assertThat(unchanged.criteria().getFirst().id()).isEqualTo(original.criteria().getFirst().id());
+        assertThat(unchanged.maxPoints()).isEqualByComparingTo(original.maxPoints());
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->rubricService.replaceRubric(f.activityId(),rubric("Alterada","20")))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("tentativas em andamento");
+        post(f,token,"/"+f.activityId()+"/submissions/"+sub+"/submit");
+        var sealed=jdbc.queryForList("select c.id,c.title_snapshot,c.max_points,c.rubric_criterion_id from assessment_criteria c join submission_assessments a on a.id=c.assessment_id where a.submission_id=?",sub);
+        assertThat(sealed).hasSize(1);
+        assertThat(sealed.getFirst().get("title_snapshot")).isEqualTo("Original");
+        assertThat(sealed.getFirst().get("rubric_criterion_id")).isEqualTo(original.criteria().getFirst().id());
+        var replacement=rubricService.replaceRubric(f.activityId(),rubric("Futura","20"));
+        assertThat(replacement.maxPoints()).isEqualByComparingTo("20");
+        var first=rubricService.assessment(f.activityId(),sub);
+        assertThat(first.maxPoints()).isEqualByComparingTo("10");
+        assertThat(first.criteria().getFirst().id()).isEqualTo(sealed.getFirst().get("id"));
+        assertThat(first.criteria().getFirst().title()).isEqualTo("Original");
+        rubricService.score(f.activityId(),sub,first.criteria().getFirst().id(),java.math.BigDecimal.valueOf(7),"Comentário original");
+        rubricService.grade(f.activityId(),sub);
+        feedbackService.saveDraft(f.activityId(),sub,"Devolutiva original");
+        feedbackService.publish(f.activityId(),sub);
+        feedbackService.saveDraft(f.activityId(),sub,"Rascunho não publicado");
+        assertThat(card(get(f,token),f.activityId()).get("publishedFeedback")).isEqualTo("Devolutiva original");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->rubricService.score(f.activityId(),sub,first.criteria().getFirst().id(),java.math.BigDecimal.ZERO,"alteração"))
+                .isInstanceOf(IllegalStateException.class);
+        String next=f.tokens().get(1);
+        UUID future=UUID.fromString((String)parse(post(f,next,"/"+f.activityId()+"/start")).get("submissionId"));
+        post(f,next,"/"+f.activityId()+"/submissions/"+future+"/submit");
+        assertThat(rubricService.assessment(f.activityId(),future).maxPoints()).isEqualByComparingTo("20");
+        var retained=rubricService.assessment(f.activityId(),sub);
+        assertThat(retained.maxPoints()).isEqualByComparingTo("10");
+        assertThat(retained.awardedPoints()).isEqualByComparingTo("7");
+        assertThat(retained.criteria().getFirst().teacherComment()).isEqualTo("Comentário original");
+        assertNoAnswerKey(get(f,token));
+    }
+
+    @Test
+    void deadlineSealsRubricAndLegacyUnsealedDeliveryBlocksReplacementUntilReview() throws Exception {
+        Fixture f=fixture(1);
+        rubricService.replaceRubric(f.activityId(),rubric("Prazo","8"));
+        String token=f.tokens().getFirst();
+        UUID sub=UUID.fromString((String)parse(post(f,token,"/"+f.activityId()+"/start")).get("submissionId"));
+        // Synthetic expiry; keep temporal constraints valid.
+        jdbc.update("update activity_submissions set started_at=now()-interval '2 minutes',deadline_at=now()-interval '1 minute' where id=?",sub);
+        deadlineService.expireIfDue(sub);
+        deadlineService.expireIfDue(sub);
+        assertThat(jdbc.queryForObject("select count(*) from assessment_criteria c join submission_assessments a on a.id=c.assessment_id where a.submission_id=?",Integer.class,sub)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='SUBMITTED'",Integer.class,sub)).isEqualTo(1);
+        // Reproduce a pre-increment pending delivery with no sealed criteria.
+        jdbc.update("delete from assessment_criteria where assessment_id in (select id from submission_assessments where submission_id=?)",sub);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->rubricService.replaceRubric(f.activityId(),rubric("Nova","9")))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("entregas sem critérios");
+        assertThat(rubricService.rubric(f.activityId()).maxPoints()).isEqualByComparingTo("8");
+        assertThat(rubricService.assessment(f.activityId(),sub).maxPoints()).isEqualByComparingTo("8");
+        rubricService.replaceRubric(f.activityId(),rubric("Nova","9"));
+        assertThat(rubricService.assessment(f.activityId(),sub).maxPoints()).isEqualByComparingTo("8");
+    }
+
+    @Autowired
     private br.com.arenadev.submission.ObjectiveBatchService objectiveBatch;
 
     @Test

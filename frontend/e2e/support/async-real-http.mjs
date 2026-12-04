@@ -116,8 +116,13 @@ try{
   const delivered=await read(page.request,path);
   assert.equal(delivered.submissionStatus,"SUBMITTED");
   await assertProgress(50,1);
+  // A new rubric for future attempts must not change the already submitted one.
+  await write(teach.request,"PUT","/api/activities/"+fixture.activityId+"/rubric",{criteria:[{title:"Critério futuro",description:"Nova rubrica",maxPoints:20}]});
   const assessment="/api/activities/"+fixture.activityId+"/submissions/"+start.submissionId+"/assessment";
-  for(const criterion of (await read(teach.request,assessment)).criteria){
+  const sealedAssessment=await read(teach.request,assessment);
+  assert.equal(sealedAssessment.maxPoints,10);
+  assert.equal(sealedAssessment.criteria[0].title,"Compreensão de funções");
+  for(const criterion of sealedAssessment.criteria){
     if(criterion.awardedPoints==null)await write(teach.request,"PUT",assessment+"/criteria/"+criterion.id,{awardedPoints:1,teacherComment:"NOTA_PRIVADA_QA"});
   }
   await write(teach.request,"POST",assessment+"/grade");

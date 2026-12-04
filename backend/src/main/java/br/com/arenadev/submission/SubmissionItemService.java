@@ -208,7 +208,7 @@ public class SubmissionItemService {
 
         try {
             submission.submit(now);
-            objectiveGrading.prepareAssessment(submission, submission.getSubmittedAt());
+            objectiveGrading.prepareFinalizedAssessment(submission, submission.getSubmittedAt());
         } catch (IllegalStateException error) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

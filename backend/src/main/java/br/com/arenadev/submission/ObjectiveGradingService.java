@@ -91,13 +91,35 @@ public class ObjectiveGradingService {
      * materialized on first review without replacing existing criteria.
      */
     public boolean prepareAssessment(ActivitySubmission submission, Instant when) {
+        return prepareAssessment(submission, when, false);
+    }
+
+    /** New normal/deadline finalization: seal a configured rubric in the same transaction.
+     * No rubric remains a supported legacy/manual workflow. Never infer a historical rubric.
+     */
+    public void prepareFinalizedAssessment(ActivitySubmission submission, Instant when) {
+        prepareAssessment(submission, when, true);
+    }
+
+    private boolean prepareAssessment(ActivitySubmission submission, Instant when, boolean sealRubric) {
         if (submission.getSource() != SubmissionSource.ARENA
                 || (submission.getStatus() != ActivitySubmissionStatus.SUBMITTED
                 && submission.getStatus() != ActivitySubmissionStatus.UNDER_REVIEW)) return false;
+        UUID activityId = submission.getActivity().getId();
+        List<ActivityRubricCriterion> configured = rubrics.findByActivityIdAndActiveTrueOrderByPositionAsc(activityId);
+        if (!configured.isEmpty()) {
+            if (sealRubric) {
+                SubmissionAssessment assessment = assessments.findBySubmissionId(submission.getId())
+                        .orElseGet(() -> assessments.save(new SubmissionAssessment(submission)));
+                if (criteria.findByAssessmentIdOrderByPositionAsc(assessment.getId()).isEmpty()) {
+                    for (var criterion : configured) criteria.save(new AssessmentCriterion(assessment, criterion));
+                }
+            }
+            // Explicit rubric is not objective recovery or automatic grading.
+            return false;
+        }
         Result result = evaluate(submission);
         if (result.questions().isEmpty() || result.complementary()) return false;
-        UUID activityId = submission.getActivity().getId();
-        if (!rubrics.findByActivityIdAndActiveTrueOrderByPositionAsc(activityId).isEmpty()) return false;
         List<ActivityQuestion> source = questions.findByActivityIdOrderByPositionAsc(activityId);
         // Historical imports could use points beyond the existing rubric's NUMERIC(8,2) contract.
         // Preserve their manual workflow instead of failing to submit.

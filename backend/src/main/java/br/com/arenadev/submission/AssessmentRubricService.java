@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -44,13 +45,21 @@ public class AssessmentRubricService {
 
     @Transactional
     public RubricView replaceRubric(UUID activityId, List<RubricCriterionInput> inputs) {
-        Activity activity = requireActivity(activityId);
+        // Same lock as attempt start and question edits. Never acquire an activity
+        // lock after a submission lock: deadline and authorized submit stay independent.
+        Activity activity = activityRepository.findLocked(activityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Atividade não encontrada."));
         if (inputs == null || inputs.isEmpty()) {
             throw new IllegalArgumentException("A rubrica precisa ter ao menos um critério.");
         }
 
         List<ActivityRubricCriterion> current = rubricRepository
                 .findByActivityIdAndActiveTrueOrderByPositionAsc(activityId);
+        if (sameRubric(current, inputs)) return rubricView(activityId);
+        if (!current.isEmpty() && submissionRepository.hasUnsealedRubricAttempts(activityId)) {
+            throw new IllegalStateException("Existem tentativas em andamento ou entregas sem critérios registrados. "
+                    + "Conclua as tentativas e abra a correção das entregas pendentes antes de substituir a rubrica.");
+        }
         current.forEach(ActivityRubricCriterion::deactivate);
 
         for (int i = 0; i < inputs.size(); i++) {
@@ -129,6 +138,22 @@ public class AssessmentRubricService {
         }
         submission.grade(Instant.now());
         return assessmentView(submission, assessment, criteria);
+    }
+
+    private static boolean sameRubric(List<ActivityRubricCriterion> current, List<RubricCriterionInput> inputs) {
+        if (current.size() != inputs.size()) return false;
+        for (int i = 0; i < current.size(); i++) {
+            var existing = current.get(i);
+            var input = inputs.get(i);
+            if (input == null || !Objects.equals(existing.getTitle(), normalize(input.title()))
+                    || !Objects.equals(existing.getDescription(), normalize(input.description()))
+                    || input.maxPoints() == null || existing.getMaxPoints().compareTo(input.maxPoints()) != 0) return false;
+        }
+        return true;
+    }
+
+    private static String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private Activity requireActivity(UUID activityId) {
