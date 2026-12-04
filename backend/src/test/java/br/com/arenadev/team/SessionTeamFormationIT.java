@@ -1,5 +1,11 @@
 package br.com.arenadev.team;
 
+import br.com.arenadev.activity.*;
+import br.com.arenadev.quiz.QuizService;
+import br.com.arenadev.session.SessionParticipantRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import br.com.arenadev.classroom.ClassroomService;
 import br.com.arenadev.classroom.StudentService;
 import br.com.arenadev.dynamic.MechanicsService;
@@ -44,6 +50,11 @@ class SessionTeamFormationIT {
     @Autowired ScoreEventService scores;
     @Autowired SessionRankingService ranking;
     @Autowired ApplicationContext context;
+    @Autowired PlatformTransactionManager transactionManager;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ActivityService activities;
+    @Autowired QuizService quiz;
+    @Autowired SessionParticipantRepository participants;
 
     private record Fixture(UUID classroomId, UUID sessionId, List<UUID> studentIds) {}
 
@@ -161,6 +172,88 @@ class SessionTeamFormationIT {
                     attempts.get(1).get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
         }
         assertThat(teams.list(fx.sessionId()).stream().filter(team -> team.name().equals("Nome compartilhado"))).hasSize(1);
+    }
+
+    @Test
+    void batchWaitsForReformationAndSnapshotsOnlyTheCommittedTeams() throws Exception {
+        var fx = fixture(4);
+        var ids = fx.studentIds();
+        mechanics.setGroups(fx.sessionId(), List.of(ids.subList(0, 2), ids.subList(2, 4)));
+        UUID former = teams.list(fx.sessionId()).getFirst().id();
+        UUID next = teams.list(fx.sessionId()).getLast().id();
+        var before = scores.create(new ScoreEventService.CreateScoreEvent(fx.classroomId(), ids.getFirst(),
+                fx.sessionId(), 7, ScoreCategory.BONUS, "Antes", ScoreSource.ARENA, null, null));
+        var formed = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var formation = pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                mechanics.setGroups(fx.sessionId(), List.of(ids.subList(2, 4), ids.subList(0, 2)));
+                formed.countDown();
+                try {
+                    if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("test timeout");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(ex);
+                }
+            }));
+            try {
+                assertThat(formed.await(10, TimeUnit.SECONDS)).isTrue();
+                var batch = pool.submit(() -> {
+                    entered.countDown();
+                    return scores.createBatch(ids.subList(0, 2).stream().map(id ->
+                            new ScoreEventService.CreateScoreEvent(fx.classroomId(), id, fx.sessionId(),
+                                    5, ScoreCategory.BONUS, "Lote", ScoreSource.ARENA, null, null, UUID.randomUUID())).toList());
+                });
+                assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> batch.get(200, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(java.util.concurrent.TimeoutException.class);
+                release.countDown();
+                formation.get(15, TimeUnit.SECONDS);
+                var awarded = batch.get(15, TimeUnit.SECONDS);
+                assertThat(awarded).hasSize(2).allSatisfy(event ->
+                        assertThat(jdbc.queryForObject("select team_id from score_events where id = ?", UUID.class, event.id()))
+                                .isEqualTo(next));
+            } finally { release.countDown(); }
+        }
+        assertThat(jdbc.queryForObject("select team_id from score_events where id = ?", UUID.class, before.id()))
+                .isEqualTo(former);
+        var reversal = scores.reverse(before.id());
+        assertThat(jdbc.queryForObject("select team_id from score_events where id = ?", UUID.class, reversal.id()))
+                .isEqualTo(former);
+    }
+
+    @Test
+    void quizEvaluationAndFinishUseTheSameLockOrder() throws Exception {
+        var fx = fixture(4);
+        mechanics.setGroups(fx.sessionId(), List.of(fx.studentIds().subList(0, 2), fx.studentIds().subList(2, 4)));
+        var activity = activities.create(new ActivityService.ActivityInput(fx.classroomId(), "Quiz Teams", null,
+                100, 0, new ActivityService.ResourceInput(ActivityResourceKind.INTERNAL, null, null),
+                List.of(new ActivityService.QuestionInput(null, QuestionType.TRUE_FALSE, "Verdadeiro?",
+                        QuestionDifficulty.EASY, 5, null, true, null, null, null, null, null, null))));
+        var round = quiz.prepare(fx.sessionId(), UUID.fromString(activity.questions().getFirst().id())).round().id();
+        quiz.open(fx.sessionId(), round);
+        for (var participant : participants.findBySessionIdOrderByStudentNameAsc(fx.sessionId())) {
+            quiz.answer(fx.sessionId(), round, participant.getId(), true);
+        }
+        var start = new CountDownLatch(1);
+        boolean evaluated;
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var evaluation = pool.submit(() -> {
+                start.await();
+                try { quiz.lock(fx.sessionId(), round); return true; }
+                catch (IllegalArgumentException ex) {
+                    assertThat(ex.getMessage()).contains("Sessão não está ativa");
+                    return false;
+                }
+            });
+            var finish = pool.submit(() -> { start.await(); return sessions.finish(fx.sessionId()); });
+            start.countDown();
+            evaluated = evaluation.get(15, TimeUnit.SECONDS);
+            finish.get(15, TimeUnit.SECONDS);
+        }
+        var ledger = jdbc.queryForList("select team_id from score_events where session_id=? and source='QUIZ'", UUID.class, fx.sessionId());
+        assertThat(ledger).hasSize(evaluated ? 4 : 0).doesNotContainNull();
     }
 
     @Test

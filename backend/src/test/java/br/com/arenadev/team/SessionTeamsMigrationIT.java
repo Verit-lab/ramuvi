@@ -9,6 +9,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SessionTeamsMigrationIT {
     @Test
@@ -34,7 +35,7 @@ class SessionTeamsMigrationIT {
         flyway.migrate();
         flyway.validate();
 
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("91");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("92");
         var after = jdbc.queryForMap("select * from score_events where id=?", event);
         assertThat(after).containsEntry("team_id", null);
         after.remove("team_id");
@@ -42,5 +43,26 @@ class SessionTeamsMigrationIT {
         assertThat(jdbc.queryForMap("select * from session_participants where id=?", participant)).isEqualTo(attendance);
         assertThat(jdbc.queryForObject("select count(*) from session_teams", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from session_team_members", Integer.class)).isZero();
+        UUID otherLesson = UUID.randomUUID(), otherParticipant = UUID.randomUUID(), team = UUID.randomUUID();
+        jdbc.update("insert into class_sessions(id,classroom_id,title,status) values (?,?,?,'FINISHED')",
+                otherLesson, room, "Outra aula");
+        jdbc.update("insert into session_participants(id,session_id,student_id) values (?,?,?)",
+                otherParticipant, otherLesson, student);
+        jdbc.update("insert into session_teams(id,session_id,name,color_key,shape_key,position) values (?,?,?,'petroleo','circulo',0)",
+                team, lesson, "Equipe válida");
+        assertThatThrownBy(() -> jdbc.update("insert into session_team_members(session_id,participant_id,team_id) values (?,?,?)",
+                otherLesson, otherParticipant, team))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("insert into session_team_members(session_id,participant_id,team_id) values (?,?,?)",
+                lesson, otherParticipant, team))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update score_events set session_id=?,team_id=? where id=?", otherLesson, team, event))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update score_events set session_id=null,team_id=? where id=?", team, event))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbc.update("insert into session_team_members(session_id,participant_id,team_id) values (?,?,?)", lesson, participant, team);
+        jdbc.update("update score_events set team_id=? where id=?", team, event);
+        assertThat(jdbc.queryForObject("select team_id from score_events where id=?", UUID.class, event)).isEqualTo(team);
+
     }
 }

@@ -95,3 +95,43 @@ genérico de pontuação sem reconciliar essa ordem, para evitar deadlock.
 Interface e teste físico permanecem pendentes. NO-GO para merge/release/deploy.
 
 Regressão unitária completa após as alterações: 361/361; contrato v0.14.0 aprovado.
+
+## I5.1c — Integridade transacional do XP (04/12/2026)
+
+Base: 7e9368ed, PR #212. A feature flag continua desligada. Não há alteração de
+frontend, dependências ou APIs nesta fatia.
+
+- Com Teams ativo, criação individual, lote e reversão de XP serializam pelo
+  bloqueio pessimista da sessão antes dos locks de idempotência/ledger. Lotes
+  adquirem sessões distintas em ordem de UUID e locks de idempotência em ordem
+  dos hashes efetivos (incluindo colisões), evitando inversões entre lotes.
+- Quiz com Teams ativo adquire sessão antes da rodada em abertura, resposta,
+  avaliação, revelação e fechamento; a ordem é compatível com o encerramento
+  da aula. O sorteio já adquire sessão antes do lançamento de XP. A importação
+  de resultado externo não informa sessão e continua independente.
+- A atribuição do XP observa a formação comprometida anterior à obtenção do
+  lock; reversão herda o vínculo original. Ajustes históricos continuam
+  permitidos. Com a flag desligada, os novos locks de sessão não são aplicados;
+  apenas a ordenação dos hashes de idempotência foi aprimorada.
+- V92, aditiva, mantém V91 imutável. FKs compostas impedem vínculos de equipe e
+  participante de outra aula e XP com equipe fora da sessão; CHECK impede XP
+  com equipe e sem sessão. Violações anteriores interrompem a migração, sem
+  reparo ou reatribuição automática. Contrato de release passa a fixar V92
+  por hash e mantém V88 intencionalmente ausente.
+- Testes: 361/361 unitários completos, 45/45 IT direcionados (PostgreSQL 17.11),
+  incluindo concorrência lote/reorganização, corrida Quiz/encerramento,
+  snapshot e reversão, Quiz com flag desligada, idempotência, exclusão de
+  turma, schema e upgrade V90→V92. A restrição foi exercitada com SQL direto
+  (quatro vínculos inválidos rejeitados e um válido aceito). Contrato da
+  candidata aprovado. Não é ensaio de carga nem prova geral de ausência de
+  deadlocks; a corrida Quiz/encerramento aceita qualquer ordem válida.
+- Pendentes: stress multi-sessão, upgrade V91→V92 com equipes reais existentes,
+  teste de entrega WebSocket em concorrência, eventual contenção de respostas
+  simultâneas no Quiz, CI integral, OIDC real e homologação física. O modelo
+  multi-docente continua fora desta fatia. CI anterior 47387460658 reprovada
+  antes de apresentar logs verificáveis; causa não comprovada.
+- Sem merge, deploy, ativação de flag ou alteração da VPS. GO condicional para
+  construção da interface Teach com a flag em ambiente isolado; NO-GO para
+  ativação em ambiente compartilhado e release até fechar gates.
+
+Testes do contrato de lineage: 9/9 aprovados.
