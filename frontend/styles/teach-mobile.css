@@ -214,9 +214,7 @@
 @container management-roster (max-width:920px) {
   .management-data-section .student-page-header { align-items:stretch; gap:.4rem; }
   .management-data-section .student-manager-header-actions .button { font-size:.875rem; }
-  .management-data-section .student-roster-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,8rem); align-items:center; gap:.4rem; }
-  .management-data-section .student-status-filter > span { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
-  .management-data-section .student-status-filter select { padding-inline:.45rem; font-size:.85rem; }
+  .management-data-section .student-roster-toolbar { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:.4rem; }
   .management-data-section .student-search { padding-inline:.6rem; }
   .management-data-section .student-table-v4 .student-table-row-v3 {
     grid-template-areas:"identity actions" "status xp" "class-name class-name";
@@ -233,12 +231,22 @@
   .management-data-section .student-table-v4 .student-display-name > span:first-of-type { white-space:normal; overflow-wrap:anywhere; }
   .management-data-section .student-table-v4 .student-class-name-cell.is-editing::before { content:"Nome de exibição"; display:block; }
 }
-@container management-roster (max-width:350px) {
-  .management-data-section .student-roster-toolbar { grid-template-columns:minmax(0,1fr); }
-}
 @media(max-width:980px) {
   .management-main .classroom-color-picker { grid-template-columns:repeat(4,minmax(44px,1fr)); max-width:22rem; }
 }
 @media(max-width:359px) {
   .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+/* Shared compact filters and sorting; independent accessible choice menus. */
+.student-roster-toolbar:has(> [data-status-filter]) {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:8px;
+}
+.student-roster-toolbar:has(> [data-status-filter]) .student-search { width:100%; min-width:0; min-height:44px; box-sizing:border-box; }
+.student-search > svg,.overview-search > span { flex:none; display:inline-flex; align-items:center; }
+.overview-page .overview-toolbar-main:has(> [data-status-filter]) {
+  grid-template-columns:minmax(0,1fr) 44px 44px; gap:8px; align-items:center;
+}
+.overview-page .overview-toolbar-main:has(> [data-status-filter]) .overview-search { grid-column:1; grid-row:1; min-height:44px; }
+.overview-page .overview-toolbar-main > [data-status-filter="filter"] { grid-column:2; grid-row:1; }
+.overview-page .overview-toolbar-main > [data-status-filter="sort"] { grid-column:3; grid-row:1; }

@@ -587,3 +587,71 @@ test("Management refinement: single headings, compact controls, optional roster 
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:testInfo.outputPath("appearance-refined.png"),fullPage:true});
 });
+
+test("Compact filters: students and classrooms, independent ordering and keyboard navigation", async ({page}) => {
+  const classroom = await mockTeacher(page);
+  const other = {...classroom,id:"22222222-2222-4222-8222-222222222222",name:"A turma arquivada",active:false};
+  const student={id:"s1",name:"Aluno Ativo",email:null,active:true};
+  const inactive={id:"s2",name:"Aluno Inativo",email:null,active:true};
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms:[classroom,other],students:[student,inactive],enrollments:[{id:"e1",studentId:"s1",classroomId:classroom.id,active:true},{id:"e2",studentId:"s2",classroomId:classroom.id,active:false}],sessions:[],activities:[],scoreEvents:[],sessionParticipants:[]}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=gerenciar-turma&turma="+classroom.id+"&aba=alunos");
+  const filter=page.getByRole("button",{name:"Filtrar participantes por situação"});
+  await expect(filter).toBeVisible();
+  await expect(page.locator(".student-table-row-v3")).toHaveCount(2);
+  await filter.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio",{name:"Todos (2)"})).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAttribute("data-filter-active","true");
+  await expect(page.locator(".student-table-row-v3")).toHaveCount(1);
+  await expect(page.locator(".student-table-row-v3")).toContainText("Aluno Inativo");
+  await filter.click();
+  await expect(page.getByRole("menuitemradio",{name:"Inativos (1)"})).toHaveAttribute("aria-checked","true");
+  await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();
+  await filter.click();
+  await page.getByRole("menuitemradio",{name:"Todos (2)"}).click();
+  await expect(filter).toHaveAttribute("data-filter-active","false");
+  await expect(page.locator(".student-table-row-v3")).toHaveCount(2);
+  await page.getByRole("button",{name:"Turmas",exact:true}).click();
+  const classes=page.getByRole("button",{name:"Filtrar turmas"});
+  const sort=page.getByRole("button",{name:"Ordenar cards das turmas"});
+  await expect(classes).toBeVisible();
+  await expect(sort).toBeVisible();
+  await classes.click();
+  await page.getByRole("menuitemradio",{name:"Inativas (1)"}).click();
+  await expect(page.getByTestId("classroom-overview-card")).toHaveCount(1);
+  await expect(page.getByTestId("classroom-overview-card")).toContainText(other.name);
+  await sort.click();
+  await page.getByRole("menuitemradio",{name:"Nome A–Z"}).click();
+  await expect(classes).toHaveAttribute("data-filter-active","true");
+  await expect(sort).toHaveAttribute("data-filter-active","true");
+  await page.getByRole("button",{name:"Limpar filtros"}).click();
+  await expect(classes).toHaveAttribute("data-filter-active","false");
+  await expect(page.getByTestId("classroom-overview-card")).toHaveCount(2);
+  await expect(page.getByTestId("classroom-overview-card").first()).toContainText(other.name);
+  for(const width of [320,390,430,768,1440]) {
+    await page.setViewportSize({width,height:844});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const boxes=await Promise.all([page.locator(".overview-search").boundingBox(),classes.boundingBox(),sort.boundingBox()]);
+      expect(Math.abs(boxes[0]!.y-boxes[1]!.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(boxes[0]!.y-boxes[2]!.y)).toBeLessThanOrEqual(2);
+      expect(boxes[1]!.width).toBeGreaterThanOrEqual(44);
+      expect(boxes[2]!.width).toBeGreaterThanOrEqual(44);
+      await classes.click();
+      const menu=page.getByRole("menu",{name:"Filtrar turmas"});
+      const box=await menu.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+      await sort.click();
+      await expect(menu).toHaveCount(0);
+      await expect(page.getByRole("menu",{name:"Ordenar cards das turmas"})).toBeVisible();
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+});

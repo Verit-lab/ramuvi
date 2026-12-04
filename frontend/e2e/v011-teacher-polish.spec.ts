@@ -99,11 +99,12 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
     await expect(page.getByRole("button", { name: `Mais ações para ${student.name}` })).toBeVisible();
 
     // I3.2: filtro explícito de situação; aluno da fixture está ativo.
-    const statusFilter = page.getByRole("combobox", { name: "Filtrar participantes por situação" });
-    await statusFilter.selectOption("inactive");
+    const statusFilter = page.getByRole("button", { name: "Filtrar participantes por situação" });
+    await statusFilter.click();
+    await page.getByRole("menuitemradio",{name:/^Inativos/}).click();
     await expect(page.getByText("Nenhum participante inativo nesta turma.")).toBeVisible();
     await page.getByRole("button", { name: "Limpar filtros" }).click();
-    await expect(statusFilter).toHaveValue("all");
+    await expect(statusFilter).toHaveAttribute("data-filter-active","false");
     await expect(page.getByRole("button", { name: `Mais ações para ${student.name}` })).toBeVisible();
   });
 

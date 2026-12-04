@@ -174,7 +174,8 @@ test.describe("Classroom overview MVP contract", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Limpar filtros" }).click();
-    await page.getByRole("button", { name: /Inativas/ }).click();
+    await page.getByRole("button",{name:"Filtrar turmas"}).click();
+    await page.getByRole("menuitemradio",{name:/^Inativas/}).click();
     await expect(
       page.getByRole("button", { name: `Abrir turma ${inactiveClassroom.name}` }),
     ).toBeVisible();
@@ -182,7 +183,8 @@ test.describe("Classroom overview MVP contract", () => {
       page.getByRole("button", { name: `Abrir turma ${activeClassroom.name}` }),
     ).toHaveCount(0);
 
-    await page.getByRole("button", { name: /Todas/ }).click();
+    await page.getByRole("button",{name:"Filtrar turmas"}).click();
+    await page.getByRole("menuitemradio",{name:/^Todas/}).click();
     const inactiveCard = page.getByTestId("classroom-overview-card").filter({ hasText: inactiveClassroom.name });
     await expect(inactiveCard.getByText("Turma inativa", { exact: true })).toBeVisible();
     await expect(inactiveCard.getByRole("button")).toHaveAccessibleDescription(/Turma inativa/);
@@ -352,7 +354,7 @@ test.describe("Classroom overview MVP contract", () => {
         const brand = rect(".contextual-topbar .topbar-brand");
         const navigation = rect(".contextual-topbar .topbar-global-nav");
         const profile = rect(".contextual-topbar .topbar-profile");
-        const buttons = [...document.querySelectorAll<HTMLElement>(".overview-toolbar-main .segmented-control button")]
+        const buttons = [...document.querySelectorAll<HTMLElement>(".overview-toolbar-main [data-status-filter] > button")]
           .map(button => button.getBoundingClientRect());
         const firstCard = rect(".overview-class-card");
         const button = rect(".overview-class-card-open");
@@ -420,15 +422,16 @@ test.describe("Classroom overview MVP contract", () => {
       expect(geometry.borders).toEqual(["0px","0px","0px","0px"]);
       expect(geometry.overflow,JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
       const search=(await page.locator(".overview-search").boundingBox())!;
-      const sort=(await page.locator(".overview-sort-control").boundingBox())!;
+      const sort=(await page.locator('[data-status-filter="sort"]').boundingBox())!;
       expect(Math.abs(search.y-sort.y)).toBeLessThanOrEqual(2);
       expect(sort.width).toBeGreaterThanOrEqual(44);
-      expect(await page.locator(".overview-sort-control").evaluate(el=>{
+      expect(await page.locator('[data-status-filter="sort"]').evaluate(el=>{
         const r=el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       })).toBe(true);
-      await page.getByLabel("Ordenar cards das turmas").selectOption("NAME_ASC");
-      await expect(page.getByLabel("Ordenar cards das turmas")).toHaveValue("NAME_ASC");
+      await page.getByRole("button",{name:"Ordenar cards das turmas"}).click();
+      await page.getByRole("menuitemradio",{name:"Nome A–Z"}).click();
+      await expect(page.getByRole("button",{name:"Ordenar cards das turmas"})).toHaveAccessibleDescription("Ordenação: Nome A–Z (personalizado)");
       await page.getByLabel("Buscar turma por nome ou código").fill(activeClassroom.name);
       await expect(page.getByTestId("classroom-overview-card")).toHaveCount(1);
       if(width===390) await page.screenshot({path:testInfo.outputPath("mobile-overview.png"),scale:"css"});

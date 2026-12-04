@@ -4,6 +4,7 @@ import { EmptyState, Metric } from "./ui";
 import { ClassroomCreateModal } from "./ClassroomCreateModal";
 import { buildClassroomCardCounts, loadRecentClassroomIds, orderOverviewClassrooms, type ClassroomSortMode } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
+import { StatusFilter } from "@/components/ui/StatusFilter";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { ClassroomSignature } from "./ClassroomSignature";
 
@@ -83,14 +84,8 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
 
       <div className="overview-toolbar">
         <div className="overview-toolbar-main">
-          <div className="segmented-control" aria-label="Filtrar turmas">
-            <button className={filter === "ALL" ? "active" : ""} aria-pressed={filter === "ALL"} onClick={() => setFilter("ALL")}>Todas <span>{data.classrooms.length}</span></button>
-            <button className={filter === "ACTIVE" ? "active" : ""} aria-pressed={filter === "ACTIVE"} onClick={() => setFilter("ACTIVE")}>Ativas <span>{activeCount}</span></button>
-            <button className={filter === "INACTIVE" ? "active" : ""} aria-pressed={filter === "INACTIVE"} onClick={() => setFilter("INACTIVE")}>Inativas <span>{inactiveCount}</span></button>
-          </div>
-
           <label className="overview-search">
-            <span aria-hidden="true">⌕</span>
+            <span aria-hidden="true"><InterfaceSymbol icon="search" size={18} /></span>
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -109,27 +104,34 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             )}
           </label>
 
-          <div className="overview-sort-control">
-          <span className="overview-sort-symbol" aria-hidden="true"><InterfaceSymbol icon="sort" /></span>
-          <select
-            className="select overview-sort"
-            value={sortMode}
-            onChange={(event) => setSortMode(event.target.value as ClassroomSortMode)}
-            aria-label="Ordenar cards das turmas"
-          >
-            <option value="RECENT">Recentes</option>
-            <option value="NAME_ASC">Nome A–Z</option>
-            <option value="NAME_DESC">Nome Z–A</option>
-            <option value="CODE_ASC">Código A–Z</option>
-            <option value="CODE_DESC">Código Z–A</option>
-          </select>
-          </div>
+          <StatusFilter<"ALL" | "ACTIVE" | "INACTIVE">
+            label="Filtrar turmas" value={filter} defaultValue="ALL"
+            options={[
+              { value: "ALL", label: "Todas", count: data.classrooms.length },
+              { value: "ACTIVE", label: "Ativas", count: activeCount },
+              { value: "INACTIVE", label: "Inativas", count: inactiveCount },
+            ]}
+            onChange={setFilter}
+          />
+
+          <StatusFilter<ClassroomSortMode>
+            label="Ordenar cards das turmas" icon="sort" groupLabel="Ordenação"
+            value={sortMode} defaultValue="RECENT"
+            options={[
+              { value: "RECENT", label: "Recentes" },
+              { value: "NAME_ASC", label: "Nome A–Z" },
+              { value: "NAME_DESC", label: "Nome Z–A" },
+              { value: "CODE_ASC", label: "Código A–Z" },
+              { value: "CODE_DESC", label: "Código Z–A" },
+            ]}
+            onChange={setSortMode}
+          />
         </div>
       </div>
 
       {data.classrooms.length > 0 && (
         <div className={hasActiveFilters ? "overview-results-meta" : "sr-only"} aria-live="polite">
-          <span className={query.trim() ? undefined : "sr-only"}>{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
+          <span>{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
           {hasActiveFilters && (
             <button type="button" onClick={clearOverviewFilters}>Limpar filtros</button>
           )}

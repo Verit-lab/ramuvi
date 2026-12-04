@@ -25,6 +25,8 @@ export const INTERFACE_SYMBOLS = {
   upload: "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
   add: "M12 5v14M5 12h14",
   edit: "m14 5 5 5M4 20l5-1L21 7l-5-5L4 14z",
+  filter: "M3 5h18l-7 8v6l-4 2v-8z",
+  search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21",
   refresh: "M20 8a8 8 0 1 0 .1 8M20 3v5h-5"
 } as const;
 export type InterfaceSymbolId = keyof typeof INTERFACE_SYMBOLS;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { planStudentImport, type StudentImportStatus } from "@/lib/student-import";
 import { type Notify } from "@/components/ui";
+import { StatusFilter } from "@/components/ui/StatusFilter";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { buildClassroomRoster, filterRoster, type RosterStatusFilter } from "@/lib/classroom-roster";
 import {
@@ -346,7 +347,7 @@ export function StudentManager({
           {allRows.length > 0 && (
             <div className="student-roster-toolbar">
               <label className="student-search">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+                <InterfaceSymbol icon="search" size={18} />
                 <input
                   type="search"
                   value={searchQuery}
@@ -355,18 +356,15 @@ export function StudentManager({
                   aria-label="Buscar participante"
                 />
               </label>
-              <label className="student-status-filter">
-                <span>Situação</span>
-                <select
-                  value={statusFilter}
-                  onChange={(event) => { setStatusFilter(event.target.value as RosterStatusFilter); setMenuStudentId(null); }}
-                  aria-label="Filtrar participantes por situação"
-                >
-                  <option value="all">Todos ({allRows.length})</option>
-                  <option value="active">Ativos ({activeCount})</option>
-                  <option value="inactive">Inativos ({inactiveCount})</option>
-                </select>
-              </label>
+              <StatusFilter<RosterStatusFilter>
+                label="Filtrar participantes por situação" value={statusFilter} defaultValue="all"
+                options={[
+                  { value: "all", label: "Todos", count: allRows.length },
+                  { value: "active", label: "Ativos", count: activeCount },
+                  { value: "inactive", label: "Inativos", count: inactiveCount },
+                ]}
+                onChange={value => { setStatusFilter(value); setMenuStudentId(null); }}
+              />
 
             </div>
           )}
