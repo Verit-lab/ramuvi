@@ -134,6 +134,26 @@ class SessionTeamFormationIT {
     }
 
     @Test
+    void individualOptInUsesGenericIdentifiersAndAtMostFiveRows() {
+        var fx = fixture(6);
+        for (UUID student : fx.studentIds()) {
+            scores.create(new ScoreEventService.CreateScoreEvent(fx.classroomId(), student, fx.sessionId(),
+                    10, ScoreCategory.BONUS, "Participação", ScoreSource.ARENA, null, null, UUID.randomUUID()));
+        }
+        ranking.updatePresentation(fx.sessionId(),
+                new SessionRankingService.PresentationCommand(true, false, br.com.arenadev.ranking.RankingLimit.ALL, RankingMode.INDIVIDUAL));
+        var publicView = ranking.publicState(fx.sessionId());
+        assertThat(publicView.visible()).isTrue();
+        assertThat(publicView.entries()).extracting(SessionRankingService.PublicRankingEntryView::displayName)
+                .containsExactly("Participante 1","Participante 2","Participante 3","Participante 4","Participante 5");
+        assertThat(publicView.teams()).isEmpty();
+        assertThat(ranking.state(fx.sessionId()).entries()).hasSize(6);
+        ranking.updatePresentation(fx.sessionId(), new SessionRankingService.PresentationCommand(false,null,null,RankingMode.OFF));
+        assertThat(ranking.publicState(fx.sessionId()).visible()).isFalse();
+        assertThat(ranking.publicState(fx.sessionId()).entries()).isEmpty();
+    }
+
+    @Test
     void teamScoreboardProjectsFormedTeamsWithoutMembers() {
         var fx = fixture(4);
         mechanics.organizeGroups(fx.sessionId(), 2);

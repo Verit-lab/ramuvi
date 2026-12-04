@@ -7,7 +7,7 @@ import styles from "./TeamIdentityEditor.module.css";
 const COLORS = { petroleo: "Petróleo", ouro: "Ouro", coral: "Coral", violeta: "Violeta", ceu: "Céu", oliva: "Oliva" };
 const SHAPES = { circulo: "Círculo", quadrado: "Quadrado", triangulo: "Triângulo", losango: "Losango", hexagono: "Hexágono", estrela: "Estrela" };
 
-export function TeamMark({ colorKey, shapeKey }: Pick<SessionTeam, "colorKey" | "shapeKey">) {
+export function TeamMark({ colorKey, shapeKey }: { colorKey: string; shapeKey: string }) {
   return <svg className={styles.mark} data-color={colorKey} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
     {shapeKey === "circulo" && <circle cx="12" cy="12" r="8"/>}
     {shapeKey === "quadrado" && <rect x="4" y="4" width="16" height="16" rx="2"/>}

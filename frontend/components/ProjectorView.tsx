@@ -21,7 +21,8 @@ import type { TimerState } from "@/lib/timer-api";
 import type { WordCloudState } from "@/lib/word-cloud-api";
 import type { PollState } from "@/lib/poll-api";
 import { quizOptionMatchesAnswer, type QuizState } from "@/lib/quiz-api";
-import { emptyPublicRankingState, type PublicRankingState } from "@/lib/ranking-api";
+import { emptyPublicRankingState, reconcileRankingState, type PublicRankingState } from "@/lib/ranking-api";
+import { TeamMark } from "@/components/arena/teams/TeamIdentityEditor";
 import { reconnectDelayMs, type PublicBossState, type PublicBuzzerState, type PublicRuntimeSnapshot } from "@/lib/runtime-snapshot";
 import WordCloudTerms from "./WordCloudTerms";
 import {
@@ -335,7 +336,10 @@ export default function ProjectorView() {
         }
 
         if (event.type === "PUBLIC_RANKING_STATE") {
-          setRankingState(event.payload as PublicRankingState);
+          if (authenticated && receivedSnapshot) {
+            const incoming = event.payload as PublicRankingState;
+            if (incoming.sessionId === snapshot.sessionId) setRankingState(previous => reconcileRankingState(previous, incoming));
+          }
           return;
         }
 
@@ -476,7 +480,10 @@ export default function ProjectorView() {
       && status
       && !["FINISHED", "CANCELLED"].includes(status),
   );
-  const showRanking = rankingState.visible;
+  const teamRanking = rankingState.mode === "TEAMS";
+  const publicTeams = teamRanking ? rankingState.teams ?? [] : [];
+  const showRanking = connection === "online" && !sessionFinished && rankingState.visible
+    && rankingState.mode !== "OFF" && (!teamRanking || publicTeams.length > 0);
   const showWordCloud = primaryType === "WORD_CLOUD" && Boolean(wordCloudRound);
   const pollRound = pollState.round;
   const showPoll = primaryType === "POLL" && Boolean(pollRound);
@@ -846,20 +853,28 @@ export default function ProjectorView() {
           <div className={styles.rankingStage} data-testid="projector-session-ranking">
             <div className={styles.rankingHeading}>
               <div>
-                <span className={styles.eyebrow}>RANKING DA SESSÃO</span>
-                <h1>{rankingState.limit === "TOP_5" ? "Top 5 da sessão" : "Classificação da sessão"}</h1>
+                <span className={styles.eyebrow}>{teamRanking ? "PLACAR DA SESSÃO" : "RANKING DA SESSÃO"}</span>
+                <h1>{teamRanking ? "Placar por equipes" : rankingState.limit === "TOP_5" ? "Top 5 da sessão" : "Classificação da sessão"}</h1>
                 <p>
-                  {rankingState.anonymized
+                  {teamRanking ? "Pontuação coletiva acumulada nesta sessão." : rankingState.anonymized
                     ? "Identidades reduzidas no modo projetor."
                     : "Pontuação acumulada nas dinâmicas desta sessão."}
                 </p>
               </div>
-              <span className={styles.rankingMeta}>
+              {!teamRanking && <span className={styles.rankingMeta}>
                 {rankingState.scoredParticipantCount} participante(s) pontuado(s)
-              </span>
+              </span>}
             </div>
 
-            {rankingState.entries.length > 0 ? (
+            {teamRanking ? (
+              <ol className={`${styles.rankingList} ${styles.teamRankingList}`}>
+                {publicTeams.map((team,index) => <li key={`${team.name}-${index}`} className={`${styles.rankingRow} ${styles.teamRankingRow}`}>
+                  <strong className={styles.rankingPosition}>#{team.position}</strong>
+                  <span className={styles.teamRankingName}><TeamMark colorKey={team.colorKey} shapeKey={team.shapeKey}/><span>{team.name}</span></span>
+                  <strong className={styles.rankingScore}>{team.score} pts</strong>
+                </li>)}
+              </ol>
+            ) : rankingState.entries.length > 0 ? (
               <ol className={styles.rankingList}>
                 {rankingState.entries.map((entry) => (
                   <li key={`${entry.position}-${entry.displayName}-${entry.score}`} className={styles.rankingRow}>

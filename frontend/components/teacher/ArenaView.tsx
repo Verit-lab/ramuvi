@@ -38,7 +38,7 @@ import { damageBoss as damageBossApi, fetchLiveFlow, fetchSessionMechanics, merg
 import { fetchScoreEvents } from "@/lib/score-api";
 import { closeBuzzer as closeBuzzerApi, joinQrImageUrl, openBuzzer as openBuzzerApi, rotateJoinCode } from "@/lib/realtime-api";
 import { fetchSessionEventsBySession, type SessionEvent } from "@/lib/session-event-api";
-import { updateRankingPresentation, type RankingPresentationInput } from "@/lib/ranking-api";
+import { reconcileRankingState, updateRankingPresentation, type RankingPresentationInput } from "@/lib/ranking-api";
 import { dateTime, errorMessage, formatSessionElapsed, todayTitle } from "./format";
 import { Avatar, MiniEmpty, Panel, Step } from "./ui";
 import type { ArenaData, ScoreCategory, SessionParticipant, Student } from "@/lib/types";
@@ -794,7 +794,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     setRankingBusy(true);
     try {
       const next = await updateRankingPresentation(currentSession.id, input);
-      setRankingState(next);
+      setRankingState(previous => previous ? reconcileRankingState(previous, next) : next);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -1760,14 +1760,15 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
       <ArenaToolDrawer
         open={activeTool === "ranking"}
-        title="Ranking da sessão"
-        subtitle="Classificação baseada nos pontos acumulados nas dinâmicas desta sessão."
+        title={teamsEnabled ? "Placar da sessão" : "Ranking da sessão"}
+        subtitle={teamsEnabled ? "Acompanhe a pontuação e escolha o que compartilhar no projetor." : "Classificação baseada nos pontos acumulados nas dinâmicas desta sessão."}
         size="wide"
         onClose={closeTool}
       >
         <RankingPanel
           key={currentSession?.id ?? "no-session"}
-          state={rankingState}
+          state={rankingState?.sessionId === currentSession.id ? rankingState : null}
+          teamsEnabled={teamsEnabled}
           busy={rankingBusy}
           onPresentationChange={changeRankingPresentation}
         />

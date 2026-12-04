@@ -1147,3 +1147,43 @@ test("I5.2b: disabled capability retains legacy groups without team API", async 
   await expect(page.getByRole("dialog",{name:"Organizar turma"})).toBeVisible();
   expect(reads).toBe(0);
 });
+
+test("I5.3: Teach requires explicit projection and hides on mode change", async ({page}) => {
+  const classroom=await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222";
+  await page.route("**/api/teacher/capabilities",r=>r.fulfill({json:{sessionTeams:true}}));
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  let revision=1;
+  let presentation={mode:"TEAMS",visible:false,anonymized:true,limit:"ALL"};
+  const state=()=>({sessionId:id,presentation,hasScoreEvents:true,scoredParticipantCount:2,generatedAt:`2026-12-04T20:00:00.${String(revision).padStart(3,"0")}Z`,
+    teams:[{teamId:"t1",name:"Cometas",colorKey:"petroleo",shapeKey:"circulo",score:25,position:1,memberCount:2,hasScoreEvents:true,projectable:true},{teamId:"t2",name:"Solo",colorKey:"ouro",shapeKey:"quadrado",score:10,position:2,memberCount:1,hasScoreEvents:true,projectable:false}],
+    entries:[{participantId:"p1",studentId:"s1",fullName:"Aluno privado",displayName:"Aluno privado",score:25,position:1,hasScoreEvents:true,present:true,connected:true}]});
+  const commands:unknown[]=[];
+  await page.route("**/api/sessions/"+id+"/ranking",r=>r.fulfill({json:state()}));
+  await page.route("**/api/sessions/"+id+"/ranking/presentation",r=>{
+    const cmd=r.request().postDataJSON();commands.push(cmd);
+    presentation={...presentation,...cmd,limit:cmd.mode==="INDIVIDUAL"?"TOP_5":presentation.limit};
+    revision++;return r.fulfill({json:state()});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("button",{name:"Placar",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Placar da sessão"});
+  await expect(dialog.getByText("Cometas",{exact:true})).toBeVisible();
+  await expect(dialog.getByText("Aluno privado")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Exibir no projetor"}).click();
+  await expect(dialog.getByRole("button",{name:"Ocultar do projetor"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Top 5 anônimo"}).click();
+  await expect(dialog.getByText("Aluno privado")).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Exibir no projetor"})).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Desativado"}).click();
+  await expect(dialog.getByText("Placar desativado",{exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Exibir no projetor"})).toHaveCount(0);
+  expect(commands).toEqual([{mode:"TEAMS",visible:true},{mode:"INDIVIDUAL",visible:false},{mode:"OFF",visible:false}]);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  }
+});

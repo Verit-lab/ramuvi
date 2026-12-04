@@ -7,9 +7,11 @@ import type {
   SessionRankingState,
 } from "@/lib/ranking-api";
 import styles from "./RankingPanel.module.css";
+import TeamsRankingPanel from "./TeamsRankingPanel";
 
 type Props = {
   state: SessionRankingState | null;
+  teamsEnabled?: boolean;
   busy?: boolean;
   onPresentationChange: (input: RankingPresentationInput) => Promise<void> | void;
 };
@@ -18,7 +20,11 @@ function pointsLabel(value: number) {
   return `${value} ${Math.abs(value) === 1 ? "pt" : "pts"}`;
 }
 
-export default function RankingPanel({
+export default function RankingPanel(props: Props) {
+  return props.teamsEnabled ? <TeamsRankingPanel state={props.state} busy={props.busy ?? false} onPresentationChange={props.onPresentationChange}/> : <LegacyRankingPanel {...props}/>;
+}
+
+function LegacyRankingPanel({
   state,
   busy = false,
   onPresentationChange,

@@ -145,8 +145,9 @@ public class SessionRankingService {
         boolean individualTeamsPolicy = teamsEnabled && mode == RankingMode.INDIVIDUAL;
         StoredPresentation next = new StoredPresentation(
                 mode == RankingMode.OFF ? false : visible,
-                individualTeamsPolicy || (command.anonymized() == null ? current.anonymized() : command.anonymized()),
-                individualTeamsPolicy ? RankingLimit.TOP_5 : (command.limit() == null ? current.limit() : command.limit()),
+                (teamsEnabled && mode != RankingMode.OFF) || (command.anonymized() == null ? current.anonymized() : command.anonymized()),
+                teamsEnabled && mode == RankingMode.TEAMS ? RankingLimit.ALL
+                        : individualTeamsPolicy ? RankingLimit.TOP_5 : (command.limit() == null ? current.limit() : command.limit()),
                 mode
         );
         savePresentation(session, next);
@@ -213,13 +214,14 @@ public class SessionRankingService {
                 ? scored.stream().limit(5).toList()
                 : scored;
 
-        List<PublicRankingEntryView> entries = source.stream()
-                .map(entry -> new PublicRankingEntryView(
-                        entry.position(),
-                        presentation.anonymized() ? initial(entry.displayName()) : entry.displayName(),
-                        entry.score()
-                ))
-                .toList();
+        List<PublicRankingEntryView> entries = new ArrayList<>();
+        for (int index = 0; index < source.size(); index++) {
+            RankingEntryView entry = source.get(index);
+            entries.add(new PublicRankingEntryView(entry.position(),
+                    teamsEnabled ? "Participante " + (index + 1)
+                            : presentation.anonymized() ? initial(entry.displayName()) : entry.displayName(),
+                    entry.score()));
+        }
 
         return new PublicRankingStateView(
                 session.getId(),
@@ -249,10 +251,8 @@ public class SessionRankingService {
                 .filter(TeamEntryView::projectable)
                 .filter(TeamEntryView::hasScoreEvents)
                 .toList());
-        List<TeamEntryView> source = presentation.limit() == RankingLimit.TOP_5
-                ? projectable.stream().limit(5).toList()
-                : projectable;
-        List<PublicTeamEntryView> teams = source.stream()
+        if (projectable.isEmpty()) return hiddenPublicState(session.getId(), presentation);
+        List<PublicTeamEntryView> teams = projectable.stream()
                 .map(team -> new PublicTeamEntryView(
                         team.position(), team.name(), team.colorKey(), team.shapeKey(), team.score()))
                 .toList();
@@ -395,14 +395,21 @@ public class SessionRankingService {
     /** ADR-0099: TEAMS é o padrão só com a flag ligada; sempre oculto até o professor projetar. */
     private StoredPresentation defaults() {
         StoredPresentation base = StoredPresentation.defaults();
-        return teamsEnabled ? base.withMode(RankingMode.TEAMS) : base;
+        return teamsEnabled ? new StoredPresentation(false, true, RankingLimit.ALL, RankingMode.TEAMS) : base;
     }
 
     /** Rollback seguro: autorização para projetar equipes não autoriza projetar alunos. */
     private StoredPresentation restrict(StoredPresentation stored) {
-        return !teamsEnabled && stored.mode() == RankingMode.TEAMS
-                ? StoredPresentation.defaults()
-                : stored;
+        if (!teamsEnabled) return stored.mode() == RankingMode.TEAMS ? StoredPresentation.defaults() : stored;
+        if (stored.mode() == RankingMode.INDIVIDUAL) {
+            // Old named/all-participant consent does not authorize the new public mode.
+            boolean safe = stored.anonymized() && stored.limit() == RankingLimit.TOP_5;
+            return new StoredPresentation(safe && stored.visible(), true, RankingLimit.TOP_5, RankingMode.INDIVIDUAL);
+        }
+        if (stored.mode() == RankingMode.TEAMS) {
+            return new StoredPresentation(stored.visible(), true, RankingLimit.ALL, RankingMode.TEAMS);
+        }
+        return stored;
     }
 
     private void savePresentation(ClassSession session, StoredPresentation state) {

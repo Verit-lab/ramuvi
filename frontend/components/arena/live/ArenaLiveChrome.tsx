@@ -148,7 +148,7 @@ export function ArenaSidebar({
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
     const active = arenaNavEntryActive(item, activeDynamic, activeTool);
-    const label = teamsEnabled && item.id === "groups" ? "Equipes" : item.label;
+    const label = teamsEnabled && item.id === "groups" ? "Equipes" : teamsEnabled && item.id === "ranking" ? "Placar" : item.label;
     return <button key={item.id} type="button" className={[active ? "active" : "", item.wide ? "arena-nav-wide" : ""].filter(Boolean).join(" ")}
       aria-current={active ? "page" : undefined} aria-label={label} title={label}
       onClick={() => item.kind === "dynamic"

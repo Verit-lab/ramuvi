@@ -1313,3 +1313,11 @@
 
 /* The shared cloud owns the canvas when results are visible. */
 .wordCloudCanvas:has(> ul) { display: block; padding: 0; border: 0; background: none; min-height: 0; overflow: visible; }
+
+
+.teamRankingList {grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.5rem,1.2vw,1rem)}
+.teamRankingRow {grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(.5rem,1.3vw,1rem);min-height:clamp(3.5rem,7vh,5.2rem)}
+.teamRankingRow .rankingPosition,.teamRankingRow .rankingScore {font-size:clamp(1rem,2vw,2rem)}
+.teamRankingName {min-width:0;display:flex;align-items:center;gap:.6rem;font-size:clamp(1rem,2.1vw,2.1rem);font-weight:760}
+.teamRankingName>span {min-width:0;overflow-wrap:anywhere}
+@media(max-width:48rem){.teamRankingList{grid-template-columns:1fr}.teamRankingRow .rankingScore{grid-column:auto}}

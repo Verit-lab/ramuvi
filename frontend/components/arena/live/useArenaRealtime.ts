@@ -15,7 +15,7 @@ import { fetchWordCloudState, type WordCloudState } from "@/lib/word-cloud-api";
 import { fetchPollState, type PollState } from "@/lib/poll-api";
 import { fetchQuizState, type QuizState } from "@/lib/quiz-api";
 import { emptyLearningCheckState, fetchLearningCheckState, type LearningCheckState } from "@/lib/learning-check-api";
-import { fetchSessionRanking, type SessionRankingState } from "@/lib/ranking-api";
+import { fetchSessionRanking, reconcileRankingState, type SessionRankingState } from "@/lib/ranking-api";
 import { reconnectDelayMs } from "@/lib/runtime-snapshot";
 import type { Notify } from "@/components/ui";
 
@@ -141,7 +141,7 @@ export function useArenaRealtime({
 
     void fetchSessionRanking(sessionId)
       .then((ranking) => {
-        if (active) setRankingState(ranking);
+        if (active && ranking.sessionId === sessionId) setRankingState(previous => previous ? reconcileRankingState(previous, ranking) : ranking);
       })
       .catch((error) => {
         if (active) notifyRef.current(messageOf(error));
@@ -166,7 +166,10 @@ export function useArenaRealtime({
       if (event.type === "POLL_STATE") setPollState(event.payload as PollState);
       if (event.type === "QUIZ_STATE") setQuizState(event.payload as QuizState);
       if (event.type === "LEARNING_CHECK_STATE") setLearningCheckState(event.payload as LearningCheckState);
-      if (event.type === "SESSION_RANKING_STATE") setRankingState(event.payload as SessionRankingState);
+      if (event.type === "SESSION_RANKING_STATE") {
+        const incoming = event.payload as SessionRankingState;
+        if (incoming.sessionId === sessionId) setRankingState(previous => previous ? reconcileRankingState(previous, incoming) : incoming);
+      }
       if (event.type === "PARTICIPANT_CONNECTED" || event.type === "PARTICIPANT_DISCONNECTED") {
         participantsChangedRef.current(sessionId);
       }

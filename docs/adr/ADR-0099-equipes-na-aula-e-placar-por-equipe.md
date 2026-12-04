@@ -163,3 +163,14 @@ Não atende à decisão de 02/12. O responsável escolheu a fatia de domínio.
 - ADRs relacionados: ADR-0007, ADR-0037, ADR-0042, ADR-0057, ADR-0066
 - Substitui: nenhum
 - Substituído por: nenhum
+
+### Refinamento de entrega I5.3 (04/12/2026)
+
+Com a flag ligada, o placar coletivo usa ALL (até 12 equipes elegíveis), e o
+Top 5 individual usa rótulos genéricos em vez de iniciais. Estados legados
+individuais com nomes ou ALL passam a ficar ocultos quando a flag está ligada;
+estados já anônimos/Top 5 preservam a visibilidade. Com a flag desligada, o
+contrato legado permanece. A projeção exige consentimento explícito, não mostra
+um placar coletivo vazio e falha fechada quando desconectada. Esta política
+reduz exposição direta, não garante anonimato contra inferência. Ver
+[I5.3 — Placar e projetor](../v0.14/I5_3_PLACAR_PROJETOR.md).

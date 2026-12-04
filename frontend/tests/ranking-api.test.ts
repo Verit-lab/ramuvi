@@ -4,6 +4,7 @@ import fs from "node:fs";
 import test, { afterEach } from "node:test";
 import {
   emptyPublicRankingState,
+  reconcileRankingState,
   fetchSessionRanking,
   updateRankingPresentation,
 } from "../lib/ranking-api";
@@ -113,4 +114,13 @@ test("Arena ranking remains contextual and projector-controlled", () => {
   assert.match(panel, /Todos/);
   assert.match(projector, /PUBLIC_RANKING_STATE/);
   assert.match(projector, /data-testid="projector-session-ranking"/);
+});
+
+
+test("ranking rejects a delayed visible state after hide, including submillisecond timestamps", () => {
+  const old = {...emptyPublicRankingState("s"), visible: true, generatedAt:"2026-12-04T20:00:00.123456001Z"};
+  const hidden = {...old, visible: false, generatedAt:"2026-12-04T20:00:00.123456002Z"};
+  assert.equal(reconcileRankingState(hidden, old), hidden);
+  assert.equal(reconcileRankingState(old, hidden), hidden);
+  assert.equal(reconcileRankingState(hidden, {...old,sessionId:"other"}).sessionId,"other");
 });

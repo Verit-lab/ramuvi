@@ -126,3 +126,16 @@ export function updateRankingPresentation(
     },
   );
 }
+
+
+/** Ignore delayed after-commit events within the same session. Reconnection replaces
+ * state from a fresh authoritative snapshot; this is not a distributed sequence. */
+export function reconcileRankingState<T extends {sessionId: string; generatedAt: string}>(previous: T, next: T): T {
+  if (previous.sessionId !== next.sessionId) return next;
+  const before = Date.parse(previous.generatedAt), after = Date.parse(next.generatedAt);
+  if (!Number.isFinite(before) || !Number.isFinite(after)) return next;
+  if (after !== before) return after < before ? previous : next;
+  // Java Instant can carry nanoseconds; Date.parse truncates them.
+  const fraction = (value: string) => (value.match(/\.(\d+)Z$/)?.[1] ?? "").padEnd(9, "0").slice(0, 9);
+  return fraction(next.generatedAt) < fraction(previous.generatedAt) ? previous : next;
+}

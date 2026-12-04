@@ -88,6 +88,40 @@ class SessionRankingTeamsTest {
     }
 
     @Test
+    void legacyUnsafeIndividualConsentIsHiddenWithTeamsEnabled() {
+        for (String stored : List.of(
+                "{\"visible\":true,\"anonymized\":false,\"limit\":\"TOP_5\"}",
+                "{\"visible\":true,\"anonymized\":true,\"limit\":\"ALL\"}")) {
+            Fixture fx = new Fixture(true);
+            fx.stored(stored);
+            var p = fx.service.state(fx.sessionId).presentation();
+            assertThat(p.visible()).isFalse();
+            assertThat(p.anonymized()).isTrue();
+            assertThat(p.limit()).isEqualTo(RankingLimit.TOP_5);
+            assertThat(fx.service.publicState(fx.sessionId).entries()).isEmpty();
+        }
+    }
+
+    @Test
+    void collectiveModeShowsEveryEligibleScoredTeamAndHidesAnEmptyBoard() {
+        Fixture fx = new Fixture(true);
+        fx.stored("{\"visible\":true,\"anonymized\":true,\"limit\":\"TOP_5\",\"mode\":\"TEAMS\"}");
+        assertThat(fx.service.publicState(fx.sessionId).visible()).isFalse();
+        Map<SessionTeam,Integer> points = new java.util.HashMap<>();
+        for (int i=0; i<12; i++) {
+            SessionTeam team = fx.team("Equipe "+i, "petroleo", "circulo");
+            fx.members(team, 2);
+            points.put(team, i+1);
+        }
+        fx.events(points);
+        var view = fx.service.publicState(fx.sessionId);
+        assertThat(view.visible()).isTrue();
+        assertThat(view.limit()).isEqualTo(RankingLimit.ALL);
+        assertThat(view.teams()).hasSize(12);
+        assertThat(view.entries()).isEmpty();
+    }
+
+    @Test
     void projectedTeamsHideMembersAndSkipTeamsWithFewerThanTwoMembers() {
         Fixture fx = new Fixture(true);
         fx.stored("{\"visible\":true,\"anonymized\":false,\"limit\":\"ALL\",\"mode\":\"TEAMS\"}");
