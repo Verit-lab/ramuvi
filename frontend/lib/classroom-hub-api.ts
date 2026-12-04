@@ -3,7 +3,7 @@ import { apiRequest } from "./http/client";
 import { HttpApiError } from "./http/errors";
 import type { ClassroomHub } from "./classroom-hub";
 
-export type TeacherCapabilities = { classroomHub: boolean; librarySharing: boolean; interactive: boolean };
+export type TeacherCapabilities = { classroomHub: boolean; librarySharing: boolean; interactive: boolean; asyncActivities: boolean };
 
 export type HubSessionView = {
   id: string;
@@ -29,7 +29,7 @@ export class ActiveSessionConflictError extends HttpApiError {
   }
 }
 
-const DISABLED: TeacherCapabilities = { classroomHub: false, librarySharing: false, interactive: false };
+const DISABLED: TeacherCapabilities = { classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false };
 
 /** Older backends (404) or any failure keep the v0.12.1 screens: fail closed. */
 export async function fetchTeacherCapabilities(): Promise<TeacherCapabilities> {
@@ -37,7 +37,7 @@ export async function fetchTeacherCapabilities(): Promise<TeacherCapabilities> {
     const response = await apiFetch("/api/teacher/capabilities");
     if (!response.ok) return DISABLED;
     const body = (await response.json()) as Partial<TeacherCapabilities>;
-    return { classroomHub: body.classroomHub === true, librarySharing: body.librarySharing === true, interactive: body.interactive === true };
+    return { classroomHub: body.classroomHub === true, librarySharing: body.librarySharing === true, interactive: body.interactive === true, asyncActivities: body.asyncActivities === true };
   } catch {
     return DISABLED;
   }

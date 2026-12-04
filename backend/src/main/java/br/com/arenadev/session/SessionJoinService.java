@@ -145,17 +145,17 @@ public class SessionJoinService {
 
         SessionParticipant participant = matches.getFirst();
         // ADR-0076 D4/D5: a typed name/e-mail/registration never proves ownership. A Student
-        // linked to an ACTIVE StudentAccount enters through the account (issueMemberAccess) or
-        // a device claim it already holds; the declared path must not mint a token or claim for
+        // linked to a StudentAccount enters through the account (issueMemberAccess);
+        // the declared path must not mint a token or claim for
         // them. Same reply as "not found", before any other check, so the code holder cannot
         // learn that this identity exists or has an account.
-        if (hasActiveLinkedAccount(participant.getStudent().getId())) {
+        if (hasLinkedAccount(participant.getStudent().getId())) {
             throw new UnknownParticipantIdentityException();
         }
         if (participant.isConnected() || participant.getAccessTokenHash() != null) {
             throw new IllegalArgumentException("Este aluno já possui um dispositivo conectado. Peça ao professor para liberar o dispositivo antes de entrar novamente.");
         }
-        JoinAccessView access = issueParticipantAccess(joinCode, participant);
+        JoinAccessView access = issueParticipantAccess(joinCode, participant, null);
         String deviceToken = null;
         Instant deviceExpiresAt = null;
         if (rememberDevice) {
@@ -184,7 +184,8 @@ public class SessionJoinService {
      * FINISHED session is never reopened: both answer the uniform 404.
      */
     @Transactional
-    public JoinAccessView issueMemberAccess(UUID sessionId, UUID studentId) {
+    public JoinAccessView issueMemberAccess(UUID sessionId, UUID studentId, UUID identityId) {
+        if (identityId == null) throw memberSessionUnavailable();
         ClassSession session = sessionRepository.findByIdForShare(sessionId)
                 .filter(item -> item.getStatus() == SessionStatus.ACTIVE)
                 .orElseThrow(SessionJoinService::memberSessionUnavailable);
@@ -201,10 +202,11 @@ public class SessionJoinService {
                 .filter(item -> item.getStudent().getId().equals(studentId))
                 .findFirst()
                 .orElseThrow(SessionJoinService::memberSessionUnavailable);
+        if (!memberIdentityActive(identityId, studentId, session.getClassroom().getId())) throw memberSessionUnavailable();
         if (participant.getAccessTokenHash() != null || participant.isConnected()) {
             participant.releaseDevice();
         }
-        return issueParticipantAccess(joinCode, participant);
+        return issueParticipantAccess(joinCode, participant, identityId);
     }
 
     private static ResourceNotFoundException memberSessionUnavailable() {
@@ -222,6 +224,7 @@ public class SessionJoinService {
                 .filter(item -> item.getStudent().getId().equals(enrollment.getStudent().getId()))
                 .findFirst()
                 .orElseThrow(SessionJoinService::invalidDeviceClaim);
+        if (hasLinkedAccount(participant.getStudent().getId())) throw invalidDeviceClaim();
         return new DeviceRecognitionView(
                 displayNameService.resolve(session.getClassroom().getId(), participant.getStudent(), DisplayNamePolicy.PREFERRED_NAME),
                 claim.getExpiresAt()
@@ -239,10 +242,11 @@ public class SessionJoinService {
                 .filter(item -> item.getStudent().getId().equals(enrollment.getStudent().getId()))
                 .findFirst()
                 .orElseThrow(SessionJoinService::invalidDeviceClaim);
+        if (hasLinkedAccount(participant.getStudent().getId())) throw invalidDeviceClaim();
         if (participant.isConnected()) {
             throw new IllegalArgumentException("Este aluno já está conectado nesta sessão.");
         }
-        return issueParticipantAccess(joinCode, participant);
+        return issueParticipantAccess(joinCode, participant, null);
     }
 
     @Transactional
@@ -252,7 +256,10 @@ public class SessionJoinService {
 
     @Transactional
     public ParticipantConnectionView markConnected(UUID sessionId, String token) {
-        SessionParticipant participant = validateParticipantToken(sessionId, token);
+        if (token == null || token.isBlank()) throw new IllegalArgumentException("Token de participante inválido.");
+        SessionParticipant participant = participantRepository.findByAccessTokenHashForUpdate(hashToken(token))
+                .orElseThrow(() -> new IllegalArgumentException("Token de participante inválido."));
+        if (!credentialCurrent(sessionId, token)) throw new IllegalArgumentException("Token de participante inválido.");
         participant.markConnected();
         return ParticipantConnectionView.from(participant);
     }
@@ -260,7 +267,7 @@ public class SessionJoinService {
     @Transactional
     public ParticipantConnectionView markDisconnected(UUID sessionId, String token) {
         if (token == null || token.isBlank()) throw new IllegalArgumentException("Token de participante ausente.");
-        SessionParticipant participant = participantRepository.findByAccessTokenHash(hashToken(token))
+        SessionParticipant participant = participantRepository.findByAccessTokenHashForUpdate(hashToken(token))
                 .orElseThrow(() -> new IllegalArgumentException("Token de participante inválido."));
         if (!participant.getSession().getId().equals(sessionId)) {
             throw new IllegalArgumentException("Token não pertence à sessão informada.");
@@ -306,14 +313,115 @@ public class SessionJoinService {
         if (participant.getSession().getStatus() != SessionStatus.ACTIVE) {
             throw new IllegalArgumentException("Sessão encerrada.");
         }
+        if (!credentialCurrent(sessionId, token)) {
+            throw new IllegalArgumentException("Token de participante inválido.");
+        }
         return participant;
     }
 
+    /**
+     * One indexed query against current committed credential and authorization.
+     * Used by HTTP and WebSocket; no token or identity is exposed to clients.
+     */
+    @Transactional(readOnly = true)
+    public boolean credentialCurrent(UUID sessionId, String token) {
+        if (token == null || token.isBlank()) return false;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                    select 1 from session_participants p
+                    join class_sessions s on s.id=p.session_id and s.status='ACTIVE'
+                    join classrooms c on c.id=s.classroom_id and c.active
+                    join students st on st.id=p.student_id and st.active and st.anonymized_at is null
+                    join enrollments e on e.student_id=st.id and e.classroom_id=c.id and e.active
+                    where p.session_id=? and p.access_token_hash=?
+                    and (
+                        (p.access_identity_id is null and not exists (
+                            select 1 from student_accounts a where a.student_id=st.id
+                        )) or exists (
+                            select 1 from student_account_identities i
+                            join student_accounts a on a.id=i.account_id
+                            where i.id=p.access_identity_id and i.method='OIDC'
+                              and i.revoked_at is null and a.status='ACTIVE' and a.student_id=st.id
+                        )
+                    )
+                )
+                """, Boolean.class, sessionId, hashToken(token)));
+    }
+
+    /**
+     * Academic writes from the Arena share the Activity lock with the account runner.
+     * Prevalidate before locking; hold the credential, membership and identity rows until commit.
+     * Student FOR UPDATE also serializes a new account link through the student FK.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID lockSubmissionEnrollment(String rawCode, String token, UUID activityId) {
+        var session = lookup(rawCode);
+        validateParticipantToken(session.sessionId(), token);
+        try {
+            var activity = jdbc.query("""
+                    select id from activities where id=? and classroom_id=? for update nowait
+                    """, (rs,n)->rs.getObject("id",UUID.class), activityId,session.classroomId());
+            if(activity.size()!=1) throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Atividade não pertence à turma do participante.");
+            var rows=jdbc.query("""
+                    select e.id as enrollment_id, st.id as student_id, p.access_identity_id
+                      from session_join_codes j
+                      join class_sessions s on s.id=j.session_id and s.status='ACTIVE'
+                      join classrooms c on c.id=s.classroom_id and c.active
+                      join session_participants p on p.session_id=s.id
+                      join students st on st.id=p.student_id and st.active and st.anonymized_at is null
+                      join enrollments e on e.student_id=st.id and e.classroom_id=c.id and e.active
+                     where j.code=? and j.active and j.expires_at>clock_timestamp()
+                       and s.id=? and p.access_token_hash=?
+                     for update of st nowait for share of j,s,c,p,e nowait
+                    """, (rs,n)->new SubmissionMembership(rs.getObject("enrollment_id",UUID.class),
+                    rs.getObject("student_id",UUID.class),rs.getObject("access_identity_id",UUID.class)),
+                    session.code(),session.sessionId(),hashToken(token));
+            if(rows.size()!=1) throw invalidSubmissionCredential();
+            var member=rows.getFirst();
+            if(member.identityId()==null) {
+                if(hasLinkedAccount(member.studentId())) throw invalidSubmissionCredential();
+            } else {
+                var identities=jdbc.query("""
+                        select i.id from student_account_identities i
+                        join student_accounts a on a.id=i.account_id and a.status='ACTIVE'
+                        where i.id=? and i.method='OIDC' and i.revoked_at is null and a.student_id=?
+                        for share of i,a nowait
+                        """,(rs,n)->rs.getObject("id",UUID.class),member.identityId(),member.studentId());
+                if(identities.size()!=1) throw invalidSubmissionCredential();
+            }
+            return member.enrollmentId();
+        } catch(org.springframework.dao.DataAccessException error) {
+            if(error.getMostSpecificCause() instanceof java.sql.SQLException sql && "55P03".equals(sql.getSQLState()))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "O acesso está sendo atualizado. Tente novamente.",error);
+            throw error;
+        }
+    }
+
+    private static org.springframework.web.server.ResponseStatusException invalidSubmissionCredential(){
+        return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                "Credencial de participante inválida.");
+    }
+    private record SubmissionMembership(UUID enrollmentId,UUID studentId,UUID identityId) {}
+
+    private boolean memberIdentityActive(UUID identityId, UUID studentId, UUID classroomId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                    select 1 from student_account_identities i
+                    join student_accounts a on a.id=i.account_id and a.status='ACTIVE'
+                    join students st on st.id=a.student_id and st.active and st.anonymized_at is null
+                    join enrollments e on e.student_id=st.id and e.active
+                    join classrooms c on c.id=e.classroom_id and c.active
+                    where i.id=? and i.method='OIDC' and i.revoked_at is null and st.id=? and c.id=?
+                )
+                """, Boolean.class, identityId, studentId, classroomId));
+    }
 
     @Transactional
     public SessionParticipant releaseDevice(UUID sessionId, UUID participantId) {
         getActiveSession(sessionId);
-        SessionParticipant participant = participantRepository.findByIdAndSessionId(participantId, sessionId)
+        SessionParticipant participant = participantRepository.findByIdAndSessionIdForUpdate(participantId, sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participante não encontrado nesta sessão."));
         participant.releaseDevice();
         return participant;
@@ -372,18 +480,18 @@ public class SessionJoinService {
 
     /**
      * Link proof is the FK {@code student_accounts.student_id} (unique; set only by the invite or
-     * join-link flows after OIDC). It is never inferred from name or e-mail. Fail-closed: an ACTIVE
-     * account counts even if its OIDC identities are currently revoked.
+     * join-link flows after OIDC). It is never inferred from name or e-mail. Fail-closed: any linked account counts, including disabled accounts;
+     * disabling an account must not restore declared identity access.
      */
-    private boolean hasActiveLinkedAccount(UUID studentId) {
+    private boolean hasLinkedAccount(UUID studentId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists(select 1 from student_accounts where student_id = ? and status = 'ACTIVE')",
+                "select exists(select 1 from student_accounts where student_id = ?)",
                 Boolean.class, studentId));
     }
 
-    private JoinAccessView issueParticipantAccess(SessionJoinCode joinCode, SessionParticipant participant) {
+    private JoinAccessView issueParticipantAccess(SessionJoinCode joinCode, SessionParticipant participant, UUID identityId) {
         String token = generateToken();
-        participant.issueAccessToken(hashToken(token));
+        participant.issueAccessToken(hashToken(token), identityId);
         participant.setPresent(true);
         ClassSession session = joinCode.getSession();
         Student student = participant.getStudent();
@@ -413,7 +521,8 @@ public class SessionJoinService {
 
     private Enrollment requireClaimForSession(ClassSession session, EnrollmentDeviceClaim claim) {
         Enrollment enrollment = claim.getEnrollment();
-        if (!enrollment.isActive() || !enrollment.getClassroom().getId().equals(session.getClassroom().getId())) {
+        if (!enrollment.isActive() || !enrollment.getClassroom().getId().equals(session.getClassroom().getId())
+                || hasLinkedAccount(enrollment.getStudent().getId())) {
             throw invalidDeviceClaim();
         }
         return enrollment;

@@ -147,3 +147,9 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0096 — Backup cifrado por streaming e pontos de recuperação pareados](ADR-0096-encrypted-recovery-points.md) — **Proposto**; implementação local, aceite operacional pendente.
 
 - [ADR-0100 — Arena de membros dentro do Learn](ADR-0100-learn-member-arena.md)
+
+- [ADR-0101 — Histórico de entregas e devolutivas no Learn](ADR-0101-learn-submission-history.md)
+
+- [ADR-0102 — Disponibilização assíncrona e autorização contextual](ADR-0102-async-activity-authorization.md)
+
+- [ADR-0103 — Proveniência das credenciais e autorização transacional assíncrona](ADR-0103-participant-credential-provenance-and-async-locks.md)

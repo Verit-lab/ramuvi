@@ -76,7 +76,7 @@ public class StudentAnonymizationService {
                 where enrollment_id in (select id from enrollments where student_id = ?)
                 """, studentId);
         jdbc.update("""
-                update session_participants set access_token_hash = null, connected = false
+                update session_participants set access_token_hash = null, access_identity_id = null, connected = false
                 where student_id = ?
                 """, studentId);
         return StudentService.StudentView.from(student);

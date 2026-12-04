@@ -37,6 +37,7 @@ public class SessionRealtimeGateway {
     // implementation detail and absent on test doubles.
     private final Map<WebSocketSession, ConcurrentWebSocketSessionDecorator> outbound = new ConcurrentHashMap<>();
     private final Map<WebSocketSession, Instant> lastSeen = new ConcurrentHashMap<>();
+    static final String ATTR_PARTICIPANT_AUTHORIZATION = "arena.participantAuthorization";
     static final Duration SEND_TIME_LIMIT = Duration.ofSeconds(3);
     static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
     /** Clients ping every 25 s; two missed pings mean a half-open connection. */
@@ -118,7 +119,18 @@ public class SessionRealtimeGateway {
         }
 
         Set<WebSocketSession> sockets = sessions.getOrDefault(sessionId, Set.of());
-        for (WebSocketSession socket : sockets) send(socket, body);
+        for (WebSocketSession socket : sockets) {
+            // A terminal event contains only the already-known session id, not teacher data.
+            // It remains deliverable after the session ceases to authorize participant traffic.
+            if ("SESSION_FINISHED".equals(type) && socket.getAttributes().containsKey(ATTR_PARTICIPANT_AUTHORIZATION)) {
+                try {
+                    send(socket, json.writeValueAsString(new RealtimeEvent(type, sessionId, Instant.now().toString(),
+                            Map.of("sessionId", sessionId))), true);
+                } catch (Exception error) {
+                    close(socket, CloseStatus.POLICY_VIOLATION);
+                }
+            } else send(socket, body);
+        }
     }
 
     public void broadcastAfterCommit(UUID sessionId, String type, Object payload) {
@@ -185,10 +197,21 @@ public class SessionRealtimeGateway {
         }
     }
 
-    private void send(WebSocketSession socket, String body) {
+    private void send(WebSocketSession socket, String body) { send(socket,body,false); }
+
+    private void send(WebSocketSession socket, String body, boolean terminal) {
         if (!socket.isOpen()) {
             release(socket);
             return;
+        }
+        Object authorization = socket.getAttributes().get(ATTR_PARTICIPANT_AUTHORIZATION);
+        if (!terminal && authorization instanceof java.util.function.BooleanSupplier verifier) {
+            boolean allowed;
+            try { allowed = verifier.getAsBoolean(); } catch (RuntimeException unavailable) { allowed = false; }
+            if (!allowed) {
+                close(socket, CloseStatus.POLICY_VIOLATION.withReason("Credencial de participante inválida."));
+                return;
+            }
         }
         try {
             outbound.computeIfAbsent(socket, SessionRealtimeGateway::decorate)

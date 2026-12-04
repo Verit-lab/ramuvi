@@ -3204,3 +3204,5 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 .student-material-notice button { min-height:44px; border:0; background:transparent; color:var(--ds-accent-text); font:inherit; font-weight:650; cursor:pointer; }
 @media (min-width:721px) { .student-join-shell[data-live-session="true"] { padding-top:clamp(16px,3vh,32px); } .student-live-view { gap:20px; } }
 @media (max-width:720px) { .student-join-shell[data-live-session="true"] { padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px)); } .student-live-top { padding-bottom:0; } }
+
+.activity-availability-panel{min-width:0;display:grid;gap:10px}.activity-availability-panel small{display:block;overflow-wrap:anywhere}.activity-availability-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.activity-availability-dates label,.activity-availability-dates input{min-width:0;max-width:100%;box-sizing:border-box;width:100%}@media(max-width:620px){.activity-availability-dates{grid-template-columns:minmax(0,1fr)}}

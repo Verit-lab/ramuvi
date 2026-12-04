@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ActivityAvailabilityPanel from "./ActivityAvailabilityPanel";
 import ActivityQuestionBuilder from "@/components/ActivityQuestionBuilder";
 import { parseActivityImport } from "@/lib/activity-import";
 import { CLIPBOARD_FORMATTING_WARNING } from "@/lib/activity-questions";
@@ -20,7 +21,8 @@ import type { Activity, ActivityQuestion, ActivityStep, ArenaData, Student } fro
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import { INDIVIDUAL_OPTION_ORDER_LABEL, INDIVIDUAL_ORDER_HELP, INDIVIDUAL_ORDER_LOCKED, INDIVIDUAL_ORDER_SECTION, INDIVIDUAL_QUESTION_ORDER_LABEL, individualOrderLabel } from "@/lib/activity-order";
 
-export function ActivitiesView({ data, classroomId, classroomName, students, onUseInArena, patch, notify }: {
+export function ActivitiesView({ asyncActivities, data, classroomId, classroomName, students, onUseInArena, patch, notify }: {
+  asyncActivities: boolean;
   data: ArenaData;
   classroomId: string;
   classroomName: string;
@@ -692,6 +694,9 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
                 </fieldset>
               </section>
             </div>
+            {asyncActivities && activityId && <ActivityAvailabilityPanel key={activityId} activityId={activityId}
+              dirty={JSON.stringify(draftInput()) !== editorBaseline.current || pendingManualQuestion || activityBusy}/>}
+            {asyncActivities && !activityId && resourceKind === "INTERNAL" && <p className="activity-editor-warning">Salve a atividade antes de configurar a disponibilização assíncrona.</p>}
             <div className="activity-editor-optional">
               <div><strong>Roteiro da Arena (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
               <button type="button" className="button" disabled={activityBusy || stepsLoading} onClick={() => { void openFlowTab(); }}>

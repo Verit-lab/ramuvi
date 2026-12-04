@@ -653,3 +653,209 @@ test("I4.R2: preview Lista/Trilha is presentation-only and cleans imported descr
   expect(writes).toBe(0);
   expect(await page.evaluate(()=>localStorage.getItem("ramuvi.learn.journeyView"))).toBe("trail");
 });
+
+test("I4.R5: achievements follow verified identity with no legacy fallback", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  await page.addInitScript(()=>localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333","other-student"));
+  let legacy=0, status=200;
+  const milestones=[
+    {code:"FIRST_CONTENT_COMPLETED",title:"Primeiro Passo",description:"Conclua seu primeiro conteúdo.",unlocked:true,unlockedAt:"2026-12-03T12:00:00Z"},
+    {code:"FIRST_MODULE_COMPLETED",title:"Primeiro Capítulo",description:"Conclua seu primeiro capítulo.",unlocked:false,unlockedAt:null},
+    {code:"FIRST_JOURNEY_COMPLETED",title:"Primeira Jornada",description:"Conclua sua primeira Jornada.",unlocked:false,unlockedAt:null},
+  ];
+  await page.route("**/api/learn/achievements",route=>{legacy++;return route.fulfill({status:403});});
+  await page.route("**/api/student-account/study/achievements",route=>{
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill(status===200?{json:{unlocked:1,total:3,items:milestones}}:{status});
+  });
+  await page.goto("/learn/achievements");
+  await expect(page.getByRole("heading",{name:"Conquistas",exact:true})).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"Progresso das conquistas"})).toHaveAttribute("aria-valuenow","1");
+  await expect(page.getByText("Ainda não conquistada",{exact:true})).toHaveCount(2);
+  for(const width of [320,390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  status=503; await page.reload();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível carregar suas conquistas");
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toHaveCount(0);
+  status=200; await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toBeVisible();
+  status=404; await page.reload();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("As conquistas pela conta ainda não estão disponíveis");
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Primeiro Passo"})).toHaveCount(0);
+  expect(legacy).toBe(0);
+  expect(state.writes).toBe(0);
+});
+
+test("I4.R5: submission history is account-only, paginated and published feedback is read-only", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:true}}));
+  let status=200, calls=0, legacy=0;
+  await page.route("**/api/join/**",route=>{legacy++;return route.fulfill({status:403});});
+  const base={classroomName:"Turma autenticada",attemptNumber:1,submittedAt:"2026-12-03T12:00:00Z"};
+  await page.route("**/api/student-account/study/submissions?*",route=>{
+    calls++;
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().headers()["x-participant-token"]).toBeUndefined();
+    const n=Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill(status===200?{json:{page:n,hasNext:n===0,items:n===0?[
+      {...base,id:"s1",title:"Entrega corrigida",submissionStatus:"GRADED",publishedFeedback:"Revise a função main.",feedbackPublishedAt:"2026-12-03T13:00:00Z",publishedScore:{awardedPoints:8,maxPoints:10}},
+      {...base,id:"s2",title:"Entrega em correção",submissionStatus:"UNDER_REVIEW",publishedFeedback:null,feedbackPublishedAt:null,publishedScore:null}
+    ]:[{...base,id:"s3",title:"Entrega anterior",submissionStatus:"SUBMITTED",publishedFeedback:null,feedbackPublishedAt:null,publishedScore:null}]}}:{status});
+  });
+  await page.goto("/learn");
+  await page.getByRole("link",{name:/Minhas entregas/}).click();
+  await expect(page.getByRole("heading",{name:"Minhas entregas"})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  await expect(page.getByText("O professor está avaliando sua entrega.")).toBeVisible();
+  await page.getByText("Ver devolutiva",{exact:true}).click();
+  await expect(page.getByText("Revise a função main.")).toBeVisible();
+  await expect(page.getByText("8 / 10",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  for(const width of [320,390,768,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button",{name:"Próxima",exact:true}).click();
+  await expect(page.getByText("Entrega anterior",{exact:true})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Anterior",exact:true}).click();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  status=503;
+  await page.getByRole("button",{name:"Atualizar entregas"}).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível consultar suas entregas");
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toBeVisible();
+  await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+  const before=calls;
+  await page.reload();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByText("Entrega corrigida",{exact:true})).toHaveCount(0);
+  expect(calls).toBe(before);
+  expect(legacy).toBe(0);
+});
+
+test("I4.R5e: activity catalog is feature-gated, account-only and does not start attempts on read", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let enabled=false, status=200, calls=0;
+  await page.route("**/api/student-account/capabilities",route=>route.fulfill({json:{
+    liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:enabled
+  }}));
+  await page.route("**/api/join/**",route=>{state.legacy++;return route.fulfill({status:403});});
+  await page.route("**/api/student-account/study/activities?*",route=>{
+    calls++;
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().headers()["x-study-token"]).toBeUndefined();
+    expect(route.request().headers()["x-participant-token"]).toBeUndefined();
+    const n=Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill(status===200?{json:{page:n,hasNext:n===0,serverNow:"2026-12-03T12:00:00Z",items:n===0?[
+      {id:"a1",title:"Prática de SQL",topic:"Consultas",classroomName:"Turma autenticada",timeLimitMinutes:30,closesAt:"2026-12-10T21:00:00Z",deadlineAt:null,submissionStatus:"NOT_STARTED"},
+      {id:"a2",title:"Prática anterior",topic:null,classroomName:"Turma autenticada",timeLimitMinutes:15,closesAt:null,deadlineAt:"2026-12-03T11:00:00Z",submissionStatus:"IN_PROGRESS"},
+    ]:[]}}:{status});
+  });
+  await page.goto("/learn/activities");
+  await expect(page.getByText("O catálogo de atividades ainda não está disponível para este acesso.")).toBeVisible();
+  expect(calls).toBe(0);
+  enabled=true;
+  await page.goto("/learn");
+  await page.getByRole("link",{name:/Atividades disponíveis/}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  await expect(page.getByText("Prazo individual encerrado",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Abrir atividade",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Enviar atividade",exact:true})).toHaveCount(0);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button",{name:"Próxima",exact:true}).click();
+  await expect(page.getByText("Nenhuma atividade nesta página.")).toBeVisible();
+  await page.getByRole("button",{name:"Anterior",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  status=503;
+  await page.getByRole("button",{name:"Atualizar atividades"}).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível consultar suas atividades");
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toHaveCount(0);
+  status=200;
+  await page.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
+  status=401;
+  await page.getByRole("button",{name:"Atualizar atividades"}).click();
+  await expect(page.getByRole("link",{name:"Verificar minha conta"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Prática de SQL"})).toHaveCount(0);
+  expect(state.legacy).toBe(0);
+  expect(state.writes).toBe(0);
+});
+
+test("I4.R5e: account runner starts explicitly, restores saved answers, and recovers a lost submit response", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  const id="activity-qa", question="question-qa", attempt="attempt-qa";
+  const now=new Date().toISOString();
+  let starts=0,saves=0,submits=0;
+  let item:Record<string,unknown>|null=null;
+  let status="NOT_STARTED";
+  let submittedAt:string|null=null;
+  let feedback:string|null=null;
+  const card=()=>({id,title:"Prática de programação",topic:"Python",points:10,onTimeBonus:0,
+    questions:status==="NOT_STARTED"?[]:[{id:question,type:"OPEN",statement:"Explique a função.",points:10,position:0,options:null,code:null,language:null}],
+    submissionId:status==="NOT_STARTED"?null:attempt,submissionStatus:status,startedAt:status==="NOT_STARTED"?null:now,
+    submittedAt,activityUpdatedAt:now,items:item?[item]:[],publishedFeedback:feedback,
+    feedbackPublishedAt:feedback?now:null,publishedScore:feedback?{awardedPoints:8,maxPoints:10}:null,timeLimitMinutes:null,deadlineAt:null,serverNow:now});
+  await page.route("**/api/student-account/capabilities",r=>r.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:true}}));
+  await page.route("**/api/join/**",r=>{state.legacy++;return r.fulfill({status:403});});
+  await page.route("**/api/student-account/study/activities?*",r=>r.fulfill({json:{page:0,hasNext:false,serverNow:now,items:[{id,title:"Prática de programação",topic:"Python",classroomName:"Turma autenticada",timeLimitMinutes:null,closesAt:null,deadlineAt:null,submissionStatus:status}]}}));
+  await page.route("**/api/student-account/study/activities/"+id+"**",async r=>{
+    const path=new URL(r.request().url()).pathname, method=r.request().method();
+    expect(r.request().headers()["x-expected-student-account"]).toBe(session.accountId);
+    expect(r.request().headers()["x-participant-token"]).toBeUndefined();
+    if(method!=="GET") expect(r.request().headers()["x-xsrf-token"]).toBe("csrf-for-i3");
+    if(path.endsWith("/start")){starts++;status="IN_PROGRESS";}
+    else if(path.includes("/items/")&&method==="PUT"){
+      saves++;item={...r.request().postDataJSON(),id:path.split("/").at(-1),updatedAt:now};
+    } else if(path.endsWith("/submit")){
+      submits++;status="SUBMITTED";submittedAt=now;
+      // Server committed; browser did not receive the response.
+      return r.abort("failed");
+    }
+    return r.fulfill({json:card()});
+  });
+  await page.goto("/learn/activities");
+  await page.getByRole("button",{name:"Abrir atividade",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Iniciar atividade",exact:true})).toBeVisible();
+  expect(starts).toBe(0);
+  await page.getByRole("button",{name:"Iniciar atividade",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Atividade Prática de programação"});
+  await expect(dialog.getByText("Explique a função.")).toBeVisible();
+  await dialog.getByRole("textbox",{name:"Sua resposta"}).fill("Uma função encapsula comportamento.");
+  await dialog.getByRole("textbox",{name:"Sua resposta"}).blur();
+  await expect.poll(()=>saves).toBe(1);
+  await expect(dialog.getByRole("status")).toContainText("Salvo");
+  await dialog.getByRole("button",{name:"Fechar atividade"}).click();
+  await page.getByRole("button",{name:"Continuar",exact:true}).click();
+  await page.getByRole("button",{name:"Continuar atividade",exact:true}).click();
+  await expect(dialog.getByRole("textbox",{name:"Sua resposta"})).toHaveValue("Uma função encapsula comportamento.");
+  expect(starts).toBe(1);
+  page.once("dialog",d=>d.accept());
+  await dialog.getByRole("button",{name:"Enviar atividade"}).click();
+  await expect(dialog.getByRole("button",{name:"Consultar situação"})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Enviar atividade"})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Consultar situação"}).click();
+  await expect(dialog.getByText("Suas respostas foram registradas", {exact:false})).toBeVisible();
+  expect(submits).toBe(1);
+  feedback="Bom trabalho. Continue praticando.";status="GRADED";
+  await dialog.getByRole("button",{name:"Atualizar devolutiva"}).click();
+  await expect(dialog.getByText(feedback)).toBeVisible();
+  await expect(dialog.getByRole("textbox",{name:"Sua resposta"})).toBeDisabled();
+  expect(state.legacy).toBe(0);
+});

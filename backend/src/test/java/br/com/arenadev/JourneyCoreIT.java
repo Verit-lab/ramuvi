@@ -38,6 +38,7 @@ class JourneyCoreIT {
     @Autowired private JourneyStudyService journeyStudyService;
     @Autowired private LearningResourceRepository learningResourceRepository;
     @Autowired private JourneyRepository journeyRepository;
+    @Autowired private JourneyStageRepository stageRepository;
     @Autowired private JourneyStageProgressRepository progressRepository;
     @Autowired private ActivitySubmissionRepository submissionRepository;
     @Autowired private ActivityRepository activityRepository;
@@ -240,6 +241,28 @@ class JourneyCoreIT {
         assertThat(completed.percent()).isEqualTo(50);
         assertThat(completed.stages()).extracting(JourneyService.StageProgressView::status)
                 .containsExactly(JourneyStageProgressStatus.COMPLETED, JourneyStageProgressStatus.AVAILABLE);
+    }
+
+    @Test
+    void automaticStagesCannotBeCompletedManuallyByEitherStudyIdentity() {
+        Fixture f = fixture("Etapa automática", "R5C-AUTO");
+        var account = StudyPrincipal.verifiedAccount(f.enrollment().getStudent().getId());
+        var device = new StudyPrincipal(f.enrollment().getStudent().getId(), f.enrollment().getId(),
+                f.classroom().getId(), StudyPrincipal.Role.STUDENT);
+        for (var rule : List.of(JourneyCompletionRule.ACTIVITY_SUBMITTED, JourneyCompletionRule.ACTIVITY_GRADED)) {
+            var journey = createPublishedJourney(f, List.of(
+                    stage("Etapa automática", f.activity().getId(), JourneyUnlockRule.IMMEDIATE, rule)));
+            for (var principal : List.of(account, device)) {
+                assertThatThrownBy(() -> journeyStudyService.complete(journey.id(), journey.stages().getFirst().id(), principal))
+                        .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> {
+                            assertThat(e.getStatusCode().value()).isEqualTo(409);
+                            assertThat(e.getReason()).contains("entrega ou avaliação");
+                        });
+                assertThat(journeyStudyService.get(journey.id(), principal).progress().completedContents()).isZero();
+            }
+            assertThat(journeyService.progress(journey.id(), f.enrollment().getId()).completedStages()).isZero();
+        }
+        assertThat(achievementService.list(f.enrollment().getStudent().getId()).unlocked()).isZero();
     }
 
     @Test
@@ -580,6 +603,29 @@ class JourneyCoreIT {
     }
 
     @Test
+    void sameStageInBothProgressSourcesDoesNotUnlockLaterMilestones() {
+        Fixture fixture = fixture("Conquistas duplicadas", "ACH-DUP");
+        var journey = createPublishedJourney(fixture, List.of(
+                new JourneyService.StageInput(null, "Conteúdo 1", null, null, JourneyUnlockRule.IMMEDIATE,
+                        JourneyCompletionRule.MANUAL, null, "Módulo 1", JourneyItemType.CONTENT, null),
+                new JourneyService.StageInput(null, "Conteúdo 2", null, null, JourneyUnlockRule.PREVIOUS_STAGE_COMPLETED,
+                        JourneyCompletionRule.MANUAL, null, "Módulo 1", JourneyItemType.CONTENT, null)));
+        var student = fixture.enrollment().getStudent();
+        var principal = new StudyPrincipal(student.getId(), fixture.enrollment().getId(),
+                fixture.classroom().getId(), StudyPrincipal.Role.STUDENT);
+        UUID first = journey.stages().getFirst().id();
+        journeyStudyService.complete(journey.id(), first, principal);
+        var access = studentJourneyAccessRepository.saveAndFlush(
+                new StudentJourneyAccess(student, journeyRepository.findById(journey.id()).orElseThrow()));
+        var duplicate = new StudentJourneyStageProgress(stageRepository.findById(first).orElseThrow(), access);
+        duplicate.complete(Instant.now());
+        studentJourneyProgressRepository.saveAndFlush(duplicate);
+        assertThat(achievementService.list(student.getId()).unlocked()).isEqualTo(1);
+        journeyStudyService.complete(journey.id(), journey.stages().get(1).id(), principal);
+        assertThat(achievementService.list(student.getId()).unlocked()).isEqualTo(3);
+    }
+
+    @Test
     void publishedJourneyAcceptsEditsAndKeepsStudentProgress() {
         Fixture fixture = fixture("Edição publicada", "JRNY-E");
         JourneyService.JourneyView published = createPublishedJourney(fixture,
@@ -755,6 +801,8 @@ class JourneyCoreIT {
     void verifiedAccountStudyApiIsOffByDefault() {
         assertThat(applicationContext.getBeansOfType(
                 br.com.arenadev.identity.account.VerifiedStudentStudyController.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(br.com.arenadev.identity.account.VerifiedStudentAchievementController.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(br.com.arenadev.identity.account.VerifiedStudentSubmissionHistoryController.class)).isEmpty();
         assertThat(applicationContext.getBeansOfType(
                 br.com.arenadev.identity.account.VerifiedOfflineJourneyController.class)).isEmpty();
     }

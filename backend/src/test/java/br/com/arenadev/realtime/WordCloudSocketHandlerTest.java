@@ -114,5 +114,12 @@ class WordCloudSocketHandlerTest {
                 sessionId,
                 participantState
         );
+        // A previously authenticated socket cannot send another command after revocation.
+        when(socket.isOpen()).thenReturn(true);
+        when(joinService.validateParticipantToken(sessionId, token)).thenThrow(new IllegalArgumentException("revoked"));
+        handler.handleTextMessage(socket,new TextMessage("{\"type\":\"WORD_CLOUD_SUBMIT\",\"words\":[\"Java\",\"API\"]}"));
+        verify(wordCloudService,org.mockito.Mockito.times(1)).submit(sessionId,participantId,List.of("Java","API"));
+        verify(socket).close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION.withReason("Credencial de participante inválida."));
+
     }
 }

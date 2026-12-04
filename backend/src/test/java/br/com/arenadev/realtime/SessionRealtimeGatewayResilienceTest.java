@@ -7,6 +7,7 @@ import org.springframework.web.socket.WebSocketSession;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -93,6 +94,35 @@ class SessionRealtimeGatewayResilienceTest {
 
         assertThat(gateway.closeIdle(Instant.now().plus(SessionRealtimeGateway.IDLE_LIMIT).plusSeconds(1))).isZero();
         verify(socket, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void passiveParticipantCannotReceiveEventsAfterRevocation() throws Exception {
+        UUID session=UUID.randomUUID();
+        WebSocketSession revoked=socket("revoked"), legitimate=socket("legitimate");
+        revoked.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> false);
+        legitimate.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> true);
+        gateway.registerParticipant(session,UUID.randomUUID(),revoked);
+        gateway.registerParticipant(session,UUID.randomUUID(),legitimate);
+        gateway.broadcastParticipants(session,"PRIVATE_TEST",Map.of("value","student-only"));
+        verify(revoked,never()).sendMessage(any(TextMessage.class));
+        verify(revoked).close(CloseStatus.POLICY_VIOLATION.withReason("Credencial de participante inválida."));
+        verify(legitimate).sendMessage(any(TextMessage.class));
+    }
+
+    @Test
+    void terminalSignalDoesNotExposeOriginalPayloadAfterSessionEnds() throws Exception {
+        UUID session=UUID.randomUUID();
+        WebSocketSession participant=socket("finished");
+        participant.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> false);
+        gateway.registerParticipant(session,UUID.randomUUID(),participant);
+        gateway.broadcast(session,"SESSION_FINISHED",Map.of("internal","do-not-send"));
+        var message=org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(participant).sendMessage(message.capture());
+        assertThat(message.getValue().getPayload()).contains("SESSION_FINISHED",session.toString()).doesNotContain("do-not-send");
     }
 
     // No id stubbed on purpose: the gateway must not depend on getId().

@@ -76,7 +76,10 @@ public class AchievementService {
                 .forEach(item -> result.add(new CompletedStage(item.getStage(), item.getCompletedAt())));
         redeemedProgress.findByAccessStudentIdAndCompletedAtIsNotNull(studentId)
                 .forEach(item -> result.add(new CompletedStage(item.getStage(), item.getCompletedAt())));
-        return result.stream().sorted(Comparator.comparing(CompletedStage::completedAt)).toList();
+        Map<UUID, CompletedStage> distinct = new LinkedHashMap<>();
+        result.stream().sorted(Comparator.comparing(CompletedStage::completedAt))
+                .forEach(item -> distinct.putIfAbsent(item.stage().getId(), item));
+        return List.copyOf(distinct.values());
     }
 
     private Optional<Milestone> firstCompletedSection(List<CompletedStage> completed) {

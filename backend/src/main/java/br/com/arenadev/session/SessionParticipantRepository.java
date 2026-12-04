@@ -14,6 +14,10 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
     List<SessionParticipant> findBySessionIdOrderByStudentNameAsc(UUID sessionId);
     List<SessionParticipant> findByConnectedTrue();
     Optional<SessionParticipant> findByAccessTokenHash(String accessTokenHash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from SessionParticipant p where p.accessTokenHash=:hash")
+    Optional<SessionParticipant> findByAccessTokenHashForUpdate(@Param("hash") String hash);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select participant
