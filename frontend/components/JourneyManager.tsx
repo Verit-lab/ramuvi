@@ -102,6 +102,11 @@ function statusLabel(status: Journey["status"]) {
 export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation, interactiveEnabled = false }: Props) {
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const catalogRef = useRef<HTMLElement>(null);
+  const editorRef = useRef<HTMLElement>(null);
+  const catalogScroll = useRef(0);
+  const restoreCatalogFocus = useRef(false);
+  const lastCard = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -190,7 +195,38 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     return [...groups.values()];
   }, [draft]);
 
-  function selectJourney(journey: Journey) { setDraft(toDraft(journey)); setMoreOpen(false); }
+  const draftDirty = Boolean(draft && (JSON.stringify(draft) !== JSON.stringify(selected ? toDraft(selected) : emptyDraft()) ||
+    (draft.status === "PUBLISHED" && releaseInput !== (draft.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount)))));
+  function canLeaveDraft() {
+    if (busy) return false;
+    return !draftDirty || window.confirm("Existem alterações não salvas nesta jornada. Deseja descartá-las?");
+  }
+  function selectJourney(journey: Journey) {
+    if (draft?.id === journey.id) return;
+    if (!canLeaveDraft()) return;
+    catalogScroll.current = window.scrollY;
+    lastCard.current = journey.id;
+    setDraft(toDraft(journey)); setMoreOpen(false);
+  }
+  function closeDraft() {
+    if (!canLeaveDraft()) return;
+    restoreCatalogFocus.current = true;
+    setDraft(null); setMoreOpen(false);
+  }
+  const hasDraft = Boolean(draft);
+  const activeDraftId = draft?.id;
+  useEffect(() => {
+    if (creating) return;
+    if (hasDraft && window.matchMedia("(max-width:70rem)").matches) {
+      editorRef.current?.focus({preventScroll:true});
+      editorRef.current?.scrollIntoView({block:"start"});
+    } else if (!hasDraft && restoreCatalogFocus.current) {
+      restoreCatalogFocus.current = false;
+      const card = Array.from(catalogRef.current?.querySelectorAll<HTMLButtonElement>("[data-journey-id]") ?? []).find(el => el.dataset.journeyId === lastCard.current);
+      (card ?? catalogRef.current?.querySelector<HTMLInputElement>("input[type=search]"))?.focus({preventScroll:true});
+      window.scrollTo({top:catalogScroll.current});
+    }
+  }, [activeDraftId, hasDraft, creating]);
 
   const openedInitialRef = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -200,7 +236,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     openedInitialRef.current = initialJourneyId;
     setDraft(toDraft(target));
   }, [initialJourneyId, journeys]);
-  function newJourney() { onCreate(); }
+  function newJourney() { if (canLeaveDraft()) onCreate(); }
 
   function startBlankJourney() {
     setDraft(emptyDraft());
@@ -557,15 +593,15 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   return (
-    <div className={styles.workspace}>
+    <div className={`${styles.workspace} ${draft ? styles.editingWorkspace : ""}`}>
       <header className="teach-catalog-header">
         <h1 className="sr-only">Jornadas</h1>
         <p className="teach-class-context"><InterfaceSymbol icon="people" size={18} /> <span>{classroomName}</span></p>
         <button className="button primary teach-primary-action" type="button" onClick={newJourney}>+ Nova jornada</button>
       </header>
 
-      <div className={styles.grid}>
-        <aside className={styles.catalog} aria-label="Jornadas da turma">
+      <div className={`${styles.grid} ${draft ? styles.editing : styles.browsing}`}>
+        <aside ref={catalogRef} className={styles.catalog} aria-label="Jornadas da turma">
           <div className={styles.catalogFilters} role="search" aria-label="Filtrar jornadas">
             <label className="teach-catalog-search">
               <span className="sr-only">Buscar jornadas</span>
@@ -597,7 +633,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
               <span>Nenhuma jornada corresponde aos filtros.</span>
             </div>
           ) : visibleJourneys.map((journey) => (
-            <button key={journey.id} type="button" aria-pressed={draft?.id === journey.id} className={`${styles.card} ${draft?.id === journey.id ? styles.active : ""}`} onClick={() => selectJourney(journey)}>
+            <button key={journey.id} data-journey-id={journey.id} type="button" aria-pressed={draft?.id === journey.id} className={`${styles.card} ${draft?.id === journey.id ? styles.active : ""}`} onClick={() => selectJourney(journey)}>
               <div className={styles.cardTop}>
                 <span className={styles.cardIcon}><InterfaceSymbol icon="journey" size={20} /></span>
                 <div className={styles.cardIdentity}><h3>{journey.title}</h3><span className={`${styles.cardStatus} ${styles[journey.status.toLowerCase()]}`}>{statusLabel(journey.status)}</span></div>
@@ -609,11 +645,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
           ))}
         </aside>
 
-        <section className={styles.editor}>
+        <section ref={editorRef} tabIndex={-1} aria-label="Editor de jornada" className={styles.editor}>
           {!draft ? (
             <div className={styles.editorEmpty}><strong>Selecione ou crie uma jornada</strong><span>Organize os conteúdos da Jornada e defina como seus alunos avançam.</span></div>
           ) : (
             <>
+              <button type="button" className={styles.mobileBack} disabled={busy} onClick={closeDraft}><InterfaceSymbol icon="back" size={18}/> Voltar às jornadas</button>
               <div className={styles.editorHead}>
                 <div>
                   <h3>{draft.id ? draft.title || "Jornada sem título" : "Nova jornada"}</h3>
@@ -627,7 +664,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                   {draft.id && <a className={styles.secondary} href={`/learn/journeys/${draft.id}?preview=teacher`}>Ver jornada</a>}
                   {draft.status !== "ARCHIVED" && <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>{busy ? "Salvando..." : published ? "Salvar alterações" : "Salvar"}</button>}
                   {draft.id && draft.status === "DRAFT" && <button className={styles.ghost} type="button" disabled={busy || draft.stages.length === 0} onClick={() => void publish()}>Publicar</button>}
-                  <div className={styles.moreActions}><button className={styles.secondary} type="button" aria-label="Mais ações" aria-expanded={moreOpen} onClick={() => setMoreOpen((value) => !value)}>•••</button>{moreOpen && <div className={styles.moreMenu}>{draft.id && draft.status !== "ARCHIVED" && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void openMarkdownEditor(); }}>Sobrescrever jornada (Markdown)</button>}<button type="button" onClick={() => { setDraft(null); setMoreOpen(false); }}>Fechar painel</button>{draft.id && draft.stages.length > 0 && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void saveToLibrary(); }}>Salvar jornada na Biblioteca</button>}{draft.id && draft.status !== "ARCHIVED" && <button className={styles.moreDanger} type="button" disabled={busy} onClick={() => { setMoreOpen(false); void archive(); }}>Arquivar jornada</button>}</div>}</div>
+                  <div className={styles.moreActions}><button className={styles.secondary} type="button" aria-label="Mais ações" aria-expanded={moreOpen} onClick={() => setMoreOpen((value) => !value)}>•••</button>{moreOpen && <div className={styles.moreMenu}>{draft.id && draft.status !== "ARCHIVED" && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void openMarkdownEditor(); }}>Sobrescrever jornada (Markdown)</button>}<button type="button" disabled={busy} onClick={closeDraft}>Fechar painel</button>{draft.id && draft.stages.length > 0 && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void saveToLibrary(); }}>Salvar jornada na Biblioteca</button>}{draft.id && draft.status !== "ARCHIVED" && <button className={styles.moreDanger} type="button" disabled={busy} onClick={() => { setMoreOpen(false); void archive(); }}>Arquivar jornada</button>}</div>}</div>
                 </div>
               </div>
 

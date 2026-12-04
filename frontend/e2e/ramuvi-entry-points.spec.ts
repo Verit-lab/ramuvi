@@ -181,7 +181,7 @@ test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and
   await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
   await expect(page).toHaveURL(/\/teach\?tela=biblioteca$/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible({ timeout: 10_000 });
   await expect(page).toHaveURL(/\/teach\?tela=biblioteca$/);
 
   // The landing page does not log the teacher out and links back to Teach.

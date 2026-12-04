@@ -67,7 +67,6 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
     <div className="stack-lg overview-page">
       <header className="overview-page-header">
         <div>
-          <span className="eyebrow accent">GESTÃO DE ENSINO</span>
           <h1>Turmas</h1>
         </div>
         <button className="button primary overview-new-classroom" onClick={() => setCreateOpen(true)}>

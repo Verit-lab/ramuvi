@@ -280,3 +280,7 @@
 .teach-activities-workspace > .panel > .panel-heading { padding:0; border:0; margin-bottom:.65rem; }
 .teach-catalog-actions > div { min-width:0; }
 .teach-catalog-actions .button:focus-visible,.teach-catalog-header > button:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+
+/* Compact identity preview shares Signature surface and localized accent. */
+.management-main .classroom-settings-preview { background:var(--ds-surface-raised); border:1px solid var(--ds-border); border-top:3px solid var(--classroom-accent); }
+.management-main .classroom-settings-preview .classroom-appearance-preview-icon { background:color-mix(in srgb,var(--classroom-accent) 12%,var(--ds-surface-raised)); color:var(--classroom-accent); }

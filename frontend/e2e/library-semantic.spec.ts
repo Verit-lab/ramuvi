@@ -109,9 +109,9 @@ test.describe("Semantic Library v0.8", () => {
     await expect(nav.getByRole("button", { name: "Turmas" })).toBeVisible();
     await nav.getByRole("button", { name: "Biblioteca" }).click();
 
-    await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
 
-    const search = page.getByPlaceholder("Buscar por título, descrição, assunto ou tag...");
+    const search = page.getByRole("searchbox", { name: "Buscar materiais" });
     await search.fill(resource.title);
 
     const row = page.getByRole("button", { name: new RegExp(resource.title) });
@@ -229,7 +229,7 @@ test.describe("Semantic Library v0.8", () => {
       { width: 1920, height: 1080 },
     ]) {
       await page.setViewportSize(viewport);
-      await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
 
       const overflow = await page.evaluate(
         () =>

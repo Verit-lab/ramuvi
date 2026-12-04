@@ -70,7 +70,7 @@ async function login(page: Page) {
 async function openMaterial(page: Page, title: string) {
   await page.goto("/teach");
   await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
-  await page.getByPlaceholder("Buscar por título, descrição, assunto ou tag...").fill(title);
+  await page.getByRole("searchbox", { name: "Buscar materiais" }).fill(title);
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
 }

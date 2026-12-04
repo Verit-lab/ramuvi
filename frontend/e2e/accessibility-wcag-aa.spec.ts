@@ -137,7 +137,7 @@ for (const theme of ["dark", "light"] as const) {
     await check("gerenciar-turma");
 
     await page.getByRole("button", { name: /^Biblioteca$/ }).first().click();
-    await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
     await check("biblioteca");
     await page.getByRole("button", { name: "Abrir menu do professor" }).click();
     await page.getByRole("menuitem", { name: /Configurações/ }).click();

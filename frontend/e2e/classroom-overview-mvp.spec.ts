@@ -158,7 +158,7 @@ test.describe("Classroom overview MVP contract", () => {
     ).toHaveAttribute("aria-current", "page");
 
     await navigation.getByRole("button", { name: "Biblioteca" }).click();
-    await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
     await expect(
       navigation.getByRole("button", { name: "Biblioteca" }),
     ).toHaveAttribute("aria-current", "page");
@@ -329,10 +329,11 @@ test.describe("Classroom overview MVP contract", () => {
           });
           expect(visual.arcCoverage).toBeGreaterThan(.98);
           expect(visual.titleSize).toBeGreaterThanOrEqual(18);
-          expect(visual.arrow).toBeGreaterThanOrEqual(60);
+          expect(visual.arrow).toBeGreaterThanOrEqual(36);
+          expect(visual.arrow).toBeLessThanOrEqual(44);
           expect(visual.lateral).toBe(true);
           expect(visual.footerBackground).toBe("rgba(0, 0, 0, 0)");
-          expect(visual.height).toBeGreaterThanOrEqual(192);
+          expect(visual.height).toBeLessThanOrEqual(240);
           await card.screenshot({path: testInfo.outputPath(`signature-v2-${theme}-desktop.png`), scale: "css"});
           await page.screenshot({
             path: `test-results/classroom-overview-${theme}-1440.png`,
@@ -397,7 +398,8 @@ test.describe("Classroom overview MVP contract", () => {
       expect(geometry.titleInside).toBe(true);
       await expect(card.getByText("Turma ativa", { exact: true })).toHaveCount(0);
       expect(geometry.arrowBelow).toBe(true);
-      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(60);
+      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(36);
+      expect(geometry.arrowWidth).toBeLessThanOrEqual(44);
       if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v3-mobile.png"), scale: "css"});
       await expect(card.getByRole("button")).toHaveCount(1);
       await page.locator('.contextual-topbar button[aria-label="Abrir menu do professor"]').click();

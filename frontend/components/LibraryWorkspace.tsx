@@ -42,6 +42,8 @@ import styles from "./LibraryWorkspace.module.css";
 import LibrarySharePanel from "./LibrarySharePanel";
 import { IconButton, Menu, MenuItem, MenuSeparator } from "@/components/ui";
 import LibraryDialog from "./LibraryDialog";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { StatusFilter } from "@/components/ui/StatusFilter";
 import { AddToIcon, ArchiveIcon, BackIcon, DownloadIcon, EditIcon, InfoIcon, JourneyIcon, MoreIcon, RestoreIcon, ShareIcon, UsageIcon } from "./ContentExplorerIcons";
 import type { Notify } from "@/components/ui";
 
@@ -128,6 +130,9 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [tag, setTag] = useState("");
   const [language, setLanguage] = useState("");
   const [sort, setSort] = useState<LibrarySort>("RECENT");
+  const [filterDraft, setFilterDraft] = useState<{ archived: boolean; subject: string; tag: string; language: string } | null>(null);
+  const [listError, setListError] = useState(false);
+  const libraryRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<LearningResource | null>(null);
@@ -188,20 +193,24 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [targetModule, setTargetModule] = useState("");
 
   const loadLibrary = useCallback(async () => {
+    const requestId = ++libraryRequestId.current;
     setLoading(true);
+    setListError(false);
     try {
       const rows = await fetchContentLibrary({ query, archived, subject, tag, language, sort });
-      setResources(rows);
+      if (requestId === libraryRequestId.current) setResources(rows);
     } catch (error) {
+      if (requestId !== libraryRequestId.current) return;
+      setListError(true);
       notify(error instanceof Error ? error.message : "Não foi possível carregar a Biblioteca.", "error");
     } finally {
-      setLoading(false);
+      if (requestId === libraryRequestId.current) setLoading(false);
     }
   }, [archived, language, notify, query, sort, subject, tag]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadLibrary(); }, 220);
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); libraryRequestId.current++; };
   }, [loadLibrary]);
 
   useEffect(() => {
@@ -247,7 +256,14 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       : [],
     [targetJourney],
   );
-  const filtersActive = Boolean(query.trim() || subject || tag || language || sort !== "RECENT");
+  const filtersActive = Boolean(query.trim() || subject || tag || language);
+  const filterCount = Number(archived) + Number(Boolean(subject)) + Number(Boolean(tag)) + Number(Boolean(language));
+  function clearFilters() { setQuery(""); setArchived(false); setSubject(""); setTag(""); setLanguage(""); }
+  function applyFilters() {
+    if (!filterDraft) return;
+    setArchived(filterDraft.archived); setSubject(filterDraft.subject);
+    setTag(filterDraft.tag); setLanguage(filterDraft.language); setFilterDraft(null);
+  }
 
   function openEditor(resource?: LearningResource) {
     setEditor(resource ? {
@@ -671,23 +687,29 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
 
   return (
     <section className={styles.workspace}>
-      <header className={styles.heading}>
-        <div><span>BIBLIOTECA</span><h2>Seus materiais</h2><p>Importe, organize e reutilize conteúdos sem duplicar o material de origem.</p></div>
-        <div className={styles.headingActions}>{interactiveEnabled && <button type="button" onClick={() => setInteractiveOpen(true)}>Recursos interativos</button>}<button type="button" onClick={() => setImportOpen(true)}>Importar</button><button className={styles.primary} type="button" onClick={() => openEditor()}>+ Novo material</button></div>
+      <header className={styles.catalogHeading}>
+        <h1>Biblioteca</h1>
+        <div className={styles.catalogActions}>
+          <button className={styles.primary} type="button" onClick={() => openEditor()}>+ Novo material</button>
+          <button type="button" aria-label="Importar material" onClick={() => setImportOpen(true)}><InterfaceSymbol icon="upload" size={18} /> Importar</button>
+          {interactiveEnabled && <button type="button" onClick={() => setInteractiveOpen(true)}>Recursos interativos</button>}
+        </div>
       </header>
-      <div className={styles.toolbar}>
-        <label className={styles.search}><span className="sr-only">Buscar materiais</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título, descrição, assunto ou tag..." /></label>
-        <div className={styles.tabs}><button className={!archived ? styles.activeTab : ""} type="button" onClick={() => setArchived(false)}>Ativos</button><button className={archived ? styles.activeTab : ""} type="button" onClick={() => setArchived(true)}>Arquivados</button></div>
+      <div className={styles.catalogToolbar} role="search" aria-label="Buscar e filtrar materiais">
+        <label className="teach-catalog-search"><span className="sr-only">Buscar materiais</span><InterfaceSymbol icon="search" size={18}/><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar materiais..." /></label>
+        <IconButton label={filterCount ? `Filtrar materiais (${filterCount} ativos)` : "Filtrar materiais"} className={styles.filterTrigger} aria-haspopup="dialog" aria-expanded={Boolean(filterDraft)} data-filter-active={filterCount > 0} onClick={() => setFilterDraft({ archived, subject, tag, language })}><InterfaceSymbol icon="filter" />{filterCount > 0 && <span className={styles.filterDot} aria-hidden="true"/>}</IconButton>
+        <StatusFilter icon="sort" label="Ordenar materiais" groupLabel="Ordenar por" value={sort} defaultValue="RECENT" options={[{value:"RECENT",label:"Recentes"},{value:"TITLE_ASC",label:"Título A–Z"},{value:"TITLE_DESC",label:"Título Z–A"}]} onChange={setSort}/>
       </div>
-      <div className={styles.filterBar}>
-        <label><span>Assunto</span><select value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">Todos</option>{facets.subjects.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label><span>Tag</span><select value={tag} onChange={(e) => setTag(e.target.value)}><option value="">Todas</option>{facets.tags.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label><span>Idioma</span><select value={language} onChange={(e) => setLanguage(e.target.value)}><option value="">Todos</option>{facets.languages.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label><span>Ordenar</span><select value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}><option value="RECENT">Recentes</option><option value="TITLE_ASC">Título A–Z</option><option value="TITLE_DESC">Título Z–A</option></select></label>
-        {filtersActive && <button className={styles.clearFilters} type="button" onClick={() => { setQuery(""); setSubject(""); setTag(""); setLanguage(""); setSort("RECENT"); }}>Limpar filtros</button>}
-      </div>
-      {loading ? <div className={styles.empty}>Carregando Biblioteca...</div> : resources.length === 0
-        ? <div className={styles.empty}><strong>{filtersActive ? "Nenhum material corresponde aos filtros." : archived ? "Nenhum material arquivado." : "Sua Biblioteca ainda está vazia"}</strong><p>{filtersActive ? "Ajuste a busca ou os filtros." : "Importe um material existente ou crie um recurso reutilizável."}</p>{!filtersActive && !archived && <div className={styles.emptyActions}><button type="button" onClick={() => setImportOpen(true)}>Importar material</button><button className={styles.primary} type="button" onClick={() => openEditor()}>Criar material</button></div>}</div>
+      {!loading && !listError && <div className={styles.catalogSummary}><span role="status">{resources.length} {resources.length === 1 ? "material" : "materiais"}{archived ? resources.length === 1 ? " arquivado" : " arquivados" : ""}</span>{(filtersActive || archived) && <button className={styles.clearFilters} type="button" onClick={clearFilters}>Limpar filtros</button>}</div>}
+      {filterDraft && <LibraryDialog eyebrow="" title="Filtrar materiais" closeLabel="Fechar filtros de materiais" onClose={() => setFilterDraft(null)}>
+        <div className={styles.compoundFilters}>
+          <label><span>Situação</span><select value={filterDraft.archived ? "archived" : "active"} onChange={e => setFilterDraft({...filterDraft, archived:e.target.value === "archived"})}><option value="active">Ativos</option><option value="archived">Arquivados</option></select></label>
+          {([{key:"subject",label:"Assunto",values:facets.subjects},{key:"tag",label:"Tag",values:facets.tags},{key:"language",label:"Idioma",values:facets.languages}] as const).map(({key,label,values}) => <label key={key}><span>{label}</span><select value={filterDraft[key]} onChange={e => setFilterDraft({...filterDraft,[key]:e.target.value})}><option value="">{key === "tag" ? "Todas" : "Todos"}</option>{[...new Set([...values,...(filterDraft[key] ? [filterDraft[key]] : [])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
+        </div>
+        <div className={styles.editorActions}><button type="button" onClick={() => setFilterDraft({archived:false,subject:"",tag:"",language:""})}>Limpar</button><button className={styles.primary} type="button" onClick={applyFilters}>Aplicar filtros</button></div>
+      </LibraryDialog>}
+      {loading ? <div className={styles.catalogEmpty} role="status">Carregando Biblioteca...</div> : listError ? <div className={styles.catalogEmpty} role="alert"><strong>Não foi possível carregar a Biblioteca.</strong><button className={styles.clearFilters} type="button" onClick={() => void loadLibrary()}>Tentar novamente</button></div> : resources.length === 0
+        ? <div className={styles.catalogEmpty}><span className={styles.emptyIcon}><InterfaceSymbol icon={filtersActive ? "search" : "study"} size={30}/></span><strong>{filtersActive ? "Nenhum material corresponde aos filtros." : archived ? "Nenhum material arquivado." : "Sua Biblioteca ainda está vazia"}</strong><p>{filtersActive ? "Ajuste a busca ou os filtros." : archived ? "Os materiais arquivados aparecerão aqui." : "Crie ou importe materiais para reutilizar nas suas jornadas."}</p></div>
         : <div className={styles.list}>{resources.map((resource) =>
           <button className={styles.row} type="button" key={resource.id} onClick={() => setSelected(resource)}>
             <span className={styles.rowMain}><strong>{resource.title}</strong>{resource.summary && <small>{resource.summary}</small>}<span className={styles.rowTags}>{resource.subject && <b>{resource.subject}</b>}{resource.tags.slice(0, 3).map((value) => <i key={value}>{value}</i>)}{resource.tags.length > 3 && <i>+{resource.tags.length - 3}</i>}</span></span>

@@ -302,7 +302,7 @@ test("Teach global destinations use one header row and Library returns through b
   await page.goto("/teach?tela=turma&turma="+classroom.id);
   const global=page.getByRole("navigation",{name:"Navegação global"});
   await global.getByRole("button",{name:"Biblioteca"}).click();
-  await expect(page.getByRole("heading",{name:"Seus materiais"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Biblioteca"})).toBeVisible();
   await expect(global.getByRole("button",{name:"Biblioteca"})).toHaveAttribute("aria-current","page");
   await expect(page.getByRole("navigation",{name:"Navegação da turma"})).toHaveCount(0);
   await page.goBack();
@@ -763,4 +763,108 @@ test("Teach catalogs: compact actions, grouped metrics and consistent status fil
   }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:testInfo.outputPath("journeys-compact.png"),fullPage:true});
+});
+
+test("Visual hierarchy: neutral Signature, compound library filters and dedicated journey editing", async ({page}) => {
+  const classroom = await mockTeacher(page);
+  const stamp="2026-12-03T00:00:00Z";
+  const colors=["emerald","teal","blue","indigo","violet","amber","orange","rose"];
+  const classrooms=colors.map((themeColor,i)=>({...classroom,id:i===0?classroom.id:"class-"+i,name:i===0?classroom.name:"Turma "+themeColor,themeColor}));
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms,students:[],enrollments:[],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[]}}));
+  const journey={id:"j1",classroomId:classroom.id,title:"Git e GitHub",description:"Versionamento",status:"DRAFT",stages:[],createdAt:stamp,updatedAt:stamp,copyProtected:false,offlineAllowed:true,releasedChapterCount:null};
+  await page.route("**/api/journeys?**",r=>r.fulfill({json:[journey,{...journey,id:"j2",title:"SQL"}]}));
+  const resource={id:"r1",title:"Git",summary:"Versionamento",subject:"Tecnologia",tags:["Git"],language:"pt-BR",sourceType:"MANUAL",format:"MARKDOWN",revision:1,updatedAt:stamp,createdAt:stamp,body:"# Git"};
+  let lastParams = "";
+  await page.route("**/api/library/resources/facets",r=>r.fulfill({json:{subjects:["Tecnologia"],tags:["Git"],languages:["pt-BR"]}}));
+  await page.route(/\/api\/library\/resources(?:\?|$)/,r=>{const u=new URL(r.request().url());lastParams=u.search;return r.fulfill({json:u.searchParams.has("archived")?[]:[resource]});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach");
+  const cards=page.getByTestId("classroom-overview-card");
+  await expect(cards).toHaveCount(8);
+  for(const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const visual=await cards.evaluateAll(els=>els.map(el=>({bg:getComputedStyle(el).backgroundColor,accent:getComputedStyle(el).borderTopColor,arrow:el.querySelector(".overview-class-card-arrow")!.getBoundingClientRect().width,overflow:el.scrollWidth-el.clientWidth})));
+      expect(new Set(visual.map(v=>v.bg)).size).toBe(1);
+      expect(new Set(visual.map(v=>v.accent)).size).toBe(8);
+      expect(visual.every(v=>v.arrow>=36&&v.arrow<=44&&v.overflow<=1)).toBe(true);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Biblioteca"}).click();
+  await expect(page.getByRole("heading",{name:"Biblioteca",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:/Git.*Versionamento/})).toBeVisible();
+  const filter=page.getByRole("button",{name:/^Filtrar materiais/});
+  const sort=page.getByRole("button",{name:"Ordenar materiais"});
+  const search=page.getByRole("searchbox",{name:"Buscar materiais"});
+  await expect(page.getByLabel("Assunto",{exact:true})).toHaveCount(0);
+  await filter.click();
+  const dialog=page.getByRole("dialog",{name:"Filtrar materiais"});
+  await dialog.getByLabel("Assunto").selectOption("Tecnologia");
+  await dialog.getByLabel("Tag").selectOption("Git");
+  await dialog.getByLabel("Idioma").selectOption("pt-BR");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAttribute("data-filter-active","false");
+  await filter.click();
+  await dialog.getByLabel("Assunto").selectOption("Tecnologia");
+  await dialog.getByLabel("Tag").selectOption("Git");
+  await dialog.getByLabel("Idioma").selectOption("pt-BR");
+  await dialog.getByRole("button",{name:"Aplicar filtros"}).click();
+  await expect.poll(()=>lastParams).toContain("subject=Tecnologia");
+  expect(lastParams).toContain("tag=Git");
+  expect(lastParams).toContain("language=pt-BR");
+  await sort.click();
+  await page.getByRole("menuitemradio",{name:"Título A–Z"}).click();
+  await expect.poll(()=>lastParams).toContain("sort=TITLE_ASC");
+  await page.getByRole("button",{name:"Limpar filtros"}).click();
+  await expect.poll(()=>lastParams).toBe("?sort=TITLE_ASC");
+  await expect(sort).toHaveAttribute("data-filter-active","true");
+  await filter.click();
+  await dialog.getByLabel("Situação").selectOption("archived");
+  await dialog.getByRole("button",{name:"Aplicar filtros"}).click();
+  await expect(page.getByText("Nenhum material arquivado.",{exact:true})).toBeVisible();
+  await expect(page.getByText("Nenhum material corresponde aos filtros.",{exact:true})).toHaveCount(0);
+  for(const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    const [s,f,o]=await Promise.all([search.boundingBox(),filter.boundingBox(),sort.boundingBox()]);
+    expect(Math.abs(s!.y-f!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(s!.y-o!.y)).toBeLessThanOrEqual(2);
+    expect(f!.width).toBeGreaterThanOrEqual(44);
+    expect(o!.width).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Turmas"}).click();
+  await page.getByRole("button",{name:"Abrir turma "+classroom.name}).click();
+  await page.getByRole("navigation",{name:"Navegação da turma"}).getByRole("tab",{name:/Jornadas/}).click();
+  const catalog=page.getByRole("complementary",{name:"Jornadas da turma"});
+  const editor=page.getByRole("region",{name:"Editor de jornada"});
+  await expect(catalog.getByRole("button",{name:/Git e GitHub/})).toBeVisible();
+  await expect(editor).toBeHidden();
+  const journeySearch=catalog.getByRole("searchbox",{name:"Buscar jornadas"});
+  await journeySearch.fill("Git");
+  await catalog.getByRole("button",{name:/Git e GitHub/}).click();
+  await expect(editor).toBeVisible();
+  await expect(catalog).toBeHidden();
+  const title=editor.getByLabel("Título",{exact:true});
+  await title.fill("Git alterado");
+  const back=editor.getByRole("button",{name:"Voltar às jornadas"});
+  page.once("dialog",d=>d.dismiss());
+  await back.click();
+  await expect(title).toHaveValue("Git alterado");
+  page.once("dialog",d=>d.accept());
+  await back.click();
+  await expect(catalog).toBeVisible();
+  await expect(journeySearch).toHaveValue("Git");
+  await expect(catalog.getByRole("button",{name:/Git e GitHub/})).toBeFocused();
+  await expect(editor).toBeHidden();
+  await page.setViewportSize({width:1440,height:900});
+  await expect(editor).toBeVisible();
+  await catalog.getByRole("button",{name:/Git e GitHub/}).click();
+  await expect(editor.getByLabel("Título",{exact:true})).toHaveValue("Git e GitHub");
+  await expect(catalog).toBeVisible();
 });

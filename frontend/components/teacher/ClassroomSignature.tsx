@@ -44,7 +44,7 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                     ) : null}
                   </span>
                   <span className="overview-class-card-cta">
-                    <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+                    <span className="overview-class-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
                     <span>Acessar turma</span>
                   </span>
 
@@ -53,9 +53,9 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
     <article className={`overview-class-card ${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroom.active ? "" : "inactive"} ${selected ? "selected" : ""}`}
       style={theme.style} data-testid={onOpen ? "classroom-overview-card" : "classroom-signature-preview"}>
                 <svg className="overview-class-card-arcs" viewBox="0 0 640 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-                  <path d="M0 20C145 13 265 68 310 180H0Z" fill="#ffffff" opacity=".08" />
-                  <path d="M0 43C125 31 205 94 228 180H0Z" fill="#000000" opacity=".15" />
-                  <path d="M480 0H640V125C556 114 509 61 480 0Z" fill="#ffffff" opacity=".05" />
+                  <path d="M0 20C145 13 265 68 310 180H0Z" fill="var(--signature-accent)" opacity=".035" />
+                  <path d="M0 43C125 31 205 94 228 180H0Z" fill="var(--signature-accent)" opacity=".025" />
+                  <path d="M480 0H640V125C556 114 509 61 480 0Z" fill="var(--signature-accent)" opacity=".045" />
                 </svg>
 
       {onOpen ? <button type="button" className="overview-class-card-open" aria-label={`Abrir turma ${classroom.name}`} aria-describedby={statusId} onClick={onOpen}>{body}</button> : <div className="overview-class-card-open">{body}</div>}

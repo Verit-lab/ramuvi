@@ -628,21 +628,23 @@
   grid-template-columns: minmax(0, 42rem);
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card {
-  --signature-field: color-mix(in srgb, var(--classroom-accent-light) 52%, #0b2020);
-  --signature-ink: #eff8f5;
-  --signature-secondary: #dcebe5;
-  --signature-live: #ffd5ca;
+  --signature-field: var(--ds-surface-raised);
+  --signature-ink: var(--ds-text-primary);
+  --signature-secondary: var(--ds-text-secondary);
+  --signature-live: var(--ds-live-text);
+  --signature-accent: var(--classroom-accent);
   container-type: inline-size;
   overflow: visible;
   isolation: isolate;
   min-height: 0;
-  border: 1px solid color-mix(in srgb, var(--signature-ink) 20%, var(--signature-field));
+  border: 1px solid var(--ds-border);
+  border-top: 3px solid var(--signature-accent);
   border-radius: 20px;
   background: var(--signature-field);
   box-shadow: none;
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card.inactive {
-  --signature-field: color-mix(in srgb, var(--classroom-accent-light) 22%, #0b2020);
+  --signature-accent: color-mix(in srgb, var(--classroom-accent) 60%, var(--ds-text-secondary));
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card.selected {
   border-color: var(--classroom-accent);
@@ -668,13 +670,13 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 92px;
+  grid-template-columns: 48px minmax(0, 1fr) 72px;
   grid-template-rows: 1fr auto;
   align-items: start;
-  min-height: 12rem;
+  min-height: 9rem;
   height: 100%;
-  gap: 18px 22px;
-  padding: 22px 22px 14px;
+  gap: 12px 14px;
+  padding: 16px;
   color: var(--signature-ink);
   background: transparent;
   box-sizing: border-box;
@@ -682,12 +684,12 @@
 :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
   grid-column: 1;
   grid-row: 1;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: 17px;
   border-color: transparent;
-  background: color-mix(in srgb, #000 23%, var(--signature-field));
-  color: var(--signature-ink);
+  background: color-mix(in srgb, var(--signature-accent) 12%, var(--signature-field));
+  color: var(--signature-accent);
   font-size: 1.6rem;
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity {
@@ -737,14 +739,14 @@
   font-weight: 600;
 }
 .overview-class-card-arrow {
-  width: 60px;
-  height: 60px;
+  width: 40px;
+  height: 40px;
   display: inline-grid;
   flex-shrink: 0;
   place-items: center;
   border-radius: 50%;
-  background: var(--signature-ink);
-  color: var(--signature-field);
+  background: color-mix(in srgb, var(--signature-accent) 12%, var(--signature-field));
+  color: var(--signature-accent);
   transition: transform var(--motion-base) var(--ease-standard);
 }
 .overview-class-card-open:hover .overview-class-card-arrow { transform: translateX(3px); }
@@ -756,7 +758,7 @@
   justify-content: flex-start;
   margin: 0;
   padding: 10px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--signature-ink) 25%, transparent);
+  border-top: 1px solid var(--ds-border-subtle);
   border-radius: 0;
   background: transparent;
   color: var(--signature-ink);
@@ -770,12 +772,12 @@
 :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-card-foot { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 
 /* The entire card is one keyboard-accessible action. */
-:is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--signature-ink); outline-offset: -5px; border-radius: inherit; }
+:is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--ds-focus); outline-offset: -5px; border-radius: inherit; }
 
 /* A card-width query keeps the same layout even with a narrower content area. */
 @container (max-width: 34rem) {
   :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
-    grid-template-columns: 52px minmax(0, 1fr) 60px;
+    grid-template-columns: 48px minmax(0, 1fr) 40px;
     grid-template-rows: auto auto auto;
     gap: 12px;
     padding: 17px;
@@ -802,7 +804,7 @@
     border-top: 0;
     padding: 10px 0 0;
   }
-  :is(.overview-page,.classroom-create-preview) .overview-class-card-foot::before { content: ""; position: absolute; top: 0; left: 0; right: -72px; border-top: 1px solid color-mix(in srgb, var(--signature-ink) 25%, transparent); }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card-foot::before { content: ""; position: absolute; top: 0; left: 0; right: -52px; border-top: 1px solid var(--ds-border-subtle); }
   .overview-class-card-cta { grid-column: 3; grid-row: auto; align-self: end; }
   .overview-class-card-cta > span:last-child { display: none; }
   .overview-class-card-arcs { object-position: left; }
@@ -906,10 +908,10 @@
   }
   @container (max-width: 34rem) {
     :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
-      grid-template-columns: 56px minmax(0, 1fr) 60px;
+      grid-template-columns: 48px minmax(0, 1fr) 40px;
     }
     :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
-      width: 56px; height: 56px; font-size: 1.45rem;
+      width: 48px; height: 48px; font-size: 1.25rem;
     }
   }
 }

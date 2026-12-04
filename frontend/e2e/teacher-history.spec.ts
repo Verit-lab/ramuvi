@@ -69,7 +69,7 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
     const nav = page.getByRole("navigation", { name: "Navegação global" });
 
     await nav.getByRole("button", { name: "Biblioteca" }).click();
-    await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
     await expect(page).toHaveURL(/\?tela=biblioteca$/);
 
     await page.goBack();

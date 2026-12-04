@@ -1513,3 +1513,27 @@ button.mindRoot.mindNodeSelected {
 }
 .explorer .readingScroll > div { padding-right: 0; }
 .floatingMapTools button { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+
+/* Catalog toolbar, not a persistent filter form. */
+.catalogHeading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+.catalogHeading h1 { margin:0; font-size:var(--font-size-page-title); line-height:var(--line-tight); }
+.catalogActions { display:flex; flex-wrap:wrap; align-items:stretch; gap:.5rem; }
+.catalogActions > button { cursor:pointer; min-height:44px; display:flex; align-items:center; justify-content:center; gap:.35rem; padding:.45rem .75rem; border:1px solid var(--ds-border); background:var(--ds-surface-control); color:var(--ds-text-primary); border-radius:var(--control-radius); font:inherit; font-size:.875rem; font-weight:600; }
+.catalogToolbar { display:flex; align-items:center; gap:.5rem; min-width:0; }
+.catalogToolbar > :not(label) { flex:none; }
+.filterTrigger { position:relative; min-width:44px; min-height:44px; border:1px solid var(--ds-border); border-radius:var(--control-radius); background:var(--ds-surface-control); }
+.filterTrigger[data-filter-active="true"] { color:var(--ds-accent-text); border-color:var(--ds-accent); }
+.filterDot { position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--ds-accent); }
+.catalogSummary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem; font-size:.8rem; color:var(--ds-text-secondary); }
+.compoundFilters { display:grid; gap:.75rem; min-width:0; }
+.compoundFilters select { min-height:44px; max-width:100%; }
+.catalogEmpty { display:grid; justify-items:center; align-content:start; gap:.55rem; text-align:center; padding:1.75rem .75rem; color:var(--ds-text-primary); }
+.catalogEmpty p { margin:0; color:var(--ds-text-secondary); font-size:.9rem; max-width:30rem; }
+.emptyIcon { display:grid; place-items:center; width:48px; height:48px; border-radius:var(--radius-md); background:var(--ds-selected-surface); color:var(--ds-accent-text); }
+.catalogActions button:focus-visible,.filterTrigger:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+@media(max-width:640px) {
+ .catalogHeading { flex-direction:column; align-items:stretch; }
+ .catalogActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .catalogActions > button:first-child { grid-column:1/-1; }
+ .catalogActions > button:only-of-type,.catalogActions > button:nth-child(2):last-child { grid-column:1/-1; }
+}

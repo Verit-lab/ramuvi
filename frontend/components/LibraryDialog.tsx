@@ -29,7 +29,7 @@ export default function LibraryDialog({ eyebrow, title, description, closeLabel,
     <div className={styles.modalBackdrop} role="presentation">
       <section ref={dialogRef} tabIndex={-1} className={`${styles.modal} ${wide ? styles.modalWide : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className={styles.modalHeading}>
-          <div><span>{eyebrow}</span><h3 id={titleId}>{title}</h3>{description && <p>{description}</p>}</div>
+          <div>{eyebrow && <span>{eyebrow}</span>}<h3 id={titleId}>{title}</h3>{description && <p>{description}</p>}</div>
           <DialogCloseButton ref={closeRef} label={closeLabel} onClick={onClose} />
         </header>
         {children}

@@ -568,3 +568,17 @@
   .catalog { grid-template-columns:minmax(0,1fr); }
   .grid { min-height:0; }
 }
+
+/* Dedicated narrow editor. Keep one state machine and DOM, not duplicate editors. */
+.grid { min-height:0; align-items:start; }
+.editorEmpty { min-height:12rem; padding:1rem; }
+.mobileBack { display:none; }
+.editor:focus { outline:none; }
+.editor:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+@media(max-width:70rem) {
+ .browsing > .editor,.editing > .catalog,.editingWorkspace > :global(.teach-catalog-header) { display:none; }
+ .editing > .editor { width:100%; min-width:0; padding:0; background:transparent; border:0; scroll-margin-top:1rem; }
+ .mobileBack { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; margin:0 0 .75rem; padding:0 .25rem; background:transparent; border:0; color:var(--ds-accent-text); font:inherit; cursor:pointer; }
+ .mobileBack:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+ .catalog { grid-template-columns:minmax(0,1fr); }
+}
