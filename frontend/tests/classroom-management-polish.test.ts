@@ -23,7 +23,7 @@ test("hard delete still requires exact classroom name", () => {
 
 test("classroom management does not duplicate the students workspace", () => {
   const block = componentBlock(arena, "ClassroomManagementPage");
-  assert.match(block, /GERENCIAR TURMA/);
+  assert.match(block, /Gerenciar turma/);
   assert.doesNotMatch(block, /StudentManager/);
   assert.doesNotMatch(block, /modal-tabs/);
 });

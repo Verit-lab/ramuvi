@@ -308,7 +308,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       );
       await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
       await page
         .getByRole("checkbox", { name: "Exigir minha aprovação para alunos novos" })
@@ -329,6 +329,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       expect(stored.local).not.toContain(token);
       expect(stored.session).not.toContain(token);
 
+      await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
       await page.getByRole("button", { name: /Voltar para a turma/ }).click();
       const share = page.getByTestId("classroom-home-share-actions");
       await expect(share.getByRole("button", { name: "Copiar link" })).toBeVisible();
@@ -342,7 +343,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await expect(page.getByTestId("classroom-home-ingress")).not.toContainText(/gere outro|novo link/i);
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
 
@@ -828,7 +829,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
       await expect(nav).toHaveCount(0);
       await page.goBack();
-      await expect(page.locator("#classroom-settings-general")).toBeVisible();
+      await expect(page.getByRole("navigation",{name:"Seções das configurações da turma"})).toBeVisible();
       await page.getByRole("button",{name:/Voltar para a turma/}).click();
       await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
 
@@ -861,6 +862,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
       await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
       await expect(nav).toHaveCount(0);
+      await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
       await page.getByRole("button", { name: /Voltar para a turma/ }).click();
     }
   });

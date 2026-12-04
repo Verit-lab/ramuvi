@@ -84,7 +84,7 @@ export function StudentManager({
     if (!menuStudentId) return;
     const trigger = menuTriggerRef.current;
     const menu = menuRef.current;
-    const actions = Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    const actions = Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []).filter(action => action.getClientRects().length > 0);
     actions[0]?.focus();
 
     function onPointerDown(event: PointerEvent) {
@@ -329,7 +329,7 @@ export function StudentManager({
         <div className="student-page-header">
           <div className="student-page-heading">
             <div className="student-page-title-row">
-              <h2>Participantes</h2>
+              <h2>Alunos da turma</h2>
               <span className="student-count-badge">
                 {allRows.length} {allRows.length === 1 ? "aluno" : "alunos"}
               </span>
@@ -353,12 +353,12 @@ export function StudentManager({
           {allRows.length > 0 && (
             <div className="student-roster-toolbar">
               <label className="student-search">
-                <span aria-hidden="true">⌕</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => { setSearchQuery(event.target.value); setMenuStudentId(null); }}
-                  placeholder="Buscar por nome, nome de exibição ou e-mail..."
+                  placeholder="Buscar aluno"
                   aria-label="Buscar participante"
                 />
               </label>
@@ -507,7 +507,7 @@ export function StudentManager({
                     <div className="student-row-actions">
                       <button
                         type="button"
-                        className="student-row-action"
+                        className="student-row-action student-direct-action"
                         aria-label={enrollment.active ? `Desativar ${student.name}` : `Reativar ${student.name}`}
                         title={enrollment.active ? "Desativar participante" : "Reativar participante"}
                         onClick={() => { void toggleStudent(student.id, enrollment.active); }}
@@ -516,7 +516,7 @@ export function StudentManager({
                       </button>
                       <button
                         type="button"
-                        className="student-row-action"
+                        className="student-row-action student-direct-action"
                         aria-label={`E-mail de ${student.name}`}
                         title="E-mail do aluno"
                         onClick={() => { setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}
@@ -542,6 +542,12 @@ export function StudentManager({
                         </button>
                         {menuOpen && (
                           <div id={`student-actions-${student.id}`} ref={menuRef} className="student-row-menu" role="menu" aria-label={`Ações para ${student.name}`}>
+                            <button type="button" role="menuitem" className="student-compact-action"
+                              onClick={() => { setMenuStudentId(null); setEditingStudentId(student.id); }}>Editar nome de exibição</button>
+                            <button type="button" role="menuitem" className="student-compact-action"
+                              onClick={() => { setMenuStudentId(null); setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}>Editar e-mail</button>
+                            <button type="button" role="menuitem" className="student-compact-action"
+                              onClick={() => { setMenuStudentId(null); void toggleStudent(student.id, enrollment.active); }}>{enrollment.active ? "Desativar participante" : "Reativar participante"}</button>
                             {canIssueInvites && enrollment.active && student.active && (
                               <button
                                 type="button"

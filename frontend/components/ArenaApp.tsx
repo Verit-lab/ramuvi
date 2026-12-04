@@ -34,7 +34,7 @@ import { activeSessionId, selectPreferredClassroomId } from "@/lib/app-state";
 import { rememberClassroomAccess } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
 import { applyThemePreference, DARK_SCHEME_QUERY, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
-import { parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
+import { isManagementTab, parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
 
 type View = TeacherView;
 
@@ -313,7 +313,7 @@ export default function ArenaApp() {
 
   function openClassroom(tab: ClassroomTab = "home") {
     setClassroomTab(tab);
-    setView(tab === "students" || tab === "history" || tab === "integrations" ? "classroom-settings" : "classroom");
+    setView(isManagementTab(tab) ? "classroom-settings" : "classroom");
     setClassroomSettingsIntent("general");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
@@ -321,7 +321,7 @@ export default function ArenaApp() {
   function openClassroomSettings(classroomId?: string, intent: "general" | "delete" = "general") {
     if (classroomId) setActiveClassroom(classroomId);
     setClassroomSettingsIntent(intent);
-    setClassroomTab("home");
+    setClassroomTab(intent === "delete" ? "administration" : "home");
     setView("classroom-settings");
   }
 
@@ -597,8 +597,8 @@ export default function ArenaApp() {
                 data={data}
                 currentSession={currentSession}
                 initialAction={classroomSettingsIntent}
-                section={classroomTab === "students" || classroomTab === "history" || classroomTab === "integrations" ? classroomTab : "general"}
-                onSectionChange={(section) => setClassroomTab(section === "general" ? "home" : section)}
+                section={isManagementTab(classroomTab) ? classroomTab : "home"}
+                onSectionChange={setClassroomTab}
                 integrationsContent={<ClassroomIntegrationWorkspace classroomId={activeClassroom.id} studentCount={classStudents.length} activityCount={data.activities.filter(activity => activity.classroomId === activeClassroom.id).length} onManage={() => setView("integrations")} />}
                 studentsContent={<StudentsView data={data} classroomId={activeClassroom.id} notify={notify} refreshClassroomDomain={refreshClassroomDomain} />}
                 historyContent={<HistoryView

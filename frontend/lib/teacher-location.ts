@@ -12,7 +12,13 @@ export type TeacherView =
   | "integrations"
   | "settings";
 
-export type ClassroomTab = "home" | "students" | "activities" | "journeys" | "ranking" | "history" | "integrations";
+export type ManagementTab = "students" | "history" | "integrations" | "identification" | "appearance" | "entry" | "study" | "administration";
+export type ClassroomTab = "home" | "activities" | "journeys" | "ranking" | ManagementTab;
+
+const MANAGEMENT_TABS: readonly ManagementTab[] = ["students", "history", "integrations", "identification", "appearance", "entry", "study", "administration"];
+export function isManagementTab(tab: ClassroomTab): tab is ManagementTab {
+  return (MANAGEMENT_TABS as readonly ClassroomTab[]).includes(tab);
+}
 
 export type TeacherLocation = {
   view: TeacherView;
@@ -40,6 +46,11 @@ const TAB_SLUG: Record<ClassroomTab, string> = {
   ranking: "ranking",
   history: "historico",
   integrations: "integracoes",
+  identification: "identificacao",
+  appearance: "aparencia",
+  entry: "ingresso",
+  study: "estudo",
+  administration: "administracao",
 };
 
 const CLASSROOM_VIEWS = new Set<TeacherView>(["classroom", "classroom-settings", "arena"]);
@@ -59,8 +70,9 @@ function isJourneysTab(view: TeacherView, tab: ClassroomTab) {
 export function parseTeacherLocation(search: string): TeacherLocation {
   const params = new URLSearchParams(search);
   let view = bySlug(VIEW_SLUG, params.get("tela")) ?? "dashboard";
-  const tab = bySlug(TAB_SLUG, params.get("aba")) ?? "home";
-  if (view === "classroom" && (tab === "students" || tab === "history" || tab === "integrations")) view = "classroom-settings";
+  let tab = bySlug(TAB_SLUG, params.get("aba")) ?? "home";
+  if (view === "classroom" && isManagementTab(tab)) view = "classroom-settings";
+  if (view === "classroom-settings" && !isManagementTab(tab)) tab = "home";
   const classroomId = CLASSROOM_VIEWS.has(view) ? params.get("turma") || undefined : undefined;
   const journeyCreation = isJourneysTab(view, tab) && params.get("jornada") === "nova";
   return journeyCreation ? { view, tab, classroomId, journeyCreation } : { view, tab, classroomId };
@@ -68,7 +80,7 @@ export function parseTeacherLocation(search: string): TeacherLocation {
 
 export function teacherLocationSearch(location: TeacherLocation, currentSearch = ""): string {
   const params = new URLSearchParams(currentSearch);
-  const managementTab = location.tab === "students" || location.tab === "history" || location.tab === "integrations";
+  const managementTab = isManagementTab(location.tab);
   const view = location.view === "classroom" && managementTab ? "classroom-settings" : location.view;
   OWNED_PARAMS.forEach((name) => params.delete(name));
   if (view !== "dashboard") params.set("tela", VIEW_SLUG[view]);

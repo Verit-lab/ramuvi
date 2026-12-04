@@ -73,8 +73,8 @@ test("merges classroom operational events and XP in one history with safe filter
   assert.match(history, /mergeClassroomHistory\(events, operational, studentsById\)/);
   assert.match(history, /filterClassroomHistory\(entries, filter, query\)/);
   assert.match(history, /"all", label: "Tudo"/);
-  assert.match(history, /"xp", label: "XP dos alunos"/);
-  assert.match(history, /"actions", label: "Ações e dinâmicas"/);
+  assert.match(history, /"xp", label: "XP"/);
+  assert.match(history, /"actions", label: "Dinâmicas"/);
   assert.match(history, /onReverse\(entry.score.id\)/);
 });
 

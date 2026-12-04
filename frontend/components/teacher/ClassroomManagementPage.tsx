@@ -1,32 +1,33 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
-import { SettingsWorkspace } from "./SettingsWorkspace";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import type { InterfaceSymbolId } from "@/lib/interface-symbols";
+import type { ManagementTab } from "@/lib/teacher-location";
 import { ClassroomJoinLinkPanel } from "./ClassroomJoinLinkPanel";
 import { errorMessage } from "./format";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } from "@/lib/types";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "@/lib/classroom-theme";
 
-const SETTINGS_SECTIONS = [
-  { id: "students", label: "Alunos", group: "Pessoas" },
-  { id: "entry", label: "Primeiro acesso", group: "Pessoas" },
-  { id: "history", label: "Histórico", group: "Acompanhamento" },
-  { id: "general", label: "Identificação", group: "Geral" },
-  { id: "appearance", label: "Aparência", group: "Geral" },
-  { id: "integrations", label: "Integrações", group: "Geral" },
-  { id: "study", label: "Jornadas dos alunos", group: "Geral" },
-  { id: "status", label: "Status da turma", group: "Administração" },
-  { id: "lifecycle", label: "Arquivamento", group: "Administração" },
-  { id: "danger", label: "Zona de risco", group: "Administração" },
-] as const;
+const SETTINGS_SECTIONS: readonly {id: ManagementTab; label: string; description: string; group: string; icon: InterfaceSymbolId}[] = [
+  { id: "students", label: "Alunos", description: "Matrículas e participantes", group: "Pessoas", icon: "people" },
+  { id: "entry", label: "Ingresso", description: "Convites e solicitações", group: "Pessoas", icon: "entry" },
+  { id: "history", label: "Histórico", description: "Registros de sessões e XP", group: "Acompanhamento", icon: "history" },
+  { id: "identification", label: "Identificação", description: "Nome e código interno", group: "Configurações", icon: "identity" },
+  { id: "appearance", label: "Aparência", description: "Cor e símbolo da turma", group: "Configurações", icon: "appearance" },
+  { id: "study", label: "Espaço de estudo", description: "Disponibilidade das Jornadas", group: "Configurações", icon: "study" },
+  { id: "integrations", label: "Integrações", description: "Plataformas conectadas", group: "Configurações", icon: "integrations" },
+  { id: "administration", label: "Gerenciamento", description: "Status, arquivamento e exclusão", group: "Administração", icon: "settings" },
+];
+type ManagementSection = ManagementTab | "home";
 
 export function ClassroomManagementPage({
   classroom,
   data,
   currentSession,
   initialAction = "general",
-  section = "general",
+  section = "home",
   onSectionChange,
   studentsContent,
   historyContent,
@@ -43,8 +44,8 @@ export function ClassroomManagementPage({
   data: ArenaData;
   currentSession?: ArenaData["sessions"][number];
   initialAction?: "general" | "delete";
-  section?: "general" | "students" | "history" | "integrations";
-  onSectionChange: (section: "general" | "students" | "history" | "integrations") => void;
+  section?: ManagementSection;
+  onSectionChange: (section: ManagementSection) => void;
   studentsContent: ReactNode;
   historyContent: ReactNode;
   integrationsContent: ReactNode;
@@ -56,7 +57,8 @@ export function ClassroomManagementPage({
   onShareLinkRevoked: () => void;
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
-  const [generalTarget, setGeneralTarget] = useState<typeof SETTINGS_SECTIONS[number]["id"]>(initialAction === "delete" ? "danger" : "general");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousSection = useRef<ManagementSection | null>(null);
   const [name, setName] = useState(classroom.name);
   const [code, setCode] = useState(classroom.code);
   const [themeColor, setThemeColor] = useState<ClassroomThemeColor>(classroom.themeColor ?? "emerald");
@@ -66,6 +68,18 @@ export function ClassroomManagementPage({
     initialAction === "delete" ? "delete" : null,
   );
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+
+  useEffect(() => {
+    if (previousSection.current !== section) {
+      previousSection.current = section;
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      heading.current?.focus({ preventScroll: true });
+      if (section !== "administration") {
+        setDeleteConfirmation("");
+        setManagementAction(null);
+      }
+    }
+  }, [section]);
 
   const hasActiveSession = Boolean(
     currentSession && currentSession.status === "ACTIVE" && !currentSession.endedAt,
@@ -86,16 +100,18 @@ export function ClassroomManagementPage({
     setCode(classroom.code);
     setThemeColor(classroom.themeColor ?? "emerald");
     setThemeIcon(classroom.themeIcon ?? "code");
-    setDeleteConfirmation("");
-    setManagementAction(initialAction === "delete" ? "delete" : null);
   }, [
     classroom.id,
     classroom.name,
     classroom.code,
     classroom.themeColor,
     classroom.themeIcon,
-    initialAction,
   ]);
+
+  useEffect(() => {
+    setDeleteConfirmation("");
+    setManagementAction(initialAction === "delete" ? "delete" : null);
+  }, [classroom.id, initialAction]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -197,49 +213,45 @@ export function ClassroomManagementPage({
   }
 
   return (
-    <div className="classroom-settings-page stack-lg">
-      <header className="classroom-settings-heading">
-        <div>
-          <span className="eyebrow accent">GERENCIAR TURMA</span>
-          <h2>{classroom.name}</h2>
-          <p>Gerencie alunos, ingresso, histórico e configurações da turma.</p>
-        </div>
-        <div className="classroom-settings-heading-actions">
-          <button className="button ghost" type="button" onClick={backToClassroom}>
-            ← Voltar para a turma
-          </button>
-          {(section === "general" || hasUnsavedChanges) && <button className="button primary" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
+    <div className="classroom-settings-page classroom-management-page stack-lg" data-management-section={section}>
+      <header className="management-heading">
+        <button type="button" className="management-back" onClick={section === "home" ? backToClassroom : () => onSectionChange("home")}>
+          <InterfaceSymbol icon="back" /> {section === "home" ? "Voltar para a turma" : "Voltar ao gerenciamento"}
+        </button>
+        <h2 ref={heading} tabIndex={-1}>{section === "home" ? "Gerenciar turma" : SETTINGS_SECTIONS.find(item => item.id === section)?.label}</h2>
+        <p>{classroom.name}</p>
+        {(section === "identification" || section === "appearance" || hasUnsavedChanges) &&
+          <button className="button primary management-save" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
             {busy ? "Salvando..." : "Salvar alterações"}
           </button>}
-        </div>
       </header>
-
-      <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={section === "general" ? generalTarget : section}
-        onSelectSection={(id) => {
-          if (id === "students" || id === "history" || id === "integrations") {
-            if (section === id) return false;
-            onSectionChange(id);
-            return true;
-          }
-          if (section !== "general") {
-            setGeneralTarget(id);
-            onSectionChange("general");
-            return true;
-          }
-          return false;
-        }} sectionPrefix="classroom-settings-"
-        label="Seções das configurações da turma" contentId="classroom-settings-content">
+      <div className="management-layout">
+        <nav className="management-navigation" aria-label="Seções das configurações da turma">
+          {[...new Set(SETTINGS_SECTIONS.map(item => item.group))].map(group => (
+            <div className="management-nav-group" key={group}>
+              <p>{group}</p>
+              {SETTINGS_SECTIONS.filter(item => item.group === group).map(item => (
+                <button type="button" key={item.id} aria-label={item.label}
+                  aria-current={section === item.id ? "page" : undefined} onClick={() => onSectionChange(item.id)}>
+                  <InterfaceSymbol icon={item.icon} />
+                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                  <InterfaceSymbol icon="chevron" size={16} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        {section !== "home" && <div className="classroom-settings-main management-main" id="classroom-settings-content">
           {section === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{studentsContent}</div>
             : section === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{historyContent}</div>
             : section === "integrations" ? <section id="classroom-settings-integrations" className="management-data-section stack-lg">
                 <div className="classroom-settings-section-heading"><h3>Integrações</h3><p>Plataformas vinculadas a esta turma. Contas e sincronização são gerenciadas na central de integrações.</p></div>
                 {integrationsContent}
               </section>
-            : <>
-          <section id="classroom-settings-general" className="classroom-settings-card">
+            : section === "identification" ? <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
-              <h3>Identificação</h3>
+              <h3>Dados da turma</h3>
               <p>Defina como a turma é identificada na Ramuvi.</p>
             </div>
 
@@ -255,8 +267,7 @@ export function ClassroomManagementPage({
               </label>
             </div>
           </section>
-
-          <section id="classroom-settings-appearance" className="classroom-settings-card">
+          : section === "appearance" ? <section id="classroom-settings-appearance" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">APARÊNCIA</span>
               <h3>Identidade visual da turma</h3>
@@ -315,14 +326,12 @@ export function ClassroomManagementPage({
               </div>
             </div>
           </section>
-
-          <div id="classroom-settings-entry" className="classroom-settings-join">
+          : section === "entry" ? <div id="classroom-settings-entry" className="classroom-settings-join">
             <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
               notify={notify} shareUrl={shareUrl}
               onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
           </div>
-
-          <section id="classroom-settings-study" className="classroom-settings-card">
+          : section === "study" ? <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
@@ -343,7 +352,7 @@ export function ClassroomManagementPage({
               <i className={classroom.studentStudyAccessEnabled ? "active" : ""} aria-hidden><b /></i>
             </button>
           </section>
-
+          : <>
           <section id="classroom-settings-status" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">STATUS</span>
@@ -391,6 +400,7 @@ export function ClassroomManagementPage({
                 {hasActiveSession ? (
                   <div className="inline-note warning">
                     Há uma sessão em andamento. Encerre-a antes de arquivar a turma.
+                    <button className="button ghost full" type="button" onClick={() => setManagementAction(null)}>Voltar</button>
                   </div>
                 ) : (
                   <>
@@ -472,7 +482,8 @@ export function ClassroomManagementPage({
             )}
           </section>
           </>}
-      </SettingsWorkspace>
+        </div>}
+      </div>
     </div>
   );
 }

@@ -75,3 +75,97 @@
   .classroom-workspace.classroom-workspace-home { gap: 0; }
   .classroom-workspace > .classroom-home-content { padding-block-start: 1.25rem; }
 }
+
+/* Classroom management is a routed workspace, not a scrollspy document. */
+.classroom-management-page { min-width:0; gap:1.25rem; }
+.management-heading { display:grid; gap:.4rem; min-width:0; }
+.management-heading h2 { margin:0; overflow-wrap:anywhere; }
+.management-heading h2:focus { outline:none; }
+.management-heading p { margin:0; color:var(--ds-text-secondary); overflow-wrap:anywhere; }
+.management-back {
+  display:inline-flex; align-items:center; gap:.5rem; width:fit-content; max-width:100%;
+  min-height:44px; padding:.4rem 0; border:0; background:transparent; color:var(--ds-accent-text); font:inherit; cursor:pointer;
+}
+.management-back svg { flex:none; }
+.management-save { justify-self:start; margin-top:.5rem; }
+.management-layout { display:grid; grid-template-columns:minmax(0,240px) minmax(0,1fr); gap:clamp(1rem,3vw,2rem); align-items:start; min-width:0; }
+.classroom-management-page[data-management-section="home"] .management-layout { grid-template-columns:minmax(0,1fr); max-width:60rem; }
+.management-navigation { display:grid; gap:1rem; min-width:0; }
+.management-nav-group { display:grid; gap:0; min-width:0; }
+.management-nav-group > p { color:var(--ds-text-secondary); font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; font-weight:650; margin:0; padding:.35rem 0; }
+.management-nav-group > button {
+  display:grid; grid-template-columns:20px minmax(0,1fr) 16px; align-items:center; gap:.65rem; min-width:0;
+  text-align:left; min-height:52px; width:100%; padding:.65rem .5rem; border:0; border-bottom:1px solid var(--ds-border-subtle);
+  background:transparent; color:var(--ds-text-primary); font:inherit; cursor:pointer;
+}
+.management-nav-group > button > span { display:grid; gap:.2rem; min-width:0; }
+.management-nav-group > button strong { font-weight:650; font-size:.95rem; }
+.management-nav-group > button small { color:var(--ds-text-secondary); font-size:.8rem; overflow-wrap:anywhere; }
+.management-nav-group > button > svg { color:var(--ds-text-secondary); }
+.management-nav-group > button[aria-current="page"] { background:var(--ds-selected-surface, var(--surface-2)); border-radius:8px; }
+.management-nav-group > button[aria-current="page"] > svg:first-child { color:var(--ds-accent-text); }
+.management-nav-group > button:focus-visible,.management-back:focus-visible { outline:2px solid var(--ds-accent-text); outline-offset:2px; }
+.management-main { padding-bottom:0; min-width:0; }
+.management-main > [id] { scroll-margin-top:0; min-width:0; }
+.management-main > .classroom-settings-card:first-child { padding-top:0; }
+.management-main > .classroom-settings-card:last-child { border-bottom:0; }
+.management-main > .classroom-settings-danger:last-child { border:1px solid color-mix(in srgb,var(--ds-danger-text) 45%,transparent); padding:16px; }
+.management-data-section { container-name:management-roster; container-type:inline-size; }
+.management-data-section .student-manager,
+.management-data-section .student-roster,
+.management-data-section .student-page-heading,
+.management-data-section .student-table-v4,
+.management-data-section .student-row-actions,
+.management-data-section .student-search input { min-width:0; }
+.management-data-section .student-page-header { padding-inline:0; }
+.student-row-menu .student-compact-action { display:none; }
+@container management-roster (max-width: 920px) {
+  .student-page-header { flex-direction:column; align-items:stretch; gap:.75rem; }
+  .student-manager-header-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
+  .student-manager-header-actions .button { min-width:0; padding-inline:.4rem; white-space:normal; min-height:44px; }
+  .student-roster-toolbar { flex-direction:column; align-items:stretch; min-width:0; }
+  .student-search,.student-status-filter,.student-status-filter select { width:100%; min-width:0; }
+  .student-table-v4 .student-table-head-v3 { display:none; }
+  .student-table-v4 .student-table-row-v3 {
+    grid-template-columns:minmax(0,1fr) minmax(0,auto);
+    grid-template-areas:"identity actions" "class-name xp" "status status"; gap:.25rem .5rem; padding:12px 0;
+  }
+  .student-table-v4 .student-identity-v3 { grid-area:identity; }
+  .student-table-v4 .student-identity-copy strong,.student-table-v4 .student-email-line { white-space:normal; overflow-wrap:anywhere; }
+  .student-table-v4 .student-class-name-cell { grid-area:class-name; padding-left:0; min-width:0; }
+  .student-table-v4 .student-class-name-cell::before { content:"Nome de exibição"; display:block; color:var(--ds-text-secondary); font-size:.72rem; }
+  .student-table-v4 .student-display-name { padding-left:0; min-height:44px; max-width:100%; }
+  .student-table-v4 .student-display-name .student-edit-icon { opacity:1; }
+  .student-table-v4 .student-status-cell { grid-area:status; padding-left:0; min-width:0; }
+  .student-table-v4 .student-xp { grid-area:xp; align-self:center; justify-self:end; padding:0; }
+  .student-table-v4 .student-row-actions { grid-area:actions; align-self:start; }
+  .student-row-actions .student-direct-action { display:none; }
+  .student-row-menu .student-compact-action { display:block; }
+  .student-display-name-editor { flex-direction:column; align-items:stretch; min-width:0; }
+  .student-display-name-editor .input { width:100%; min-width:0; }
+  .student-row-menu { min-width:0; width:min(250px,calc(100cqw - 8px)); max-width:calc(100cqw - 8px); z-index:25; }
+  .student-row-menu button { white-space:normal; min-height:44px; }
+}
+@media (max-width:980px) {
+  .management-layout { grid-template-columns:minmax(0,1fr); gap:0; }
+  .classroom-management-page:not([data-management-section="home"]) .management-navigation { display:none; }
+  .management-heading { gap:.35rem; }
+  .management-save { width:100%; min-height:44px; }
+  .management-main > #classroom-settings-lifecycle > .button,
+  .management-main > .classroom-settings-danger > .button,
+  .management-main .classroom-delete-confirmation > .button { width:100%; max-width:none; justify-self:stretch; min-height:44px; }
+  .management-main .confirm-actions { display:grid; grid-template-columns:minmax(0,1fr); white-space:normal; }
+  .management-main .confirm-actions .button { width:100%; min-width:0; white-space:normal; }
+  .management-main .classroom-color-picker { display:grid; grid-template-columns:repeat(4,minmax(44px,1fr)); gap:.6rem; justify-items:center; max-width:22rem; }
+  .management-main .classroom-color-swatch { width:44px; height:44px; }
+  .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .management-main .classroom-icon-choice { min-width:0; min-height:58px; padding:.25rem; }
+  .management-main .classroom-icon-choice small { font-size:.72rem; overflow-wrap:anywhere; }
+  .management-main .classroom-status-summary { display:grid; grid-template-columns:1fr; gap:0; }
+  .management-main .classroom-status-summary > div { display:flex; justify-content:space-between; align-items:center; gap:.5rem; border:0; border-bottom:1px solid var(--ds-border); border-radius:0; background:transparent; padding:.75rem 0; }
+  .management-main .classroom-status-summary strong { margin:0; }
+  .management-main .classroom-delete-name { overflow-wrap:anywhere; white-space:normal; }
+  .management-main .classroom-page-header .button { min-height:44px; }
+}
+.app-topbar-actions .topbar-profile.topbar-profile-compact { border-color:transparent; box-shadow:none; background:transparent; }
+.app-topbar-actions .topbar-profile-compact .topbar-profile-avatar { width:2.125rem; height:2.125rem; }

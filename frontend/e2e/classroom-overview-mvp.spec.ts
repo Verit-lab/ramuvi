@@ -221,7 +221,10 @@ test.describe("Classroom overview MVP contract", () => {
       await card.getByRole("button", { name: `Abrir turma ${classroom.name}` }).click();
       await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
       await page.getByRole("button", { name: "Gerenciar turma", exact: true }).first().click();
+      await page.getByRole("button",{name:"Identificação",exact:true}).click();
       await expect(page.getByRole("textbox", { name: "Nome da turma" })).toHaveValue(classroom.name);
+      await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
+      await page.getByRole("button",{name:"Gerenciamento",exact:true}).click();
       const lifecycle = page.locator("#classroom-settings-lifecycle");
       await expect(lifecycle.getByRole("button", { name: classroom.active ? "Arquivar turma" : "Reativar turma", exact: true })).toBeVisible();
       await expect(page.locator("#classroom-settings-danger").getByRole("button", { name: "Excluir esta turma" })).toBeVisible();

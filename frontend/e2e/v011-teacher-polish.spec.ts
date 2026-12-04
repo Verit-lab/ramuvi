@@ -125,6 +125,7 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
   test("configurações protegem contra descarte acidental e evitam salvar dados inalterados", async ({ page }) => {
     await openClassroom(page);
     await page.getByRole("button", { name: "Gerenciar turma" }).first().click();
+    await page.getByRole("button",{name:"Identificação",exact:true}).click();
     const name = page.getByLabel("Nome da turma");
     const save = page.getByRole("button", { name: "Salvar alterações" });
     const back = page.getByRole("button", { name: /Voltar para a turma/ });
@@ -136,13 +137,16 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
       expect(dialog.message()).toContain("não salvas");
       await dialog.dismiss();
     });
+    await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
     await back.click();
+    await page.getByRole("button",{name:"Identificação",exact:true}).click();
     await expect(name).toHaveValue("Rascunho que não deve ser salvo");
 
     page.once("dialog", async (dialog) => {
       expect(dialog.message()).toContain("descartá-las");
       await dialog.accept();
     });
+    await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
     await back.click();
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
   });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { INTERFACE_SYMBOLS } from "../lib/interface-symbols";
 
 test("Ramuvi Interface exports match canonical SVG paths", () => {
-  assert.equal(Object.keys(INTERFACE_SYMBOLS).length, 16);
+  assert.equal(Object.keys(INTERFACE_SYMBOLS).length, 23);
   for (const [id, path] of Object.entries(INTERFACE_SYMBOLS)) {
     const svg = readFileSync(`../design/ramuvi-interface/${id}.svg`, "utf8");
     assert.ok(svg.includes(`d="${path}"`));

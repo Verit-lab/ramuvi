@@ -57,3 +57,12 @@ test("classroom integration section preserves context on reload", () => {
   assert.equal(teacherLocationSearch(location),"?tela=gerenciar-turma&turma=c1&aba=integracoes");
   assert.equal(parseTeacherLocation("?tela=integracoes").view,"integrations");
 });
+
+test("each management destination has a stable URL and the index has no tab", () => {
+  for (const [tab, slug] of [["identification","identificacao"],["appearance","aparencia"],["entry","ingresso"],["study","estudo"],["administration","administracao"]] as const) {
+    const url = "?tela=gerenciar-turma&turma=c1&aba="+slug;
+    assert.deepEqual(parseTeacherLocation(url), {view:"classroom-settings",tab,classroomId:"c1"});
+    assert.equal(teacherLocationSearch(parseTeacherLocation(url)),url);
+  }
+  assert.deepEqual(parseTeacherLocation("?tela=gerenciar-turma&turma=c1"),{view:"classroom-settings",tab:"home",classroomId:"c1"});
+});

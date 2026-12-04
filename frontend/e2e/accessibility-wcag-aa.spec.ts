@@ -125,6 +125,7 @@ for (const theme of ["dark", "light"] as const) {
     await check("turma-inicio");
     await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
     await check("turma-alunos");
+    await page.getByRole("button", {name:"Voltar ao gerenciamento"}).click();
     await page.getByRole("button", {name: /Voltar para a turma/}).click();
     for (const tab of ["Atividades", "Jornadas"]) {
       await page.locator(".classroom-section-tab").filter({ hasText: tab }).click();

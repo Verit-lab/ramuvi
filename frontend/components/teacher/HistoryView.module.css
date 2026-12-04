@@ -32,3 +32,16 @@
 @media(max-width:1080px){.toolbar{grid-template-columns:minmax(0,1fr)}.searchField{max-width:none}.filters{width:100%;justify-content:flex-start}}
 @media(max-width:760px){.filters button{flex:1;justify-content:center}.row{grid-template-columns:.75rem minmax(0,1fr)}.scoreActions,.actionLabel{grid-column:2;justify-self:start}.feedHeader{flex-direction:column}.feed{padding:.85rem}}
 @media(max-width:380px){.filters{display:grid;grid-template-columns:1fr}.filters button{justify-content:space-between}}
+
+@media (max-width: 980px) {
+  .workspace { gap: var(--space-3); }
+  .feed { background: transparent; border: 0; border-radius: 0; padding: 0; }
+  .toolbar { gap: .75rem; }
+  .filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; }
+  .filters button { min-width:0; min-height:44px; font-size:.82rem; padding:.3rem; gap:.25rem; justify-content:center; border-color:transparent; background:transparent; flex-wrap:wrap; }
+  .filters button.active { border-color:var(--ds-border); background:var(--ds-surface-control); }
+  .feedHeader { margin-top:.75rem; gap:.25rem; }
+  .row { padding:.75rem 0; }
+  .actionLabel { padding:0; border:0; border-radius:0; }
+  .reverseButton { display:grid; place-items:center; }
+}

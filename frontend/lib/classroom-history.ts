@@ -1,4 +1,4 @@
-import type { ScoreEvent } from "./types";
+import type { ScoreEvent, ScoreCategory } from "./types";
 import type { SessionEvent, SessionEventType } from "./session-event-api";
 
 export type HistoryFilter = "all" | "xp" | "actions";
@@ -14,6 +14,19 @@ function operationalCategory(type: SessionEventType) {
   return "Dinâmica";
 }
 
+const SCORE_CATEGORY_LABEL: Record<ScoreCategory, string> = {
+  QUESTION: "Questão", DEBUG: "Depuração", CHALLENGE: "Desafio", SUBMISSION: "Entrega",
+  COLLABORATION: "Colaboração", BONUS: "Bônus", ADJUSTMENT: "Ajuste",
+};
+const DRAW_OUTCOME_LABEL: Record<string, string> = {
+  CONFIRMED: "Participação confirmada", PASSED: "Vez passada", VOIDED: "Anulado", PENDING: "Pendente",
+};
+function operationalTitle(operation: SessionEvent) {
+  // Translate only the known server-generated draw message, never arbitrary content.
+  const match = /^Sorteio encerrado: (CONFIRMED|PASSED|VOIDED|PENDING)$/.exec(operation.summary);
+  return match ? "Sorteio encerrado: " + DRAW_OUTCOME_LABEL[match[1]] : operation.summary;
+}
+
 /** A read-only projection: XP keeps its own auditable reversal contract. */
 export function mergeClassroomHistory(
   scoreEvents: readonly ScoreEvent[],
@@ -24,12 +37,12 @@ export function mergeClassroomHistory(
     kind: "xp", key: `xp:${score.id}`, occurredAt: score.createdAt,
     title: names.get(score.studentId) ?? "Aluno removido",
     detail: score.description,
-    category: score.reversalOf ? "Reversão" : score.reversed ? "Revertido" : score.category,
+    category: score.reversalOf ? "Reversão" : score.reversed ? "Revertido" : SCORE_CATEGORY_LABEL[score.category] ?? score.category,
     score, studentName: names.get(score.studentId) ?? "Aluno removido",
   }));
   const operations: HistoryEntry[] = operationalEvents.map((operation) => ({
     kind: "actions", key: `action:${operation.id}`, occurredAt: operation.occurredAt,
-    title: operation.summary,
+    title: operationalTitle(operation),
     detail: `${operation.sessionTitle} · ${operation.actor === "TEACHER" ? "Professor" : "Sistema"}`,
     category: operationalCategory(operation.eventType),
     operation,
@@ -52,7 +65,7 @@ export function filterClassroomHistory(entries: readonly HistoryEntry[], filter:
   const needle = query.trim().toLocaleLowerCase("pt-BR");
   return entries.filter((entry) =>
     (filter === "all" || entry.kind === filter) &&
-    (!needle || `${entry.title} ${entry.detail} ${entry.category} ${entry.kind === "xp" ? entry.score.points + " XP" : `${entry.operation.eventType}${pollSearchAlias(entry.operation.eventType)}`}`
+    (!needle || `${entry.title} ${entry.detail} ${entry.category} ${entry.kind === "xp" ? entry.score.points + " XP " + entry.score.category : `${entry.operation.eventType} ${entry.operation.summary}${pollSearchAlias(entry.operation.eventType)}`}`
       .toLocaleLowerCase("pt-BR").includes(needle)),
   );
 }
