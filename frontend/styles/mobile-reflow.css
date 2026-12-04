@@ -458,10 +458,7 @@
   .arena-nav-mobile-title > .arena-live-classroom-link {
     display: flex;
     align-items: center;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: center;
-    gap: .2rem;
+    justify-content: flex-end;
     width: 100%;
     min-width: 0;
     min-height: 44px;
@@ -474,8 +471,6 @@
     font: inherit;
     font-size: .875rem;
   }
-  .arena-mobile-return { display: inline-flex; align-items: center; gap: .3rem; color: var(--ds-accent-text); font-size: .75rem; font-weight: 600; }
-  .arena-mobile-return svg { flex: none; }
   .arena-nav-mobile-title > .arena-live-classroom-link > strong {
     display: block;
     white-space: normal;
@@ -900,4 +895,17 @@
 @media (max-width: 48rem) {
   .contextual-topbar .topbar-brand { padding-inline: 0; min-width: 0; }
   .contextual-topbar .topbar-brand-lockup { width: min(100%, clamp(7.25rem, 36vw, 10rem)); }
+}
+
+/* Pilot: no interception of browser edges, scrolling, pinch zoom or embedded content. */
+@media (max-width: 40rem) {
+  html[data-teach-gestures="true"] [data-teach-gesture-surface] {
+    touch-action: pan-y pinch-zoom;
+    transform: translateX(var(--teach-gesture-offset, 0px));
+    transition: transform var(--motion-base, 180ms) var(--ease-standard, ease-out);
+  }
+  html[data-teach-gestures="true"] [data-teach-gesture-dragging="true"] { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-teach-gestures="true"] [data-teach-gesture-surface] { transform: none; transition: none; }
 }

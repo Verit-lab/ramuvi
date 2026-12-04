@@ -35,6 +35,9 @@ import { rememberClassroomAccess } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
 import { applyThemePreference, DARK_SCHEME_QUERY, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
 import { isManagementTab, parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
+import { TeacherGestureHistory } from "@/lib/teacher-gesture-history";
+import { useTeacherGestureNavigation } from "@/lib/use-teacher-gesture-navigation";
+import { secureId } from "@/lib/secure-id";
 
 type View = TeacherView;
 
@@ -157,6 +160,17 @@ export default function ArenaApp() {
   const [journeyCreation, setJourneyCreation] = useState(false);
   // True when this tab pushed the creation entry, so leaving it can go "back".
   const creationPushedRef = useRef(false);
+  const gestureHistory = useRef<TeacherGestureHistory | null>(null);
+  const gesturePendingUntil = useRef(0);
+  const canGestureTravel = useCallback((direction: -1 | 1) =>
+    performance.now() >= gesturePendingUntil.current &&
+    Boolean(gestureHistory.current?.canTravel(direction, window.history.state, window.location.search)), []);
+  const gestureTravel = useCallback((direction: -1 | 1) => {
+    if (!canGestureTravel(direction)) return;
+    gesturePendingUntil.current = performance.now() + 800;
+    window.history.go(direction);
+  }, [canGestureTravel]);
+  useTeacherGestureNavigation(canGestureTravel, gestureTravel);
   const creatingJourney = journeyCreation && view === "classroom" && classroomTab === "journeys";
   // Leaving the Journeys tab ends creation; coming back starts from the list.
   if (journeyCreation && !creatingJourney) setJourneyCreation(false);
@@ -168,7 +182,9 @@ export default function ArenaApp() {
   // installed PWA) restores the previous one instead of leaving the app.
   useEffect(() => {
     if (!hydrated) return;
+    gestureHistory.current = null;
     function restore() {
+      gesturePendingUntil.current = 0;
       const requested = parseTeacherLocation(window.location.search);
       const known = requested.classroomId && classroomIdsRef.current.includes(requested.classroomId);
       // A classroom screen whose classroom no longer exists falls back to the list.
@@ -176,8 +192,14 @@ export default function ArenaApp() {
         ? { view: "dashboard", tab: "home" }
         : requested;
       const search = teacherLocationSearch(location, window.location.search);
-      if (search !== window.location.search) {
-        window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+      const existing = gestureHistory.current;
+      if (!existing?.restore(window.history.state, search)) {
+        // Unknown/reloaded entries are not eligible for custom gestures until a new
+        // same-document transition is observed. Native Back/Forward stays available.
+        gestureHistory.current = new TeacherGestureHistory(secureId(), search);
+        window.history.replaceState(gestureHistory.current.state(), "", `${window.location.pathname}${search}`);
+      } else if (search !== window.location.search) {
+        window.history.replaceState(existing.state(), "", `${window.location.pathname}${search}`);
       }
       if (location.classroomId) setActiveClassroom(location.classroomId);
       setClassroomSettingsIntent("general");
@@ -209,7 +231,9 @@ export default function ArenaApp() {
       window.location.search,
     );
     if (search !== window.location.search) {
-      window.history.pushState(null, "", `${window.location.pathname}${search}`);
+      const ledger = gestureHistory.current;
+      const state = ledger?.push(search) ?? null;
+      window.history.pushState(state, "", `${window.location.pathname}${search}`);
     }
   }, [locationRestored, locationRestoreRevision, view, classroomTab, activeClassroomId, creatingJourney]);
 
@@ -235,7 +259,8 @@ export default function ArenaApp() {
     if (!journeyId) return;
     params.delete("journey");
     const query = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    const cleanedSearch = query ? `?${query}` : "";
+    window.history.replaceState(gestureHistory.current?.replace(cleanedSearch) ?? null, "", `${window.location.pathname}${cleanedSearch}`);
     let active = true;
     void fetchJourney(journeyId)
       .then((journey) => {
@@ -524,6 +549,7 @@ export default function ArenaApp() {
                   <div className="classroom-home-content">
                     <ClassroomHome
                       classroom={activeClassroom}
+                      gestureEnabled={Boolean(currentSession && activeClassroom.active && !sessionExpired)}
                       data={data}
                       students={classStudents}
                       currentSession={currentSession}
@@ -650,10 +676,14 @@ export default function ArenaApp() {
                 classroomId={activeClassroom.id}
                 students={arenaStudents}
                 currentSession={currentSession}
+                gestureEnabled={!sessionExpired}
                 sessionParticipants={data.sessionParticipants.filter((item) => item.sessionId === currentSession?.id)}
                 preferredActivityId={arenaActivityId}
                 onPreferredActivityChange={setArenaActivityId}
-                onBack={() => openClassroom("home")}
+                onBack={() => {
+                  if (canGestureTravel(-1)) gestureTravel(-1);
+                  else openClassroom("home");
+                }}
                 onManageStudents={() => openClassroom("students")}
                 onGoDashboard={() => setView("dashboard")}
                 teacherUsername={teacherSession.username}

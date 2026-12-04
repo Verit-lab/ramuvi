@@ -172,7 +172,7 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
   }
 });
 
-test("MOB24 refinement: teacher session code, dynamics selector, projector and integrated sheet", async ({ page }, testInfo) => {
+async function mockLiveGestureSession(page: Page) {
   const classroom = await mockTeacher(page);
   const id = "22222222-2222-4222-8222-222222222222";
   const session = { id, classroomId: classroom.id, classroomName: classroom.name, title: "Sessão QA", status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null };
@@ -190,6 +190,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     if (suffix === "/ranking") return route.fulfill({json:{sessionId:id,presentation:{visible:false,anonymized:true,limit:"TOP_5"},entries:[],hasScoreEvents:false,scoredParticipantCount:0}});
     if (suffix === "/learning-checks/current") return route.fulfill({json:{run:null,options:[],responses:[]}});
     if (suffix === "/contextual-material" || suffix === "/material-presentation") return route.fulfill({json:null});
+    if (suffix === "/draw-attempts/state") return route.fulfill({json:{sessionId:id,policy:"ROUND_ROBIN_SHUFFLED",roundNumber:1,revision:1,calledUniqueCount:0,confirmedCount:0,passedCount:0,voidedCount:0,presentCount:1,eligibleCurrentRoundCount:1,canStartNextRound:false,currentAttempt:null,history:[]}});
     if (suffix === "/events") return route.fulfill({json:[]});
     if (suffix === "/quiz" || suffix === "/poll" || suffix === "/word-cloud" || suffix === "/quiz/current" || suffix === "/poll/current" || suffix === "/word-cloud/current") return route.fulfill({json:{round:null}});
     return route.fulfill({status:404});
@@ -201,6 +202,11 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {configurable:true,value:{writeText:async (value:string)=>{(window as Window & {qaClipboard?:string}).qaClipboard=value;}}});
   });
+  return classroom;
+}
+
+test("MOB24 refinement: teacher session code, dynamics selector, projector and integrated sheet", async ({ page }, testInfo) => {
+  const classroom = await mockLiveGestureSession(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/teach?tela=arena&turma="+classroom.id);
   const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
@@ -232,8 +238,9 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(trigger).toContainText("Sorteio");
     const contextNav=page.locator(".arena-nav-mobile-title");
     await expect(contextNav).toContainText(classroom.name);
-    await expect(contextNav.getByText("Voltar para a turma",{exact:true})).toBeVisible();
-    await expect(contextNav.locator('svg[data-interface-symbol="back"]')).toHaveCount(1);
+    await expect(contextNav.getByText("Voltar para a turma",{exact:true})).toHaveCount(0);
+    await expect(contextNav.locator('svg[data-interface-symbol="back"]')).toHaveCount(0);
+    await expect(contextNav.getByRole("button",{name:`Voltar para a turma ${classroom.name}`})).toBeVisible();
     await expect(trigger.locator('svg[data-interface-symbol="expand"]')).toHaveCount(1);
     await expect(trigger.locator('svg[data-interface-symbol="tools"]')).toHaveCount(1);
     await expect(page.locator(".arena-live-topbar")).toBeHidden();
@@ -247,6 +254,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(sheet.getByText("GAMIFICAÇÃO",{exact:true})).toHaveCount(0);
     const wide = sheet.getByRole("button",{name:"Nuvem de Palavras",exact:true});
     await expect(wide).toHaveClass(/arena-nav-wide/);
+    await expect(sheet.getByRole("button",{name:"Voltar para a turma",exact:true})).toHaveCount(1);
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"}).locator('svg[data-interface-symbol="close"]')).toHaveCount(1);
     await code.click();
@@ -927,4 +935,85 @@ test("Activities empty state preserves internal padding on narrow screens", asyn
   }
   await empty.getByRole("button", { name: "Criar atividade" }).click();
   await expect(page.getByRole("region", { name: "Criação de atividade" })).toBeVisible();
+});
+
+test("Gesture pilot: compact Arena header, standalone internal history and native browser fallback", async ({ page }) => {
+  const classroom = await mockLiveGestureSession(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const home = page.getByTestId("classroom-home-hero");
+  const header = page.locator(".arena-nav-mobile-title button");
+  const nav = page.getByRole("navigation",{name:"Navegação da turma"});
+  const trigger = page.getByRole("button",{name:"Dinâmicas da Arena"});
+  await expect(home).toBeVisible();
+  async function swipe(selector: string, dx: number, dy = 0, options: {cancel?: boolean; edge?: boolean; mouse?: boolean} = {}) {
+    await page.locator(selector).evaluate((el, args) => {
+      const r = el.getBoundingClientRect();
+      const x = args.options.edge ? 10 : Math.round(r.left + r.width / 2);
+      const y = Math.round(r.top + r.height / 2);
+      const make = (type: string, cx: number, cy: number) => new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:42,pointerType:args.options.mouse?"mouse":"touch",isPrimary:true,clientX:cx,clientY:cy});
+      el.dispatchEvent(make("pointerdown",x,y));
+      el.dispatchEvent(make("pointermove",x+args.dx,y+args.dy));
+      el.dispatchEvent(make(args.options.cancel?"pointercancel":"pointerup",x+args.dx,y+args.dy));
+    }, { dx, dy, options });
+  }
+  await expect(page.locator("html")).toHaveAttribute("data-teach-gestures","true");
+  await nav.getByRole("button",{name:/Arena/}).click();
+  await expect(trigger).toBeVisible();
+  await expect(header).toHaveAttribute("data-teach-gesture-surface","arena");
+  await expect(header).toHaveText(classroom.name);
+  await expect(header.locator("svg")).toHaveCount(0);
+  const startLength = await page.evaluate(() => history.length);
+  await swipe(".arena-nav-mobile-title button",100,0,{cancel:true});
+  await expect(trigger).toBeVisible();
+  await swipe(".arena-nav-mobile-title button",90,100);
+  await expect(trigger).toBeVisible();
+  await swipe(".arena-nav-mobile-title button",100,0,{edge:true});
+  await expect(trigger).toBeVisible();
+  await swipe(".arena-nav-mobile-title button",100,0,{mouse:true});
+  await expect(trigger).toBeVisible();
+  await swipe(".arena-nav-mobile-title button",100);
+  await expect(home).toBeVisible();
+  await expect(page).toHaveURL(/tela=turma/);
+  await swipe('[data-testid="classroom-home-hero"]',-100);
+  await expect(trigger).toBeVisible();
+  await expect(header).toHaveAttribute("data-teach-gesture-surface","arena");
+  expect(await page.evaluate(() => history.length)).toBe(startLength);
+  // A browser Back/Forward traversal uses the same actual history.
+  await page.goBack();
+  await expect(home).toBeVisible();
+  await page.goForward();
+  await expect(trigger).toBeVisible();
+  await expect(header).toHaveAttribute("data-teach-gesture-surface","arena");
+  await trigger.click();
+  const sheet = page.getByRole("dialog",{name:"Menu da Arena"});
+  await expect(sheet).toBeVisible();
+  await expect(header).not.toHaveAttribute("data-teach-gesture-surface","arena");
+  await sheet.getByRole("button",{name:"Enquete",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
+  await expect(header).not.toHaveAttribute("data-teach-gesture-surface","arena");
+  await trigger.click();
+  await sheet.getByRole("button",{name:"Voltar para a turma",exact:true}).click();
+  await expect(home).toBeVisible();
+  // Deep link has no known predecessor; gesture cannot exit the app. Visible fallback works.
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await expect(header).toHaveAttribute("data-teach-gesture-surface","arena");
+  await swipe(".arena-nav-mobile-title button",100);
+  await expect(trigger).toBeVisible();
+  await header.click();
+  await expect(home).toBeVisible();
+  // Browser mode: no custom recognizer. The native history remains functional.
+  await page.evaluate(() => { Object.defineProperty(navigator,"standalone",{configurable:true,value:false}); });
+  await page.setViewportSize({width:800,height:844});
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator("html")).not.toHaveAttribute("data-teach-gestures","true");
+  await nav.getByRole("button",{name:/Arena/}).click();
+  await expect(header).toHaveAttribute("data-teach-gesture-surface","arena");
+  await swipe(".arena-nav-mobile-title button",100);
+  await expect(trigger).toBeVisible();
+  await page.goBack();
+  await expect(home).toBeVisible();
 });

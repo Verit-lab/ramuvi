@@ -59,6 +59,7 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
 
 type ArenaSidebarProps = {
   classroomName: string;
+  gestureEnabled?: boolean;
   onBack: () => void;
   activeDynamic: ArenaDynamic;
   activeTool: ArenaTool;
@@ -80,7 +81,7 @@ type ArenaSidebarProps = {
 };
 
 export function ArenaSidebar({
-  classroomName, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
+  classroomName, gestureEnabled = false, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
   materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
@@ -165,8 +166,9 @@ export function ArenaSidebar({
       </button>
       <nav className="arena-nav-mobile-title" aria-label="Turma atual">
         <button type="button" className="arena-live-classroom-link" onClick={onBack}
-          aria-label={`Voltar para a turma ${classroomName}`} title={`Voltar para a turma ${classroomName}`}>
-          <span className="arena-mobile-return"><InterfaceSymbol icon="back" size={20}/> Voltar para a turma</span><strong>{classroomName}</strong>
+          aria-label={`Voltar para a turma ${classroomName}`} title={`Voltar para a turma ${classroomName}`}
+          data-teach-gesture-surface={gestureEnabled && !menuOpen ? "arena" : undefined}>
+          <strong>{classroomName}</strong>
         </button>
       </nav>
       <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
@@ -224,6 +226,9 @@ export function ArenaSidebar({
           ])}
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
             <span className="arena-cockpit-nav-label">GERENCIAMENTO</span>
+            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onBack(); }}>
+              <span aria-hidden="true"><InterfaceSymbol icon="back" size={20} /></span><strong>Voltar para a turma</strong>
+            </button>
             <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
               <ArenaGlyph name="clock"/><span>Duração da sessão</span><strong>{sessionElapsed} / 4h</strong>
             </div>

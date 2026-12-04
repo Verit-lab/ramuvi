@@ -48,11 +48,12 @@ const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[
   { points: 20, label: "Desafio avançado", category: "CHALLENGE" },
 ];
 
-export function ArenaView({ data, classroomId, students, currentSession, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+export function ArenaView({ data, classroomId, students, currentSession, gestureEnabled = false, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
   data: ArenaData;
   classroomId: string;
   students: Student[];
   currentSession?: ArenaData["sessions"][number];
+  gestureEnabled?: boolean;
   sessionParticipants: SessionParticipant[];
   preferredActivityId?: string;
   onPreferredActivityChange: (activityId?: string) => void;
@@ -886,6 +887,10 @@ export function ArenaView({ data, classroomId, students, currentSession, session
       sidebar={
         <ArenaSidebar
           classroomName={classroom?.name ?? "Turma"}
+          gestureEnabled={gestureEnabled && activeDynamic === "draw" && Boolean(drawSession.state) &&
+            !activeTool && !drawSettingsOpen && !sessionQrOpen && !drawBusy && !currentDrawAttempt &&
+            !groupsDirty && !sessionBusy && !scoreBusy && !drawPresentationBusy && !mechanicsBusy &&
+            !realtimeBusy && !rankingBusy && !liveFlowBusy && !presenceBusyId && !projectorControl.pending}
           onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}

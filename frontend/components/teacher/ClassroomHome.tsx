@@ -134,8 +134,9 @@ function HomeShortcut({ title, description, action, onClick }: {
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageStudents, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, leaderboard, hub }: {
+export function ClassroomHome({ classroom, gestureEnabled = false, data, students, currentSession, onOpenArena, onManageClassroom, onManageStudents, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, leaderboard, hub }: {
   classroom: Classroom;
+  gestureEnabled?: boolean;
   data: ArenaData;
   students: Student[];
   currentSession?: ArenaData["sessions"][number];
@@ -173,7 +174,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas sessões ficam desabilitadas até a reativação.</span></div>
         </div>
       )}
-      <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero">
+      <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero" data-teach-gesture-surface={gestureEnabled ? "classroom" : undefined}>
         <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph"><ClassroomSymbol icon={classroomTheme.icon} /></span>
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
