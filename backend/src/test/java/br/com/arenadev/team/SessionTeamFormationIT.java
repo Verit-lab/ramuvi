@@ -107,8 +107,14 @@ class SessionTeamFormationIT {
         mechanics.organizeGroups(fx.sessionId(), 2);
         assertThat(teams.list(fx.sessionId())).hasSize(2);
 
+        mechanics.organizeGroups(fx.sessionId(), 1);
+        assertThat(teams.list(fx.sessionId())).isEmpty();
+        mechanics.organizeGroups(fx.sessionId(), 2);
+        assertThat(teams.list(fx.sessionId())).hasSize(2);
+        mechanics.setGroups(fx.sessionId(), fx.studentIds().stream().map(List::of).toList());
+        assertThat(teams.list(fx.sessionId())).isEmpty();
+        mechanics.organizeGroups(fx.sessionId(), 2);
         mechanics.setGroups(fx.sessionId(), List.of(fx.studentIds()));
-
         assertThat(teams.list(fx.sessionId())).isEmpty();
     }
 

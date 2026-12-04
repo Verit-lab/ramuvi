@@ -70,7 +70,7 @@ export default function ArenaApp() {
   const [apiError, setApiError] = useState("");
   const [arenaActivityId, setArenaActivityId] = useState<string | undefined>();
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>("system");
-  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false });
+  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false, sessionTeams: false });
 
   useEffect(() => {
     if (!teacherSession) return;
@@ -673,6 +673,7 @@ export default function ArenaApp() {
           {view === "arena" && (
             activeClassroom ? (
               <ArenaView
+                teamsEnabled={capabilities.sessionTeams}
                 data={data}
                 classroomId={activeClassroom.id}
                 students={arenaStudents}

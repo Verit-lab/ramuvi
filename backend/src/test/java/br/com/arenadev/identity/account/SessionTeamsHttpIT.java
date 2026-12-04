@@ -48,10 +48,14 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         var room = classrooms.create("Equipes " + UUID.randomUUID(), null);
         var ana = students.create(null, "Ana", null);
         var bia = students.create(null, "Bia", null);
+        var caio = students.create(null, "Caio", null);
+        var dora = students.create(null, "Dora", null);
         classrooms.enroll(room.id(), ana.id());
         classrooms.enroll(room.id(), bia.id());
-        var session = sessions.start(room.id(), "Aula", Set.of(ana.id(), bia.id()));
-        mechanics.setGroups(session.id(), List.of(List.of(ana.id()), List.of(bia.id())));
+        classrooms.enroll(room.id(), caio.id());
+        classrooms.enroll(room.id(), dora.id());
+        var session = sessions.start(room.id(), "Aula", Set.of(ana.id(), bia.id(), caio.id(), dora.id()));
+        mechanics.setGroups(session.id(), List.of(List.of(ana.id(), bia.id()), List.of(caio.id(), dora.id())));
         return session.id();
     }
 
@@ -67,6 +71,8 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         var anonymous = new Browser(client(), null);
         var student = student("google", "teams-" + UUID.randomUUID(), null, null, "Aluna");
         assertThat(get(anonymous, base).statusCode()).isEqualTo(401);
+        assertThat(get(student, "/api/teacher/capabilities").statusCode()).isEqualTo(403);
+        assertThat(get(teacher, "/api/teacher/capabilities").body()).contains("\"sessionTeams\":true");
         assertThat(get(student, base).statusCode()).isEqualTo(403);
         assertThat(send(student.client(), "PATCH", path, payload, student.csrf()).statusCode()).isEqualTo(403);
         assertThat(send(teacher.client(), "PATCH", path, payload, null).statusCode()).isEqualTo(403);

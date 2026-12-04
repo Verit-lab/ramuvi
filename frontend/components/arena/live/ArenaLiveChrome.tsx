@@ -58,6 +58,7 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
 }
 
 type ArenaSidebarProps = {
+  teamsEnabled?: boolean;
   classroomName: string;
   gestureEnabled?: boolean;
   onBack: () => void;
@@ -81,7 +82,7 @@ type ArenaSidebarProps = {
 };
 
 export function ArenaSidebar({
-  classroomName, gestureEnabled = false, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
+  classroomName, teamsEnabled = false, gestureEnabled = false, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
   materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
@@ -147,13 +148,14 @@ export function ArenaSidebar({
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
     const active = arenaNavEntryActive(item, activeDynamic, activeTool);
+    const label = teamsEnabled && item.id === "groups" ? "Equipes" : item.label;
     return <button key={item.id} type="button" className={[active ? "active" : "", item.wide ? "arena-nav-wide" : ""].filter(Boolean).join(" ")}
-      aria-current={active ? "page" : undefined} aria-label={item.label} title={item.label}
+      aria-current={active ? "page" : undefined} aria-label={label} title={label}
       onClick={() => item.kind === "dynamic"
         ? pickDynamic(item.target)
         : pickTool(item.target)}>
       <span aria-hidden="true"><ArenaGlyph name={item.icon} /></span>
-      <strong>{item.label}</strong>
+      <strong>{label}</strong>
     </button>;
   };
 

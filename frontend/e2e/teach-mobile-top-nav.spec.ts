@@ -1076,3 +1076,74 @@ test("I4.R5d: saved activity publication is explicit, versioned and feature-gate
   await expect(panel.getByRole("button",{name:"Publicar janela"})).toHaveCount(0);
   expect(writes).toBe(2);
 });
+
+test("I5.2b: Teams reuses formation, persists identity, and keeps late participants assignable", async ({page}) => {
+  const classroom = await mockLiveGestureSession(page);
+  const id = "22222222-2222-4222-8222-222222222222";
+  const students = Array.from({length:5},(_,i)=>({id:"student-"+(i+1),name:"Aluno "+(i+1),nickname:null,registration:"QA"+i,active:true}));
+  const participants = students.map((s,i)=>({id:"participant-"+i,studentId:s.id,sessionId:id,name:s.name,displayName:s.name,present:true,connected:true}));
+  const session = {id,classroomId:classroom.id,title:"Sessão Teams",status:"ACTIVE",startedAt:new Date().toISOString(),endedAt:null};
+  await page.route("**/api/teacher/capabilities",route=>route.fulfill({json:{sessionTeams:true}}));
+  await page.route("**/api/dashboard/bootstrap",route=>route.fulfill({json:{classrooms:[classroom],students,enrollments:students.map(s=>({id:"e"+s.id,classroomId:classroom.id,studentId:s.id,active:true})),sessions:[session],sessionParticipants:participants,scoreEvents:[],activities:[]}}));
+  await page.route("**/api/sessions/"+id+"/participants",route=>route.fulfill({json:participants}));
+  await page.route("**/api/auth/csrf",route=>route.fulfill({json:{token:"qa-csrf"}}));
+  let groups:string[][] = [["student-1","student-2"],["student-3","student-4"]];
+  const teamData=()=>groups.map((studentIds,i)=>({id:"team-"+i,name:i===0?"Cometas":"Equipe 2",colorKey:i===0?"petroleo":"ouro",shapeKey:i===0?"circulo":"quadrado",position:i,studentIds}));
+  let teams=teamData(), patches=0, saves=0;
+  const runtime=()=>({sessionId:id,drawCounts:{},answeredQuestionIds:[],groups,groupSize:Math.max(...groups.map(g=>g.length)),selectorPresentation:"GRID_SPOTLIGHT"});
+  await page.route("**/api/sessions/"+id+"/mechanics",route=>route.fulfill({json:runtime()}));
+  await page.route("**/api/sessions/"+id+"/teams",route=>route.fulfill({json:teams}));
+  await page.route("**/api/sessions/"+id+"/teams/*",route=>{
+    patches++;
+    expect(route.request().method()).toBe("PATCH");
+    const input=route.request().postDataJSON();
+    expect(input).toEqual({name:"Orion",colorKey:"violeta",shapeKey:"estrela"});
+    teams=teams.map((t,i)=>i===0?{...t,...input}:t);
+    return route.fulfill({json:teams[0]});
+  });
+  await page.route("**/api/sessions/"+id+"/mechanics/groups",route=>{
+    saves++;
+    expect(route.request().method()).toBe("PUT");
+    groups=route.request().postDataJSON().groups;
+    expect(groups).toEqual([["student-1","student-2","student-5"],["student-3","student-4"]]);
+    teams=teams.map((t,i)=>({...t,studentIds:groups[i]}));
+    return route.fulfill({json:{groups,runtime:runtime()}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("button",{name:"Equipes",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Equipes",exact:true});
+  await expect(dialog.getByText("Cometas",{exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Editar identidade de Cometas"}).click();
+  await dialog.getByLabel("Nome",{exact:true}).fill("Orion");
+  await dialog.getByRole("combobox",{name:"Cor",exact:true}).selectOption("violeta");
+  await dialog.getByRole("combobox",{name:"Forma",exact:true}).selectOption("estrela");
+  await dialog.getByRole("button",{name:"Salvar identidade"}).click();
+  await expect(dialog.getByRole("button",{name:"Editar identidade de Orion"})).toBeVisible();
+  expect(patches).toBe(1);
+  await dialog.getByLabel("Atribuir Aluno 5").selectOption("0");
+  await expect(dialog.getByText("Salve a composição antes de editar as identidades.")).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Editar identidade de Orion"})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Salvar composição"}).click();
+  await expect(dialog.getByRole("button",{name:"Editar identidade de Orion"})).toBeVisible();
+  expect(saves).toBe(1);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("I5.2b: disabled capability retains legacy groups without team API", async ({page}) => {
+  const classroom=await mockLiveGestureSession(page);
+  let reads=0;
+  await page.route("**/api/sessions/*/teams",route=>{reads++;return route.fulfill({status:404});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("button",{name:"Organizar turma",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"Organizar turma"})).toBeVisible();
+  expect(reads).toBe(0);
+});

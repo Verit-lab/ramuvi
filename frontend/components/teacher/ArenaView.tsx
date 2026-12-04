@@ -6,6 +6,8 @@ import ArenaToolDrawer from "@/components/ArenaToolDrawer";
 import ParticipantSelectionExperience from "@/components/arena/selection/ParticipantSelectionExperience";
 import DrawSettingsDrawer from "@/components/arena/selection/DrawSettingsDrawer";
 import RankingPanel from "@/components/arena/ranking/RankingPanel";
+import TeamIdentityEditor from "@/components/arena/teams/TeamIdentityEditor";
+import { fetchSessionTeams, matchingTeam, updateSessionTeam, type SessionTeam, type TeamIdentityInput } from "@/lib/session-teams-api";
 import ArenaContextRail from "@/components/arena/live/ArenaContextRail";
 import { useArenaRealtime } from "@/components/arena/live/useArenaRealtime";
 import { useProjectorControl } from "@/components/arena/live/useProjectorControl";
@@ -48,7 +50,8 @@ const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[
   { points: 20, label: "Desafio avançado", category: "CHALLENGE" },
 ];
 
-export function ArenaView({ data, classroomId, students, currentSession, gestureEnabled = false, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+export function ArenaView({ teamsEnabled = false, data, classroomId, students, currentSession, gestureEnabled = false, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+  teamsEnabled?: boolean;
   data: ArenaData;
   classroomId: string;
   students: Student[];
@@ -87,6 +90,8 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
   const [groups, setGroups] = useState<string[][]>(currentSession?.groups ?? []);
   const [groupSize, setGroupSize] = useState(currentSession?.groupSize ?? 2);
   const [groupsDirty, setGroupsDirty] = useState(false);
+  const [teamSnapshot, setTeamSnapshot] = useState<{ key: string; teams: SessionTeam[]; error: boolean } | null>(null);
+  const [teamReload, setTeamReload] = useState(0);
   const [bossName, setBossName] = useState("Spaghetti Code");
   const [bossHp, setBossHp] = useState(100);
   const [sessionBusy, setSessionBusy] = useState(false);
@@ -289,6 +294,34 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
   // Every mechanics update builds a new groups array, so compare by value, and
   // never overwrite a composition the teacher has not saved yet (rc.6).
   const savedGroupsKey = JSON.stringify(currentSession?.groups ?? []);
+  const teamSessionId = currentSession?.id;
+  const teamKey = JSON.stringify([teamSessionId, savedGroupsKey, teamReload]);
+  const teamState = teamsEnabled && teamSnapshot?.key === teamKey ? teamSnapshot : null;
+  const persistedTeams = teamState?.teams ?? [];
+  useEffect(() => {
+    if (!teamsEnabled || !teamSessionId || activeTool !== "groups") return;
+    const controller = new AbortController();
+    void fetchSessionTeams(teamSessionId, controller.signal).then(
+      teams => { if (!controller.signal.aborted) setTeamSnapshot({key: teamKey, teams, error: false}); },
+      () => { if (!controller.signal.aborted) setTeamSnapshot({key: teamKey, teams: [], error: true}); },
+    );
+    return () => controller.abort();
+  }, [teamsEnabled, teamSessionId, activeTool, teamKey]);
+
+  async function saveTeamIdentity(id: string, input: TeamIdentityInput) {
+    if (!teamsEnabled || !teamSessionId || mechanicsBusy || groupsDirty || !teamState || teamState.error) return false;
+    setMechanicsBusy(true);
+    try {
+      const updated = await updateSessionTeam(teamSessionId, id, input);
+      setTeamSnapshot(previous => previous?.key === teamKey
+        ? {...previous, teams: previous.teams.map(team => team.id === id ? updated : team)} : previous);
+      notify("Identidade da equipe salva.");
+      return true;
+    } catch (error) {
+      notify(errorMessage(error), "error");
+      return false;
+    } finally { setMechanicsBusy(false); }
+  }
   const groupsSessionId = useRef(currentSession?.id);
   useEffect(() => {
     const sessionChanged = groupsSessionId.current !== currentSession?.id;
@@ -606,6 +639,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
 
   async function createGroups() {
     if (!currentSession || mechanicsBusy) return;
+    if (teamsEnabled && groupsDirty && !window.confirm("Substituir a composição ainda não salva?")) return;
     setMechanicsBusy(true);
     try {
       const result = await organizeGroupsApi(currentSession.id, groupSize);
@@ -617,6 +651,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
           ? mergeSessionMechanics(session, result.runtime)
           : session),
       }));
+      setTeamReload(value => value + 1);
       notify(groupSize === 1 ? "Organização individual ativada." : `${result.groups.length} grupo(s) organizado(s) com histórico persistido.`);
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -626,7 +661,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
   }
 
   function moveGroupMember(studentId: string, sourceIndex: number, targetIndex: number) {
-    if (sourceIndex === targetIndex || targetIndex < 0 || targetIndex >= groups.length) return;
+    if (mechanicsBusy || sourceIndex === targetIndex || targetIndex < 0 || targetIndex >= groups.length) return;
     if ((groups[targetIndex]?.length ?? 0) >= 12) {
       notify("Um grupo pode ter no máximo 12 participantes.");
       return;
@@ -641,6 +676,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
   }
 
   function addManualGroup() {
+    if (mechanicsBusy || (teamsEnabled && groups.length >= 12)) return;
     setGroups((current) => [...current, []]);
     setGroupsDirty(true);
   }
@@ -665,6 +701,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
           ? mergeSessionMechanics(session, result.runtime)
           : session),
       }));
+      setTeamReload(value => value + 1);
       notify("Composição dos grupos salva.");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -886,6 +923,7 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
     <ArenaLiveShell
       sidebar={
         <ArenaSidebar
+          teamsEnabled={teamsEnabled}
           classroomName={classroom?.name ?? "Turma"}
           gestureEnabled={gestureEnabled && activeDynamic === "draw" && Boolean(drawSession.state) &&
             !activeTool && !drawSettingsOpen && !sessionQrOpen && !drawBusy && !currentDrawAttempt &&
@@ -1556,30 +1594,47 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
 
       <ArenaToolDrawer
         open={activeTool === "groups"}
-        title="Organizar turma"
-        subtitle="Monte duplas e grupos mantendo a dinâmica principal visível."
+        title={teamsEnabled ? "Equipes" : "Organizar turma"}
+        subtitle={teamsEnabled ? "Organize os presentes e personalize as equipes desta sessão." : "Monte duplas e grupos mantendo a dinâmica principal visível."}
+        size={teamsEnabled ? "wide" : "default"}
         onClose={closeTool}
       >
         <div className="arena-tool-groups">
           <div className="group-controls">
             <label>
               Formato
-              <select className="select" value={groupSize} onChange={(event) => setGroupSize(Number(event.target.value))}>
+              <select className="select" value={groupSize} disabled={mechanicsBusy} onChange={(event) => setGroupSize(Number(event.target.value))}>
                 <option value={1}>Individual</option>
                 <option value={2}>Duplas</option>
                 <option value={3}>Trios</option>
                 <option value={4}>Grupos de 4</option>
                 <option value={5}>Grupos de 5</option>
+                {teamsEnabled && [6,7,8,9,10,11,12].map(size => <option key={size} value={size}>Grupos de {size}</option>)}
               </select>
             </label>
             <button className="button primary" disabled={mechanicsBusy} onClick={() => { void createGroups(); }}>
-              {groupSize === 1 ? "Ativar individual" : "Organizar turma"}
+              {groupSize === 1 ? "Ativar individual" : teamsEnabled ? "Formar equipes" : "Organizar turma"}
             </button>
           </div>
+          {teamsEnabled && <>
+            <p className="arena-team-help">De 2 a 12 equipes por sessão. O XP anterior permanece com a equipe original. Formação individual, grupo único ou mais de 12 grupos não geram equipes.</p>
+            {!teamState && <p role="status">Carregando identidades…</p>}
+            {teamState?.error && <div role="alert">Não foi possível carregar as identidades. <button type="button" className="button ghost" onClick={() => setTeamReload(value => value + 1)}>Tentar novamente</button></div>}
+            {groupsDirty && <p role="status">Salve a composição antes de editar as identidades.</p>}
+            {teamState && !teamState.error && !groupsDirty && groups.length > 0 && persistedTeams.length === 0 && <p role="status">{groups.length >= 2 && groups.length <= 12 && groups.some(group => group.length > 1) ? "Nenhuma equipe registrada nesta formação. Forme equipes novamente para criar identidades." : "Esta organização não possui equipes coletivas."}</p>}
+            {groups.length > 0 && sessionParticipants.filter(p => p.present && !groups.flat().includes(p.studentId)).map(p => {
+              const name = students.find(s => s.id === p.studentId)?.name ?? "Participante";
+              return <label key={p.studentId} className="arena-tool-group-member"><span>{name} · sem grupo</span><select className="select" aria-label={`Atribuir ${name}`} value="" disabled={mechanicsBusy} onChange={event => {
+                const index = Number(event.target.value);
+                if (event.target.value === "" || groups[index]?.length >= 12) return;
+                setGroups(current => current.map((group,i) => i === index ? [...group,p.studentId] : group)); setGroupsDirty(true);
+              }}><option value="">Atribuir a…</option>{groups.map((group,i)=><option key={i} value={i} disabled={group.length >= 12}>Grupo {i+1}</option>)}</select></label>;
+            })}
+          </>}
           {groups.length > 0 ? (
             <>
               <div className="arena-tool-groups-actions">
-                <button type="button" className="button ghost" disabled={mechanicsBusy} onClick={addManualGroup}>
+                <button type="button" className="button ghost" disabled={mechanicsBusy || (teamsEnabled && groups.length >= 12)} onClick={addManualGroup}>
                   + Novo grupo
                 </button>
                 <button
@@ -1592,20 +1647,22 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
                 </button>
               </div>
               <div className="groups-grid arena-tool-groups-grid">
-                {groups.map((group, index) => (
-                  <div className="group-card" key={index}>
-                    <b>{groupSize === 1 ? `INDIVIDUAL ${String(index + 1).padStart(2, "0")}` : `GRUPO ${String(index + 1).padStart(2, "0")}`}</b>
+                {groups.map((group, index) => {
+                  const team = teamsEnabled && !groupsDirty ? matchingTeam(persistedTeams, group) : undefined;
+                  return <div className="group-card" key={team?.id ?? index}>
+                    {team ? <TeamIdentityEditor key={team.id} team={team} disabled={mechanicsBusy} onSave={saveTeamIdentity}/> : <b>{groupSize === 1 ? `INDIVIDUAL ${String(index + 1).padStart(2, "0")}` : `GRUPO ${String(index + 1).padStart(2, "0")}`}</b>}
                     {group.length === 0 ? (
                       <span className="arena-tool-group-empty">Mova um participante para este grupo.</span>
                     ) : group.map((id) => {
                       const student = students.find((item) => item.id === id);
                       const name = student?.nickname || student?.name || "Participante";
                       return (
-                        <label className="arena-tool-group-member" key={id}>
+                        <div className="arena-tool-group-member" key={id}>
                           <span>{name}</span>
                           <select
                             className="select"
                             aria-label={`Mover ${name} para outro grupo`}
+                            disabled={mechanicsBusy}
                             value={index}
                             onChange={(event) => moveGroupMember(id, index, Number(event.target.value))}
                           >
@@ -1619,11 +1676,12 @@ export function ArenaView({ data, classroomId, students, currentSession, gesture
                               </option>
                             ))}
                           </select>
-                        </label>
+                          {teamsEnabled && !sessionParticipants.some(p => p.studentId === id && p.present) && <button type="button" className="button ghost" disabled={mechanicsBusy} onClick={() => {setGroups(current => current.map((items,i)=>i === index ? items.filter(member=>member !== id):items));setGroupsDirty(true);}}>Retirar ausente</button>}
+                        </div>
                       );
                     })}
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             </>
           ) : (

@@ -37,6 +37,7 @@ class SessionTeamsDisabledIT {
     @Autowired SessionRankingService ranking;
     @Autowired ApplicationContext context;
     @Autowired JdbcTemplate jdbc;
+    @Autowired br.com.arenadev.classroom.hub.TeacherCapabilitiesController capabilities;
 
     @Test
     void groupsDoNotCreateTeamsAndTheApiAndModeDoNotExist() {
@@ -51,6 +52,7 @@ class SessionTeamsDisabledIT {
         var groups = mechanics.organizeGroups(session.id(), 1);
 
         assertThat(groups.groups()).hasSize(2);
+        assertThat(capabilities.capabilities().getBody().sessionTeams()).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from session_teams where session_id = ?",
                 Integer.class, session.id())).isZero();
         assertThat(context.getBeanNamesForType(SessionTeamController.class)).isEmpty();

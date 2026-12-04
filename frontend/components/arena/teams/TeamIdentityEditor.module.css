@@ -1,0 +1,11 @@
+.identity {display:grid;gap:.65rem;min-width:0}
+.heading{display:flex;align-items:center;gap:.6rem;min-width:0}
+.title{flex:1;min-width:0;display:grid;gap:.15rem;overflow-wrap:anywhere}
+.title small{color:var(--muted);font-size:.75rem}
+.mark{width:30px;height:30px;flex:none;color:var(--text);background:var(--surface-2);border-radius:6px;padding:4px}
+.mark[data-color=petroleo]{color:#168786}.mark[data-color=ouro]{color:#a87a1e}.mark[data-color=coral]{color:#ca6457}.mark[data-color=violeta]{color:#9168c1}.mark[data-color=ceu]{color:#3288be}.mark[data-color=oliva]{color:#7b882d}
+.form{display:grid;gap:.65rem;padding-block:.65rem;border-block-start:1px solid var(--border)}
+.form label{display:grid;gap:.25rem;min-width:0}
+.form input,.form select{width:100%;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}
+.heading button,.actions button{min-height:44px}

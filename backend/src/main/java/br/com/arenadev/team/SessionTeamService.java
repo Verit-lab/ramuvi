@@ -82,7 +82,9 @@ public class SessionTeamService {
         List<SessionTeam> active = new ArrayList<>(
                 teamRepository.findBySessionIdAndArchivedAtIsNullOrderByPositionAsc(sessionId));
         int count = studentGroups == null ? 0 : studentGroups.size();
-        boolean formsTeams = count >= MIN_TEAMS && count <= MAX_TEAMS;
+        // Individual mode (all singleton groups) never creates collective identities.
+        boolean formsTeams = count >= MIN_TEAMS && count <= MAX_TEAMS
+                && studentGroups.stream().anyMatch(group -> group.size() > 1);
         int keep = formsTeams ? Math.min(count, active.size()) : 0;
         for (SessionTeam extra : active.subList(keep, active.size())) {
             extra.archive();
