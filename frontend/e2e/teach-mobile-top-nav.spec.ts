@@ -235,6 +235,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(contextNav.getByText("Voltar para a turma",{exact:true})).toBeVisible();
     await expect(contextNav.locator('svg[data-interface-symbol="back"]')).toHaveCount(1);
     await expect(trigger.locator('svg[data-interface-symbol="expand"]')).toHaveCount(1);
+    await expect(trigger.locator('svg[data-interface-symbol="tools"]')).toHaveCount(1);
     await expect(page.locator(".arena-live-topbar")).toBeHidden();
     await trigger.click();
     const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
@@ -247,6 +248,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     const wide = sheet.getByRole("button",{name:"Nuvem de Palavras",exact:true});
     await expect(wide).toHaveClass(/arena-nav-wide/);
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
+    await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"}).locator('svg[data-interface-symbol="close"]')).toHaveCount(1);
     await code.click();
     expect(await page.evaluate(()=>(window as Window & {qaClipboard?:string}).qaClipboard)).toBe("QA1234");
     await sheet.getByRole("button",{name:"Fechar menu da Arena"}).focus();

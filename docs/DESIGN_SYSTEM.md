@@ -236,3 +236,9 @@ No mobile até 48rem, o cabeçalho reúne símbolo e contexto da turma (retorno 
 ### Navegação modular — família E
 
 Back/forward/expand/collapse usam símbolos canônicos Ramuvi Interface, eixo segmentado e terminação transversal. Usar texto para indicar destino em retornos contextuais, ícone decorativo com alvo no controle, preservar chevron para detalhes e X para fechamento. Arena mobile mantém logo (Turmas) e Voltar para a turma (Home da turma), sem seta isolada. Não confundir navegação com ordenação, transferência ou mudança de versão.
+
+### Ramuvi Interface v2 — E Marco Segmentado (04/12/2026)
+
+Decisão aprovada: substituir os controles direcionais locais pela versão Marco Segmentado (ponta em três segmentos, barra de destino à frente); manter back/forward já aprovados. X com quatro braços separados; grade de ferramentas modular. Entry/logout de portal; settings, filter, search, activities e journey refinados; add preservado. Catálogo operacional de 40 IDs/40 SVGs (inclui alias chevron-down de expand), mais 16 símbolos Classroom sob a mesma gramática 24×24/1,75/currentColor. Preservar IDs e contrato de Classroom. Não modificar Marco institucional C4.3, lockups, paleta ou ouro da marca. Esta decisão substitui apenas as geometrias operacionais anteriores, não as regras de navegação.
+
+Uso: DialogCloseButton compartilhado e glyphs equivalentes da Arena consomem InterfaceSymbol; grade de turmas continua distinta da grade de ferramentas. Feedback de pressão em fechar com token motion-fast e prefers-reduced-motion, sem animação contínua. Animações expressivas futuras dependem de protótipo/aceite. Validação automatizada não substitui legibilidade em dispositivo físico. Migração dos demais glyphs de domínio é incremental.

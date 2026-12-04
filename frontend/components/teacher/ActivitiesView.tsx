@@ -511,7 +511,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           <button type="button" className="button primary teach-primary-action" onClick={openNewActivity}>+ Nova atividade</button>
           <input ref={fileInputRef} type="file" accept=".json,application/json" hidden aria-label="Arquivo JSON para importar atividade"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void importQuestionFile(file); }} />
-          <Menu align="start" trigger={props => <button {...props} type="button" className="button teach-secondary-action"><InterfaceSymbol icon="upload" size={18} /> Importar <InterfaceSymbol icon="chevron-down" size={14} /></button>}>
+          <Menu align="start" trigger={props => <button {...props} type="button" className="button teach-secondary-action"><InterfaceSymbol icon="upload" size={18} /> Importar <InterfaceSymbol icon={props["aria-expanded"] ? "collapse" : "expand"} size={18} /></button>}>
             <MenuItem icon={<InterfaceSymbol icon="upload" />} description="Selecionar arquivo JSON" onSelect={() => fileInputRef.current?.click()}>Importar arquivo</MenuItem>
             <MenuItem icon={<InterfaceSymbol icon="clipboard" />} description="Colar pacote de questões" onSelect={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</MenuItem>
           </Menu>

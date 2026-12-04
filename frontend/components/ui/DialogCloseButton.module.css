@@ -16,7 +16,9 @@
   opacity: 1;
   transition: background .15s, border-color .15s;
 }
-.close svg { width: 1.1rem; height: 1.1rem; }
+.close svg { width: 1.25rem; height: 1.25rem; transition: transform var(--motion-fast, 120ms) var(--ease-standard, ease-out); }
+.close:active:not(:disabled) svg { transform: scale(.9); }
+@media (prefers-reduced-motion: reduce) { .close, .close svg { transition: none; } .close:active:not(:disabled) svg { transform: none; } }
 .close:hover:not(:disabled) {
   background: var(--ds-surface-hover, var(--surface-3));
   border-color: var(--ds-border-strong, var(--accent));

@@ -2,6 +2,7 @@
 
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import styles from "./DialogCloseButton.module.css";
+import { InterfaceSymbol } from "./InterfaceSymbol";
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "aria-label"> & {
   label: string;
@@ -20,10 +21,7 @@ const DialogCloseButton = forwardRef<HTMLButtonElement, Props>(function DialogCl
       aria-label={label}
       title={title ?? label}
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
+      <InterfaceSymbol icon="close" size={20} />
     </button>
   );
 });

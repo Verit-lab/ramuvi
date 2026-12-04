@@ -5,6 +5,7 @@ import { ARENA_NAV_GROUPS, arenaNavEntryActive, type ArenaNavEntry } from "./are
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { Button, Menu, MenuItem } from "@/components/ui";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import type { InterfaceSymbolId } from "@/lib/interface-symbols";
 import RamuviLockup from "@/components/brand/RamuviLockup";
 import RamuviMark from "@/components/brand/RamuviMark";
 import styles from "./ArenaLiveChrome.module.css";
@@ -13,7 +14,11 @@ import type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
 
 export type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
 
+const SHARED_ARENA_GLYPHS: Partial<Record<ArenaGlyphName, InterfaceSymbolId>> = {"settings": "settings", "logout": "logout", "copy": "copy", "close": "close", "chevron-down": "expand", "activities": "activities", "journeys": "journey", "history": "history"};
+
 export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
+  const shared = SHARED_ARENA_GLYPHS[name];
+  if (shared) return <InterfaceSymbol icon={shared} size={18} />;
   const common = {
     fill: "none",
     stroke: "currentColor",
@@ -24,17 +29,12 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
 
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-      {name === "settings" && <><circle {...common} cx="12" cy="12" r="3"/><path {...common} d="m10 3-.7 2.5-2 .9L5 5.5 3 9l2 1.7v2.6L3 15l2 3.5 2.4-.9 1.9.9L10 21h4l.7-2.5 2-.9 2.3.9 2-3.5-2-1.7v-2.6L21 9l-2-3.5-2.4.9-1.9-.9L14 3z"/></>}
-      {name === "logout" && <path {...common} d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M10 12h10m-4-4 4 4-4 4"/>}
       {name === "stop" && <><circle {...common} cx="12" cy="12" r="9"/><rect {...common} x="9" y="9" width="6" height="6" rx=".7"/></>}
-      {name === "copy" && <><rect {...common} x="8" y="8" width="12" height="12" rx="2"/><path {...common} d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></>}
       {name === "qr" && <><path {...common} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7"/><path {...common} d="M6 6h1M17 6h1M6 17h1"/></>}
       {name === "clock" && <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="M12 6v6l4 2"/></>}
-      {name === "close" && <path {...common} d="m6 6 12 12M18 6 6 18"/>}
       {name === "play" && <path {...common} d="M7 4l14 8-14 8z"/>}
       {name === "resume" && <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="m10 8 6 4-6 4z"/></>}
       {name === "plug" && <path {...common} d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-6 6v4M6 11a6 6 0 0 0 6 6"/>}
-      {name === "chevron-down" && <path {...common} d="m6 9 6 6 6-6"/>}
       {name === "draw" && <><circle {...common} cx="12" cy="12" r="7" /><circle {...common} cx="12" cy="12" r="2.5" /><path {...common} d="M12 2v3M19 5l-2 2M22 12h-3" /></>}
       {name === "quiz" && <><path {...common} d="M9.5 9a2.7 2.7 0 1 1 4.7 1.8c-1.2 1-2.2 1.4-2.2 3" /><path {...common} d="M12 18h.01" /><circle {...common} cx="12" cy="12" r="9" /></>}
       {name === "learning-check" && <><circle {...common} cx="12" cy="12" r="8" /><path {...common} d="m8.5 12 2.2 2.2 4.8-5" /></>}
@@ -51,9 +51,6 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
       {name === "material" && <><path {...common} d="M4 5a3 3 0 0 1 3-2h13v17H7a3 3 0 0 0-3 2V5Z" /><path {...common} d="M4 19a3 3 0 0 1 3-2h13M8 7h8M8 11h6" /></>}
       {name === "evidence" && <><path {...common} d="M4 19V5M4 19h16M8 15l4-4 3 2 5-6" /><circle {...common} cx="20" cy="7" r="1" /></>}
       {name === "home" && <path {...common} d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1v-8Z" />}
-      {name === "activities" && <><path {...common} d="M10 6h10M10 12h10M10 18h10" /><path {...common} d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" /></>}
-      {name === "journeys" && <><circle {...common} cx="6" cy="18" r="2" /><circle {...common} cx="18" cy="6" r="2" /><path {...common} d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6" /></>}
-      {name === "history" && <><path {...common} d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" /><path {...common} d="M3.5 3.5v5h5M12 7.5V12l3 2" /></>}
       {name === "classrooms" && <><rect {...common} x="4" y="4" width="7" height="7" rx="1.5" /><rect {...common} x="13" y="4" width="7" height="7" rx="1.5" /><rect {...common} x="4" y="13" width="7" height="7" rx="1.5" /><rect {...common} x="13" y="13" width="7" height="7" rx="1.5" /></>}
       {name === "arena" && <><path {...common} d="M7 9h10a4 4 0 0 1 3.7 5.5l-1 2.5a2 2 0 0 1-3.2.8L14.8 16H9.2l-1.7 1.8a2 2 0 0 1-3.2-.8l-1-2.5A4 4 0 0 1 7 9Z" /><path {...common} d="M8 12v3M6.5 13.5h3M16 12h.01M18 14h.01" /></>}
     </svg>
@@ -176,7 +173,7 @@ export function ArenaSidebar({
         aria-label="Dinâmicas da Arena" aria-describedby="arena-current-dynamic"
         aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="arena-navigation-panel"
         onClick={() => setMenuOpen((value) => !value)}>
-        <span className="arena-nav-selector-symbol"><ArenaGlyph name="classrooms" /></span>
+        <span className="arena-nav-selector-symbol"><InterfaceSymbol icon="tools" size={24} /></span>
         <span className="arena-nav-selector-copy">
           <span>Dinâmicas da Arena</span>
           <strong id="arena-current-dynamic">{currentLabel}</strong>
