@@ -189,11 +189,12 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Validate offline reader with real HTTP, OIDC and PostgreSQL
+      - name: Validate offline reader and async activities with real HTTP, OIDC and PostgreSQL
         working-directory: backend
         env:
           RAMUVI_OFFLINE_BROWSER_FRONTEND: http://127.0.0.1:3000
-        run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT verify
+          RAMUVI_ASYNC_BROWSER_FRONTEND: http://127.0.0.1:3000
+        run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT,AsyncActivityBrowserIT verify
 
       - name: Run Chromium critical flows
         run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
