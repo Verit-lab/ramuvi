@@ -31,11 +31,12 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
             <div class="arena-nav-panel" data-open="true">
               <div class="arena-nav-panel-head"><strong>Menu da Arena</strong><button>×</button></div>
               <div class="arena-nav-scroll">
+                <div class="arena-nav-access"><div class="arena-nav-access-code"><small>Código de ingresso</small><strong>QA1234</strong></div><button aria-label="Copiar código da sessão QA1234">C</button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONTEÚDO</span><button><strong>Material da sessão</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">INTERAÇÕES</span><button><strong>Quiz</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONDUÇÃO</span><button><strong>Presença e acesso</strong></button></div>
-                <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">ACOMPANHAMENTO</span><button><strong>Evidências da aprendizagem</strong></button></div>
-                <div class="arena-cockpit-nav-group arena-nav-mobile-session"><button><strong>Encerrar sessão da Arena</strong></button></div>
+                <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">ACOMPANHAMENTO</span><button class="arena-nav-wide"><strong>Evidências da aprendizagem</strong></button></div>
+                <div class="arena-cockpit-nav-group arena-nav-mobile-session"><button class="arena-nav-wide arena-nav-danger"><strong>Encerrar sessão da Arena</strong></button></div>
               </div>
               <div class="arena-nav-professor">Professor</div>
             </div>
@@ -44,7 +45,6 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
             <header class="topbar app-topbar arena-live-topbar">
               <nav class="arena-live-context">
                 <button class="arena-live-classroom-link"><span>←</span><strong>Aprendizagem Profissional em Serviços de Vigilância</strong></button>
-                <button class="arena-live-session-code" aria-label="Copiar código da sessão QA1234"><small>Código</small><strong>QA1234</strong><span>⧉</span></button>
               </nav>
               <div class="topbar-actions arena-session-actions"><button>Projetar</button><button>Encerrar sessão</button></div>
             </header>
@@ -74,16 +74,13 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         groupVisible: items.every((el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0),
         overflow: document.documentElement.scrollWidth - innerWidth,
         railVisible: rect(".arena-cockpit-nav").width > 0,
-        sessionCodeVisible: getComputedStyle(document.querySelector(".arena-live-session-code")!).display !== "none",
-        codeHeight: rect(".arena-live-session-code").height,
-        codeBelowName: rect(".arena-live-session-code").top >= rect(".arena-live-classroom-link").bottom - 1,
-        codeContained: rect(".arena-live-session-code").left >= -1 && rect(".arena-live-session-code").right <= innerWidth + 1,
+        sessionCodeVisible: getComputedStyle(document.querySelector(".arena-nav-access")!).display !== "none",
+        codeHeight: rect(".arena-nav-access button").height,
+        codeAtTop: rect(".arena-nav-access").top >= rect(".arena-nav-panel-head").bottom - 1 && rect(".arena-nav-access").bottom <= items[0].getBoundingClientRect().top + 1,
+        codeContained: rect(".arena-nav-access button").left >= -1 && rect(".arena-nav-access button").right <= innerWidth + 1,
       };
     });
     expect(m.railVisible).toBe(true);
-    expect(m.sessionCodeVisible).toBe(true);
-    expect(m.codeHeight).toBeGreaterThanOrEqual(44);
-    expect(m.codeContained).toBe(true);
     expect(m.groupVisible).toBe(true);
     expect(m.within).toBe(true);
     expect(m.overflow).toBeLessThanOrEqual(1);
@@ -97,7 +94,10 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       expect(m.projectorTarget).toBe(true);
       expect(m.labelHidden).toBe(true);
       expect(m.sheet).toBe(true);
-      expect(m.codeBelowName).toBe(true);
+      expect(m.sessionCodeVisible).toBe(true);
+      expect(m.codeHeight).toBeGreaterThanOrEqual(44);
+      expect(m.codeContained).toBe(true);
+      expect(m.codeAtTop).toBe(true);
       // Short viewport: the last action stays reachable through the internal scroll.
       await page.setViewportSize({ width, height: 360 });
       const last = page.getByText("Encerrar sessão da Arena");
@@ -105,6 +105,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       await expect(last).toBeInViewport();
       await expect(page.locator(".arena-nav-panel-head")).toBeInViewport();
     } else {
+      expect(m.sessionCodeVisible).toBe(false);
       expect(m.triggerVisible).toBe(false);
       expect(m.projectorVisible).toBe(false);
     }

@@ -890,6 +890,9 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           teacherUsername={teacherUsername}
           sessionElapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
           sessionBusy={sessionBusy}
+          sessionCode={joinCode?.code}
+          onCopyCode={() => { void copySessionCode(); }}
+          onOpenQr={publicBaseUrl ? openSessionQr : undefined}
           materialAction={<ArenaContextualMaterial sessionId={currentSession.id} notify={notify} />}
           evidenceAction={<TeacherLearningOverview key={currentSession.id} sessionId={currentSession.id}
             onOpenLearningCheck={() => selectDynamic("learning-check")} />}
@@ -920,8 +923,6 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           elapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
           sessionBusy={sessionBusy}
           canProject={Boolean(joinCode)}
-          sessionCode={joinCode?.code}
-          onCopyCode={() => { void copySessionCode(); }}
           onBack={onBack}
           onToggleProjector={projectorControl.toggle}
           projectorActive={projectorControl.projecting}

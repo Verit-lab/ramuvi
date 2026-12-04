@@ -3194,7 +3194,6 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 .student-live-brand-row .student-connection { align-self:center; }
 .student-leave-icon { display:inline-flex; flex:0 0 44px; width:44px; height:44px; padding:0; align-items:center; justify-content:center; }
 .student-live-top .student-live-kicker { line-height:1.4; letter-spacing:.02em; }
-.student-live-code { display:block; color:var(--ds-text-secondary); font-size:.75rem; }
 .student-live-brand { display:flex; align-items:center; gap:8px; min-width:0; margin-inline-end:auto;font-weight:650; color:var(--ds-text-secondary); }
 .student-live-lockup { display:block; width:108px; max-width:100%; height:auto; color:var(--ds-text-primary); flex-shrink:0; }
 .student-live-top { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:12px; padding-bottom:0; border-bottom:0; }

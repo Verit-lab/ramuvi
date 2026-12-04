@@ -566,7 +566,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
                 </button>
               </div>
               <div className="student-live-top">
-                <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p><small className="student-live-code">Código {access.code}</small></div>
+                <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p></div>
               </div>
             </header>
 

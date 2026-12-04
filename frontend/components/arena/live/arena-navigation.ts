@@ -4,6 +4,7 @@ export type ArenaNavEntry = {
   id: string;
   label: string;
   icon: ArenaGlyphName;
+  wide?: boolean;
 } & (
   | {
     kind: "dynamic";
@@ -14,7 +15,7 @@ export type ArenaNavEntry = {
   | { kind: "tool"; target: Exclude<ArenaTool, null> }
 );
 
-export type ArenaNavGroupId = "interactions" | "gamification" | "conduct";
+export type ArenaNavGroupId = "conduct" | "interactions" | "followup";
 
 export type ArenaNavGroup = {
   id: ArenaNavGroupId;
@@ -30,26 +31,6 @@ export type ArenaNavGroup = {
  */
 export const ARENA_NAV_GROUPS: readonly ArenaNavGroup[] = [
   {
-    id: "interactions",
-    label: "INTERAÇÕES",
-    entries: [
-      // One entry for both Quiz modes; "Verificar aprendizagem" is the formative mode inside it.
-      { id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz", covers: ["learning-check"] },
-      { id: "poll", label: "Enquete", icon: "poll", kind: "dynamic", target: "poll" },
-      { id: "wordcloud", label: "Nuvem de Palavras", icon: "wordcloud", kind: "dynamic", target: "wordcloud" },
-      { id: "buzzer", label: "Buzzer", icon: "buzzer", kind: "dynamic", target: "buzzer" },
-    ],
-  },
-  {
-    id: "gamification",
-    label: "GAMIFICAÇÃO",
-    entries: [
-      { id: "boss", label: "Boss Battle", icon: "boss", kind: "dynamic", target: "boss" },
-      { id: "ranking", label: "Ranking", icon: "ranking", kind: "tool", target: "ranking" },
-      { id: "score", label: "Pontuação rápida", icon: "score", kind: "tool", target: "score" },
-    ],
-  },
-  {
     id: "conduct",
     label: "CONDUÇÃO",
     entries: [
@@ -57,6 +38,25 @@ export const ARENA_NAV_GROUPS: readonly ArenaNavGroup[] = [
       { id: "draw", label: "Sorteio", icon: "draw", kind: "dynamic", target: "draw" },
       { id: "timer", label: "Timer", icon: "timer", kind: "tool", target: "timer" },
       { id: "groups", label: "Organizar turma", icon: "groups", kind: "tool", target: "groups" },
+    ],
+  },
+  {
+    id: "interactions",
+    label: "INTERAÇÕES",
+    entries: [
+      { id: "quiz", label: "Quiz", icon: "quiz", kind: "dynamic", target: "quiz", covers: ["learning-check"] },
+      { id: "poll", label: "Enquete", icon: "poll", kind: "dynamic", target: "poll" },
+      { id: "wordcloud", label: "Nuvem de Palavras", icon: "wordcloud", kind: "dynamic", target: "wordcloud", wide: true },
+      { id: "buzzer", label: "Buzzer", icon: "buzzer", kind: "dynamic", target: "buzzer" },
+      { id: "boss", label: "Boss Battle", icon: "boss", kind: "dynamic", target: "boss" },
+    ],
+  },
+  {
+    id: "followup",
+    label: "ACOMPANHAMENTO",
+    entries: [
+      { id: "ranking", label: "Ranking", icon: "ranking", kind: "tool", target: "ranking" },
+      { id: "score", label: "Pontuação rápida", icon: "score", kind: "tool", target: "score" },
     ],
   },
 ];

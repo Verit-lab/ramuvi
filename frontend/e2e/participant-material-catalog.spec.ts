@@ -50,7 +50,7 @@ test("MAT03–05: participant catalog updates across tabs, revocation and reconn
     expect(exit!.x+exit!.width).toBeLessThanOrEqual(width);
     await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
   }
-  await expect(page.locator(".student-live-header").getByText("Código "+code)).toBeVisible();
+  await expect(page.locator(".student-live-header").getByText("Código "+code)).toHaveCount(0);
   await expect(page.locator(".student-material-count")).toHaveCount(0);
   page.once("dialog",dialog=>{ expect(dialog.message()).toContain("podem ser perdidas"); void dialog.dismiss(); });
   await page.getByRole("button",{name:"Sair da sessão"}).click();

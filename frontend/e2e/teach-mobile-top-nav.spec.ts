@@ -194,21 +194,31 @@ test("MOB24 refinement: teacher session code, projector icon and integrated shee
   const trigger=page.getByRole("button",{name:"Abrir menu da Arena"});
   const code=page.getByRole("button",{name:"Copiar código da sessão QA1234"});
   const projector=page.getByRole("button",{name:"Ativar projetor"});
-  await expect(code).toBeVisible();
   await expect(projector).toBeEnabled();
-  await code.click();
-  expect(await page.evaluate(()=>(window as Window & {qaClipboard?:string}).qaClipboard)).toBe("QA1234");
+  await expect(page.locator(".arena-live-topbar").getByText("QA1234")).toHaveCount(0);
+  await expect(code).toBeHidden();
   for (const theme of ["light","dark"]) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
     await expect(projector.locator(".arena-projector-toggle-label")).toBeHidden();
-    await expect(code).toBeInViewport();
     await trigger.click();
     const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
     await expect(sheet).toBeVisible();
+    await expect(code).toBeInViewport();
+    await expect(sheet.locator("[data-nav-group]")).toHaveCount(4);
+    expect(await sheet.locator("[data-nav-group]").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("data-nav-group")))).toEqual(["conduct","interactions","content","followup"]);
+    await expect(sheet.getByText("GAMIFICAÇÃO",{exact:true})).toHaveCount(0);
+    const wide = sheet.getByRole("button",{name:"Nuvem de Palavras",exact:true});
+    await expect(wide).toHaveClass(/arena-nav-wide/);
+    await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
+    await code.click();
+    expect(await page.evaluate(()=>(window as Window & {qaClipboard?:string}).qaClipboard)).toBe("QA1234");
+    await sheet.getByRole("button",{name:"Fechar menu da Arena"}).focus();
     await expect(page.locator(".arena-session-workspace")).toHaveAttribute("inert","");
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
     await expect(sheet.getByRole("button",{name:"Sorteio",exact:true})).toHaveAttribute("aria-current","page");
     await page.screenshot({path:testInfo.outputPath("mob24-teacher-"+theme+".png")});
+    await sheet.getByRole("button",{name:"Encerrar sessão da Arena"}).scrollIntoViewIfNeeded();
+    expect(await sheet.locator(".arena-nav-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -216,6 +226,7 @@ test("MOB24 refinement: teacher session code, projector icon and integrated shee
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   }
   await trigger.click();
+  await expect(code).toBeInViewport();
   await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Menu da Arena"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();

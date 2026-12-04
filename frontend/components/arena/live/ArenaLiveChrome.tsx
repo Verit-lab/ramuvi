@@ -23,6 +23,13 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
 
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      {name === "settings" && <><circle {...common} cx="12" cy="12" r="3"/><path {...common} d="m10 3-.7 2.5-2 .9L5 5.5 3 9l2 1.7v2.6L3 15l2 3.5 2.4-.9 1.9.9L10 21h4l.7-2.5 2-.9 2.3.9 2-3.5-2-1.7v-2.6L21 9l-2-3.5-2.4.9-1.9-.9L14 3z"/></>}
+      {name === "logout" && <path {...common} d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M10 12h10m-4-4 4 4-4 4"/>}
+      {name === "stop" && <><circle {...common} cx="12" cy="12" r="9"/><rect {...common} x="9" y="9" width="6" height="6" rx=".7"/></>}
+      {name === "copy" && <><rect {...common} x="8" y="8" width="12" height="12" rx="2"/><path {...common} d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></>}
+      {name === "qr" && <><path {...common} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7"/><path {...common} d="M6 6h1M17 6h1M6 17h1"/></>}
+      {name === "clock" && <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="M12 6v6l4 2"/></>}
+      {name === "close" && <path {...common} d="m6 6 12 12M18 6 6 18"/>}
       {name === "draw" && <><circle {...common} cx="12" cy="12" r="7" /><circle {...common} cx="12" cy="12" r="2.5" /><path {...common} d="M12 2v3M19 5l-2 2M22 12h-3" /></>}
       {name === "quiz" && <><path {...common} d="M9.5 9a2.7 2.7 0 1 1 4.7 1.8c-1.2 1-2.2 1.4-2.2 3" /><path {...common} d="M12 18h.01" /><circle {...common} cx="12" cy="12" r="9" /></>}
       {name === "learning-check" && <><circle {...common} cx="12" cy="12" r="8" /><path {...common} d="m8.5 12 2.2 2.2 4.8-5" /></>}
@@ -57,6 +64,9 @@ type ArenaSidebarProps = {
   materialAction: ReactNode;
   evidenceAction: ReactNode;
   projectorAction: ReactNode;
+  sessionCode?: string;
+  onCopyCode: () => void;
+  onOpenQr?: () => void;
   onGoDashboard: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
@@ -67,7 +77,7 @@ type ArenaSidebarProps = {
 
 export function ArenaSidebar({
   activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
-  materialAction, evidenceAction, projectorAction,
+  materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
 }: ArenaSidebarProps) {
@@ -94,7 +104,10 @@ export function ArenaSidebar({
         inerted.push(sibling);
       }
     }
-    panel?.querySelector<HTMLElement>("button")?.focus();
+    // Always open at the access controls, even after scrolling to session actions.
+    const scroll = panel?.querySelector<HTMLElement>(".arena-nav-scroll");
+    if (scroll) scroll.scrollTop = 0;
+    panel?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); closeMenu(); return; }
       if (event.key !== "Tab") return;
@@ -124,7 +137,7 @@ export function ArenaSidebar({
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
     const active = arenaNavEntryActive(item, activeDynamic, activeTool);
-    return <button key={item.id} type="button" className={active ? "active" : ""}
+    return <button key={item.id} type="button" className={[active ? "active" : "", item.wide ? "arena-nav-wide" : ""].filter(Boolean).join(" ")}
       aria-current={active ? "page" : undefined} aria-label={item.label} title={item.label}
       onClick={() => item.kind === "dynamic"
         ? pickDynamic(item.target)
@@ -158,39 +171,53 @@ export function ArenaSidebar({
         aria-label={menuOpen ? "Menu da Arena" : undefined}>
         <div className="arena-nav-panel-head">
           <strong>Menu da Arena</strong>
-          <button type="button" aria-label="Fechar menu da Arena" onClick={closeMenu}>×</button>
+          <button type="button" aria-label="Fechar menu da Arena" onClick={closeMenu}><ArenaGlyph name="close" /></button>
         </div>
         <div className="arena-nav-scroll" role="navigation" aria-label="Dinâmicas da Arena">
-          <div className="arena-cockpit-nav-group arena-nav-group-aula">
-            <span className="arena-cockpit-nav-label">CONTEÚDO</span>
-            <div className="arena-nav-slot" onClick={closeMenu}>{materialAction}</div>
-            <button type="button" className={activeDynamic === "runbook" ? "active" : ""}
-              aria-label="Roteiro da Arena" title="Roteiro da Arena" onClick={() => pickDynamic("runbook")}>
-              <span aria-hidden="true"><ArenaGlyph name="runbook" /></span><strong>Roteiro da Arena</strong>
-            </button>
+          <div className="arena-nav-access">
+            <div className="arena-nav-access-code">
+              <small>Código de ingresso</small>
+              <strong>{sessionCode || "Indisponível"}</strong>
+            </div>
+            {sessionCode && <button type="button" onClick={onCopyCode}
+              aria-label={`Copiar código da sessão ${sessionCode}`} title="Copiar código">
+              <ArenaGlyph name="copy" />
+            </button>}
+            {sessionCode && onOpenQr && <button type="button" aria-label="Mostrar QR Code da sessão"
+              title="Mostrar QR Code" onClick={() => { closeMenu(); onOpenQr(); }}><ArenaGlyph name="qr" /></button>}
           </div>
-          {ARENA_NAV_GROUPS.map((group) => (
+          {ARENA_NAV_GROUPS.flatMap((group) => [
+            ...(group.id === "followup" ? [
+              <div key="content" className="arena-cockpit-nav-group arena-nav-group-aula" data-nav-group="content">
+                <span className="arena-cockpit-nav-label">CONTEÚDO</span>
+                <div className="arena-nav-slot" onClick={closeMenu}>{materialAction}</div>
+                <button type="button" className={activeDynamic === "runbook" ? "active" : ""}
+                  aria-current={activeDynamic === "runbook" ? "page" : undefined}
+                  aria-label="Roteiro da Arena" title="Roteiro da Arena" onClick={() => pickDynamic("runbook")}>
+                  <span aria-hidden="true"><ArenaGlyph name="runbook" /></span><strong>Roteiro da Arena</strong>
+                </button>
+              </div>
+            ] : []),
             <div key={group.id} className="arena-cockpit-nav-group" data-nav-group={group.id}>
               <span className="arena-cockpit-nav-label">{group.label}</span>
               {group.entries.map(renderEntry)}
+              {group.id === "followup" && <div className="arena-nav-slot arena-nav-wide" onClick={closeMenu}>{evidenceAction}</div>}
             </div>
-          ))}
-          <div className="arena-cockpit-nav-group arena-nav-group-followup">
-            <span className="arena-cockpit-nav-label">ACOMPANHAMENTO</span>
-            <div className="arena-nav-slot" onClick={closeMenu}>{evidenceAction}</div>
-          </div>
+          ])}
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
-            <span className="arena-cockpit-nav-label">SESSÃO E CONTA</span>
-            <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas"><strong>{sessionElapsed} / 4h</strong></div>
-            <button type="button" onClick={() => { closeMenu(); onOpenSettings(); }}>
-              <span aria-hidden="true">⚙</span><strong>Configurações</strong>
+            <span className="arena-cockpit-nav-label">GERENCIAMENTO</span>
+            <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
+              <ArenaGlyph name="clock"/><span>Duração da sessão</span><strong>{sessionElapsed} / 4h</strong>
+            </div>
+            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onOpenSettings(); }}>
+              <span aria-hidden="true"><ArenaGlyph name="settings" /></span><strong>Configurações</strong>
             </button>
-            <button type="button" className="arena-nav-danger" disabled={sessionBusy}
+            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onLogout(); }}>
+              <span aria-hidden="true"><ArenaGlyph name="logout" /></span><strong>Sair da conta</strong>
+            </button>
+            <button type="button" className="arena-nav-danger arena-nav-wide" disabled={sessionBusy}
               onClick={() => { closeMenu(); onEndSession(); }}>
-              <span aria-hidden="true">×</span><strong>Encerrar sessão da Arena</strong>
-            </button>
-            <button type="button" onClick={() => { closeMenu(); onLogout(); }}>
-              <span aria-hidden="true">↪</span><strong>Sair da conta</strong>
+              <span aria-hidden="true"><ArenaGlyph name="stop" /></span><strong>Encerrar sessão da Arena</strong>
             </button>
           </div>
         </div>
@@ -203,8 +230,8 @@ export function ArenaSidebar({
               <span className="topbar-profile-chevron">⌄</span>
             </button>
           )}>
-            <MenuItem icon="⚙" description="Perfil, sistema e backup" onSelect={onOpenSettings}>Configurações</MenuItem>
-            <MenuItem icon="↪" danger description="Sair da conta do professor" onSelect={onLogout}>Sair</MenuItem>
+            <MenuItem icon={<ArenaGlyph name="settings"/>} description="Perfil, sistema e backup" onSelect={onOpenSettings}>Configurações</MenuItem>
+            <MenuItem icon={<ArenaGlyph name="logout"/>} danger description="Sair da conta do professor" onSelect={onLogout}>Sair</MenuItem>
           </Menu>
         </div>
       </div>
@@ -222,8 +249,6 @@ type ArenaSessionHeaderProps = {
   projectorActive: boolean;
   projectorPending: boolean;
   onEndSession: () => void;
-  sessionCode?: string;
-  onCopyCode: () => void;
 };
 
 type ArenaProjectorButtonProps = {
@@ -270,8 +295,6 @@ export function ArenaSessionHeader({
   projectorActive,
   projectorPending,
   onEndSession,
-  sessionCode,
-  onCopyCode,
 }: ArenaSessionHeaderProps) {
   return (
     <header className="topbar app-topbar arena-live-topbar">
@@ -286,12 +309,6 @@ export function ArenaSessionHeader({
           <span aria-hidden="true">←</span>
           <strong>{classroomName}</strong>
         </button>
-        {sessionCode && (
-          <button type="button" className="arena-live-session-code" onClick={onCopyCode}
-            aria-label={`Copiar código da sessão ${sessionCode}`} title="Copiar código da sessão">
-            <small>Código</small><strong>{sessionCode}</strong><span aria-hidden="true">⧉</span>
-          </button>
-        )}
       </nav>
 
       <div className="topbar-actions arena-session-actions">

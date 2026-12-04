@@ -349,27 +349,6 @@
   color: var(--ds-accent-text);
   font-size: 1.1rem;
 }
-.arena-live-topbar .arena-live-context > .arena-live-session-code {
-  display: inline-flex;
-  flex: 0 0 auto;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  margin-left: .5rem;
-  align-items: center;
-  gap: .35rem;
-  padding: 0 .6rem;
-  border: 1px solid var(--ds-border, var(--border));
-  border-radius: .65rem;
-  background: transparent;
-  color: var(--ds-text-primary, var(--text));
-  font: inherit;
-  font-size: .8rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.arena-live-session-code small { color: var(--ds-text-secondary, var(--muted)); }
-.arena-live-session-code strong { user-select: all; letter-spacing: .04em; }
-.arena-live-session-code:focus-visible,
 .arena-live-classroom-link:focus-visible {
   outline: 2px solid var(--ds-accent, var(--accent));
   outline-offset: 2px;
@@ -398,9 +377,11 @@
     overflow-wrap: anywhere;
     line-height: 1.35;
   }
-  .arena-live-topbar .arena-live-context > .arena-live-session-code {
-    justify-self: start;
-    margin-inline-start: 0;
+  .arena-content-full .arena-live-classroom-link > strong {
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }
 
@@ -411,7 +392,8 @@
 .arena-nav-menu-backdrop,
 .arena-nav-panel-head,
 .arena-nav-mobile-session,
-.arena-nav-mobile-title { display: none; }
+.arena-nav-mobile-title,
+.arena-nav-access { display: none; }
 .arena-nav-slot { min-width: 0; }
 .arena-nav-slot > div { width: 100%; }
 .arena-nav-slot button {
@@ -587,7 +569,7 @@
     max-width: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: .85rem;
+    gap: .45rem;
     margin: 0;
     padding: .25rem 0 calc(1rem + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
@@ -603,7 +585,7 @@
     grid-template-columns: repeat(2, minmax(0,1fr));
     align-content: start;
     gap: .2rem;
-    padding: 0 0 .75rem;
+    padding: 0 0 .35rem;
     border: 0;
     border-bottom: 1px solid var(--ds-border, var(--border));
   }
@@ -614,6 +596,8 @@
     width: auto;
     height: auto;
     padding: .35rem .5rem;
+    font-size: .7rem;
+    letter-spacing: .06em;
     clip: auto;
     overflow: visible;
   }
@@ -624,8 +608,8 @@
     min-height: 2.75rem;
     align-items: center;
     justify-content: flex-start;
-    gap: .65rem;
-    padding: .55rem .7rem;
+    gap: .5rem;
+    padding: .4rem .5rem;
     text-align: left;
   }
   .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > strong {
@@ -635,16 +619,52 @@
     height: auto;
     clip: auto;
     overflow: visible;
-    font-size: .9rem;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.35;
     white-space: normal;
   }
   .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > span { flex: 0 0 1.25rem; }
+  .arena-content-full .arena-nav-panel .arena-nav-wide { grid-column: 1 / -1; }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > span {
+    background: transparent; border: 0; box-shadow: none;
+  }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button.active {
+    border: 1px solid transparent;
+    box-shadow: none;
+    background: var(--ds-selected-surface, var(--surface-2));
+    color: var(--ds-accent-text);
+  }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button.active > span {
+    background: transparent; border: 0; box-shadow: none;
+  }
+  .arena-nav-access {
+    display: flex; align-items: center; gap: .25rem; flex: 0 0 auto;
+    padding: .5rem .5rem .5rem .75rem;
+    border: 1px solid var(--ds-border, var(--border));
+    border-radius: .65rem; background: var(--ds-surface-subtle, var(--surface-2));
+  }
+  .arena-nav-access-code { display: grid; gap: .15rem; flex: 1; min-width: 0; }
+  .arena-nav-access-code small { font-size: .75rem; color: var(--ds-text-secondary, var(--muted)); }
+  .arena-nav-access-code strong { font-size: 1rem; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+  .arena-nav-access button {
+    display: grid; place-items: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem;
+    background: transparent; border: 1px solid transparent; border-radius: .5rem;
+    color: var(--ds-accent-text); cursor: pointer;
+  }
+  .arena-nav-access button:focus-visible { outline: 2px solid var(--ds-focus, var(--accent)); outline-offset: -2px; }
   .arena-nav-mobile-session { display: grid; }
   .arena-nav-mobile-session .arena-nav-elapsed {
     grid-column: 1 / -1;
-    padding: .5rem .7rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+    padding: .35rem .5rem;
     color: var(--ds-text-secondary, var(--muted));
-    font-size: .85rem;
+    font-size: .75rem;
+  }
+  .arena-nav-mobile-session .arena-nav-elapsed strong { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .arena-content-full .arena-nav-panel .arena-nav-mobile-session > button.arena-nav-danger {
+    margin-top: .35rem; border: 1px solid color-mix(in srgb, var(--ds-danger, #ff8a92) 35%, transparent);
+    justify-content: center;
   }
   .arena-nav-mobile-session .arena-nav-danger,
   .arena-nav-mobile-session .arena-nav-danger strong {

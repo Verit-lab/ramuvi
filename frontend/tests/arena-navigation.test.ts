@@ -11,9 +11,9 @@ const groupOf = (id: string) => ARENA_NAV_GROUPS.find((group) => group.entries.s
 const entry = (id: string) => ARENA_NAV_ENTRIES.find((item) => item.id === id) as ArenaNavEntry;
 
 test("v0.12.6 navigation groups entries by pedagogical purpose", () => {
-  assert.deepEqual(ARENA_NAV_GROUPS.map((group) => group.id), ["interactions", "gamification", "conduct"]);
-  for (const id of ["quiz", "poll", "wordcloud", "buzzer"]) assert.equal(groupOf(id), "interactions", id);
-  for (const id of ["boss", "ranking", "score"]) assert.equal(groupOf(id), "gamification", id);
+  assert.deepEqual(ARENA_NAV_GROUPS.map((group) => group.id), ["conduct", "interactions", "followup"]);
+  for (const id of ["quiz", "poll", "wordcloud", "buzzer", "boss"]) assert.equal(groupOf(id), "interactions", id);
+  for (const id of ["ranking", "score"]) assert.equal(groupOf(id), "followup", id);
   for (const id of ["attendance", "draw", "timer", "groups"]) assert.equal(groupOf(id), "conduct", id);
 });
 

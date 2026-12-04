@@ -71,7 +71,7 @@ test("Professor Arena cockpit exposes dynamics and transversal tools together", 
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const registry = read("components/arena/live/arena-navigation.ts");
   // v0.12.6: one canonical, grouped registry rendered by the single sidebar (desktop + mobile).
-  assert.match(chrome, /ARENA_NAV_GROUPS\.map\(\(group\)/);
+  assert.match(chrome, /ARENA_NAV_GROUPS\.flatMap\(\(group\)/);
   assert.match(chrome, /group\.entries\.map\(renderEntry\)/);
 
   for (const label of [

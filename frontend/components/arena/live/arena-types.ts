@@ -19,6 +19,13 @@ export type ArenaGlyphName =
   | "score"
   | "material"
   | "evidence"
+  | "settings"
+  | "logout"
+  | "stop"
+  | "copy"
+  | "qr"
+  | "clock"
+  | "close"
   // 11.7: shared with the teacher shell (classroom tabs and global nav).
   | "home"
   | "activities"
