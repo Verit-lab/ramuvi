@@ -19,6 +19,9 @@ import java.util.Map;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipantRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
+import br.com.arenadev.session.SessionParticipant;
+import br.com.arenadev.team.SessionTeamMemberRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +48,8 @@ public class ScoreEventService {
     private final SessionRankingService rankingService;
     private final SessionEventService sessionEvents;
     private final JdbcTemplate jdbc;
+    private final SessionTeamMemberRepository teamMemberRepository;
+    private final boolean teamsEnabled;
 
     public ScoreEventService(
             ScoreEventRepository scoreEventRepository,
@@ -57,7 +62,9 @@ public class ScoreEventService {
             ActivityQuestionRepository activityQuestionRepository,
             SessionRankingService rankingService,
             SessionEventService sessionEvents,
-            JdbcTemplate jdbc
+            JdbcTemplate jdbc,
+            SessionTeamMemberRepository teamMemberRepository,
+            @Value("${app.session-teams.enabled:false}") boolean teamsEnabled
     ) {
         this.scoreEventRepository = scoreEventRepository;
         this.classroomRepository = classroomRepository;
@@ -70,6 +77,8 @@ public class ScoreEventService {
         this.rankingService = rankingService;
         this.sessionEvents = sessionEvents;
         this.jdbc = jdbc;
+        this.teamMemberRepository = teamMemberRepository;
+        this.teamsEnabled = teamsEnabled;
     }
 
     @Transactional(readOnly = true)
@@ -224,6 +233,8 @@ public class ScoreEventService {
                 original.getQuestionRef(),
                 original
         );
+        // A reversão herda a equipe do original, mesmo que a formação tenha mudado depois.
+        reversal.assignTeam(original.getTeam());
         if (requestId != null) reversal.setReversalRequestId(requestId);
         ScoreEvent saved = scoreEventRepository.saveAndFlush(reversal);
         if (original.getSession() != null) {
@@ -256,22 +267,22 @@ public class ScoreEventService {
         }
 
         ClassSession session = null;
+        SessionParticipant participant = null;
         if (command.sessionId() != null) {
             session = sessionRepository.findById(command.sessionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."));
             if (!session.getClassroom().getId().equals(classroom.getId())) {
                 throw new IllegalArgumentException("Sessão não pertence à turma informada.");
             }
-            if (!participantRepository.existsBySessionIdAndStudentId(session.getId(), student.getId())) {
-                throw new IllegalArgumentException("Aluno não pertence à sessão informada.");
-            }
+            participant = participantRepository.findBySessionIdAndStudentId(session.getId(), student.getId())
+                    .orElseThrow(() -> new IllegalArgumentException("Aluno não pertence à sessão informada."));
         }
 
         String activityRef = validateActivityReference(classroom, command.activityId());
         String questionRef = validateQuestionReference(activityRef, command.questionId());
 
         ScoreSource source = command.source() == null ? ScoreSource.MANUAL : command.source();
-        return new ScoreEvent(
+        ScoreEvent event = new ScoreEvent(
                 classroom,
                 student,
                 session,
@@ -283,6 +294,13 @@ public class ScoreEventService {
                 questionRef,
                 null
         );
+        // ADR-0099: instantâneo da equipe atual. Sem equipe (ou flag desligada) fica nulo,
+        // sem atribuição retroativa quando o aluno entrar numa equipe depois.
+        if (teamsEnabled && participant != null) {
+            teamMemberRepository.findActiveTeam(session.getId(), participant.getId())
+                    .ifPresent(event::assignTeam);
+        }
+        return event;
     }
 
     private String validateActivityReference(Classroom classroom, String value) {

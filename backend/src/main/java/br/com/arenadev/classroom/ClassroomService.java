@@ -160,10 +160,13 @@ public class ClassroomService {
         deleteBySession("session_events", id);
 
         jdbcTemplate.update("delete from group_history where classroom_id = ?", id);
+        // ADR-0099: membros antes dos participantes; equipes depois do ledger que as referencia.
+        deleteBySession("session_team_members", id);
         deleteBySession("session_participants", id);
 
         // ScoreEvent é a verdade de XP; só é removido no hard delete explicitamente confirmado.
         jdbcTemplate.update("delete from score_events where classroom_id = ?", id);
+        deleteBySession("session_teams", id);
         jdbcTemplate.update("delete from class_sessions where classroom_id = ?", id);
 
         jdbcTemplate.update("delete from external_result_imports where classroom_id = ?", id);

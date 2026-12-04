@@ -92,6 +92,10 @@ app:
   classroom-hub:
     # Central da Turma: read model, iniciar/retomar/trocar aula a partir da turma.
     enabled: ${APP_CLASSROOM_HUB_ENABLED:false}
+  session-teams:
+    # ADR-0099 (v0.14): equipes da aula e placar por equipe. OFF: API de equipes 404,
+    # placar só INDIVIDUAL/OFF e score_events.team_id sempre nulo (rollback = desligar).
+    enabled: ${APP_SESSION_TEAMS_ENABLED:false}
   live-member-join:
     # Aluno OIDC matriculado entra na aula ativa sem código. Exige também OIDC e enrollment-claim.
     enabled: ${APP_LIVE_MEMBER_JOIN_ENABLED:false}

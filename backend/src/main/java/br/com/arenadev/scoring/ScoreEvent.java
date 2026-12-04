@@ -3,6 +3,7 @@ package br.com.arenadev.scoring;
 import br.com.arenadev.classroom.Classroom;
 import br.com.arenadev.classroom.Student;
 import br.com.arenadev.session.ClassSession;
+import br.com.arenadev.team.SessionTeam;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,6 +38,11 @@ public class ScoreEvent {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id")
     private ClassSession session;
+
+    /** ADR-0099: instantâneo da equipe do aluno no lançamento; nulo sem equipe ou com a flag desligada. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private SessionTeam team;
 
     @Column(nullable = false)
     private int points;
@@ -109,6 +115,14 @@ public class ScoreEvent {
     public String getActivityRef() { return activityRef; }
     public String getQuestionRef() { return questionRef; }
     public ScoreEvent getReversalOf() { return reversalOf; }
+    public SessionTeam getTeam() { return team; }
+    public void assignTeam(SessionTeam value) {
+        if (value == null) return;
+        if (session == null || !value.getSession().getId().equals(session.getId())) {
+            throw new IllegalArgumentException("A equipe do lançamento deve pertencer à mesma aula.");
+        }
+        team = value;
+    }
     public UUID getCreateRequestId() { return createRequestId; }
     public void setCreateRequestId(UUID requestId) {
         if (reversalOf != null || requestId == null) {

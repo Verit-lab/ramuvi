@@ -186,7 +186,7 @@ class ReleaseLineageTests(unittest.TestCase):
             (migrations / "V88__unexpected.sql").write_text("select 1;\n")
             self.assertNotEqual(verify().returncode, 0)
             (migrations / "V88__unexpected.sql").unlink()
-            for name in ("V89__activity_availability.sql", "V90__participant_credential_provenance.sql"):
+            for name in ("V89__activity_availability.sql", "V90__participant_credential_provenance.sql", "V91__session_teams.sql"):
                 migration = migrations / name
                 original_sql = migration.read_text()
                 migration.write_text(original_sql + "\nupdate students set active=false;\n")
@@ -195,7 +195,7 @@ class ReleaseLineageTests(unittest.TestCase):
                 migration.unlink()
                 self.assertNotEqual(verify().returncode, 0)
                 migration.write_text(original_sql)
-            (migrations / "V91__session_teams.sql").write_text("select 1;\n")
+            (migrations / "V92__unexpected.sql").write_text("select 1;\n")
             self.assertNotEqual(verify().returncode, 0)
 
     def test_every_registered_heir_has_an_executable_contract(self):

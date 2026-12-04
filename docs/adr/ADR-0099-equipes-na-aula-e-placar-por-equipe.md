@@ -1,6 +1,6 @@
 # ADR-0099 — Equipes na aula e placar por equipe
 
-- **Status:** Aprovado com as recomendações em 2026-12-02. Revisão 2 (unificação com os grupos existentes) aguarda confirmação antes do código.
+- **Status:** Aprovado com as recomendações em 2026-12-02. Revisão 2 implementada no PR #210 conforme seu registro; aceite integrado pendente.
 - **Data:** 2026-12-02
 - **Decisores:** equipe Ramuvi
 - **Escopo:** produto | dados | UX
@@ -31,7 +31,7 @@ A revisão 1 criava um conceito paralelo aos grupos existentes, o que daria ao p
 - **Equipe é o grupo da aula com identidade.** Formar equipes usa os mesmos caminhos dos grupos: a formação automática equilibrada com histórico de pares e a manual. A formação passa a gravar as linhas de `session_teams` e `session_team_members`, que são a fonte de verdade. O estado `GROUPS` continua existindo como projeção de runtime derivada das equipes, e a Arena e os clientes atuais continuam funcionando.
 - **Identidade:** cada equipe recebe nome, forma e cor do vocabulário do Design System, automaticamente na formação ("Equipe 1", forma e cor distintas) e editável pelo professor.
 - **Formação aleatória com semente** (item 5 da revisão 1) é substituída pelo algoritmo equilibrado existente, que já evita repetir duplas. A semente deixa de ser necessária: a formação fica registrada em `group_history`.
-- O restante (equipe por aula, instantâneo em `score_events`, modos `TEAMS`/`INDIVIDUAL`/`OFF`, privacidade, flag e V87) não muda.
+- O restante (equipe por aula, instantâneo em `score_events`, modos `TEAMS`/`INDIVIDUAL`/`OFF`, privacidade e flag) não muda. A migração foi renumerada para V91 antes da integração.
 - Com a flag desligada, os grupos funcionam exatamente como hoje.
 
 ## Decisão (revisão 1, ajustada pela revisão 2)
@@ -40,7 +40,7 @@ A revisão 1 criava um conceito paralelo aos grupos existentes, o que daria ao p
 
 Cada `ClassSession` pode ter equipes próprias. Equipes não são persistidas na turma nem atravessam aulas. Isso evita rótulos permanentes sobre alunos e simplifica a privacidade. O professor pode **copiar** a formação da aula anterior da mesma turma, como uma ação explícita que cria cópias, nunca uma referência compartilhada.
 
-### 2. Modelo de dados (migração aditiva V87)
+### 2. Modelo de dados (migração aditiva V91)
 
 - `session_teams`:
   - `id`, `session_id` (FK), `name` (até 40), `color_key` e `shape_key` (vocabulário fechado: cor e forma vêm do Design System, nunca texto livre), `position`, `created_at` e `archived_at`;
@@ -137,12 +137,12 @@ Não atende à decisão de 02/12. O responsável escolheu a fatia de domínio.
 
 ## Critérios de validação
 
-- [ ] Migração V87 aditiva, ensaiada V86→V87 em PostgreSQL isolado. Nenhuma migração publicada é alterada.
+- [ ] Migração V91 aditiva, ensaiada V90→V91 em PostgreSQL isolado. Nenhuma migração publicada é alterada.
 - [ ] Com a flag desligada, a API e o projetor ficam idênticos ao comportamento atual (testes de regressão de ranking existentes passam sem alteração).
 - [ ] O placar de equipe é reconstruível só a partir de `score_events`. Trocar de equipe não move pontos anteriores.
 - [ ] O projetor nunca exibe membros nem pontos individuais em `TEAMS`. O aluno vê apenas a própria equipe.
 - [ ] Sem equipes na aula, nada é criado nem simulado. O professor vê o caminho para formar equipes.
-- [ ] A formação aleatória gera tamanhos com diferença ≤ 1, é reproduzível pela semente e exige confirmação.
+- [ ] A formação equilibrada existente preserva a regra de tamanhos e histórico de pares; formação manual permanece disponível (revisão 2).
 - [ ] As equipes são identificáveis sem depender da cor (e2e com axe e verificação de nome e forma).
 - [ ] Autorização: só o professor dono da sessão altera equipes. Aluno e projetor só leem o permitido.
 

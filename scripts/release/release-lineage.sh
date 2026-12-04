@@ -21,8 +21,8 @@ RAMUVI_RELEASE_HEIRS=(
   "0.13.5|84|verify-v0.13.5-contract.sh"
   "0.13.6|86|verify-v0.13.6-contract.sh"
   "0.13.7|86|verify-v0.13.7-contract.sh"
-  # v0.14.0 candidate: V87, V89 and V90 on top of V86. V88 intentionally unused; V91 reserved for teams.
-  "0.14.0|90|verify-v0.14.0-contract.sh"
+  # v0.14.0 integration candidate: V87, V89, V90 and V91; V88 intentionally unused.
+  "0.14.0|91|verify-v0.14.0-contract.sh"
 )
 
 # ramuvi_heir_entry <version> -> prints the registry entry, or fails.

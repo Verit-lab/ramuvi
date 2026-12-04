@@ -4,7 +4,7 @@
   "decision": "NO-GO",
   "approvedBy": "",
   "approvedAt": "",
-  "notes": "Candidata v0.14.0 (V87 símbolos, V89 disponibilização e V90 proveniência de credenciais; V91 equipes fora desta candidata); herda exatamente os gates da v0.13.7; aceite NO-GO até evidências integrais do SHA exato e aprovação operacional.",
+  "notes": "Candidata v0.14.0 (V87 símbolos, V89 disponibilização e V90 proveniência de credenciais; V91 equipes protegidas por flag desligada); herda exatamente os gates da v0.13.7; aceite NO-GO até evidências integrais do SHA exato e aprovação operacional.",
   "gates": [
     {"id": "ios_safari_physical", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
     {"id": "android_pwa_upgrade", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},

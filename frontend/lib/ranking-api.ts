@@ -3,10 +3,36 @@ import { HttpApiError } from "./http/errors";
 
 export type RankingLimit = "TOP_5" | "ALL";
 
+/** ADR-0099. Ausente quando APP_SESSION_TEAMS_ENABLED está desligada (payload anterior). */
+export type RankingMode = "TEAMS" | "INDIVIDUAL" | "OFF";
+
 export type RankingPresentation = {
   visible: boolean;
   anonymized: boolean;
   limit: RankingLimit;
+  mode?: RankingMode;
+};
+
+/** Visão do professor. `projectable` é falso com menos de 2 membros. */
+export type RankingTeamEntry = {
+  teamId: string;
+  name: string;
+  colorKey: string;
+  shapeKey: string;
+  score: number;
+  position: number;
+  memberCount: number;
+  hasScoreEvents: boolean;
+  projectable: boolean;
+};
+
+/** Visão pública: nunca traz membros, ids nem contagem. */
+export type PublicRankingTeamEntry = {
+  position: number;
+  name: string;
+  colorKey: string;
+  shapeKey: string;
+  score: number;
 };
 
 export type RankingEntry = {
@@ -28,6 +54,7 @@ export type SessionRankingState = {
   scoredParticipantCount: number;
   entries: RankingEntry[];
   generatedAt: string;
+  teams?: RankingTeamEntry[];
 };
 
 export type PublicRankingEntry = {
@@ -45,12 +72,15 @@ export type PublicRankingState = {
   scoredParticipantCount: number;
   entries: PublicRankingEntry[];
   generatedAt: string;
+  mode?: RankingMode;
+  teams?: PublicRankingTeamEntry[];
 };
 
 export type RankingPresentationInput = {
   visible?: boolean;
   anonymized?: boolean;
   limit?: RankingLimit;
+  mode?: RankingMode;
 };
 
 export class RankingApiError extends HttpApiError {
