@@ -1,3 +1,4 @@
+import { auditTeamSurface } from "./team-a11y";
 import { expect, test } from "./fixtures";
 import type { WebSocketRoute } from "@playwright/test";
 
@@ -34,6 +35,7 @@ test("I5.3: projector displays collective rows only, hides on OFF/offline and re
   const board=page.getByTestId("projector-session-ranking");
   await expect(board.getByRole("heading",{name:"Placar por equipes"})).toBeVisible();
   await expect(board.locator("li")).toHaveCount(12);
+  await auditTeamSurface(page,'[data-testid="projector-session-ranking"]');
   await expect(board.getByText("NOME PRIVADO")).toHaveCount(0);
   await expect(board.getByText("99 participante(s) pontuado(s)")).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});

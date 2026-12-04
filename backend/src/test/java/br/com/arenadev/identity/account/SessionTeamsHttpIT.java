@@ -43,6 +43,7 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
     @Autowired MechanicsService mechanics;
     @Autowired SessionTeamService teams;
     @Autowired br.com.arenadev.session.SessionJoinService joinService;
+    @Autowired br.com.arenadev.realtime.SessionRealtimeGateway gateway;
     @Override int port() { return port; }
 
     private UUID session() {
@@ -129,24 +130,137 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         }
     }
 
+    /** Isolated loopback functional load gate, not a capacity certification. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {15, 30, 60})
+    void integratedTeamFlowUnderConcurrentParticipantRefresh(int count) throws Exception {
+        var room = classrooms.create("Carga Teams "+UUID.randomUUID(), null);
+        var ids = new java.util.ArrayList<UUID>();
+        var names = new java.util.ArrayList<String>();
+        for (int i=0; i<count; i++) {
+            String name = "Aluno carga "+i;
+            var student = students.create(null, name, null);
+            classrooms.enroll(room.id(), student.id());
+            ids.add(student.id());
+            names.add(name);
+        }
+        var session = sessions.start(room.id(), "Sessão carga", Set.copyOf(ids));
+        UUID id = session.id();
+        String base = "/api/sessions/"+id;
+        var teacher = teacher();
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var groups = new java.util.ArrayList<List<UUID>>();
+        for (int i=0;i<count;i+=5) groups.add(List.copyOf(ids.subList(i,i+5)));
+        var groupResponse = send(teacher.client(), "PUT", base+"/mechanics/groups",
+                json.writeValueAsString(java.util.Map.of("groups",groups)),teacher.csrf());
+        assertThat(groupResponse.statusCode()).as(groupResponse.body()).isEqualTo(200);
+        var formed = teams.list(id);
+        assertThat(formed).hasSize(count/5);
+        String code=joinService.ensureCode(id).code();
+        var accesses = new java.util.ArrayList<br.com.arenadev.session.SessionJoinService.JoinAccessView>();
+        for (String name:names) accesses.add(joinService.join(code,name));
+        var sockets = new java.util.ArrayList<TeamSocket>();
+        try (var http = java.net.http.HttpClient.newHttpClient();
+             var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+             var projector = new TeamSocket(http,id,"projector","{\"type\":\"AUTH_PROJECTOR\",\"code\":\""+code+"\"}")) {
+            projector.await("RUNTIME_SNAPSHOT"); projector.await("AUTH_OK");
+            try {
+                // Authenticate each participant and verify its actual private snapshot.
+                for(int i=0;i<count;i++){
+                    var socket = new TeamSocket(http,id,"sessions","{\"type\":\"AUTH_PARTICIPANT\",\"token\":\""+accesses.get(i).token()+"\"}");
+                    sockets.add(socket);
+                    var own=json.readTree(socket.await("RUNTIME_SNAPSHOT")).path("payload").path("ownTeam").path("team");
+                    assertThat(own.path("name").asText()).isEqualTo(formed.get(i/5).name());
+                    assertThat(own.path("score").asInt()).isZero();
+                    socket.await("AUTH_OK");
+                }
+                var before=gateway.diagnostics(id);
+                assertThat(send(teacher.client(),"PUT",base+"/ranking/presentation","{\"mode\":\"TEAMS\",\"visible\":true}",teacher.csrf()).statusCode()).isEqualTo(200);
+                // No eligible scored team yet; empty collective board stays hidden.
+                assertThat(json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload").path("visible").asBoolean()).isFalse();
+                var batch=new java.util.ArrayList<java.util.Map<String,Object>>();
+                for(int i=0;i<count;i++) batch.add(java.util.Map.of("classroomId",room.id(),"studentId",ids.get(i),
+                        "sessionId",id,"points",i/5+1,"category","BONUS","source","ARENA","description","Carga",
+                        "requestId",UUID.randomUUID()));
+                long begin=System.nanoTime();
+                var awarded=post(teacher,"/api/score-events/batch",json.writeValueAsString(batch));
+                assertThat(awarded.statusCode()).as(awarded.body()).isEqualTo(201);
+                long writeMs=(System.nanoTime()-begin)/1_000_000;
+                var publicView=json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload");
+                assertThat(publicView.path("visible").asBoolean()).isTrue();
+                assertThat(publicView.path("teams").size()).isEqualTo(count/5);
+                assertThat(publicView.path("entries").isEmpty()).isTrue();
+                assertThat(publicView.toString()).doesNotContain("studentIds","studentId","participantId","teamId","Aluno carga");
+                var reads=new java.util.ArrayList<java.util.concurrent.Future<Long>>();
+                for(int i=0;i<count;i++){
+                    final int index=i;
+                    reads.add(pool.submit(()->{
+                        var socket=sockets.get(index);
+                        var signal=json.readTree(socket.await("SESSION_TEAM_CHANGED")).path("payload");
+                        assertThat(signal.isEmpty()).isTrue();
+                        long start=System.nanoTime();
+                        socket.send("{\"type\":\"OWN_TEAM_REQUEST\"}");
+                        var own=json.readTree(socket.await("OWN_TEAM_STATE")).path("payload").path("team");
+                        assertThat(own.path("name").asText()).isEqualTo(formed.get(index/5).name());
+                        assertThat(own.path("score").asLong()).isEqualTo(5L*(index/5+1));
+                        assertThat(own.size()).isEqualTo(4);
+                        return (System.nanoTime()-start)/1_000_000;
+                    }));
+                }
+                var latencies=new java.util.ArrayList<Long>();
+                for(var result:reads) latencies.add(result.get(15,java.util.concurrent.TimeUnit.SECONDS));
+                latencies.sort(Long::compareTo);
+                long p95=latencies.get((int)Math.ceil(count*.95)-1);
+                long endToEnd=(System.nanoTime()-begin)/1_000_000;
+                long frames=gateway.diagnostics(id).framesSentSinceStart()-before.framesSentSinceStart();
+                System.out.printf("TEAMS_LOAD count=%d batch_ms=%d refresh_p95_ms=%d refresh_max_ms=%d flow_ms=%d frames=%d%n",
+                        count,writeMs,p95,latencies.getLast(),endToEnd,frames);
+                var teacherView=json.readTree(get(teacher,base+"/ranking").body());
+                assertThat(teacherView.path("entries").size()).isEqualTo(count);
+                assertThat(teacherView.path("teams").size()).isEqualTo(count/5);
+                assertThat(send(teacher.client(),"PUT",base+"/ranking/presentation","{\"mode\":\"INDIVIDUAL\",\"visible\":false}",teacher.csrf()).statusCode()).isEqualTo(200);
+                assertThat(json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload").path("visible").asBoolean()).isFalse();
+                assertThat(send(teacher.client(),"PUT",base+"/ranking/presentation","{\"mode\":\"INDIVIDUAL\",\"visible\":true}",teacher.csrf()).statusCode()).isEqualTo(200);
+                var individual=json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload");
+                assertThat(individual.path("entries").size()).isEqualTo(5);
+                assertThat(individual.path("teams").isEmpty()).isTrue();
+                assertThat(individual.toString()).doesNotContain("Aluno carga","studentId","participantId");
+                assertThat(send(teacher.client(),"PUT",base+"/ranking/presentation","{\"mode\":\"OFF\",\"visible\":false}",teacher.csrf()).statusCode()).isEqualTo(200);
+                assertThat(json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload").path("visible").asBoolean()).isFalse();
+                for(var socket:sockets) assertThat(socket.types).doesNotContain("PUBLIC_RANKING_STATE","SESSION_RANKING_STATE");
+                assertThat(projector.types).doesNotContain("SESSION_TEAM_CHANGED","OWN_TEAM_STATE","SESSION_RANKING_STATE");
+                assertThat(post(teacher,base+"/finish",null).statusCode()).isEqualTo(200);
+                for(var socket:sockets) socket.await("SESSION_FINISHED");
+                projector.await("SESSION_FINISHED");
+            } finally {
+                sockets.forEach(TeamSocket::close);
+            }
+        }
+    }
+
     private final class TeamSocket implements AutoCloseable, java.net.http.WebSocket.Listener {
         private final java.util.concurrent.BlockingQueue<String> messages = new java.util.concurrent.LinkedBlockingQueue<>();
         private final StringBuilder fragment = new StringBuilder();
+        private final java.util.Set<String> types = java.util.concurrent.ConcurrentHashMap.newKeySet();
         private final java.util.concurrent.CompletableFuture<Integer> closed = new java.util.concurrent.CompletableFuture<>();
         private final java.net.http.WebSocket socket;
         private final tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
 
         TeamSocket(UUID id, String token) {
-            socket = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+            this(java.net.http.HttpClient.newHttpClient(), id, "sessions",
+                    "{\"type\":\"AUTH_PARTICIPANT\",\"token\":\""+token+"\"}");
+        }
+        TeamSocket(java.net.http.HttpClient http, UUID id, String channel, String auth) {
+            socket = http.newWebSocketBuilder()
                     .connectTimeout(java.time.Duration.ofSeconds(5))
-                    .buildAsync(java.net.URI.create("ws://127.0.0.1:" + port + "/ws/sessions/" + id), this)
+                    .buildAsync(java.net.URI.create("ws://127.0.0.1:" + port + "/ws/"+channel+"/" + id), this)
                     .orTimeout(8, java.util.concurrent.TimeUnit.SECONDS).join();
-            send("{\"type\":\"AUTH_PARTICIPANT\",\"token\":\""+token+"\"}");
+            send(auth);
         }
         @Override public void onOpen(java.net.http.WebSocket ws) { ws.request(1); }
         @Override public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket ws, CharSequence data, boolean last) {
             fragment.append(data);
-            if (last) { messages.add(fragment.toString()); fragment.setLength(0); }
+            if (last) { String frame=fragment.toString(); types.add(json.readTree(frame).path("type").asText()); messages.add(frame); fragment.setLength(0); }
             ws.request(1);
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }

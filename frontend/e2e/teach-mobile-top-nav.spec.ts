@@ -1,3 +1,4 @@
+import { auditTeamSurface } from "./team-a11y";
 import { expect, test, type Page } from "./fixtures";
 import type { ClassroomHub } from "@/lib/classroom-hub";
 
@@ -1115,6 +1116,11 @@ test("I5.2b: Teams reuses formation, persists identity, and keeps late participa
   await page.getByRole("button",{name:"Equipes",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Equipes",exact:true});
   await expect(dialog.getByText("Cometas",{exact:true})).toBeVisible();
+  for(const scheme of ["light","dark"] as const){
+    await page.emulateMedia({colorScheme:scheme});
+    await expect(page.locator('html')).toHaveAttribute('data-theme',scheme);
+    await auditTeamSurface(page,'[role="dialog"]');
+  }
   await dialog.getByRole("button",{name:"Editar identidade de Cometas"}).click();
   await dialog.getByLabel("Nome",{exact:true}).fill("Orion");
   await dialog.getByRole("combobox",{name:"Cor",exact:true}).selectOption("violeta");
@@ -1171,6 +1177,11 @@ test("I5.3: Teach requires explicit projection and hides on mode change", async 
   await page.getByRole("button",{name:"Placar",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Placar da sessão"});
   await expect(dialog.getByText("Cometas",{exact:true})).toBeVisible();
+  for(const scheme of ["light","dark"] as const){
+    await page.emulateMedia({colorScheme:scheme,reducedMotion:"reduce"});
+    await expect(page.locator("html")).toHaveAttribute("data-theme",scheme);
+    await auditTeamSurface(page,'[data-testid="arena-session-ranking"]');
+  }
   await expect(dialog.getByText("Aluno privado")).toHaveCount(0);
   await dialog.getByRole("button",{name:"Exibir no projetor"}).click();
   await expect(dialog.getByRole("button",{name:"Ocultar do projetor"})).toBeVisible();

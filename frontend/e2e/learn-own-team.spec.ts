@@ -1,3 +1,4 @@
+import { auditTeamSurface } from "./team-a11y";
 import { expect, test, type Page, type WebSocketRoute } from "./fixtures";
 import { emptyLiveStageState } from "../lib/live-stage-api";
 import { emptyPublicRankingState } from "../lib/ranking-api";
@@ -49,6 +50,11 @@ test("I5.4: Learn member receives only own team, refreshes and hides on disconne
   const card=page.getByTestId("learner-own-team");
   await expect(card.getByText("Cometas",{exact:true})).toBeVisible();
   await expect(card.getByText("25 XP")).toBeVisible();
+  for(const scheme of ["light","dark"] as const){
+    await page.emulateMedia({colorScheme:scheme,reducedMotion:"reduce"});
+    await expect(page.locator("html")).toHaveAttribute("data-theme",scheme);
+    await auditTeamSurface(page,'[data-testid="learner-own-team"]');
+  }
   const tabs=page.getByRole("navigation",{name:"Seções da sessão"});
   await expect(tabs.getByRole("button")).toHaveCount(3);
   await tabs.getByRole("button",{name:"Materiais",exact:true}).click();
