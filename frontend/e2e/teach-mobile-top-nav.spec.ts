@@ -159,3 +159,64 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
     }
   }
 });
+
+test("MOB24 refinement: teacher session code, projector icon and integrated sheet", async ({ page }, testInfo) => {
+  const classroom = await mockTeacher(page);
+  const id = "22222222-2222-4222-8222-222222222222";
+  const session = { id, classroomId: classroom.id, classroomName: classroom.name, title: "Sessão QA", status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null };
+  const student = { id: "33333333-3333-4333-8333-333333333333", name: "Aluno QA", nickname: "Aluno", registration: "QA01", active: true };
+  const participant = { id: "44444444-4444-4444-8444-444444444444", studentId: student.id, sessionId: id, name: student.name, displayName: "Aluno QA", present: true, connected: true };
+  await page.route("**/api/dashboard/bootstrap", route => route.fulfill({ json: { classrooms: [classroom], students: [student], enrollments: [{ classroomId: classroom.id, studentId: student.id, active: true }], sessions: [session], sessionParticipants: [participant], scoreEvents: [], activities: [] } }));
+  await page.route("**/api/sessions/"+id+"**", route => {
+    const suffix = new URL(route.request().url()).pathname.split(id)[1];
+    if (suffix === "") return route.fulfill({json: session});
+    if (suffix === "/join-code") return route.fulfill({json: {code:"QA1234",expiresAt:"2099-01-01T00:00:00Z"}});
+    if (suffix === "/participants") return route.fulfill({json:[participant]});
+    if (suffix === "/buzzer") return route.fulfill({json:{status:"IDLE",presses:[]}});
+    if (suffix === "/mechanics") return route.fulfill({json:{sessionId:id,drawCounts:{},answeredQuestionIds:[],groups:[],groupSize:2,selectorPresentation:"GRID_SPOTLIGHT"}});
+    if (suffix === "/mechanics/arena/flow") return route.fulfill({json:{sessionId:id,steps:[],started:false,hasPrevious:false,hasNext:false}});
+    if (suffix === "/ranking") return route.fulfill({json:{sessionId:id,presentation:{visible:false,anonymized:true,limit:"TOP_5"},entries:[],hasScoreEvents:false,scoredParticipantCount:0}});
+    if (suffix === "/learning-checks/current") return route.fulfill({json:{run:null,options:[],responses:[]}});
+    if (suffix === "/contextual-material" || suffix === "/material-presentation") return route.fulfill({json:null});
+    if (suffix === "/events") return route.fulfill({json:[]});
+    if (suffix === "/quiz" || suffix === "/poll" || suffix === "/word-cloud" || suffix === "/quiz/current" || suffix === "/poll/current" || suffix === "/word-cloud/current") return route.fulfill({json:{round:null}});
+    return route.fulfill({status:404});
+  });
+  await page.route("**/api/learning-targets", route => route.fulfill({json:[]}));
+  await page.routeWebSocket(/\/ws\/sessions?\//, ws => ws.onMessage(raw => {
+    if (JSON.parse(String(raw)).type==="PING") ws.send(JSON.stringify({type:"PONG"}));
+  }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {configurable:true,value:{writeText:async (value:string)=>{(window as Window & {qaClipboard?:string}).qaClipboard=value;}}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const trigger=page.getByRole("button",{name:"Abrir menu da Arena"});
+  const code=page.getByRole("button",{name:"Copiar código da sessão QA1234"});
+  const projector=page.getByRole("button",{name:"Ativar projetor"});
+  await expect(code).toBeVisible();
+  await expect(projector).toBeEnabled();
+  await code.click();
+  expect(await page.evaluate(()=>(window as Window & {qaClipboard?:string}).qaClipboard)).toBe("QA1234");
+  for (const theme of ["light","dark"]) {
+    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+    await expect(projector.locator(".arena-projector-toggle-label")).toBeHidden();
+    await expect(code).toBeInViewport();
+    await trigger.click();
+    const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
+    await expect(sheet).toBeVisible();
+    await expect(page.locator(".arena-session-workspace")).toHaveAttribute("inert","");
+    await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
+    await expect(sheet.getByRole("button",{name:"Sorteio",exact:true})).toHaveAttribute("aria-current","page");
+    await page.screenshot({path:testInfo.outputPath("mob24-teacher-"+theme+".png")});
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert","");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await trigger.click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"Menu da Arena"})).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
+});

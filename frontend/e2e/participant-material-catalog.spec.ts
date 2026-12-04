@@ -44,7 +44,17 @@ test("MAT03–05: participant catalog updates across tabs, revocation and reconn
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     const top=await page.locator(".student-live-header").boundingBox();
     expect(top!.y).toBeLessThanOrEqual(60);
+    const exit=await page.getByRole("button",{name:"Sair da sessão"}).boundingBox();
+    expect(exit!.width).toBeGreaterThanOrEqual(44);
+    expect(exit!.height).toBeGreaterThanOrEqual(44);
+    expect(exit!.x+exit!.width).toBeLessThanOrEqual(width);
+    await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
   }
+  await expect(page.locator(".student-live-header").getByText("Código "+code)).toBeVisible();
+  await expect(page.locator(".student-material-count")).toHaveCount(0);
+  page.once("dialog",dialog=>{ expect(dialog.message()).toContain("podem ser perdidas"); void dialog.dismiss(); });
+  await page.getByRole("button",{name:"Sair da sessão"}).click();
+  await expect(tabs).toBeVisible();
   items=[material];
   await expect(page.getByText("Novo material disponível na sessão.",{exact:true})).toBeVisible({timeout:20_000});
   await expect(materials).toHaveAccessibleDescription("1 material disponível");

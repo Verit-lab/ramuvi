@@ -1105,6 +1105,7 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       const drawer = page.getByRole("dialog", { name: "Menu da Arena" });
       await expect(drawer).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator(".arena-session-workspace")).toHaveAttribute("inert", "");
       await expect(drawer.getByRole("button", { name: "Sorteio" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Presença e acesso" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Selecionar material" })).toBeVisible();
@@ -1119,6 +1120,8 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       await page.keyboard.press("Escape");
       await expect(drawer).toHaveCount(0);
       await expect(trigger).toBeFocused();
+      await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert", "");
+      await expect(page.getByRole("button", { name: /^Copiar código da sessão / })).toBeInViewport();
       await selectArenaNavigation(page, "Quiz");
       await expect(page.getByRole("heading", { name: "Quiz", exact: true })).toBeVisible();
       await selectArenaNavigation(page, "Sorteio");

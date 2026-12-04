@@ -345,6 +345,7 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
   });
 
   test("LEARN03: membro vê a sessão da Arena e entra sem digitar código", async ({ page }) => {
+    await page.route("**/api/student-account/classrooms", route => route.fulfill({json:[]}));
     await page.route("**/api/student-account/session", (route) => route.fulfill({ json: { ...session, studentId: "55555555-5555-4555-8555-555555555555" } }));
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: { liveMemberJoin: true, personalLibrary: true } }));
     await page.route("**/api/student-account/study/journeys", (route) => route.fulfill({ json: [] }));
@@ -403,6 +404,10 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByRole("button",{name:"Retomar sessão"})).toBeVisible();
     await page.getByRole("button",{name:"Retomar sessão"}).click();
     await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByRole("button",{name:"Sair da sessão"}).click();
+    await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
+    page.once("dialog",dialog=>dialog.accept());
     await page.getByRole("button",{name:"Sair da sessão"}).click();
     await expect(page).toHaveURL(/\/learn\/live$/);
     expect(guestCalls).toBe(0);

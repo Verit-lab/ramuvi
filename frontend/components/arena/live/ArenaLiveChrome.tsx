@@ -82,7 +82,19 @@ export function ArenaSidebar({
     const query = window.matchMedia("(max-width: 48rem)");
     if (!query.matches) return;
     const returnFocus = triggerRef.current;
-    panelRef.current?.querySelector<HTMLElement>("button")?.focus();
+    const panel = panelRef.current;
+    // Inert everything outside the sheet (except its backdrop). Body portals opened
+    // later are untouched, and the cleanup releases the page before they take focus.
+    const inerted: Element[] = [];
+    for (let node: HTMLElement | null = panel; node && node !== document.body; node = node.parentElement) {
+      for (const sibling of Array.from(node.parentElement?.children ?? [])) {
+        if (sibling === node || sibling.hasAttribute("inert")
+          || sibling.classList.contains("arena-nav-menu-backdrop")) continue;
+        sibling.setAttribute("inert", "");
+        inerted.push(sibling);
+      }
+    }
+    panel?.querySelector<HTMLElement>("button")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); closeMenu(); return; }
       if (event.key !== "Tab") return;
@@ -101,7 +113,10 @@ export function ArenaSidebar({
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       // A portal dialog may have acquired focus from one of the navigation actions.
-      if (!document.querySelector('[role="dialog"][aria-modal="true"]')) returnFocus?.focus();
+      inerted.forEach((node) => node.removeAttribute("inert"));
+      const otherDialog = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+        .some((node) => node !== panel);
+      if (!otherDialog) returnFocus?.focus();
     };
   }, [menuOpen]);
 
@@ -207,6 +222,8 @@ type ArenaSessionHeaderProps = {
   projectorActive: boolean;
   projectorPending: boolean;
   onEndSession: () => void;
+  sessionCode?: string;
+  onCopyCode: () => void;
 };
 
 type ArenaProjectorButtonProps = {
@@ -225,14 +242,20 @@ export function ArenaProjectorButton({
       type="button"
       className="arena-projector-toggle"
       aria-pressed={projectorActive}
-      aria-label={projectorActive ? "Desativar projetor" : "Ativar projetor"}
+      aria-label={projectorPending ? "Conectando projetor" : projectorActive ? "Desativar projetor" : "Ativar projetor"}
       title={projectorActive ? "Fechar a janela de projeção deste navegador" : "Abrir uma janela de projeção"}
       data-active={projectorActive ? "true" : "false"}
+      aria-busy={projectorPending || undefined}
       onClick={onToggleProjector}
       disabled={!canProject || projectorPending}
     >
-      <span aria-hidden="true" className="arena-projector-toggle-indicator" />
-      {projectorPending ? "Conectando..." : projectorActive ? "Projetando" : "Projetar"}
+      <svg className="arena-projector-toggle-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
+        fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {projectorPending
+          ? <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>
+          : <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 16v4M8 20h8" />{projectorActive && <path d="m8 10 2.5 2.5L16 7" />}</>}
+      </svg>
+      <span className="arena-projector-toggle-label">{projectorPending ? "Conectando..." : projectorActive ? "Projetando" : "Projetar"}</span>
     </button>
   );
 }
@@ -247,6 +270,8 @@ export function ArenaSessionHeader({
   projectorActive,
   projectorPending,
   onEndSession,
+  sessionCode,
+  onCopyCode,
 }: ArenaSessionHeaderProps) {
   return (
     <header className="topbar app-topbar arena-live-topbar">
@@ -261,6 +286,12 @@ export function ArenaSessionHeader({
           <span aria-hidden="true">←</span>
           <strong>{classroomName}</strong>
         </button>
+        {sessionCode && (
+          <button type="button" className="arena-live-session-code" onClick={onCopyCode}
+            aria-label={`Copiar código da sessão ${sessionCode}`} title="Copiar código da sessão">
+            <small>Código</small><strong>{sessionCode}</strong><span aria-hidden="true">⧉</span>
+          </button>
+        )}
       </nav>
 
       <div className="topbar-actions arena-session-actions">

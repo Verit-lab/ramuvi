@@ -3181,10 +3181,7 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 .student-live-section[hidden]{display:none!important}
 @media(max-width:620px){
   .student-live-view{gap:12px}
-  .student-live-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
   .student-live-top h1{font-size:1.2rem;overflow-wrap:anywhere}
-  .student-live-top .student-connection{justify-self:start}
-  .student-live-top .student-leave-session{font-size:.75rem;min-height:44px}
   .student-live-top p{font-size:.75rem}
 }
 
@@ -3193,10 +3190,14 @@ body:has(.teacher-login-shell) .pwa-install-prompt {
 /* MOB24–25: only the joined workspace starts at the top; code entry remains centered. */
 .student-join-shell[data-live-session="true"] { align-content: start; }
 .student-live-header { display: grid; gap: 12px; min-width: 0; }
-.student-live-brand-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--border); }
-.student-live-brand { display:flex; align-items:center; gap:8px; min-width:0; font-weight:650; color:var(--ds-text-secondary); }
+.student-live-brand-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px;padding-bottom:10px; border-bottom:1px solid var(--border); }
+.student-live-brand-row .student-connection { align-self:center; }
+.student-leave-icon { display:inline-flex; flex:0 0 44px; width:44px; height:44px; padding:0; align-items:center; justify-content:center; }
+.student-live-top .student-live-kicker { line-height:1.4; letter-spacing:.02em; }
+.student-live-code { display:block; color:var(--ds-text-secondary); font-size:.75rem; }
+.student-live-brand { display:flex; align-items:center; gap:8px; min-width:0; margin-inline-end:auto;font-weight:650; color:var(--ds-text-secondary); }
 .student-live-lockup { display:block; width:108px; max-width:100%; height:auto; color:var(--ds-text-primary); flex-shrink:0; }
-.student-live-top { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding-bottom:0; border-bottom:0; }
+.student-live-top { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:12px; padding-bottom:0; border-bottom:0; }
 .student-live-top > div { min-width:0; overflow-wrap:anywhere; }
 .student-live-sections button { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px; overflow-wrap:anywhere; }
 .student-material-count { display:inline-flex; min-width:1.35rem; min-height:1.35rem; padding:0 .25rem; align-items:center; justify-content:center; border-radius:999px; background:var(--ds-surface-control); color:var(--ds-accent-text); font-size:.75rem; font-variant-numeric:tabular-nums; }

@@ -4441,18 +4441,11 @@ html[data-theme="dark"] [role="dialog"] select:focus {
   white-space: nowrap;
   cursor: pointer;
 }
-.arena-projector-toggle-indicator {
-  flex: 0 0 .5rem;
-  width: .5rem;
-  height: .5rem;
-  background: var(--ds-text-tertiary, var(--muted));
-  border-radius: 50%;
-}
+.arena-projector-toggle-icon { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; }
 .arena-projector-toggle[data-active="true"] {
   border-color: var(--ds-accent, var(--accent));
   color: var(--ds-accent-text);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.arena-projector-toggle[data-active="true"] .arena-projector-toggle-indicator { background: currentColor; }
 .arena-projector-toggle:focus-visible { outline: 3px solid var(--ds-accent, var(--accent)); outline-offset: 2px; }
 .arena-projector-toggle:disabled { opacity: .55; cursor: not-allowed; }

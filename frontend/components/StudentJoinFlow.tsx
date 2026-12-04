@@ -385,6 +385,10 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     if (token) void revokeRememberedDevice(token).catch(() => undefined);
   }
 
+  function confirmLeaveSession() {
+    if (window.confirm("Sair da sessão? Respostas ainda não salvas podem ser perdidas.")) leaveSession();
+  }
+
   function leaveSession() {
     if (!access) return;
     if (memberMode) { onMemberExit?.(); return; }
@@ -557,10 +561,12 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
                 <div className="student-live-brand">{!memberMode && <RamuviLockup className="student-live-lockup" />}<span>Arena</span></div>
                 {memberMode && <button type="button" className="student-leave-session" aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>{focusMode ? "Sair do modo foco" : "Modo foco"}</button>}
                 <span className={`student-connection ${socketState}`} role="status" aria-live="polite"><i aria-hidden="true" />{socketState === "online" ? "Conectado" : socketState === "connecting" ? "Conectando…" : socketState === "reconnecting" ? "Reconectando…" : "Offline"}</span>
+                <button type="button" className="student-leave-session student-leave-icon" aria-label="Sair da sessão" title="Sair da sessão" onClick={confirmLeaveSession}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></svg>
+                </button>
               </div>
               <div className="student-live-top">
-                <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p></div>
-                <button type="button" className="student-leave-session" onClick={leaveSession}>Sair da sessão</button>
+                <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p><small className="student-live-code">Código {access.code}</small></div>
               </div>
             </header>
 
@@ -593,7 +599,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
             <nav className="student-live-sections" aria-label="Seções da sessão">
               {([["dynamic", "Dinâmica"], ["materials", "Materiais"], ["activities", "Atividades"]] as const).map(([id, label]) => (
                 <button type="button" key={id} aria-pressed={liveSection === id}
-                  onClick={() => setLiveSection(id)} aria-describedby={id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading ? "student-material-count" : undefined}>{label}{id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading && <span className="student-material-count" aria-hidden="true">{materialCatalog.items.length}</span>}</button>
+                  onClick={() => setLiveSection(id)} aria-describedby={id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading ? "student-material-count" : undefined}>{label}{id === "materials" && materialsOnline && !materialCatalog.error && !materialCatalog.loading && materialCatalog.items.length > 0 && <span className="student-material-count" aria-hidden="true">{materialCatalog.items.length}</span>}</button>
               ))}
             </nav>
             <span className="sr-only" id="student-material-count">{materialCatalog.items.length === 1 ? "1 material disponível" : materialCatalog.items.length + " materiais disponíveis"}</span>
@@ -964,7 +970,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
               <StudentActivitiesPanel access={access} disabled={sessionFinished || !browserOnline} visible={liveSection === "activities"} />
             </div>
 
-            <div className="student-session-footer"><span>Sessão {access.code}</span><span>{access.present ? "Presença marcada" : "Presença sob controle do professor"}</span></div>
+            <div className="student-session-footer"><span>{access.present ? "Presença marcada" : "Presença sob controle do professor"}</span></div>
           </div>
         )}
 

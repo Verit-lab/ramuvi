@@ -8,9 +8,10 @@ const legacy = readFileSync(resolve(process.cwd(), "styles/arena-polish.css"), "
 const reflow = readFileSync(resolve(process.cwd(), "styles/mobile-reflow.css"), "utf8");
 
 for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
-  test(`navigation uses drawer on small viewports and rail on desktop: ${width}px`, async ({ page }) => {
+  test(`navigation uses sheet on small viewports and rail on desktop: ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.setContent(`
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
       <style>
         :root {font-size:16px;--surface:#102018;--surface-2:#172b20;--text:white;
           --border:#405b50;--accent:#50df9f;--space-3:.75rem;--space-4:1rem;
@@ -24,7 +25,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
           <aside class="arena-cockpit-nav">
             <button class="arena-nav-brand">A</button>
             <span class="arena-nav-mobile-title">Arena</span>
-            <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor">Projetar</button></div>
+            <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button></div>
             <button class="arena-nav-menu-trigger" aria-label="Abrir menu da Arena">☰</button>
             <button class="arena-nav-menu-backdrop" aria-label="Fechar menu da Arena"></button>
             <div class="arena-nav-panel" data-open="true">
@@ -39,6 +40,15 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
               <div class="arena-nav-professor">Professor</div>
             </div>
           </aside>
+          <div class="arena-session-workspace">
+            <header class="topbar app-topbar arena-live-topbar">
+              <nav class="arena-live-context">
+                <button class="arena-live-classroom-link"><span>←</span><strong>Aprendizagem Profissional em Serviços de Vigilância</strong></button>
+                <button class="arena-live-session-code" aria-label="Copiar código da sessão QA1234"><small>Código</small><strong>QA1234</strong><span>⧉</span></button>
+              </nav>
+              <div class="topbar-actions arena-session-actions"><button>Projetar</button><button>Encerrar sessão</button></div>
+            </header>
+          </div>
         </div>
       </main>
     `);
@@ -52,7 +62,11 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       return {
         triggerVisible: getComputedStyle(document.querySelector(".arena-nav-menu-trigger")!).display !== "none",
         projectorVisible: getComputedStyle(document.querySelector(".arena-nav-mobile-projector")!).display !== "none",
-        projectorBeforeMenu: projectorRect.right <= triggerRect.left + 1 && projectorRect.width >= 106,
+        projectorBeforeMenu: projectorRect.right <= triggerRect.left + 1 && projectorRect.width >= 44,
+        projectorTarget: rect(".arena-projector-toggle").width >= 44 && rect(".arena-projector-toggle").height >= 44,
+        labelHidden: getComputedStyle(document.querySelector(".arena-projector-toggle-label")!).display === "none",
+        sheet: Math.abs(menuRect.left) <= 1 && Math.abs(menuRect.width - innerWidth) <= 1
+          && Math.abs(menuRect.bottom - innerHeight) <= 1 && menuRect.top >= 0,
         sameHeaderRow: Math.abs(projectorRect.top + projectorRect.height / 2 - triggerRect.top - triggerRect.height / 2) <= 2,
         projectorInside: projectorRect.left >= -1 && projectorRect.right <= innerWidth + 1,
         menuVisible: getComputedStyle(menu).display !== "none",
@@ -60,9 +74,16 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         groupVisible: items.every((el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0),
         overflow: document.documentElement.scrollWidth - innerWidth,
         railVisible: rect(".arena-cockpit-nav").width > 0,
+        sessionCodeVisible: getComputedStyle(document.querySelector(".arena-live-session-code")!).display !== "none",
+        codeHeight: rect(".arena-live-session-code").height,
+        codeBelowName: rect(".arena-live-session-code").top >= rect(".arena-live-classroom-link").bottom - 1,
+        codeContained: rect(".arena-live-session-code").left >= -1 && rect(".arena-live-session-code").right <= innerWidth + 1,
       };
     });
     expect(m.railVisible).toBe(true);
+    expect(m.sessionCodeVisible).toBe(true);
+    expect(m.codeHeight).toBeGreaterThanOrEqual(44);
+    expect(m.codeContained).toBe(true);
     expect(m.groupVisible).toBe(true);
     expect(m.within).toBe(true);
     expect(m.overflow).toBeLessThanOrEqual(1);
@@ -73,6 +94,16 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       expect(m.sameHeaderRow).toBe(true);
       expect(m.projectorInside).toBe(true);
       expect(m.menuVisible).toBe(true);
+      expect(m.projectorTarget).toBe(true);
+      expect(m.labelHidden).toBe(true);
+      expect(m.sheet).toBe(true);
+      expect(m.codeBelowName).toBe(true);
+      // Short viewport: the last action stays reachable through the internal scroll.
+      await page.setViewportSize({ width, height: 360 });
+      const last = page.getByText("Encerrar sessão da Arena");
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await expect(page.locator(".arena-nav-panel-head")).toBeInViewport();
     } else {
       expect(m.triggerVisible).toBe(false);
       expect(m.projectorVisible).toBe(false);
