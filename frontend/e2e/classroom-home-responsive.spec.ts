@@ -140,7 +140,7 @@ async function assertClassroomGutter(page: Page, view: string) {
 
 async function assertHomeLayout(page: Page, viewport: { width: number; height: number }) {
   await assertClassroomGutter(page, `Início ${viewport.width}px`);
-  await expect(page.getByText("INÍCIO DA TURMA", { exact: true })).toBeVisible();
+  await expect(page.getByText("TURMA ATUAL", { exact: true })).toBeVisible();
   await expect(page.getByTestId("classroom-session-panel")).toBeVisible();
   expect(await page.getByTestId("classroom-home-hero").evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
   await expect(page.getByTestId("classroom-session-action")).toBeVisible();
@@ -180,8 +180,8 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
 
   const panel = page.getByTestId("classroom-session-panel");
   const action = page.getByTestId("classroom-session-action");
-  const state = panel.getByText(/Nenhuma sessão ativa|SESSÃO EM ANDAMENTO/).first();
-  const copy = state.locator("..");
+  const state = panel.getByText(/Sem sessão ativa|SESSÃO EM ANDAMENTO/).first();
+  const copy = state.locator("../..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
   expect(copyBox).not.toBeNull();
   expect(actionBox).not.toBeNull();
@@ -203,11 +203,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
   expect(secondBox).not.toBeNull();
 
   if (firstBox && secondBox) {
-    if (viewport.width <= 640) {
-      expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - 1);
-    } else {
-      expect(Math.abs(firstBox.y - secondBox.y)).toBeLessThanOrEqual(2);
-    }
+    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - 1);
   }
 }
 
@@ -575,7 +571,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
           await expect(
-            page.getByText("Nenhuma sessão ativa", { exact: true }),
+            page.getByText("Sem sessão ativa", { exact: true }),
           ).toBeVisible();
           await expect(page.getByRole("button", { name: /Abrir Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);

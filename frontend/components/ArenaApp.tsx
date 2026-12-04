@@ -510,7 +510,7 @@ export default function ArenaApp() {
 
           {view === "classroom" && (
             activeClassroom ? (
-              <div className="classroom-workspace stack-lg">
+              <div className={`classroom-workspace stack-lg ${classroomTab === "home" ? "classroom-workspace-home" : ""}`}>
                 <ClassroomWorkspaceTabs
                   tab={classroomTab}
                   onTabChange={setClassroomTab}
@@ -520,7 +520,7 @@ export default function ArenaApp() {
                   arenaLive={Boolean(currentSession)}
                 />
                 {classroomTab === "home" && (
-                  <div className="stack-lg">
+                  <div className="classroom-home-content">
                     <ClassroomHome
                       classroom={activeClassroom}
                       data={data}

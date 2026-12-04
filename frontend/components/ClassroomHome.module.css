@@ -1,9 +1,16 @@
+.home { display: grid; gap: var(--space-4); min-width: 0; }
+.eyebrow {
+  color: var(--ds-accent-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-bold);
+  letter-spacing: .06em;
+}
 .hero {
   position: relative;
   display: grid;
   gap: var(--space-4);
   --home-glyph-size: clamp(5.5rem, 6vw, 7rem);
-  min-height: calc(var(--home-glyph-size) + .5rem);
+  min-height: 0;
   padding: 0;
   overflow: hidden;
   isolation: isolate;
@@ -71,6 +78,10 @@
   flex: 0 0 auto;
   min-height: var(--control-md);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
 }
 
 .sessionPanel {
@@ -81,13 +92,9 @@
   align-items: center;
   gap: var(--space-6);
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--classroom-accent, var(--accent)) 22%, var(--ds-border));
+  border: 1px solid var(--ds-border-subtle);
   border-radius: var(--radius-lg);
-  background: color-mix(
-    in srgb,
-    var(--classroom-tint, var(--accent)) 4%,
-    var(--ds-surface-inset)
-  );
+  background: var(--ds-surface-raised);
 }
 
 .sessionPanelLive {
@@ -111,10 +118,10 @@
   align-items: center;
   gap: var(--space-2);
   width: fit-content;
-  color: var(--classroom-accent, var(--accent));
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-extrabold);
-  letter-spacing: 0.08em;
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0;
 }
 
 /* v0.14 C4.3: estado ao vivo usa o par semântico live (texto e ponto), não danger
@@ -131,6 +138,8 @@
   box-shadow: 0 0 0 0.1875rem var(--ds-live-surface);
 }
 
+.sessionHeading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.sessionStatus { color: var(--ds-text-secondary); font-size: var(--font-size-sm); text-align: right; }
 .sessionTitle {
   color: var(--ds-text-primary);
   font-size: var(--font-size-xl);
@@ -158,14 +167,14 @@
   padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   /* Texto sobre o preenchimento de destaque vem do contrato, não de cor fixa. */
   color: var(--ds-accent-contrast);
-  text-align: left;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  text-align: center;
+  box-shadow: none;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard),
@@ -209,22 +218,6 @@
   box-shadow: none;
 }
 
-.sessionActionIcon {
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--ds-accent-contrast) 12%, transparent);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-extrabold);
-}
-
-.sessionActionDisabled .sessionActionIcon {
-  background: var(--ds-surface-raised);
-}
-
 .sessionActionContent {
   min-width: 0;
   display: grid;
@@ -243,26 +236,34 @@
   letter-spacing: 0;
 }
 
-.summaryGrid {
+.overview, .summaryGrid { display: grid; gap: 0; min-width: 0; }
+.summaryCard { min-width: 0; }
+.shortcut {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-/* Operational shortcuts, not detached KPI tiles. */
-.summaryCard {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--radius-lg);
-  background: var(--ds-surface);
+  gap: .5rem;
+  width: 100%;
+  min-height: 60px;
+  padding: .75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ds-border);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: var(--ds-text-primary);
+  cursor: pointer;
 }
-
+.shortcut:hover { background: var(--ds-surface-subtle); }
+.shortcut:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.shortcutAction {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: .25rem; color: var(--ds-accent-text); font-size: var(--font-size-sm);
+  font-weight: var(--font-medium); text-align: right;
+  max-width: 9rem;
+}
+.shortcutAction svg { flex: 0 0 auto; }
 .summaryCopy {
   min-width: 0;
   display: grid;
@@ -455,19 +456,18 @@
   .identity h2 { font-size: clamp(1.3rem, 5.7vw, 1.65rem); line-height: 1.2; overflow-wrap: anywhere; }
   .hero { --home-glyph-size: 4.5rem; }
   .heroGlyph { top: .25rem; transform: none; right: .5rem; }
-  .headerActions { width: auto; }
-  .manageButton { min-height: 44px; }
-  .sessionPanel { gap: 12px; padding: 14px; border-radius: 14px; }
+  .headerActions { width: 100%; }
+  .manageButton { width: 100%; flex: 1 1 100%; min-height: 44px; justify-content: center; }
+  .sessionPanel { gap: 10px; padding: 12px; border-radius: 12px; }
   .sessionTitle { font-size: clamp(1.05rem, 4.5vw, 1.25rem); overflow-wrap: anywhere; }
   .internalCode { margin-top: 6px; font-size: .8rem; }
   .sessionPanelLive .sessionCopy p { display: none; }
   .sessionAction { min-height: 48px; justify-content: center; gap: 8px; padding: 8px 12px; }
-  .sessionActionIcon { width: 28px; height: 28px; background: transparent; }
   .sessionActionContent small { display: none; }
   .summaryGrid { gap: 0; }
-  .summaryCard { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; background: transparent; padding: 12px 0; }
-  .summaryCopy { flex: 1 1 9rem; }
-  .summaryCard button { min-height: 44px; }
+  .shortcut { min-height: 60px; padding-block: 12px; }
+  .shortcutAction { max-width: 8rem; }
+  .home { gap: 16px; }
   .ingressCard { border-radius: 0; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; padding: 12px 0; }
   .ingressCard[data-tone="info"], .ingressCard[data-tone="warning"], .ingressCard[data-tone="danger"] { border-left: 0; background: transparent; }
 }

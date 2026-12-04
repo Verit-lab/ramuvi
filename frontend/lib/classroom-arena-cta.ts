@@ -43,7 +43,7 @@ export function classroomArenaCtaState(
 
   return {
     eyebrow: "ARENA",
-    title: "Nenhuma sessão ativa",
+    title: "Sem sessão ativa",
     description: "",
     buttonLabel: "Abrir Arena",
     disabled: false,

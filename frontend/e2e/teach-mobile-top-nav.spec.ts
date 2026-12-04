@@ -303,3 +303,45 @@ test("Teach global destinations use one header row and Library returns through b
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test("Home fidelity: full-width management, compact Arena and unified descriptive shortcuts", async ({page}, testInfo) => {
+  const classroom=await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const hero=page.getByTestId("classroom-home-hero");
+  const manage=hero.getByRole("button",{name:"Gerenciar turma"});
+  const panel=page.getByTestId("classroom-session-panel");
+  const students=page.getByTestId("classroom-summary").getByRole("button",{name:"Adicionar alunos"});
+  const activities=page.getByTestId("classroom-summary").getByRole("button",{name:"Preparar atividades"});
+  const ranking=page.getByRole("button",{name:"Ranking da turma",exact:true});
+  for(const width of [320,390,430,640,768,1440]){
+    await page.setViewportSize({width,height:844});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      await expect(hero.getByText("TURMA ATUAL",{exact:true})).toBeVisible();
+      await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
+      const h=await hero.boundingBox(), m=await manage.boundingBox(), p=await panel.boundingBox();
+      expect(m!.height).toBeGreaterThanOrEqual(44);
+      if(width<=640){
+        expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(m!.x-h!.x)).toBeLessThanOrEqual(1);
+        expect(p!.y-(h!.y+h!.height)).toBeLessThanOrEqual(24);
+        const row=await panel.getByText("Sem sessão ativa",{exact:true}).boundingBox();
+        const title=await panel.getByText("Arena",{exact:true}).boundingBox();
+        expect(Math.abs(row!.y-title!.y)).toBeLessThanOrEqual(6);
+        expect(p!.height).toBeLessThanOrEqual(135);
+      }
+      const boxes=[];
+      for(const item of [students,activities,ranking]){
+        const box=await item.boundingBox(); boxes.push(box!);
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(box!.width-h!.width)).toBeLessThanOrEqual(1);
+        expect(await item.evaluate(el=>{const css=getComputedStyle(el);return css.borderTopWidth==="0px" && css.borderBottomWidth==="1px" && css.backgroundColor==="rgba(0, 0, 0, 0)";})).toBe(true);
+      }
+      for(let i=1;i<boxes.length;i++) expect(Math.abs(boxes[i].y-boxes[i-1].y-boxes[i-1].height)).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      if(width===390) await page.screenshot({path:testInfo.outputPath("home-fidelity-"+theme+".png"),fullPage:true});
+    }
+  }
+  await students.click();
+  await expect(page.locator("#classroom-settings-students")).toBeVisible();
+});

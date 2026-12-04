@@ -64,3 +64,9 @@
 .classroom-ranking-summary li span { overflow-wrap:anywhere; }
 .classroom-ranking-summary li strong { margin-inline-start:.5rem; white-space:nowrap; }
 .management-data-section { min-width:0; }
+
+/* Home-only rhythm: avoid stacking a workspace gap on top of content padding. */
+@media (max-width: 640px) {
+  .classroom-workspace.classroom-workspace-home { gap: 0; }
+  .classroom-workspace > .classroom-home-content { padding-block-start: 1.25rem; }
+}

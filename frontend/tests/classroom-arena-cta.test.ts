@@ -6,7 +6,7 @@ test("shows start action for an active classroom without a live session", () => 
   const state = classroomArenaCtaState(true);
 
   assert.equal(state.buttonLabel, "Abrir Arena");
-  assert.equal(state.title, "Nenhuma sessão ativa");
+  assert.equal(state.title, "Sem sessão ativa");
   assert.equal(state.description, "");
   assert.equal(state.live, false);
   assert.equal(state.disabled, false);

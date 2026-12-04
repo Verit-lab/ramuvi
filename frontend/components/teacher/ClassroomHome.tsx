@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { ArenaGlyph, type ArenaGlyphName } from "@/components/arena/live/ArenaLiveChrome";
 import ClassroomIntegrationWorkspace from "@/components/ClassroomIntegrationWorkspace";
@@ -109,6 +110,29 @@ export function ClassroomContextLink({ label, description, onClick, back = false
   );
 }
 
+/** A single full-row target: no nested buttons or redundant click handlers. */
+function HomeShortcut({ title, description, action, onClick }: {
+  title: string;
+  description: string;
+  action?: string;
+  onClick: () => void;
+}) {
+  const descriptionId = useId();
+  return (
+    <button type="button" className={classroomHomeStyles.shortcut}
+      aria-label={action || title} aria-describedby={descriptionId} onClick={onClick}>
+      <span className={classroomHomeStyles.summaryCopy}>
+        <strong>{title}</strong>
+        <small id={descriptionId}>{description}</small>
+      </span>
+      <span className={classroomHomeStyles.shortcutAction} aria-hidden="true">
+        {action && <span>{action}</span>}
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+      </span>
+    </button>
+  );
+}
+
 export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageStudents, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, leaderboard, hub }: {
   classroom: Classroom;
   data: ArenaData;
@@ -142,7 +166,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   const classroomTheme = classroomThemePresentation(classroom);
 
   return (
-    <div className="stack-lg">
+    <div className={classroomHomeStyles.home}>
       {!classroom.active && (
         <div className="context-warning">
           <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas sessões ficam desabilitadas até a reativação.</span></div>
@@ -153,7 +177,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph"><ClassroomSymbol icon={classroomTheme.icon} /></span>
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
-            <span className="eyebrow accent">INÍCIO DA TURMA</span>
+            <span className={classroomHomeStyles.eyebrow}>TURMA ATUAL</span>
             <h2>{classroom.name}</h2>
             {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
           </div>
@@ -161,9 +185,10 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           <div className={classroomHomeStyles.headerActions}>
             <button
               className={`button ghost ${classroomHomeStyles.manageButton}`}
+              type="button"
               onClick={onManageClassroom}
             >
-              Gerenciar turma
+              <ArenaGlyph name="settings" /> Gerenciar turma
             </button>
           </div>
         </div>
@@ -171,13 +196,14 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
 
       {!hub && <section aria-label="Sessão da Arena" style={classroomTheme.style} className={`${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroomHomeStyles.sessionPanel} ${arenaCta.live ? classroomHomeStyles.sessionPanelLive : ""} ${arenaCta.disabled ? classroomHomeStyles.sessionPanelDisabled : ""}`} data-testid="classroom-session-panel">
         <div className={classroomHomeStyles.sessionCopy}>
+          <div className={classroomHomeStyles.sessionHeading}>
           <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
             {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
-            {arenaCta.eyebrow}
+            {arenaCta.live ? arenaCta.eyebrow : "Arena"}
           </span>
-          <strong className={classroomHomeStyles.sessionTitle}>
-            {arenaCta.title}
-          </strong>
+          {!arenaCta.live && <span className={classroomHomeStyles.sessionStatus}>{arenaCta.title}</span>}
+          </div>
+          {arenaCta.live && <strong className={classroomHomeStyles.sessionTitle}>{arenaCta.title}</strong>}
           {arenaCta.description && <p>{arenaCta.description}</p>}
           {arenaCta.live && sessionParticipants.length > 0 && (
             <small className={classroomHomeStyles.sessionMeta}>
@@ -198,7 +224,6 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           disabled={arenaCta.disabled}
           data-testid="classroom-session-action"
         >
-          <span className={classroomHomeStyles.sessionActionIcon} aria-hidden>{arenaCta.icon}</span>
           <span className={classroomHomeStyles.sessionActionContent}>
             <strong>{arenaCta.buttonLabel}</strong>
           </span>
@@ -235,32 +260,37 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         notify={notify}
       />
 
-      <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
-        <div className={classroomHomeStyles.summaryCard}>
-          <div className={classroomHomeStyles.summaryCopy}>
-            <strong>Alunos</strong>
-            <small>{students.length} {students.length === 1 ? "matrícula ativa" : "matrículas ativas"}</small>
+      <div className={classroomHomeStyles.overview}>
+        <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
+          <div className={classroomHomeStyles.summaryCard}>
+            <HomeShortcut
+              title="Alunos"
+              description={`${students.length} ${students.length === 1 ? "matrícula ativa" : "matrículas ativas"}`}
+              action={students.length ? "Ver alunos" : "Adicionar alunos"}
+              onClick={onManageStudents}
+            />
           </div>
-          <button type="button" className="button ghost small" onClick={onManageStudents}>{students.length ? "Ver alunos" : "Adicionar alunos"}</button>
-        </div>
-        <div className={classroomHomeStyles.summaryCard}>
-          <div className={classroomHomeStyles.summaryCopy}>
-            <strong>Atividades</strong>
-            <small>{activityCount} {activityCount === 1 ? "atividade preparada" : "atividades preparadas"}</small>
+          <div className={classroomHomeStyles.summaryCard}>
+            <HomeShortcut
+              title="Atividades"
+              description={`${activityCount} ${activityCount === 1 ? "atividade preparada" : "atividades preparadas"}`}
+              action={activityCount ? "Ver atividades" : "Preparar atividades"}
+              onClick={() => onTabChange("activities")}
+            />
           </div>
-          <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>{activityCount ? "Ver atividades" : "Preparar atividades"}</button>
-        </div>
-      </section>
-
-      <section className="classroom-ranking-summary" aria-label="Ranking da turma">
-        <ClassroomContextLink label="Ranking da turma" description="XP e evolução dos alunos" onClick={() => onTabChange("ranking")} />
-        {leaderboard.some(row => row.xp !== 0) && <details>
-          <summary>Ver resumo de XP</summary>
-          <ol>{leaderboard.slice(0, 3).map(row => <li key={row.student.id}>
-            <span>{row.student.nickname || row.student.name}</span><strong>{row.xp} XP</strong>
-          </li>)}</ol>
-        </details>}
-      </section>
+        </section>
+        <section className="classroom-ranking-summary" aria-label="Ranking da turma">
+          <div data-testid="classroom-context">
+            <HomeShortcut title="Ranking da turma" description="XP e evolução dos alunos" onClick={() => onTabChange("ranking")} />
+          </div>
+          {leaderboard.some(row => row.xp !== 0) && <details>
+            <summary>Ver resumo de XP</summary>
+            <ol>{leaderboard.slice(0, 3).map(row => <li key={row.student.id}>
+              <span>{row.student.nickname || row.student.name}</span><strong>{row.xp} XP</strong>
+            </li>)}</ol>
+          </details>}
+        </section>
+      </div>
 
       <ClassroomIntegrationWorkspace
         classroomId={classroom.id}
