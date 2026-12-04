@@ -6,13 +6,13 @@ import { resolve } from "node:path";
 // I2.1 — contrato estático da navegação adaptativa Teach (complementa o E2E).
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
-test("one nav tree: four tabs plus Arena; legacy routes map to contextual parents", () => {
+test("one nav tree: three tabs plus Arena; legacy routes map to contextual parents", () => {
   const source = read("components/teacher/ClassroomHome.tsx");
-  for (const id of ["home", "students", "activities", "journeys"]) {
+  for (const id of ["home", "activities", "journeys"]) {
     assert.match(source, new RegExp(`\\{ id: "${id}"`), id);
   }
-  assert.match(source, /ranking: "students"/);
-  assert.match(source, /history: "home"/);
+  assert.match(source, /ranking: "home"/);
+  assert.doesNotMatch(source, /\{ id: "students"/);
   assert.equal((source.match(/className="classroom-section-nav"/g) ?? []).length, 1, "single nav tree");
   assert.doesNotMatch(source, /\{ id: "(ranking|history)"/);
   assert.match(source, /aria-selected=\{tab === item.id \|\| contextParent === item.id\}/);
@@ -23,8 +23,8 @@ test("Arena destination only opens the existing arena view", () => {
   const tabs = app.slice(app.indexOf("<ClassroomWorkspaceTabs"), app.indexOf("/>", app.indexOf("<ClassroomWorkspaceTabs")));
   assert.match(tabs, /onOpenArena=\{\(\) => setView\("arena"\)\}/);
   assert.doesNotMatch(tabs, /startSession|createSession/);
-  assert.match(app, /setClassroomTab\("ranking"\)/);
-  assert.match(app, /setClassroomTab\("history"\)/);
+  assert.match(read("components/teacher/ClassroomHome.tsx"), /onTabChange\("ranking"\)/);
+  assert.match(app, /historyContent=\{<HistoryView/);
 });
 
 test("compact top navigation is in flow below 1024px, without horizontal scroll", () => {
@@ -36,7 +36,7 @@ test("compact top navigation is in flow below 1024px, without horizontal scroll"
   assert.match(block, /env\(safe-area-inset-left/);
   assert.match(block, /env\(safe-area-inset-right/);
   assert.doesNotMatch(block, /position: fixed|classroom-bottom-nav-space/);
-  assert.match(block, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(block, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(block, /min-height: 2\.75rem/);
   assert.doesNotMatch(block, /overflow-x: auto|touch-action: pan-x/);
   assert.doesNotMatch(block, /z-index: \d+/);

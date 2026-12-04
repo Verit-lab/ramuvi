@@ -179,6 +179,7 @@ export default function ArenaApp() {
         window.history.replaceState(null, "", `${window.location.pathname}${search}`);
       }
       if (location.classroomId) setActiveClassroom(location.classroomId);
+      setClassroomSettingsIntent("general");
       setClassroomTab(location.tab);
       setView(location.view);
       setJourneyCreation(Boolean(location.journeyCreation));
@@ -311,13 +312,15 @@ export default function ArenaApp() {
 
   function openClassroom(tab: ClassroomTab = "home") {
     setClassroomTab(tab);
-    setView("classroom");
+    setView(tab === "students" || tab === "history" ? "classroom-settings" : "classroom");
+    setClassroomSettingsIntent("general");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
 
   function openClassroomSettings(classroomId?: string, intent: "general" | "delete" = "general") {
     if (classroomId) setActiveClassroom(classroomId);
     setClassroomSettingsIntent(intent);
+    setClassroomTab("home");
     setView("classroom-settings");
   }
 
@@ -362,7 +365,7 @@ export default function ArenaApp() {
             <button
               type="button"
               className={view === "dashboard" ? "topbar-global-nav-item active" : "topbar-global-nav-item"}
-              aria-label="Turmas"
+              aria-label="Turmas" title="Turmas"
               aria-current={view === "dashboard" ? "page" : undefined}
               onClick={() => setView("dashboard")}
             >
@@ -372,7 +375,7 @@ export default function ArenaApp() {
             <button
               type="button"
               className={view === "library" ? "topbar-global-nav-item active" : "topbar-global-nav-item"}
-              aria-label="Biblioteca"
+              aria-label="Biblioteca" title="Biblioteca"
               aria-current={view === "library" ? "page" : undefined}
               onClick={() => setView("library")}
             >
@@ -511,7 +514,6 @@ export default function ArenaApp() {
                 <ClassroomWorkspaceTabs
                   tab={classroomTab}
                   onTabChange={setClassroomTab}
-                  studentCount={classStudents.length}
                   activityCount={data.activities.filter((activity) => activity.classroomId === activeClassroom.id).length}
                   onOpenArena={() => setView("arena")}
                   arenaDisabled={activeClassroom.active === false}
@@ -526,33 +528,15 @@ export default function ArenaApp() {
                       currentSession={currentSession}
                       onOpenArena={() => setView("arena")}
                       onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
+                      onManageStudents={() => openClassroom("students")}
                       onManageIntegration={() => setView("integrations")}
                       shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
                       onShareLinkUnavailable={() => setRecentJoinShare(null)}
                       notify={notify}
                       onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
                       onTabChange={setClassroomTab}
+                      leaderboard={leaderboard}
                       hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
-                    />
-                    <ClassroomContextLink
-                      label="Histórico de atividades e XP"
-                      description="Lançamentos e reversões da turma"
-                      onClick={() => setClassroomTab("history")}
-                    />
-                  </div>
-                )}
-                {classroomTab === "students" && (
-                  <div className="stack-lg">
-                    <ClassroomContextLink
-                      label="Ranking da turma"
-                      description="XP total e progressão por nível"
-                      onClick={() => setClassroomTab("ranking")}
-                    />
-                    <StudentsView
-                      data={data}
-                      classroomId={activeClassroom.id}
-                      notify={notify}
-                      refreshClassroomDomain={refreshClassroomDomain}
                     />
                   </div>
                 )}
@@ -589,35 +573,8 @@ export default function ArenaApp() {
                 )}
                 {classroomTab === "ranking" && (
                   <div className="stack-lg">
-                    <ClassroomContextLink back label="Voltar para Alunos" onClick={() => setClassroomTab("students")} />
-                    <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
-                  </div>
-                )}
-                {classroomTab === "history" && (
-                  <div className="stack-lg">
                     <ClassroomContextLink back label="Voltar para Início" onClick={() => setClassroomTab("home")} />
-                    <HistoryView
-                      classroomId={activeClassroom.id}
-                      events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
-                      students={data.students}
-                      onReverse={(eventId) => {
-                        void (async () => {
-                          try {
-                            const reversal = await reverseScoreEventApi(eventId);
-                            patch((current) => ({
-                              ...current,
-                              scoreEvents: [
-                                ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
-                                reversal,
-                              ],
-                            }));
-                            notify("Lançamento revertido com auditoria preservada.");
-                          } catch (error) {
-                            notify(errorMessage(error), "error");
-                          }
-                        })();
-                      }}
-                    />
+                    <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
                   </div>
                 )}
               </div>
@@ -639,7 +596,32 @@ export default function ArenaApp() {
                 data={data}
                 currentSession={currentSession}
                 initialAction={classroomSettingsIntent}
-                onBack={() => setView("classroom")}
+                section={classroomTab === "students" || classroomTab === "history" ? classroomTab : "general"}
+                onSectionChange={(section) => setClassroomTab(section === "general" ? "home" : section)}
+                studentsContent={<StudentsView data={data} classroomId={activeClassroom.id} notify={notify} refreshClassroomDomain={refreshClassroomDomain} />}
+                historyContent={<HistoryView
+                      classroomId={activeClassroom.id}
+                      events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
+                      students={data.students}
+                      onReverse={(eventId) => {
+                        void (async () => {
+                          try {
+                            const reversal = await reverseScoreEventApi(eventId);
+                            patch((current) => ({
+                              ...current,
+                              scoreEvents: [
+                                ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
+                                reversal,
+                              ],
+                            }));
+                            notify("Lançamento revertido com auditoria preservada.");
+                          } catch (error) {
+                            notify(errorMessage(error), "error");
+                          }
+                        })();
+                      }}
+                    />}
+                onBack={() => openClassroom("home")}
                 onDeleted={() => setView("dashboard")}
                 notify={notify}
                 shareUrl={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare.url : null}

@@ -72,7 +72,7 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
 
   test("menu de ações tem foco, navegação por setas, Escape e fecha na busca", async ({ page }) => {
     await openClassroom(page);
-    await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
+    await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
     const trigger = page.getByRole("button", { name: `Mais ações para ${student.name}` });
     await expect(trigger).toBeVisible();
     await trigger.click();
@@ -109,7 +109,7 @@ test.describe("v0.11 / 11.4 — navegação acessível dos participantes e ediç
 
   test("remoção da turma usa confirmação acessível e cancelamento não altera matrícula", async ({ page }) => {
     await openClassroom(page);
-    await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
+    await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
     const trigger = page.getByRole("button", { name: `Mais ações para ${student.name}` });
     await trigger.click();
     await page.getByRole("menuitem", { name: "Remover da turma" }).click();

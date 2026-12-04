@@ -123,7 +123,10 @@ for (const theme of ["dark", "light"] as const) {
     await card.click();
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
     await check("turma-inicio");
-    for (const tab of ["Alunos", "Atividades", "Jornadas"]) {
+    await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
+    await check("turma-alunos");
+    await page.getByRole("button", {name: /Voltar para a turma/}).click();
+    for (const tab of ["Atividades", "Jornadas"]) {
       await page.locator(".classroom-section-tab").filter({ hasText: tab }).click();
       await check(`turma-${tab.toLowerCase()}`);
     }

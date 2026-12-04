@@ -491,7 +491,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(geometry.excess, JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
       }
       await page.getByRole("button", { name: "Gerenciar alunos", exact: true }).click();
-      await expect(page.getByRole("tab", { name: /Alunos/ })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator("#classroom-settings-students")).toBeVisible();
     } finally {
       await expectOk(await api.delete("/api/classrooms/" + empty.id, { headers: csrfHeaders, data: { confirmationName: empty.name } }), "Remover turma sintética");
     }
@@ -726,7 +726,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     await expect(page.getByRole("heading",{name:"Professor e sistema"})).toBeVisible();
   });
 
-  test("mobile: top nav shows five destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
+  test("mobile: top nav shows four destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
     test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
@@ -739,7 +739,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
         await expect(nav.locator(".classroom-section-tab").filter({ hasText: "Histórico" })).toBeHidden();
         await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeVisible();
         await expect(page.locator('.topbar-brand svg[aria-label="Ramuvi Teach"]')).toBeVisible();
-        for (const tabName of ["Início", "Alunos", "Atividades", "Jornadas"]) {
+        for (const tabName of ["Início", "Atividades", "Jornadas"]) {
           await nav.getByRole("tab", { name: new RegExp(tabName) }).click();
           await expect(nav.getByRole("tab", { name: new RegExp(tabName) })).toHaveAttribute("aria-selected", "true");
           const state = await page.evaluate(() => {
@@ -777,7 +777,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
           expect(state.position).toBe("relative");
           expect(state.navTop, `nav abaixo do cabeçalho em ${width}px`).toBeGreaterThanOrEqual(state.headerBottom - 1);
           expect(state.navBottom, `nav antes do conteúdo em ${width}px`).toBeLessThanOrEqual(state.contentTop + 1);
-          expect(state.labels).toEqual(["Início", "Jornadas", "Atividades", "Alunos", "Arena"]);
+          expect(state.labels).toEqual(["Início", "Jornadas", "Atividades", "Arena"]);
           expect(state.stripOverflow, `sem rolagem horizontal em ${width}px`).toBeLessThanOrEqual(1);
           expect(state.navOverflow).toBeLessThanOrEqual(1);
           for (const item of state.items) {
@@ -801,27 +801,30 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await nav.getByRole("tab", { name: /Início/ }).click();
       if (browserName !== "webkit") {
         await nav.getByRole("tab", { name: /Início/ }).focus();
-        for (let index = 0; index < 4; index += 1) await page.keyboard.press("Tab");
+        for (let index = 0; index < 3; index += 1) await page.keyboard.press("Tab");
         await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeFocused();
       }
 
-      // Ranking via Alunos; destino pai marcado e retorno fácil.
-      await nav.getByRole("tab", { name: /Alunos/ }).click();
+      // Ranking via Início; destino pai marcado e retorno fácil.
+      await nav.getByRole("tab", { name: /Início/ }).click();
       await page.getByTestId("classroom-context").getByRole("button", { name: /Ranking da turma/ }).click();
       await expect(page).toHaveURL(/aba=ranking/);
-      await expect(nav.getByRole("tab", { name: /Alunos/ })).toHaveClass(/parent-active/);
-      await expect(nav.getByRole("tab", { name: "Alunos (Ranking aberto)" })).toBeVisible();
-      await page.getByRole("button", { name: "Voltar para Alunos" }).click();
-      await expect(nav.getByRole("tab", { name: /Alunos/ })).toHaveAttribute("aria-selected", "true");
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveClass(/parent-active/);
+      await expect(nav.getByRole("tab", { name: "Início (Ranking aberto)" })).toBeVisible();
+      await page.getByRole("button", { name: "Voltar para Início" }).click();
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
 
       // Histórico via Início; deep link + reload preservam o pai.
       await nav.getByRole("tab", { name: /Início/ }).click();
-      await page.getByTestId("classroom-context").getByRole("button", { name: /Histórico de atividades e XP/ }).click();
+      await page.getByRole("button", {name:"Gerenciar turma",exact:true}).first().click();
+      await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
       await expect(page).toHaveURL(/aba=historico/);
       await page.reload();
       await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
-      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveClass(/parent-active/);
+      await expect(nav).toHaveCount(0);
       await page.goBack();
+      await expect(page.locator("#classroom-settings-general")).toBeVisible();
+      await page.getByRole("button",{name:/Voltar para a turma/}).click();
       await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
 
       // Arena abre a view existente, sem iniciar sessão.
@@ -835,24 +838,25 @@ test.describe.serial("Classroom Home responsive contract", () => {
     }
   });
 
-  test("desktop >= 1024px keeps five destinations and contextual routes", async ({ page }) => {
+  test("desktop >= 1024px keeps four destinations and contextual routes", async ({ page }) => {
     await loginAndOpenClassroom(page, fixture.classroom.name);
     const nav = page.getByRole("navigation", { name: "Navegação da turma" });
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(nav.getByRole("tab")).toHaveText([/Início/, /Jornadas/, /Atividades/, /Alunos/]);
+      await expect(nav.getByRole("tab")).toHaveText([/Início/, /Jornadas/, /Atividades/]);
       await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeVisible();
       expect(await nav.evaluate((element) => getComputedStyle(element).position)).not.toBe("fixed");
-      await nav.getByRole("tab", { name: /Alunos/ }).click();
+      await nav.getByRole("tab", { name: /Início/ }).click();
       await page.getByTestId("classroom-context").getByRole("button", { name: /Ranking da turma/ }).click();
       await expect(page).toHaveURL(/aba=ranking/);
-      await expect(nav.getByRole("tab", { name: /Alunos/ })).toHaveAttribute("aria-selected", "true");
-      await page.getByRole("button", { name: "Voltar para Alunos" }).click();
-      await nav.getByRole("tab", { name: /Início/ }).click();
-      await page.getByTestId("classroom-context").getByRole("button", { name: /Histórico de atividades e XP/ }).click();
-      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
       await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
       await page.getByRole("button", { name: "Voltar para Início" }).click();
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByRole("button", {name:"Gerenciar turma",exact:true}).first().click();
+      await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
+      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+      await expect(nav).toHaveCount(0);
+      await page.getByRole("button", { name: /Voltar para a turma/ }).click();
     }
   });
 });

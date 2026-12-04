@@ -2,13 +2,14 @@ import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import type { InterfaceSymbolId } from "@/lib/interface-symbols";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export function SettingsWorkspace<T extends string>({ sections, initialSection, sectionPrefix, label, children, contentId }: {
+export function SettingsWorkspace<T extends string>({ sections, initialSection, sectionPrefix, label, children, contentId, onSelectSection }: {
   sections: readonly { id: T; label: string; group: string; icon?: InterfaceSymbolId }[];
   initialSection: T;
   sectionPrefix: string;
   label: string;
   children: ReactNode;
   contentId: string;
+  onSelectSection?: (id: T) => boolean;
 }) {
   const [active, setActive] = useState(initialSection);
   const navigation = useRef<HTMLElement>(null);
@@ -29,14 +30,16 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
       const offset = top + (mobile ? nav.getBoundingClientRect().height : 0) + 16;
       nav.style.setProperty("--settings-nav-top", top + "px");
       content.current.style.setProperty("--settings-scroll-offset", offset + "px");
-      let current = sections[0].id;
-      for (const section of sections) {
+      const mounted = sections.filter(section => document.getElementById(sectionPrefix + section.id))
+        .sort((a, b) => document.getElementById(sectionPrefix + a.id)!.getBoundingClientRect().top - document.getElementById(sectionPrefix + b.id)!.getBoundingClientRect().top);
+      let current = mounted[0]?.id ?? initialSection;
+      for (const section of mounted) {
         const element = document.getElementById(sectionPrefix + section.id);
         if (element && element.getBoundingClientRect().top <= offset + 8) current = section.id;
       }
       const scroller = document.scrollingElement;
       if (scroller && scroller.scrollTop > 0 && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3) {
-        current = sections[sections.length - 1].id;
+        current = mounted[mounted.length - 1]?.id ?? initialSection;
       }
       setActive(current);
     };
@@ -49,7 +52,8 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     update();
-    if (initialSection !== sections[0].id) {
+    const first = content.current?.firstElementChild?.id;
+    if (sectionPrefix + initialSection !== first) {
       document.getElementById(sectionPrefix + initialSection)?.scrollIntoView({ block: "start", behavior: "instant" });
     } else {
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -73,6 +77,7 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
   }, [active]);
 
   function select(id: T) {
+    if (onSelectSection?.(id)) return;
     target(id)?.scrollIntoView({
       block: "start",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -86,7 +91,7 @@ export function SettingsWorkspace<T extends string>({ sections, initialSection, 
           <div className="classroom-settings-navigation-group" key={group}>
             <span className="classroom-settings-navigation-label">{group}</span>
             {sections.filter(section => section.group === group).map(section => (
-              <button key={section.id} type="button" aria-controls={sectionPrefix + section.id}
+              <button key={section.id} type="button" aria-controls={onSelectSection ? contentId : sectionPrefix + section.id}
                 className={active === section.id ? "classroom-settings-navigation-link active" : "classroom-settings-navigation-link"}
                 aria-current={active === section.id ? "location" : undefined}
                 onClick={() => select(section.id)}>{section.icon && <InterfaceSymbol icon={section.icon} size={18} />}<span>{section.label}</span></button>

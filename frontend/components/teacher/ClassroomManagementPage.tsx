@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
 import { SettingsWorkspace } from "./SettingsWorkspace";
@@ -9,9 +9,11 @@ import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } fr
 import { CLASSROOM_ACCENT_SCOPE_CLASS, CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "@/lib/classroom-theme";
 
 const SETTINGS_SECTIONS = [
+  { id: "students", label: "Alunos", group: "Pessoas" },
+  { id: "entry", label: "Primeiro acesso", group: "Pessoas" },
+  { id: "history", label: "Histórico", group: "Acompanhamento" },
   { id: "general", label: "Identificação", group: "Geral" },
   { id: "appearance", label: "Aparência", group: "Geral" },
-  { id: "entry", label: "Primeiro acesso", group: "Geral" },
   { id: "study", label: "Jornadas dos alunos", group: "Geral" },
   { id: "status", label: "Status da turma", group: "Administração" },
   { id: "lifecycle", label: "Arquivamento", group: "Administração" },
@@ -23,6 +25,10 @@ export function ClassroomManagementPage({
   data,
   currentSession,
   initialAction = "general",
+  section = "general",
+  onSectionChange,
+  studentsContent,
+  historyContent,
   onBack,
   onDeleted,
   notify,
@@ -35,6 +41,10 @@ export function ClassroomManagementPage({
   data: ArenaData;
   currentSession?: ArenaData["sessions"][number];
   initialAction?: "general" | "delete";
+  section?: "general" | "students" | "history";
+  onSectionChange: (section: "general" | "students" | "history") => void;
+  studentsContent: ReactNode;
+  historyContent: ReactNode;
   onBack: () => void;
   onDeleted: () => void;
   notify: Notify;
@@ -43,6 +53,7 @@ export function ClassroomManagementPage({
   onShareLinkRevoked: () => void;
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
+  const [generalTarget, setGeneralTarget] = useState<typeof SETTINGS_SECTIONS[number]["id"]>(initialAction === "delete" ? "danger" : "general");
   const [name, setName] = useState(classroom.name);
   const [code, setCode] = useState(classroom.code);
   const [themeColor, setThemeColor] = useState<ClassroomThemeColor>(classroom.themeColor ?? "emerald");
@@ -188,20 +199,36 @@ export function ClassroomManagementPage({
         <div>
           <span className="eyebrow accent">GERENCIAR TURMA</span>
           <h2>{classroom.name}</h2>
-          <p>Gerencie identidade, acesso dos alunos e ciclo de vida em um só lugar.</p>
+          <p>Gerencie alunos, ingresso, histórico e configurações da turma.</p>
         </div>
         <div className="classroom-settings-heading-actions">
           <button className="button ghost" type="button" onClick={backToClassroom}>
             ← Voltar para a turma
           </button>
-          <button className="button primary" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
+          {(section === "general" || hasUnsavedChanges) && <button className="button primary" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
             {busy ? "Salvando..." : "Salvar alterações"}
-          </button>
+          </button>}
         </div>
       </header>
 
-      <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={initialAction === "delete" ? "danger" : "general"} sectionPrefix="classroom-settings-"
+      <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={section === "general" ? generalTarget : section}
+        onSelectSection={(id) => {
+          if (id === "students" || id === "history") {
+            if (section === id) return false;
+            onSectionChange(id);
+            return true;
+          }
+          if (section !== "general") {
+            setGeneralTarget(id);
+            onSectionChange("general");
+            return true;
+          }
+          return false;
+        }} sectionPrefix="classroom-settings-"
         label="Seções das configurações da turma" contentId="classroom-settings-content">
+          {section === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{studentsContent}</div>
+            : section === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{historyContent}</div>
+            : <>
           <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
@@ -437,6 +464,7 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
+          </>}
       </SettingsWorkspace>
     </div>
   );

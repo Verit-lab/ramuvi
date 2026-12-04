@@ -31,12 +31,22 @@ test("Journey creation is its own entry under the Journeys tab only", () => {
   const search = teacherLocationSearch({ view: "classroom", tab: "journeys", classroomId: "c1", journeyCreation: true });
   assert.equal(search, "?tela=turma&turma=c1&aba=jornadas&jornada=nova");
   assert.deepEqual(parseTeacherLocation(search), { view: "classroom", tab: "journeys", classroomId: "c1", journeyCreation: true });
-  assert.equal(teacherLocationSearch({ view: "classroom", tab: "students", classroomId: "c1", journeyCreation: true }), "?tela=turma&turma=c1&aba=alunos");
-  assert.deepEqual(parseTeacherLocation("?tela=turma&turma=c1&aba=alunos&jornada=nova"), { view: "classroom", tab: "students", classroomId: "c1" });
+  assert.equal(teacherLocationSearch({ view: "classroom", tab: "students", classroomId: "c1", journeyCreation: true }), "?tela=gerenciar-turma&turma=c1&aba=alunos");
+  assert.deepEqual(parseTeacherLocation("?tela=turma&turma=c1&aba=alunos&jornada=nova"), { view: "classroom-settings", tab: "students", classroomId: "c1" });
 });
 
 test("the teacher app pushes screen changes and restores them on popstate", () => {
   const app = readTeacherAppSource();
   assert.match(app, /window\.history\.pushState/);
   assert.match(app, /addEventListener\("popstate", restore\)/);
+});
+
+
+test("legacy students and history links canonicalize to management; ranking stays under Home", () => {
+  for (const [tab, slug] of [["students", "alunos"], ["history", "historico"]] as const) {
+    const location = parseTeacherLocation("?tela=turma&turma=c1&aba="+slug);
+    assert.deepEqual(location, {view:"classroom-settings",tab,classroomId:"c1"});
+    assert.equal(teacherLocationSearch(location), "?tela=gerenciar-turma&turma=c1&aba="+slug);
+  }
+  assert.equal(parseTeacherLocation("?tela=turma&turma=c1&aba=ranking").view, "classroom");
 });

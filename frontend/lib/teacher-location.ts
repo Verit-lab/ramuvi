@@ -57,8 +57,9 @@ function isJourneysTab(view: TeacherView, tab: ClassroomTab) {
 
 export function parseTeacherLocation(search: string): TeacherLocation {
   const params = new URLSearchParams(search);
-  const view = bySlug(VIEW_SLUG, params.get("tela")) ?? "dashboard";
+  let view = bySlug(VIEW_SLUG, params.get("tela")) ?? "dashboard";
   const tab = bySlug(TAB_SLUG, params.get("aba")) ?? "home";
+  if (view === "classroom" && (tab === "students" || tab === "history")) view = "classroom-settings";
   const classroomId = CLASSROOM_VIEWS.has(view) ? params.get("turma") || undefined : undefined;
   const journeyCreation = isJourneysTab(view, tab) && params.get("jornada") === "nova";
   return journeyCreation ? { view, tab, classroomId, journeyCreation } : { view, tab, classroomId };
@@ -66,10 +67,12 @@ export function parseTeacherLocation(search: string): TeacherLocation {
 
 export function teacherLocationSearch(location: TeacherLocation, currentSearch = ""): string {
   const params = new URLSearchParams(currentSearch);
+  const managementTab = location.tab === "students" || location.tab === "history";
+  const view = location.view === "classroom" && managementTab ? "classroom-settings" : location.view;
   OWNED_PARAMS.forEach((name) => params.delete(name));
-  if (location.view !== "dashboard") params.set("tela", VIEW_SLUG[location.view]);
-  if (CLASSROOM_VIEWS.has(location.view) && location.classroomId) params.set("turma", location.classroomId);
-  if (location.view === "classroom" && location.tab !== "home") params.set("aba", TAB_SLUG[location.tab]);
+  if (view !== "dashboard") params.set("tela", VIEW_SLUG[view]);
+  if (CLASSROOM_VIEWS.has(view) && location.classroomId) params.set("turma", location.classroomId);
+  if ((view === "classroom" && location.tab !== "home") || (view === "classroom-settings" && managementTab)) params.set("aba", TAB_SLUG[location.tab]);
   if (location.journeyCreation && isJourneysTab(location.view, location.tab)) params.set("jornada", "nova");
   const query = params.toString();
   return query ? `?${query}` : "";

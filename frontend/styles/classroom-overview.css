@@ -9,10 +9,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--ds-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--ds-surface-subtle);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .topbar-global-nav-item {
   min-height: var(--target-min);

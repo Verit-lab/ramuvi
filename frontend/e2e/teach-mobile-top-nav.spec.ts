@@ -15,7 +15,7 @@ async function mockTeacher(page: Page, { classroomHub = false, active = true } =
   return classroom;
 }
 
-test("MOB07: compact top tabs preserve five destinations and content flow", async ({ page }) => {
+test("MOB07: compact top tabs preserve four destinations and content flow", async ({ page }) => {
   const classroom = await mockTeacher(page);
   await page.goto("/teach?tela=turma&turma=" + classroom.id);
   const nav = page.getByRole("navigation", { name: "Navegação da turma" });
@@ -38,11 +38,20 @@ test("MOB07: compact top tabs preserve five destinations and content flow", asyn
       });
       expect(await hero.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
       expect(await session.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("1px");
+      const global = await page.locator(".contextual-topbar").evaluate(el => {
+        const brand=el.querySelector(".topbar-brand")!.getBoundingClientRect();
+        const nav=el.querySelector(".topbar-global-nav")!.getBoundingClientRect();
+        const profile=el.querySelector(".topbar-profile")!.getBoundingClientRect();
+        return { sameRow: nav.top < brand.bottom && nav.bottom > brand.top && profile.top < nav.bottom && profile.bottom > nav.top, disjoint:brand.right <= nav.left+1 && nav.right <= profile.left+1, targets:[...el.querySelectorAll(".topbar-global-nav-item")].map(b=>b.getBoundingClientRect().width) };
+      });
+      expect(global.sameRow,width+" header row").toBe(true);
+      expect(global.disjoint,width+" header overlap").toBe(true);
+      expect(global.targets.every(w=>w>=44)).toBe(true);
       expect(geometry.position).not.toBe("fixed");
       expect(geometry.top).toBeGreaterThanOrEqual(geometry.headerBottom - 1);
       expect(geometry.bottom).toBeLessThanOrEqual(geometry.contentTop + 1);
       expect(geometry.overflow, width + " " + theme).toBeLessThanOrEqual(1);
-      expect(geometry.items.map(item=>item.text)).toEqual(["Início", "Jornadas", "Atividades", "Alunos", "Arena"]);
+      expect(geometry.items.map(item=>item.text)).toEqual(["Início", "Jornadas", "Atividades", "Arena"]);
       for (const item of geometry.items) {
         expect(item.height).toBeGreaterThanOrEqual(44);
         expect(item.width).toBeGreaterThanOrEqual(44);
@@ -230,4 +239,67 @@ test("MOB24 refinement: teacher session code, projector icon and integrated shee
   await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Menu da Arena"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
+});
+
+test("Teach management relocates roster and history, with old URLs, Home ranking and Back preserved", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  let historyReads=0;
+  await page.route("**/api/session-events?*", route=>{historyReads++; return route.fulfill({json:[]});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  await expect(nav.getByRole("tab")).toHaveCount(3);
+  await page.getByRole("button",{name:/Ranking da turma/}).click();
+  await expect(page.getByRole("heading",{name:"Ranking geral"})).toBeVisible();
+  await expect(nav.getByRole("tab",{name:"Início (Ranking aberto)"})).toHaveAttribute("aria-selected","true");
+  await page.getByRole("button",{name:"Voltar para Início"}).click();
+  await page.getByRole("button",{name:"Adicionar alunos",exact:true}).click();
+  await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=alunos/);
+  await expect(page.locator("#classroom-settings-students")).toBeVisible();
+  await expect(nav).toHaveCount(0);
+  expect(historyReads).toBe(0);
+  const manage=page.getByRole("navigation",{name:"Seções das configurações da turma"});
+  await manage.getByRole("button",{name:"Histórico",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await expect(page).toHaveURL(/aba=historico/);
+  await expect.poll(()=>historyReads).toBeGreaterThan(0);
+  await expect(page.locator("#classroom-settings-students")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#classroom-settings-students")).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await manage.getByRole("button",{name:"Identificação",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Identificação"})).toBeVisible();
+  await expect(page.locator("#classroom-settings-history")).toHaveCount(0);
+  await page.getByRole("button",{name:/Voltar para a turma/}).click();
+  await expect(nav).toBeVisible();
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=alunos");
+  await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=alunos/);
+  await expect(page.locator("#classroom-settings-students")).toBeVisible();
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=historico");
+  await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=historico/);
+  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Teach global destinations use one header row and Library returns through browser history", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  await page.route(/\/api\/library\/resources(?:\?.*)?$/,r=>r.fulfill({json:[]}));
+  await page.route("**/api/library/resources/facets",r=>r.fulfill({json:{subjects:[],tags:[],languages:[]}}));
+  await page.setViewportSize({width:320,height:700});
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const global=page.getByRole("navigation",{name:"Navegação global"});
+  await global.getByRole("button",{name:"Biblioteca"}).click();
+  await expect(page.getByRole("heading",{name:"Seus materiais"})).toBeVisible();
+  await expect(global.getByRole("button",{name:"Biblioteca"})).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("navigation",{name:"Navegação da turma"})).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  await global.getByRole("button",{name:"Turmas"}).click();
+  await expect(page.getByRole("heading",{name:"Turmas",exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });

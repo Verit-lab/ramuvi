@@ -15,7 +15,6 @@ const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[
   { id: "home", label: "Início", icon: "home" },
   { id: "journeys", label: "Jornadas", icon: "journeys" },
   { id: "activities", label: "Atividades", icon: "activities" },
-  { id: "students", label: "Alunos", icon: "groups" },
 ];
 
 /**
@@ -24,14 +23,12 @@ const CLASSROOM_TABS: { id: ClassroomTab; label: string; icon: ArenaGlyphName }[
  * quando a aba legada está aberta (deep link, reload ou link contextual).
  */
 export const CLASSROOM_CONTEXT_PARENT: Partial<Record<ClassroomTab, ClassroomTab>> = {
-  ranking: "students",
-  history: "home",
+  ranking: "home",
 };
 
-export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activityCount, onOpenArena, arenaDisabled = false, arenaLive = false }: {
+export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpenArena, arenaDisabled = false, arenaLive = false }: {
   tab: ClassroomTab;
   onTabChange: (tab: ClassroomTab) => void;
-  studentCount: number;
   activityCount: number;
   /** Abre a view Arena existente; nunca inicia sessão. */
   onOpenArena?: () => void;
@@ -39,7 +36,6 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
   arenaLive?: boolean;
 }) {
   const badgeFor = (id: ClassroomTab) => {
-    if (id === "students") return studentCount;
     if (id === "activities") return activityCount;
     return undefined;
   };
@@ -59,7 +55,7 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, studentCount, activit
               type="button"
               role="tab"
               aria-selected={tab === item.id || contextParent === item.id}
-              aria-label={contextParent === item.id ? (tab === "ranking" ? "Alunos (Ranking aberto)" : "Início (Histórico aberto)") : undefined}
+              aria-label={contextParent === item.id ? "Início (Ranking aberto)" : undefined}
               data-tab={item.id}
               className={classes.join(" ")}
               onClick={() => onTabChange(item.id)}
@@ -113,19 +109,21 @@ export function ClassroomContextLink({ label, description, onClick, back = false
   );
 }
 
-export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, hub }: {
+export function ClassroomHome({ classroom, data, students, currentSession, onOpenArena, onManageClassroom, onManageStudents, onManageIntegration, shareLink, onShareLinkUnavailable, notify, onStudyAccessUpdated, onTabChange, leaderboard, hub }: {
   classroom: Classroom;
   data: ArenaData;
   students: Student[];
   currentSession?: ArenaData["sessions"][number];
   onOpenArena: () => void;
   onManageClassroom: () => void;
+  onManageStudents: () => void;
   onManageIntegration: () => void;
   shareLink: { url: string; expiresAt: string } | null;
   onShareLinkUnavailable: () => void;
   notify: Notify;
   onStudyAccessUpdated: () => Promise<void>;
   onTabChange: (tab: ClassroomTab) => void;
+  leaderboard: { student: Student; xp: number }[];
   /** v0.12.2 central da turma (APP_CLASSROOM_HUB_ENABLED); absent keeps the v0.12.1 panel. */
   hub?: {
     refreshClassroomDomain: (classroomId?: string) => Promise<void>;
@@ -243,7 +241,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             <strong>Alunos</strong>
             <small>{students.length} {students.length === 1 ? "matrícula ativa" : "matrículas ativas"}</small>
           </div>
-          <button type="button" className="button ghost small" onClick={() => onTabChange("students")}>{students.length ? "Ver alunos" : "Adicionar alunos"}</button>
+          <button type="button" className="button ghost small" onClick={onManageStudents}>{students.length ? "Ver alunos" : "Adicionar alunos"}</button>
         </div>
         <div className={classroomHomeStyles.summaryCard}>
           <div className={classroomHomeStyles.summaryCopy}>
@@ -252,6 +250,16 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
           </div>
           <button type="button" className="button ghost small" onClick={() => onTabChange("activities")}>{activityCount ? "Ver atividades" : "Preparar atividades"}</button>
         </div>
+      </section>
+
+      <section className="classroom-ranking-summary" aria-label="Ranking da turma">
+        <ClassroomContextLink label="Ranking da turma" description="XP e evolução dos alunos" onClick={() => onTabChange("ranking")} />
+        {leaderboard.some(row => row.xp !== 0) && <details>
+          <summary>Ver resumo de XP</summary>
+          <ol>{leaderboard.slice(0, 3).map(row => <li key={row.student.id}>
+            <span>{row.student.nickname || row.student.name}</span><strong>{row.xp} XP</strong>
+          </li>)}</ol>
+        </details>}
       </section>
 
       <ClassroomIntegrationWorkspace
