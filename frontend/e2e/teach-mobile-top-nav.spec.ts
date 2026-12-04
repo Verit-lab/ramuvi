@@ -389,6 +389,7 @@ test("Home compact mobile: active and inactive Arena, integrations states and ma
   }
   mode="empty";
   await page.reload();
+  await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: Sem integração");
   await page.getByTestId("classroom-integration-workspace").click();
   await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=integracoes/);
   const section=page.locator("#classroom-settings-integrations");
@@ -396,14 +397,16 @@ test("Home compact mobile: active and inactive Arena, integrations states and ma
   await expect(section.getByRole("button",{name:"Vincular plataforma"})).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: Sem integração");
   await page.goForward();
-  await expect(section).toBeVisible();
+  await expect(section.getByRole("button",{name:"Vincular plataforma"})).toBeVisible();
   await page.reload();
-  await expect(section).toBeVisible();
+  await expect(section.getByRole("button",{name:"Vincular plataforma"})).toBeVisible();
   active=false;
   await page.goto("/teach?tela=turma&turma="+classroom.id);
   await expect(page.getByTestId("classroom-session-action")).toBeDisabled();
   await expect(page.getByRole("button",{name:"Arena indisponível"})).toBeVisible();
+  await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: Sem integração");
 });
 
 test("Home integration request failure is not mistaken for an empty integration", async ({page,allowedBrowserErrors}) => {
