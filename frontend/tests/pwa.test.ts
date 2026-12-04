@@ -46,7 +46,7 @@ test("v0.10 worker discards stale join HTML and only evicts its own caches", () 
   assert.match(worker, /request\.mode === "navigate"/);
   // Navigations always hit the network first; v0.13.0 I8 only refreshes the cached copy of the
   // static, data-free offline reader route — never /join or any SSR payload.
-  assert.match(worker, /const response = await fetch\(request\);/);
+  assert.match(worker, /await fetch\(request\);/);
   assert.match(worker, /if \(url\.pathname === OFFLINE_READER && response\.ok\)/);
   assert.match(worker, /const OFFLINE_READER = "\/learn\/offline";/);
   assert.match(runtime, /setUpdateAvailable\(true\)/);
@@ -57,4 +57,15 @@ test("v0.10 worker discards stale join HTML and only evicts its own caches", () 
 test("production standalone image includes the service worker and offline assets", () => {
   assert.match(dockerfile, /COPY --from=build --chown=arena:arena \/app\/public \.\/public/);
   assert.match(dockerfile, /CMD \["node", "server\.js"\]/);
+});
+
+
+test("Teach shell is revalidated online and foreground updates never auto-reload", () => {
+  const teach = readFileSync(resolve(process.cwd(), "app/teach/page.tsx"), "utf8");
+  assert.match(teach, /export const dynamic = "force-dynamic"/);
+  assert.match(worker, /url\.pathname === "\/teach" \|\| url\.pathname\.startsWith\("\/teach\/"\)/);
+  assert.match(worker, /fetch\(request, \{ cache: "no-store" \}\)/);
+  assert.match(runtime, /addEventListener\("visibilitychange", onVisible\)/);
+  assert.match(runtime, /removeEventListener\("visibilitychange", onVisible\)/);
+  assert.doesNotMatch(runtime, /const onVisible[^\n]*location\.reload/);
 });

@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import ArenaApp from "@/components/ArenaApp";
 import { BRAND } from "@/lib/brand";
 
+// Teach is an online authenticated workspace. Do not serve an old
+// prerendered HTML shell after a deployment.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { absolute: BRAND.teach },
   description: "Ambiente do professor: turmas, jornadas, atividades, avaliações e sessões da Arena.",
