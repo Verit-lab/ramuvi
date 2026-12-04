@@ -130,7 +130,7 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         var itemJson=tools.jackson.databind.json.JsonMapper.builder().build().readTree(visible.body()).get("items").get(0);
         assertThat(itemJson.has("items")).isFalse();
         for(String title:hiddenTitles) assertThat(visible.body()).doesNotContain(title);
-        assertThat(post(learner,path+"/"+id+"/start","{}").statusCode()).isEqualTo(404);
+        assertThat(send(learner.client(),"POST",path+"/"+id+"/start","{}",null).statusCode()).isEqualTo(403);
         for(int i=0;i<25;i++){
             UUID extra=UUID.randomUUID();
             jdbc.update("insert into activities(id,classroom_id,title) values (?,?,?)",extra,room,"Extra "+i);
@@ -213,6 +213,92 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         assertThat(post(teacher,path+"/revoke","{\"version\":0}").statusCode()).isEqualTo(200);
         assertThatThrownBy(()->tx.execute(status->submissionCore.startUnderAuthorization(id,enrollment)))
                 .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+    }
+
+    @Test void asyncTeacherStudentRoundTripUsesRealHttpAndPublishedHistory() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        UUID question=jdbc.queryForObject("select id from activity_questions where activity_id=?",UUID.class,id);
+        jdbc.update("update activity_questions set type='MULTIPLE_CHOICE',options_json=?,answer_json=?,expected_answer='PRIVATE_EXPECTED',explanation='PRIVATE_EXPLANATION' where id=?",
+                "[{\"id\":\"original-a\",\"text\":\"Opção A\"},{\"id\":\"original-b\",\"text\":\"Opção B\"}]", "\"original-b\"",question);
+        jdbc.update("update activities set time_limit_minutes=30 where id=?",id);
+        var teacher=teacher();
+        String aSubject="http-async-"+UUID.randomUUID();
+        String bSubject="http-async-"+UUID.randomUUID();
+        var student=student("google",aSubject,null,null,"Aluno HTTP");
+        var other=student("google",bSubject,null,null,"Outro HTTP");
+        UUID a=UUID.randomUUID(), b=UUID.randomUUID();
+        jdbc.update("insert into students(id,name) values (?,?),(?,?)",a,"Aluno HTTP",b,"Outro HTTP");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?)",UUID.randomUUID(),room,a);
+        jdbc.update("update student_accounts set student_id=? where id=?",a,accounts.findActiveVerifiedOidcAccount(GOOGLE,aSubject).orElseThrow().accountId());
+        jdbc.update("update student_accounts set student_id=? where id=?",b,accounts.findActiveVerifiedOidcAccount(GOOGLE,bSubject).orElseThrow().accountId());
+        String path="/api/student-account/study/activities/"+id, pub="/api/activities/"+id+"/availability";
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        assertThat(get(student,path).statusCode()).isEqualTo(404);
+        assertThat(post(teacher,pub+"/publish","{}").statusCode()).isEqualTo(200);
+        assertThat(get(teacher,path).statusCode()).isEqualTo(403);
+        assertThat(get(new Browser(client(),null),path).statusCode()).isEqualTo(401);
+        assertThat(get(other,path).statusCode()).isEqualTo(404);
+        var before=get(student,path);
+        assertThat(before.statusCode()).isEqualTo(200);
+        assertThat(before.headers().firstValue("Cache-Control").orElse("")).contains("private","no-store");
+        assertThat(mapper.readTree(before.body()).get("questions").size()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,id)).isZero();
+        assertThat(send(student.client(),"POST",path+"/start","{}",null).statusCode()).isEqualTo(403);
+        var mismatched=student.client().send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://localhost:"+port+path+"/start"))
+                .header("Content-Type","application/json").header("X-XSRF-TOKEN",student.csrf())
+                .header("X-Expected-Student-Account",UUID.randomUUID().toString())
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{}")).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(mismatched.statusCode()).isEqualTo(401);
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,id)).isZero();
+        var started=post(student,path+"/start","{}");
+        assertThat(started.statusCode()).as(started.body()).isEqualTo(200);
+        var card=mapper.readTree(started.body());
+        String attempt=card.get("submissionId").asText();
+        String opaque=null;
+        for(var option:card.get("questions").get(0).get("options")) {
+            if(option.get("text").asText().equals("Opção B")) opaque=option.get("id").asText();
+        }
+        assertThat(opaque).isNotNull().isNotEqualTo("original-b");
+        assertThat(started.body()).doesNotContain("original-a","original-b","PRIVATE_EXPECTED","PRIVATE_EXPLANATION");
+        assertThat(field(post(student,path+"/start","{}").body(),"submissionId")).isEqualTo(attempt);
+        String item=path+"/submissions/"+attempt+"/items/"+UUID.randomUUID();
+        String answer=mapper.writeValueAsString(Map.of("kind","QUESTION_RESPONSE","questionId",question,"position",0,"content",Map.of("value",opaque)));
+        assertThat(send(other.client(),"PUT",item,answer,other.csrf()).statusCode()).isEqualTo(404);
+        assertThat(send(student.client(),"PUT",item,answer,null).statusCode()).isEqualTo(403);
+        var saved=send(student.client(),"PUT",item,answer,student.csrf());
+        assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
+        assertThat(saved.body()).contains(opaque).doesNotContain("original-b");
+        assertThat(get(student,path).body()).contains(opaque);
+        String submit=path+"/submissions/"+attempt+"/submit";
+        var sent=post(student,submit,"{}");
+        assertThat(sent.statusCode()).as(sent.body()).isEqualTo(200);
+        assertThat(field(post(student,submit,"{}").body(),"submittedAt")).isEqualTo(field(sent.body(),"submittedAt"));
+        String assessment="/api/activities/"+id+"/submissions/"+attempt+"/assessment";
+        var review=get(teacher,assessment);
+        assertThat(review.statusCode()).isEqualTo(200);
+        var criteria=mapper.readTree(review.body()).get("criteria");
+        for(var criterion:criteria){
+            if(criterion.get("awardedPoints").isNull()){
+                var score=send(teacher.client(),"PUT",assessment+"/criteria/"+criterion.get("id").asText(),
+                        "{\"awardedPoints\":1,\"teacherComment\":\"NOTA_PRIVADA\"}",teacher.csrf());
+                assertThat(score.statusCode()).as(score.body()).isEqualTo(200);
+            }
+        }
+        var grade=post(teacher,assessment+"/grade","{}");
+        assertThat(grade.statusCode()).as(grade.body()).isEqualTo(200);
+        assertThat(send(teacher.client(),"PUT",assessment+"/feedback/draft","{\"feedback\":\"Ótimo trabalho no exercício.\"}",teacher.csrf()).statusCode()).isEqualTo(200);
+        assertThat(get(student,path).body()).doesNotContain("Ótimo trabalho","NOTA_PRIVADA");
+        var published=post(teacher,assessment+"/feedback/publish","{}");
+        assertThat(published.statusCode()).as(published.body()).isEqualTo(200);
+        assertThat(get(student,path).body()).contains("Ótimo trabalho","publishedScore").doesNotContain("NOTA_PRIVADA","original-b");
+        assertThat(post(teacher,pub+"/revoke","{\"version\":0}").statusCode()).isEqualTo(200);
+        assertThat(get(student,path).statusCode()).isEqualTo(404);
+        var history=get(student,"/api/student-account/study/submissions?page=0");
+        assertThat(history.statusCode()).isEqualTo(200);
+        assertThat(history.body()).contains("Ótimo trabalho",attempt).doesNotContain("original-b","NOTA_PRIVADA");
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=?::uuid and event_type='SUBMITTED'",Integer.class,attempt)).isEqualTo(1);
     }
 
     private record RunnerLearner(UUID studentId, UUID enrollmentId, UUID identityId,

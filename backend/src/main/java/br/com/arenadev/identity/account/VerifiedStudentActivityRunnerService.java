@@ -22,7 +22,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Internal asynchronous runner for a verified student; no endpoint uses it yet. Identity and
+ * Asynchronous runner for a verified student, exposed by {@link VerifiedStudentActivityRunnerController}. Identity and
  * enrollment come only from {@link AsyncActivityAuthorizationTransaction}, and attempt entities
  * are read only after it. Call without an outer transaction. An expired attempt is a 409 here
  * and is finalized by the sweep or a legacy entry point, never under these locks.

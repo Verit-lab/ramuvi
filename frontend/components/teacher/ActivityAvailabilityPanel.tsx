@@ -43,7 +43,7 @@ export default function ActivityAvailabilityPanel({activityId, dirty}: {activity
       }catch(e){setError(errorMessage(e));return;}
     }
     if(!window.confirm(revoke ? "Retirar a disponibilização? Esta operação não apaga entregas e não permite republicar nesta versão." :
-      "Publicar esta janela para a atividade salva? Nesta etapa, o aluno ainda não poderá iniciar tentativas assíncronas.")) return;
+      "Publicar esta janela para a atividade salva? Com o acesso por conta habilitado, os alunos poderão iniciar tentativas durante a janela.")) return;
     const controller=new AbortController();
     active.current?.abort();
     active.current=controller;
@@ -64,7 +64,7 @@ export default function ActivityAvailabilityPanel({activityId, dirty}: {activity
   useEffect(()=>()=>active.current?.abort(),[]);
   return <fieldset className="activity-order-settings activity-availability-panel">
     <legend>Disponibilização assíncrona</legend>
-    <small>Configuração em preparação. O acesso do aluno fora da Arena ainda não está habilitado. Esta publicação é independente de salvar a atividade.</small>
+    <small>Define quando alunos com conta vinculada podem realizar a atividade fora da Arena, se esse acesso estiver habilitado. Esta publicação é independente de salvar a atividade.</small>
     {loading && <p role="status">Consultando disponibilidade…</p>}
     {error && <p role="alert">{error}</p>}
     {!loading && !busy && !value && <button type="button" className="button" onClick={refresh}>Consultar novamente</button>}

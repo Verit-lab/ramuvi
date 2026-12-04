@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityRunner } from "@/components/StudentActivitiesPanel";
+import { accountActivityRunnerClient } from "@/lib/account-activity-runner-client";
 import { fetchStudentActivityCatalog, type ActivityCatalogPage, type CatalogActivity } from "@/lib/student-activity-catalog-api";
 import { useShellStudentCapabilities } from "@/components/study/StudentCapabilitiesContext";
 import { StudentAccountSessionUnavailable } from "@/lib/student-oidc-api";
@@ -9,7 +11,7 @@ import { StudyApiError } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
 
 const labels = {NOT_STARTED:"Não iniciada",IN_PROGRESS:"Em andamento",SUBMITTED:"Entregue",UNDER_REVIEW:"Em correção",GRADED:"Corrigida",RETURNED:"Devolvida"};
-type State = {kind:"loading"} | {kind:"ready";data:ActivityCatalogPage} | {kind:"error";message:string;accountRequired:boolean};
+type State = {kind:"loading"} | {kind:"ready";data:ActivityCatalogPage & {accountId:string}} | {kind:"error";message:string;accountRequired:boolean};
 const dateLabel = (value:string) => new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
 function statusLabel(item:CatalogActivity, serverNow:string) {
@@ -17,10 +19,19 @@ function statusLabel(item:CatalogActivity, serverNow:string) {
     ? "Prazo individual encerrado" : labels[item.submissionStatus];
 }
 
+/** Opening never starts an attempt: a new one still needs the runner's own start button. */
+function actionLabel(item:CatalogActivity, serverNow:string) {
+  if(item.submissionStatus==="NOT_STARTED") return "Abrir atividade";
+  const expired=!!item.deadlineAt && Date.parse(item.deadlineAt)<=Date.parse(serverNow);
+  return item.submissionStatus==="IN_PROGRESS" && !expired ? "Continuar" : "Visualizar";
+}
+
 function Catalog() {
   const [page,setPage]=useState(0);
   const [retry,setRetry]=useState(0);
   const [state,setState]=useState<State>({kind:"loading"});
+  const [selected,setSelected]=useState<{item:CatalogActivity;accountId:string}|null>(null);
+  const client=useMemo(()=>selected?accountActivityRunnerClient(selected.item.id,selected.accountId):null,[selected]);
   useEffect(()=>{
     const controller=new AbortController();
     void fetchStudentActivityCatalog(page,controller.signal).then(data=>{
@@ -39,8 +50,13 @@ function Catalog() {
     setState({kind:"loading"});
     if(next===page)setRetry(n=>n+1);else setPage(next);
   }
+  function backToCatalog(){ setSelected(null); load(page); }
+  if(selected && client) return <>
+    <button type="button" className={styles.sectionLink} onClick={()=>{if(window.confirm("Voltar ao catálogo? Respostas não confirmadas pelo servidor poderão ser perdidas."))backToCatalog();}}>Voltar ao catálogo</button>
+    <ActivityRunner key={selected.accountId+":"+selected.item.id} client={client} classroomName={selected.item.classroomName} account={{onClose:backToCatalog}}/>
+  </>;
   return <>
-    <p className={styles.lead}>Nesta etapa, você pode consultar as atividades publicadas. A realização fora da Arena ainda não está habilitada.</p>
+    <p className={styles.lead}>Consulte as atividades publicadas nas suas turmas. A tentativa só começa quando você escolher iniciar.</p>
     {state.kind==="loading" && <p role="status" className={styles.empty}>Carregando atividades…</p>}
     {state.kind==="error" && <div role="alert" className={styles.error}><p>{state.message}</p><div className={styles.journeyRecovery}>
       <button type="button" className={styles.button} onClick={()=>load(page)}>Tentar novamente</button>
@@ -55,6 +71,7 @@ function Catalog() {
           <p>Prazo coletivo: {item.closesAt?<time dateTime={item.closesAt}>{dateLabel(item.closesAt)}</time>:"Sem prazo coletivo"}</p>
           <p>Tempo individual: {item.timeLimitMinutes===null?"Sem limite":`${item.timeLimitMinutes} min`}</p>
           {item.submissionStatus==="IN_PROGRESS" && item.deadlineAt && <p>Prazo da tentativa: <time dateTime={item.deadlineAt}>{dateLabel(item.deadlineAt)}</time></p>}
+          <button type="button" className={styles.button} onClick={()=>setSelected({item,accountId:state.data.accountId})}>{actionLabel(item,state.data.serverNow)}</button>
         </article>)}
       </div>
       <div className={styles.historyPagination} aria-label="Paginação das atividades">

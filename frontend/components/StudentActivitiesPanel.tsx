@@ -72,9 +72,26 @@ export default function StudentActivitiesPanel({ access, disabled, visible = tru
   return <ActivityRunner key={access.sessionId + ":" + access.token} client={client} classroomName={access.classroomName} disabled={disabled} visible={visible} />;
 }
 
-export function ActivityRunner({ client, classroomName, disabled, visible = true }: {
+function isExpired(activity: ParticipantActivity) {
+  return activity.submissionStatus === "IN_PROGRESS" && !!activity.deadlineAt
+    && Date.parse(activity.deadlineAt) <= Date.parse(activity.serverNow);
+}
+
+function draftsOf(activity: ParticipantActivity) {
+  const restored: Record<string, string> = {};
+  for (const question of activity.questions) restored["q:" + question.id] = existingValue(activity, question.id);
+  restored.generic = contentValue(genericItem(activity)?.content);
+  return restored;
+}
+
+export function ActivityRunner({ client, classroomName, disabled, visible = true, account }: {
   client: ActivityRunnerClient; classroomName: string; disabled?: boolean; visible?: boolean;
+  /** Verified-account context only; the Arena keeps its own behavior when absent. */
+  account?: { onClose: () => void };
 }) {
+  // Account only: no further writes until the student explicitly checks the server again.
+  const [blocked, setBlocked] = useState("");
+  const lockedRef = useRef(false);
   const [activities, setActivities] = useState<ParticipantActivity[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -116,6 +133,63 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     };
   }, []);
 
+  function lock(message: string) {
+    lockedRef.current = true;
+    setBlocked(message);
+  }
+
+  /** Returns true when the account identity was lost and nothing may stay on screen. */
+  function accountFailure(caught: unknown) {
+    if (!account) return false;
+    const status = (caught as { status?: number } | null)?.status;
+    if (status === 401 || (caught instanceof Error && caught.name === "StudentAccountSessionUnavailable")) {
+      lock("");
+      activeActivityRef.current = null;
+      setActivities([]); setDrafts({}); setOpenId(null);
+      setError("Sua sessão mudou ou foi encerrada. O conteúdo e os rascunhos não salvos foram removidos desta tela. Volte ao catálogo e verifique sua conta.");
+      return true;
+    }
+    if (status === 403 || status === 404) {
+      lock("");
+      activeActivityRef.current = null;
+      setActivities([]); setDrafts({}); setOpenId(null);
+      setError("A atividade não está mais autorizada. Respostas confirmadas permanecem no servidor; rascunhos não salvos foram removidos. Volte ao catálogo ou consulte Minhas entregas.");
+      return true;
+    }
+    if (status === 409) {
+      lock("Esta atividade não aceita alterações agora. Seus rascunhos continuam visíveis; consulte a situação ou feche.");
+    }
+    return false;
+  }
+
+  async function checkSituation() {
+    const current = activeActivityRef.current;
+    if (!current || busy) return;
+    setBusy(true); setError("");
+    try {
+      await saveQueueRef.current.catch(() => undefined);
+      const updated = (await client.list()).find((activity) => activity.id === current.id);
+      if (!updated) return;
+      if (updated.submissionStatus !== "IN_PROGRESS") {
+        const server = draftsOf(updated);
+        const differs = Object.keys(drafts).some((key) => (drafts[key] ?? "") !== (server[key] ?? ""));
+        if (differs && !window.confirm("A tentativa já foi finalizada sem alguns rascunhos desta tela. Substituí-los pelas respostas registradas?")) return;
+        setDrafts(server);
+      }
+      activeActivityRef.current = updated;
+      setActivities([updated]);
+      if (isExpired(updated)) {
+        lock("Tempo encerrado. A finalização será feita pelo servidor com as respostas salvas.");
+      } else {
+        lockedRef.current = false;
+        setBlocked("");
+        setSaveState("idle");
+      }
+    } catch (caught) {
+      if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Não foi possível consultar a situação.");
+    } finally { setBusy(false); }
+  }
+
   async function load() {
     setBusy(true); setError("");
     try {
@@ -126,13 +200,19 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       }
       setActivities(loaded);
     }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível carregar as atividades."); }
+    catch (caught) { if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Não foi possível carregar as atividades."); }
     finally { setBusy(false); }
   }
 
   useEffect(() => { if (visible) void load(); }, [client, visible]);
 
+  const isAccount = !!account;
   const refreshAfterDeadline = useCallback(async () => {
+    if (isAccount) {
+      // The account GET never finalizes; keep drafts on screen and let the student check.
+      lock("Tempo encerrado. Não é mais possível editar; o servidor finaliza com as respostas salvas.");
+      return;
+    }
     try {
       const loaded = await client.list();
       setActivities(loaded);
@@ -152,7 +232,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível atualizar o status do prazo.");
     }
-  }, [client]);
+  }, [client, isAccount]);
   const onDeadlineExpired = useCallback(() => { void refreshAfterDeadline(); }, [refreshAfterDeadline]);
 
   const open = useMemo(() => activities.find((activity) => activity.id === openId) ?? null, [activities, openId]);
@@ -181,6 +261,8 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       if (generic) setGenericKind(generic.kind);
       setDrafts(restored);
       activeActivityRef.current = next;
+      lockedRef.current = !!account && isExpired(next);
+      setBlocked(lockedRef.current ? "O prazo individual terminou. Esta tentativa está disponível apenas para consulta." : "");
       itemIdsRef.current = new Map();
       saveQueueRef.current = Promise.resolve();
       setQuestionIndex(0);
@@ -188,14 +270,14 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       setSavedAt("");
       setOpenId(next.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a atividade.");
+      if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a atividade.");
     } finally { setBusy(false); }
   }
 
   async function saveQuestion(question: ParticipantQuestion, value: string): Promise<void> {
     if (!mountedRef.current) throw new Error("O contexto da atividade mudou.");
     const activity = activeActivityRef.current;
-    if (!activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
+    if (lockedRef.current || !activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
       throw new Error("Esta atividade não aceita alterações.");
     }
     setSaveState("saving"); setError("");
@@ -216,7 +298,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       setSaveState("saved");
     } catch (caught) {
       setSaveState("error");
-      setError(caught instanceof Error ? caught.message : "Falha ao salvar sua resposta.");
+      if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Falha ao salvar sua resposta.");
       throw caught;
     }
   }
@@ -224,7 +306,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   async function saveGeneric(): Promise<void> {
     if (!mountedRef.current) throw new Error("O contexto da atividade mudou.");
     const activity = activeActivityRef.current;
-    if (!activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
+    if (lockedRef.current || !activity?.submissionId || activity.submissionStatus !== "IN_PROGRESS") {
       throw new Error("Esta atividade não aceita alterações.");
     }
     const existing = genericItem(activity);
@@ -243,7 +325,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
     } catch (caught) {
       setSaveState("error");
-      setError(caught instanceof Error ? caught.message : "Falha ao salvar sua entrega complementar.");
+      if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Falha ao salvar sua entrega complementar.");
       throw caught;
     }
   }
@@ -256,7 +338,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   }
 
   function registerPaste(itemId: string | null, characterCount: number) {
-    if (!open?.submissionId || open.submissionStatus !== "IN_PROGRESS" || characterCount <= 0) return;
+    if (lockedRef.current || !open?.submissionId || open.submissionStatus !== "IN_PROGRESS" || characterCount <= 0) return;
     void client.recordPaste(
       open.id,
       open.submissionId,
@@ -267,7 +349,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
 
   async function persistCurrentQuestion() {
     const activity = activeActivityRef.current;
-    if (!activity || activity.submissionStatus !== "IN_PROGRESS") return;
+    if (lockedRef.current || !activity || activity.submissionStatus !== "IN_PROGRESS") return;
     // An earlier autosave error can be retried from the unsaved draft below.
     await saveQueueRef.current.catch(() => undefined);
     const question = activity.questions[questionIndex];
@@ -284,9 +366,22 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     setBusy(true);
     try {
       await persistCurrentQuestion();
+      const current = activeActivityRef.current;
+      if (account && lockedRef.current && current?.submissionStatus === "IN_PROGRESS") {
+        const server = draftsOf(current);
+        if (Object.keys(drafts).some((key) => (drafts[key] ?? "") !== (server[key] ?? ""))
+          && !window.confirm("Há rascunhos não salvos. Fechar e descartá-los?")) return;
+      }
       setOpenId(null);
       activeActivityRef.current = null;
+      account?.onClose();
     } catch (caught) {
+      if (account && window.confirm("Não foi possível salvar. Fechar e descartar os rascunhos não salvos?")) {
+        activeActivityRef.current = null;
+        setOpenId(null);
+        account.onClose();
+        return;
+      }
       setError(caught instanceof Error ? caught.message : "Não foi possível salvar antes de fechar.");
     } finally {
       setBusy(false);
@@ -307,7 +402,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   }
 
   async function submit() {
-    if (!open?.submissionId || open.submissionStatus !== "IN_PROGRESS" || busy) return;
+    if (lockedRef.current || !open?.submissionId || open.submissionStatus !== "IN_PROGRESS" || busy) return;
     if (!window.confirm("Enviar esta atividade? Depois do envio, esta tentativa deixa de aceitar alterações.")) return;
     setBusy(true); setError("");
     try {
@@ -320,13 +415,16 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       );
       const activity = activeActivityRef.current ?? open;
       if ((drafts.generic ?? "") !== contentValue(genericItem(activity)?.content)) await saveGeneric();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || lockedRef.current) return;
       const next = await client.submit(open.id, open.submissionId);
       replaceActivity(next);
       setSaveState("saved");
     } catch (caught) {
       // Do not submit when even one pending write failed.
       setSaveState("error");
+      if (accountFailure(caught)) return;
+      // The submit may have been committed even if its response never arrived.
+      if (account) lock("Não foi possível confirmar o envio. Consulte a situação antes de tentar novamente.");
       setError(caught instanceof Error ? caught.message : "Não foi possível salvar todas as respostas. Tente novamente.");
     } finally {
       setBusy(false);
@@ -336,14 +434,14 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   const question = open?.questions[questionIndex] ?? null;
   const questionKey = question ? "q:" + question.id : "";
   const options = question ? optionsOf(question) : [];
-  const editable = open?.submissionStatus === "IN_PROGRESS";
+  const editable = open?.submissionStatus === "IN_PROGRESS" && !blocked;
   const review = open ? studentActivityReview(open) : null;
   const total = open?.questions.length ?? 0;
   const isLast = questionIndex === total - 1;
 
   return <section className={styles.shell}>
     <header className={styles.head}>
-      <div><span className={styles.kicker}>MINHAS ATIVIDADES</span><h2>Entregas da turma</h2><p>Abra, continue e envie atividades sem sair da experiência do aluno.</p></div>
+      <div><span className={styles.kicker}>MINHAS ATIVIDADES</span><h2>{account ? "Realizar atividade" : "Entregas da turma"}</h2><p>Abra, continue e envie atividades sem sair da experiência do aluno.</p></div>
       <button type="button" className={styles.refresh} disabled={busy} onClick={() => void load()}>{busy ? "Atualizando..." : "↻ Atualizar"}</button>
     </header>
 
@@ -352,11 +450,11 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     <div className={styles.list}>
       {activities.map((activity) => <article className={`${styles.card} ${hasActivityUpdate(activity) ? styles.updatedCard : ""}`} key={activity.id}>
         <div className={styles.cardHead}>
-          <div><h3>{activity.title}{hasActivityUpdate(activity) && <span className={styles.updateDot} role="img" aria-label="Atividade atualizada após o início da sua tentativa" title="Esta atividade foi atualizada após o início da sua tentativa" />}</h3><div className={styles.meta}><span>{activity.topic || "Atividade"}</span><span>{activity.points} XP previsto</span><span>{activity.questions.length} questão(ões)</span>{activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min após iniciar</span>}</div></div>
+          <div><h3>{activity.title}{hasActivityUpdate(activity) && <span className={styles.updateDot} role="img" aria-label="Atividade atualizada após o início da sua tentativa" title="Esta atividade foi atualizada após o início da sua tentativa" />}</h3><div className={styles.meta}><span>{activity.topic || "Atividade"}</span><span>{activity.points} XP previsto</span>{(!account || activity.submissionId) && <span>{activity.questions.length} questão(ões)</span>}{activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min após iniciar</span>}</div></div>
           <span className={styles.status}>{statusLabel(activity.submissionStatus)}</span>
         </div>
         <button type="button" className={`${styles.action} ${activity.submissionStatus === "NOT_STARTED" ? styles.primary : ""}`} disabled={disabled || busy} onClick={() => void openActivity(activity)}>
-          {activity.submissionStatus === "NOT_STARTED" ? "Iniciar atividade" : activity.submissionStatus === "IN_PROGRESS" ? "Continuar atividade" : studentActivityReview(activity)?.pendingMessage === null ? "Ver devolutiva" : "Visualizar entrega"}
+          {activity.submissionStatus === "NOT_STARTED" ? "Iniciar atividade" : activity.submissionStatus === "IN_PROGRESS" ? (account && isExpired(activity) ? "Visualizar tentativa" : "Continuar atividade") :studentActivityReview(activity)?.pendingMessage === null ? "Ver devolutiva" : "Visualizar entrega"}
         </button>
 
         {open?.id === activity.id && <div className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
@@ -391,10 +489,11 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
                 {open.deadlineAt && open.serverNow && open.submissionStatus === "IN_PROGRESS"
                   ? <ParticipantDeadlineTimer deadlineAt={open.deadlineAt} serverNow={open.serverNow} onExpire={onDeadlineExpired} />
                   : open.deadlineAt && open.submittedAt && <small>Prazo finalizado</small>}
-                <small className={styles.saveState} role="status" aria-live="polite">{!editable ? statusLabel(open.submissionStatus) : saveState === "saving" ? "Salvando…" : saveState === "error" ? "Falha ao salvar" : saveState === "saved" ? `✓ Salvo${savedAt ? ` às ${savedAt}` : ""}` : "✓ Autosave ativo"}</small>
+                <small className={styles.saveState} role="status" aria-live="polite">{!editable ? (blocked ? "Somente leitura" : statusLabel(open.submissionStatus)) :saveState === "saving" ? "Salvando…" : saveState === "error" ? "Falha ao salvar" : saveState === "saved" ? `✓ Salvo${savedAt ? ` às ${savedAt}` : ""}` : "✓ Autosave ativo"}</small>
               </div>
 
               {error && <div className={styles.runnerError} role="alert">{error} Sua atividade permanece aberta para tentar novamente.</div>}
+              {blocked && <div className={styles.runnerError} role="alert">{blocked} <button type="button" className={styles.runnerRefreshReview} disabled={busy} onClick={() => void checkSituation()}>Consultar situação</button></div>}
               {review && <section className={styles.runnerReview} aria-label="Devolutiva da atividade">
                 <strong>{review.title}</strong>
                 {review.publishedScore && <p>Nota publicada: <strong>{review.publishedScore.awardedPoints.toLocaleString("pt-BR")} / {review.publishedScore.maxPoints.toLocaleString("pt-BR")}</strong> pontos{review.publishedScore.revisedAt && <small> · Nota atualizada após revisão do gabarito em {new Date(review.publishedScore.revisedAt).toLocaleDateString("pt-BR")}</small>}</p>}
@@ -410,8 +509,8 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
                 <div className={styles.questionLabel}>QUESTÃO {String(questionIndex + 1).padStart(2, "0")}</div>
                 <p className={styles.runnerStatement}>{question.statement}</p>
                 {question.code && <figure className={styles.runnerCodeBlock}>{question.language && <figcaption>{question.language}</figcaption>}<pre className={styles.runnerCode}><code data-language={question.language || undefined}>{question.code}</code></pre></figure>}
-                {question.type === "TRUE_FALSE" && !options.length ? <p role="status">Não foi possível carregar as opções de verdadeiro ou falso. Atualize a atividade.</p> : options.length ? <div className={styles.runnerOptions} role="radiogroup" aria-label={`Alternativas da questão ${String(questionIndex + 1).padStart(2, "0")}`}>{options.map((option, index) => <label className={`${styles.runnerOption} ${question.type === "TRUE_FALSE" ? styles.booleanOption : ""} ${(drafts[questionKey] ?? "") === option.id ? styles.selectedOption : ""}`} key={option.id}><input type="radio" name={questionKey} value={option.id} checked={(drafts[questionKey] ?? "") === option.id} disabled={!editable || busy} onChange={(event) => { const value = event.target.value; setDrafts((current) => ({ ...current, [questionKey]: value })); void queueQuestionSave(question, value).catch(() => undefined); }} />{question.type !== "TRUE_FALSE" && <b aria-hidden="true">{String.fromCharCode(65 + index)}</b>}<span>{option.text}</span></label>)}</div> : <label className={styles.runnerField}><span>Sua resposta</span><textarea value={drafts[questionKey] ?? ""} disabled={!editable || busy} onChange={(event) => setDrafts((current) => ({ ...current, [questionKey]: event.target.value }))} onBlur={() => {
-                  if (question && (drafts[questionKey] ?? "") !== existingValue(activeActivityRef.current ?? open, question.id)) {
+                {question.type === "TRUE_FALSE" && !options.length ? <p role="status">Não foi possível carregar as opções de verdadeiro ou falso. Atualize a atividade.</p> : options.length ? <div className={styles.runnerOptions} role="radiogroup" aria-label={`Alternativas da questão ${String(questionIndex + 1).padStart(2, "0")}`}>{options.map((option, index) => <label className={`${styles.runnerOption} ${question.type === "TRUE_FALSE" ? styles.booleanOption : ""} ${(drafts[questionKey] ?? "") === option.id ? styles.selectedOption : ""}`} key={option.id}><input type="radio" name={questionKey} value={option.id} checked={(drafts[questionKey] ?? "") === option.id} disabled={!editable || busy} onChange={(event) => { const value = event.target.value; setDrafts((current) => ({ ...current, [questionKey]: value })); void queueQuestionSave(question, value).catch(() => undefined); }} />{question.type !== "TRUE_FALSE" && <b aria-hidden="true">{String.fromCharCode(65 + index)}</b>}<span>{option.text}</span></label>)}</div> : <label className={styles.runnerField}><span>Sua resposta</span><textarea value={drafts[questionKey] ?? ""} readOnly={!!blocked} disabled={(!editable && !blocked) || busy} onChange={(event) => setDrafts((current) => ({ ...current, [questionKey]: event.target.value }))} onBlur={() => {
+                  if (question && editable && (drafts[questionKey] ?? "") !== existingValue(activeActivityRef.current ?? open, question.id)) {
                     void queueQuestionSave(question, drafts[questionKey] ?? "").catch(() => undefined);
                   }
                 }} onPaste={(event) => registerPaste(open.items.find((item) => item.questionId === question.id)?.id ?? null, event.clipboardData.getData("text").length)} placeholder="Digite sua resposta..." /></label>}
@@ -422,12 +521,12 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
             <footer className={styles.runnerFooter}>
               <button type="button" className={styles.runnerSecondary} disabled={busy || questionIndex === 0} onClick={() => void goToQuestion(questionIndex - 1)}>← Anterior</button>
               <span aria-hidden="true" />
-              {!isLast ? <button type="button" className={styles.runnerPrimary} disabled={busy} onClick={() => void goToQuestion(questionIndex + 1)}>Próxima →</button> : editable ? <button type="button" className={styles.runnerPrimary} disabled={busy} onClick={() => void submit()}>{busy ? "Salvando..." : "Enviar atividade"}</button> : <button type="button" className={styles.runnerPrimary} onClick={() => setOpenId(null)}>Fechar entrega</button>}
+              {!isLast ? <button type="button" className={styles.runnerPrimary} disabled={busy} onClick={() => void goToQuestion(questionIndex + 1)}>Próxima →</button> : editable ? <button type="button" className={styles.runnerPrimary} disabled={busy} onClick={() => void submit()}>{busy ? "Salvando..." : "Enviar atividade"}</button> : <button type="button" className={styles.runnerPrimary} disabled={busy} onClick={() => void closeActivity()}>Fechar entrega</button>}
             </footer>
           </div>}
 
       </article>)}
-      {!activities.length && !busy && !error && <div className={styles.empty}>Nenhuma atividade disponível nesta turma.</div>}
+      {!activities.length && !busy && !error && <div className={styles.empty}>{account ? "Atividade indisponível." : "Nenhuma atividade disponível nesta turma."}</div>}
     </div>
   </section>;
 }

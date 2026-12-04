@@ -28,6 +28,7 @@ public class ParticipantSubmissionController {
     private final SubmissionItemService itemService;
     private final SubmissionDeadlineService deadlineService;
     private final ParticipantActivityProjection projection;
+    private final org.springframework.transaction.support.TransactionTemplate transaction;
 
     public ParticipantSubmissionController(
             SessionJoinService joinService,
@@ -37,7 +38,8 @@ public class ParticipantSubmissionController {
             ActivitySubmissionService submissionService,
             SubmissionItemService itemService,
             SubmissionDeadlineService deadlineService,
-            ParticipantActivityProjection projection
+            ParticipantActivityProjection projection,
+            org.springframework.transaction.PlatformTransactionManager txManager
     ) {
         this.joinService = joinService;
         this.activityRepository = activityRepository;
@@ -47,6 +49,7 @@ public class ParticipantSubmissionController {
         this.itemService = itemService;
         this.deadlineService = deadlineService;
         this.projection = projection;
+        this.transaction = new org.springframework.transaction.support.TransactionTemplate(txManager);
     }
 
     @GetMapping
@@ -69,8 +72,11 @@ public class ParticipantSubmissionController {
     ) {
         ParticipantContext ctx = participant(code, token);
         requireActivityInClassroom(activityId, ctx.enrollment());
-        submissionService.start(activityId, ctx.enrollment().getId());
-        return card(activityRepository.findById(activityId).orElseThrow(), ctx.enrollment());
+        transaction.executeWithoutResult(status -> {
+            UUID enrollment = joinService.lockSubmissionEnrollment(code,token,activityId);
+            submissionService.start(activityId,enrollment);
+        });
+        return card(activityRepository.findById(activityId).orElseThrow(), participant(code,token).enrollment());
     }
 
     @PutMapping("/{activityId}/submissions/{submissionId}/items/{itemId}")
@@ -84,13 +90,14 @@ public class ParticipantSubmissionController {
     ) {
         ParticipantContext ctx = participant(code, token);
         requireOwnSubmission(activityId, submissionId, ctx.enrollment());
-        itemService.saveItem(
-                activityId,
-                submissionId,
-                itemId,
-                projection.toCommand(activityId, submissionId, request)
-        );
-        return card(activityRepository.findById(activityId).orElseThrow(), ctx.enrollment());
+        // Expiration is an independent server operation, before obtaining academic-write locks.
+        deadlineService.expireIfDue(submissionId);
+        transaction.executeWithoutResult(status -> {
+            UUID enrollment = joinService.lockSubmissionEnrollment(code,token,activityId);
+            itemService.saveItemUnderAuthorization(activityId,enrollment,submissionId,itemId,
+                    projection.toCommand(activityId,submissionId,request));
+        });
+        return card(activityRepository.findById(activityId).orElseThrow(), participant(code,token).enrollment());
     }
 
     @PostMapping("/{activityId}/submissions/{submissionId}/submit")
@@ -102,8 +109,18 @@ public class ParticipantSubmissionController {
     ) {
         ParticipantContext ctx = participant(code, token);
         requireOwnSubmission(activityId, submissionId, ctx.enrollment());
-        itemService.submit(activityId, submissionId);
-        return card(activityRepository.findById(activityId).orElseThrow(), ctx.enrollment());
+        deadlineService.expireIfDue(submissionId);
+        transaction.executeWithoutResult(status -> {
+            UUID enrollment=joinService.lockSubmissionEnrollment(code,token,activityId);
+            ActivitySubmission submission=submissionRepository.findLocked(submissionId)
+                    .filter(s -> s.getActivity().getId().equals(activityId) &&
+                            s.getEnrollment().getId().equals(enrollment) && s.getSource()==SubmissionSource.ARENA)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Entrega não encontrada."));
+            if (!submission.isEditable() && submission.getDeadlineAt()!=null &&
+                    submission.getDeadlineAt().equals(submission.getSubmittedAt())) return;
+            itemService.submitUnderAuthorization(activityId,enrollment,submissionId);
+        });
+        return card(activityRepository.findById(activityId).orElseThrow(), participant(code,token).enrollment());
     }
 
     private ActivityCard card(Activity activity, Enrollment enrollment) {

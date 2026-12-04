@@ -348,6 +348,63 @@ public class SessionJoinService {
                 """, Boolean.class, sessionId, hashToken(token)));
     }
 
+    /**
+     * Academic writes from the Arena share the Activity lock with the account runner.
+     * Prevalidate before locking; hold the credential, membership and identity rows until commit.
+     * Student FOR UPDATE also serializes a new account link through the student FK.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID lockSubmissionEnrollment(String rawCode, String token, UUID activityId) {
+        var session = lookup(rawCode);
+        validateParticipantToken(session.sessionId(), token);
+        try {
+            var activity = jdbc.query("""
+                    select id from activities where id=? and classroom_id=? for update nowait
+                    """, (rs,n)->rs.getObject("id",UUID.class), activityId,session.classroomId());
+            if(activity.size()!=1) throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Atividade não pertence à turma do participante.");
+            var rows=jdbc.query("""
+                    select e.id as enrollment_id, st.id as student_id, p.access_identity_id
+                      from session_join_codes j
+                      join class_sessions s on s.id=j.session_id and s.status='ACTIVE'
+                      join classrooms c on c.id=s.classroom_id and c.active
+                      join session_participants p on p.session_id=s.id
+                      join students st on st.id=p.student_id and st.active and st.anonymized_at is null
+                      join enrollments e on e.student_id=st.id and e.classroom_id=c.id and e.active
+                     where j.code=? and j.active and j.expires_at>clock_timestamp()
+                       and s.id=? and p.access_token_hash=?
+                     for update of st nowait for share of j,s,c,p,e nowait
+                    """, (rs,n)->new SubmissionMembership(rs.getObject("enrollment_id",UUID.class),
+                    rs.getObject("student_id",UUID.class),rs.getObject("access_identity_id",UUID.class)),
+                    session.code(),session.sessionId(),hashToken(token));
+            if(rows.size()!=1) throw invalidSubmissionCredential();
+            var member=rows.getFirst();
+            if(member.identityId()==null) {
+                if(hasLinkedAccount(member.studentId())) throw invalidSubmissionCredential();
+            } else {
+                var identities=jdbc.query("""
+                        select i.id from student_account_identities i
+                        join student_accounts a on a.id=i.account_id and a.status='ACTIVE'
+                        where i.id=? and i.method='OIDC' and i.revoked_at is null and a.student_id=?
+                        for share of i,a nowait
+                        """,(rs,n)->rs.getObject("id",UUID.class),member.identityId(),member.studentId());
+                if(identities.size()!=1) throw invalidSubmissionCredential();
+            }
+            return member.enrollmentId();
+        } catch(org.springframework.dao.DataAccessException error) {
+            if(error.getMostSpecificCause() instanceof java.sql.SQLException sql && "55P03".equals(sql.getSQLState()))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "O acesso está sendo atualizado. Tente novamente.",error);
+            throw error;
+        }
+    }
+
+    private static org.springframework.web.server.ResponseStatusException invalidSubmissionCredential(){
+        return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                "Credencial de participante inválida.");
+    }
+    private record SubmissionMembership(UUID enrollmentId,UUID studentId,UUID identityId) {}
+
     private boolean memberIdentityActive(UUID identityId, UUID studentId, UUID classroomId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (

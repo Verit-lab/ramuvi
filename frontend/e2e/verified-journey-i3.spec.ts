@@ -745,7 +745,7 @@ test("I4.R5: submission history is account-only, paginated and published feedbac
   expect(legacy).toBe(0);
 });
 
-test("I4.R5e: activity catalog is feature-gated, account-only and metadata-only", async ({page}) => {
+test("I4.R5e: activity catalog is feature-gated, account-only and does not start attempts on read", async ({page}) => {
   const state={completed:false,writes:0,legacy:0};
   await mockAccount(page.context(),state);
   let enabled=false, status=200, calls=0;
@@ -772,7 +772,8 @@ test("I4.R5e: activity catalog is feature-gated, account-only and metadata-only"
   await page.getByRole("link",{name:/Atividades disponíveis/}).click();
   await expect(page.getByRole("heading",{name:"Prática de SQL"})).toBeVisible();
   await expect(page.getByText("Prazo individual encerrado",{exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:/Iniciar|Enviar|Continuar/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Abrir atividade",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Enviar atividade",exact:true})).toHaveCount(0);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -794,4 +795,67 @@ test("I4.R5e: activity catalog is feature-gated, account-only and metadata-only"
   await expect(page.getByRole("heading",{name:"Prática de SQL"})).toHaveCount(0);
   expect(state.legacy).toBe(0);
   expect(state.writes).toBe(0);
+});
+
+test("I4.R5e: account runner starts explicitly, restores saved answers, and recovers a lost submit response", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  const id="activity-qa", question="question-qa", attempt="attempt-qa";
+  const now=new Date().toISOString();
+  let starts=0,saves=0,submits=0;
+  let item:Record<string,unknown>|null=null;
+  let status="NOT_STARTED";
+  let submittedAt:string|null=null;
+  let feedback:string|null=null;
+  const card=()=>({id,title:"Prática de programação",topic:"Python",points:10,onTimeBonus:0,
+    questions:status==="NOT_STARTED"?[]:[{id:question,type:"OPEN",statement:"Explique a função.",points:10,position:0,options:null,code:null,language:null}],
+    submissionId:status==="NOT_STARTED"?null:attempt,submissionStatus:status,startedAt:status==="NOT_STARTED"?null:now,
+    submittedAt,activityUpdatedAt:now,items:item?[item]:[],publishedFeedback:feedback,
+    feedbackPublishedAt:feedback?now:null,publishedScore:feedback?{awardedPoints:8,maxPoints:10}:null,timeLimitMinutes:null,deadlineAt:null,serverNow:now});
+  await page.route("**/api/student-account/capabilities",r=>r.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:true}}));
+  await page.route("**/api/join/**",r=>{state.legacy++;return r.fulfill({status:403});});
+  await page.route("**/api/student-account/study/activities?*",r=>r.fulfill({json:{page:0,hasNext:false,serverNow:now,items:[{id,title:"Prática de programação",topic:"Python",classroomName:"Turma autenticada",timeLimitMinutes:null,closesAt:null,deadlineAt:null,submissionStatus:status}]}}));
+  await page.route("**/api/student-account/study/activities/"+id+"**",async r=>{
+    const path=new URL(r.request().url()).pathname, method=r.request().method();
+    expect(r.request().headers()["x-expected-student-account"]).toBe(session.accountId);
+    expect(r.request().headers()["x-participant-token"]).toBeUndefined();
+    if(method!=="GET") expect(r.request().headers()["x-xsrf-token"]).toBe("csrf-for-i3");
+    if(path.endsWith("/start")){starts++;status="IN_PROGRESS";}
+    else if(path.includes("/items/")&&method==="PUT"){
+      saves++;item={...r.request().postDataJSON(),id:path.split("/").at(-1),updatedAt:now};
+    } else if(path.endsWith("/submit")){
+      submits++;status="SUBMITTED";submittedAt=now;
+      // Server committed; browser did not receive the response.
+      return r.abort("failed");
+    }
+    return r.fulfill({json:card()});
+  });
+  await page.goto("/learn/activities");
+  await page.getByRole("button",{name:"Abrir atividade",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Iniciar atividade",exact:true})).toBeVisible();
+  expect(starts).toBe(0);
+  await page.getByRole("button",{name:"Iniciar atividade",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Atividade Prática de programação"});
+  await expect(dialog.getByText("Explique a função.")).toBeVisible();
+  await dialog.getByRole("textbox",{name:"Sua resposta"}).fill("Uma função encapsula comportamento.");
+  await dialog.getByRole("textbox",{name:"Sua resposta"}).blur();
+  await expect.poll(()=>saves).toBe(1);
+  await expect(dialog.getByRole("status")).toContainText("Salvo");
+  await dialog.getByRole("button",{name:"Fechar atividade"}).click();
+  await page.getByRole("button",{name:"Continuar",exact:true}).click();
+  await page.getByRole("button",{name:"Continuar atividade",exact:true}).click();
+  await expect(dialog.getByRole("textbox",{name:"Sua resposta"})).toHaveValue("Uma função encapsula comportamento.");
+  expect(starts).toBe(1);
+  page.once("dialog",d=>d.accept());
+  await dialog.getByRole("button",{name:"Enviar atividade"}).click();
+  await expect(dialog.getByRole("button",{name:"Consultar situação"})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Enviar atividade"})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Consultar situação"}).click();
+  await expect(dialog.getByText("Suas respostas foram registradas", {exact:false})).toBeVisible();
+  expect(submits).toBe(1);
+  feedback="Bom trabalho. Continue praticando.";status="GRADED";
+  await dialog.getByRole("button",{name:"Atualizar devolutiva"}).click();
+  await expect(dialog.getByText(feedback)).toBeVisible();
+  await expect(dialog.getByRole("textbox",{name:"Sua resposta"})).toBeDisabled();
+  expect(state.legacy).toBe(0);
 });

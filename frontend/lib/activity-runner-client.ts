@@ -6,7 +6,7 @@ import {
 
 export type RunnerItemInput = { kind: ParticipantSubmissionKind; questionId?: string | null; position: number; content: unknown };
 
-/** Transport contract only. No account adapter or new write permission in R5e.3. */
+/** Transport contract shared by the Arena (here) and the account adapter. */
 export interface ActivityRunnerClient {
   list(): Promise<ParticipantActivity[]>;
   start(activityId: string): Promise<ParticipantActivity>;

@@ -74,3 +74,7 @@ V90 candidata, validação de proveniência HTTP/WS, transação MANDATORY com N
 ## I4.R5e.5b–6b — Adaptador OIDC e projeção compartilhada
 
 [I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md](I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md): serviço interno start/save/delete/submit/paste e projeção Arena/Learn, locks e transação própria, idempotência e precisão temporal persistida. Claude + supervisão, 352 unitários e 39 IT. E6b/E7b concorrência/atomicidade legada e recuperação ainda pendentes; sem nova rota pública, frontend, commit/push ou deploy. CI/Flyway bloqueiam promoção.
+
+## I4.R5e — integração vertical
+
+Implementada API OIDC e integração do runner no Learn; publicação Teach -> realização -> avaliação -> devolutiva/histórico aprovada via HTTP com PostgreSQL real e OIDC simulado. 352 unitários backend, 85 IT, 732 unitários frontend, 10 E2E mock Chromium/WebKit. Migração de equipes renumerada V91 (#210, 3841d45), sequência conjunta validada em banco isolado. Ver detalhes e telemetria no plano I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md. Flag OFF; promoção depende da CI e homologação real. Sem merge main ou produção.
