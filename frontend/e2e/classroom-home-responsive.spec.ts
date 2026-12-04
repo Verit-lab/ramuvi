@@ -140,7 +140,7 @@ async function assertClassroomGutter(page: Page, view: string) {
 
 async function assertHomeLayout(page: Page, viewport: { width: number; height: number }) {
   await assertClassroomGutter(page, `Início ${viewport.width}px`);
-  await expect(page.getByText("TURMA ATUAL", { exact: true })).toBeVisible();
+  await expect(page.getByText("TURMA", { exact: true })).toBeVisible();
   await expect(page.getByTestId("classroom-session-panel")).toBeVisible();
   expect(await page.getByTestId("classroom-home-hero").evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
   await expect(page.getByTestId("classroom-session-action")).toBeVisible();
@@ -548,7 +548,8 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
         await expectInsideViewport(page, "classroom-home-hero", width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
+        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toHaveCount(0);
+        await expect(page.getByTestId("classroom-management-footer").getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
       }
     }
   });

@@ -137,17 +137,16 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
       await expect(glyph.locator("svg")).toHaveAttribute("data-classroom-symbol","security");
       const geometry = await hero.evaluate(el=>{
         const glyph=el.querySelector('[data-testid="classroom-home-glyph"]')!;
-        const g=glyph.getBoundingClientRect(), title=el.querySelector("h2")!.getBoundingClientRect(), manage=el.querySelector("button")!.getBoundingClientRect();
-        const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-        return {size:g.width, opacity:getComputedStyle(glyph).opacity, overlaps:overlaps(title,manage), pointer:getComputedStyle(glyph).pointerEvents, overflow:document.documentElement.scrollWidth-innerWidth};
+        const g=glyph.getBoundingClientRect(), h=el.getBoundingClientRect();
+        return {size:g.width, opacity:getComputedStyle(glyph).opacity, contained:g.top>=h.top-1&&g.bottom<=h.bottom+1, pointer:getComputedStyle(glyph).pointerEvents, overflow:document.documentElement.scrollWidth-innerWidth};
       });
       expect(geometry.size).toBeGreaterThanOrEqual(width<=640?72:88);
       expect(geometry.size).toBeLessThanOrEqual(112);
       expect(Number(geometry.opacity)).toBeCloseTo(.07, 2);
       expect(geometry.pointer).toBe("none");
-      expect(geometry.overlaps).toBe(false);
+      expect(geometry.contained).toBe(true);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
-      expect(await hero.getByRole("button", {name:"Gerenciar turma"}).evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+      await expect(hero.getByRole("button", {name:"Gerenciar turma"})).toHaveCount(0);
       if(width>1024){
         await expect(switcher).toBeVisible();
         await expect(switcher.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol","security");
@@ -304,11 +303,12 @@ test("Teach global destinations use one header row and Library returns through b
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test("Home fidelity: full-width management, compact Arena and unified descriptive shortcuts", async ({page}, testInfo) => {
+test("Home fidelity: full-width management at end, compact Arena and unified descriptive shortcuts", async ({page}, testInfo) => {
   const classroom=await mockTeacher(page);
   await page.goto("/teach?tela=turma&turma="+classroom.id);
   const hero=page.getByTestId("classroom-home-hero");
-  const manage=hero.getByRole("button",{name:"Gerenciar turma"});
+  const footer=page.getByTestId("classroom-management-footer");
+  const manage=footer.getByRole("button",{name:"Gerenciar turma"});
   const panel=page.getByTestId("classroom-session-panel");
   const students=page.getByTestId("classroom-summary").getByRole("button",{name:"Adicionar alunos"});
   const activities=page.getByTestId("classroom-summary").getByRole("button",{name:"Preparar atividades"});
@@ -317,10 +317,16 @@ test("Home fidelity: full-width management, compact Arena and unified descriptiv
     await page.setViewportSize({width,height:844});
     for(const theme of ["light","dark"]){
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
-      await expect(hero.getByText("TURMA ATUAL",{exact:true})).toBeVisible();
+      await expect(hero.getByText("TURMA",{exact:true})).toBeVisible();
       await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
       const h=await hero.boundingBox(), m=await manage.boundingBox(), p=await panel.boundingBox();
       expect(m!.height).toBeGreaterThanOrEqual(44);
+      await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
+      await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
+      expect(await footer.evaluate(el=>el.parentElement!.lastElementChild===el)).toBe(true);
+      const integration=await page.getByTestId("classroom-integration-workspace").boundingBox();
+      expect(m!.y).toBeGreaterThanOrEqual(integration!.y+integration!.height);
+      expect(await page.getByRole("navigation",{name:"Navegação da turma"}).evaluate(el=>getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
       if(width<=640){
         expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
         expect(Math.abs(m!.x-h!.x)).toBeLessThanOrEqual(1);
@@ -342,6 +348,10 @@ test("Home fidelity: full-width management, compact Arena and unified descriptiv
       if(width===390) await page.screenshot({path:testInfo.outputPath("home-fidelity-"+theme+".png"),fullPage:true});
     }
   }
+  await page.setViewportSize({width:390,height:844});
+  await manage.click();
+  await expect(page).toHaveURL(/tela=gerenciar-turma/);
+  await page.goBack();
   await students.click();
   await expect(page.locator("#classroom-settings-students")).toBeVisible();
 });

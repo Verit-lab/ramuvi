@@ -170,27 +170,17 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
       {!classroom.active && (
         <div className="context-warning">
           <div><strong>Turma inativa</strong><span>O histórico está preservado, mas novas sessões ficam desabilitadas até a reativação.</span></div>
-          <button className="button small" onClick={onManageClassroom}>Gerenciar turma</button>
         </div>
       )}
       <section className={`${classroomHomeStyles.hero} ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={classroomTheme.style} data-testid="classroom-home-hero">
         <span className={classroomHomeStyles.heroGlyph} aria-hidden="true" data-testid="classroom-home-glyph"><ClassroomSymbol icon={classroomTheme.icon} /></span>
         <div className={classroomHomeStyles.heroHeader}>
           <div className={classroomHomeStyles.identity}>
-            <span className={classroomHomeStyles.eyebrow}>TURMA ATUAL</span>
+            <span className={classroomHomeStyles.eyebrow}>TURMA</span>
             <h2>{classroom.name}</h2>
             {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
           </div>
 
-          <div className={classroomHomeStyles.headerActions}>
-            <button
-              className={`button ghost ${classroomHomeStyles.manageButton}`}
-              type="button"
-              onClick={onManageClassroom}
-            >
-              <ArenaGlyph name="settings" /> Gerenciar turma
-            </button>
-          </div>
         </div>
       </section>
 
@@ -299,6 +289,12 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         onManage={onManageIntegration}
       />
 
+      <footer className={classroomHomeStyles.managementFooter} data-testid="classroom-management-footer">
+        <button className={`button ghost ${classroomHomeStyles.manageButton}`}
+          type="button" onClick={onManageClassroom}>
+          <ArenaGlyph name="settings" /> Gerenciar turma
+        </button>
+      </footer>
     </div>
   );
 }

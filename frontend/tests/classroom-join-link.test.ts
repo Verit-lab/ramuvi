@@ -99,7 +99,7 @@ test("Home mostra o estado do convite; gestão continua a controlar emissão e r
   assert.match(read("lib/classroom-home-ingress.ts"), /O link continua válido para quem já o recebeu/);
   assert.match(ingress, /view\.canShare && shareLink/);
   assert.doesNotMatch(ingress, /issueJoinLink|revokeJoinLink|revealJoinLink|localStorage|sessionStorage/);
-  assert.match(home, /<div className=\{classroomHomeStyles.headerActions\}>/);
+  assert.match(home, /<footer className=\{classroomHomeStyles.managementFooter\}/);
   assert.doesNotMatch(home, /joinCard|classroom-join-quick-card/);
   assert.match(quick, /Copiar link/);
   assert.match(quick, /QR Code/);

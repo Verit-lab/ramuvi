@@ -761,7 +761,7 @@
     margin: 0;
     padding: 0 max(.25rem, env(safe-area-inset-right, 0px)) 0 max(.25rem, env(safe-area-inset-left, 0px));
     border-bottom: 1px solid var(--ds-border, var(--border));
-    background: var(--ds-surface, var(--surface));
+    background: transparent;
   }
   .classroom-workspace .classroom-section-tabs {
     display: grid;
