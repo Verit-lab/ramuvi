@@ -284,3 +284,12 @@
 /* Compact identity preview shares Signature surface and localized accent. */
 .management-main .classroom-settings-preview { background:var(--ds-surface-raised); border:1px solid var(--ds-border); border-top:3px solid var(--classroom-accent); }
 .management-main .classroom-settings-preview .classroom-appearance-preview-icon { background:color-mix(in srgb,var(--classroom-accent) 12%,var(--ds-surface-raised)); color:var(--classroom-accent); }
+
+/* Keep the activities empty state content away from its own border. */
+.teach-activities-workspace > .panel > .empty-state {
+  padding: 24px clamp(16px, 4vw, 24px);
+  min-width: 0;
+}
+.teach-activities-workspace > .panel > .empty-state > :is(h2, p) {
+  overflow-wrap: anywhere;
+}

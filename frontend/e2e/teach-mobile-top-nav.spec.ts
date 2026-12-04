@@ -868,3 +868,26 @@ test("Visual hierarchy: neutral Signature, compound library filters and dedicate
   await expect(editor.getByLabel("Título",{exact:true})).toHaveValue("Git e GitHub");
   await expect(catalog).toBeVisible();
 });
+
+test("Activities empty state preserves internal padding on narrow screens", async ({ page }) => {
+  const classroom = await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma=" + classroom.id + "&aba=atividades");
+  const empty = page.locator(".teach-activities-workspace > .panel > .empty-state");
+  await expect(empty.getByRole("heading", { name: "Nenhuma atividade nesta turma" })).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+      const geometry = await empty.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const children = [...el.querySelectorAll("h2,p,button")].map(c => c.getBoundingClientRect());
+        return { padding: parseFloat(getComputedStyle(el).paddingLeft), inset: Math.min(...children.map(c => Math.min(c.left-r.left, r.right-c.right))), overflow: document.documentElement.scrollWidth-innerWidth };
+      });
+      expect(geometry.padding).toBeGreaterThanOrEqual(16);
+      expect(geometry.inset).toBeGreaterThanOrEqual(16);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+    }
+  }
+  await empty.getByRole("button", { name: "Criar atividade" }).click();
+  await expect(page.getByRole("region", { name: "Criação de atividade" })).toBeVisible();
+});
