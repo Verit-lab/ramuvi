@@ -30,11 +30,13 @@ public class ParticipantProcessEvidenceController {
             @RequestHeader("X-Participant-Token") String token,
             @RequestBody PasteRequest request
     ) {
+        SessionJoinService.PublicSessionView session = joinService.lookup(code);
         SessionJoinService.JoinAccessView access = joinService.validateJoinAccess(code, token);
         ActivitySubmission submission = submissionRepository.findById(submissionId)
                 .orElseThrow(() -> new IllegalArgumentException("Entrega não encontrada."));
         if (!submission.getActivity().getId().equals(activityId)
-                || !submission.getEnrollment().getStudent().getId().equals(access.studentId())) {
+                || !submission.getEnrollment().getStudent().getId().equals(access.studentId())
+                || !submission.getEnrollment().getClassroom().getId().equals(session.classroomId())) {
             throw new IllegalArgumentException("Entrega não pertence ao participante autenticado.");
         }
         evidenceService.recordPaste(activityId, submissionId, request.itemId(), request.characterCount());

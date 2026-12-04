@@ -19,6 +19,10 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
     @Query("select submission from ActivitySubmission submission where submission.id = :id")
     Optional<ActivitySubmission> findLocked(@Param("id") UUID id);
 
+    /** Scope precheck that does not put a (soon stale) attempt in the persistence context. */
+    @Query("select s.activity.id from ActivitySubmission s where s.id = :id")
+    Optional<UUID> findActivityIdOfAttempt(@Param("id") UUID id);
+
     @Query("select s.id from ActivitySubmission s where s.status = :status and s.deadlineAt <= :now order by s.deadlineAt asc")
     List<UUID> findExpiredIds(@Param("status") ActivitySubmissionStatus status,
                              @Param("now") Instant now, Pageable pageable);

@@ -2,6 +2,7 @@
 package br.com.arenadev.submission;
 
 import br.com.arenadev.activity.Activity;
+import br.com.arenadev.activity.ActivityAvailabilityWindow;
 import br.com.arenadev.classroom.Enrollment;
 import jakarta.persistence.*;
 
@@ -72,6 +73,13 @@ public class ActivitySubmission {
         if (activity.getTimeLimitMinutes() != null) {
             this.deadlineAt = this.startedAt.plusSeconds(activity.getTimeLimitMinutes() * 60L);
         }
+    }
+
+    /** New asynchronous attempt only: first attempt, deadline derived from the server-side start. */
+    static ActivitySubmission startWithin(Activity activity, Enrollment enrollment, ActivityAvailabilityWindow window) {
+        ActivitySubmission submission = new ActivitySubmission(activity, enrollment, 1, SubmissionSource.ARENA);
+        submission.deadlineAt = window.newAttemptDeadline(submission.startedAt, activity.getTimeLimitMinutes());
+        return submission;
     }
 
     @PreUpdate

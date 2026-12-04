@@ -66,3 +66,11 @@ V90 candidata, validação de proveniência HTTP/WS, transação MANDATORY com N
 ## I4.R5e.3–4 — Runner compartilhado e catálogo discente
 
 [I4_R5E_3_4_RUNNER_AND_CATALOG.md](I4_R5E_3_4_RUNNER_AND_CATALOG.md): ActivityRunnerClient e adapter Arena, catálogo GET paginado e exclusivo de conta, capability asyncActivityCatalog derivada das quatro flags. Sem início/retomada/escrita. 348 unitários backend, 37 IT, 732 unitários frontend, 6 E2E mock Chromium/WebKit. Paridade real do runner, CI e migrações V88–V90 ainda bloqueiam promoção. Próximos E5–E7: transações, tentativa, prazo e envio, juntos; E8 homologação.
+
+## I4.R5e.5–7a — Núcleo de submissões
+
+[I4_R5E_5_7A_SUBMISSION_TRANSACTION_CORE.md](I4_R5E_5_7A_SUBMISSION_TRANSACTION_CORE.md): primeira fatia E5–E7, implementada via Claude Code e revisão independente. 352 unitários + 36 IT, PostgreSQL real. Núcleo transacional e prazo inicial validados; integração OIDC de escrita, idempotência, concorrência e runner Learn não concluídos. Sem nova rota, flag ativa, commit/push ou deploy. CI/Flyway continuam bloqueadores.
+
+## I4.R5e.5b–6b — Adaptador OIDC e projeção compartilhada
+
+[I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md](I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md): serviço interno start/save/delete/submit/paste e projeção Arena/Learn, locks e transação própria, idempotência e precisão temporal persistida. Claude + supervisão, 352 unitários e 39 IT. E6b/E7b concorrência/atomicidade legada e recuperação ainda pendentes; sem nova rota pública, frontend, commit/push ou deploy. CI/Flyway bloqueiam promoção.

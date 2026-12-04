@@ -68,13 +68,7 @@ public class AsyncActivityAuthorizationTransaction {
                 """,(rs,n)->new Context(activityId,rs.getObject("enrollment_id",UUID.class),rs.getObject("student_id",UUID.class)),
                 identity.issuer(),identity.subject(),activityId);
         if(locked.size()!=1 || !locked.getFirst().equals(memberships.getFirst())) throw unavailable();
-        var windows=lockedQuery("""
-                select published_at,opens_at,closes_at,revoked_at from activity_availability
-                 where activity_id=? for share nowait
-                """,(rs,n)->new ActivityAvailabilityWindow(activityId, instant(rs,"published_at"),instant(rs,"opens_at"),
-                instant(rs,"closes_at"),instant(rs,"revoked_at")),activityId);
-        if(windows.size()!=1 || windows.getFirst().stateAt(Instant.now())!=ActivityAvailabilityWindow.State.AVAILABLE)
-            throw unavailable();
+        if(!windowOpen(activityId)) throw unavailable();
         if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from activity_questions where activity_id=?)",Boolean.class,activityId)))
             throw unavailable();
         return locked.getFirst();
@@ -83,19 +77,43 @@ public class AsyncActivityAuthorizationTransaction {
     /** No state mutation; expiration must be finalized BEFORE this transaction starts. */
     @Transactional(propagation=Propagation.MANDATORY)
     public Context lockEditableAttempt(OidcUser principal, UUID activityId, UUID submissionId) {
+        OwnAttempt attempt=lockOwnAttempt(principal,activityId,submissionId);
+        if(!attempt.editableAt(Instant.now()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Tentativa não está disponível para edição.");
+        return attempt.context();
+    }
+
+    /** Locks the caller's own internal attempt in any status; does not imply it can be edited. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public OwnAttempt lockOwnAttempt(OidcUser principal, UUID activityId, UUID submissionId) {
         Context context=lockAvailable(principal,activityId);
         var attempts=lockedQuery("""
-                select status,deadline_at from activity_submissions
-                 where id=? and activity_id=? and enrollment_id=? and source='ARENA'
+                select status,deadline_at,submitted_at from activity_submissions
+                 where id=? and activity_id=? and enrollment_id=? and source='ARENA' and attempt_number=1
                  for update nowait
-                """,(rs,n)->new Attempt(rs.getString("status"),instant(rs,"deadline_at")),
+                """,(rs,n)->new OwnAttempt(context,rs.getString("status"),instant(rs,"deadline_at"),instant(rs,"submitted_at")),
                 submissionId,activityId,context.enrollmentId());
         if(attempts.size()!=1) throw unavailable();
-        Attempt attempt=attempts.getFirst();
-        if(!"IN_PROGRESS".equals(attempt.status()) ||
-                (attempt.deadline()!=null && !Instant.now().isBefore(attempt.deadline())))
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"Tentativa não está disponível para edição.");
-        return context;
+        return attempts.getFirst();
+    }
+
+    /**
+     * Clock check right before a write, for a caller that already holds {@link #lockAvailable}
+     * in this transaction. It authorizes nothing by itself.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void recheckWindow(UUID activityId) {
+        if(!windowOpen(activityId))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"O prazo da atividade terminou.");
+    }
+
+    private boolean windowOpen(UUID activityId) {
+        var windows=lockedQuery("""
+                select published_at,opens_at,closes_at,revoked_at from activity_availability
+                 where activity_id=? for share nowait
+                """,(rs,n)->new ActivityAvailabilityWindow(activityId, instant(rs,"published_at"),instant(rs,"opens_at"),
+                instant(rs,"closes_at"),instant(rs,"revoked_at")),activityId);
+        return windows.size()==1 && windows.getFirst().stateAt(Instant.now())==ActivityAvailabilityWindow.State.AVAILABLE;
     }
 
     private <T> java.util.List<T> lockedQuery(String sql, org.springframework.jdbc.core.RowMapper<T> mapper, Object... args) {
@@ -120,6 +138,10 @@ public class AsyncActivityAuthorizationTransaction {
     private static ResponseStatusException unavailable(){
         return new ResponseStatusException(HttpStatus.NOT_FOUND,"Atividade não encontrada ou indisponível.");
     }
-    private record Attempt(String status, Instant deadline) {}
+    public record OwnAttempt(Context context, String status, Instant deadline, Instant submittedAt) {
+        public boolean editableAt(Instant now) {
+            return "IN_PROGRESS".equals(status) && (deadline==null || now.isBefore(deadline));
+        }
+    }
     public record Context(UUID activityId, UUID enrollmentId, UUID studentId) {}
 }

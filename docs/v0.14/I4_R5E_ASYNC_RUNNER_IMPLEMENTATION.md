@@ -27,3 +27,11 @@ E1/E2 -> E3 -> E4 -> E5/E6/E7 (contratos e testes juntos; não expor escrita par
 ## E3–E4: execução subsequente
 
 Contrato de transporte extraído e catálogo discente somente leitura implementado. Evidências e limites em [I4_R5E_3_4_RUNNER_AND_CATALOG.md](I4_R5E_3_4_RUNNER_AND_CATALOG.md). 348 unitários backend, 37 IT, 732 unitários frontend, 6 E2E mock, build/typecheck aprovados; paridade real do runner e CI integral pendentes. E5–E7 permanecem condicionados à autorização transacional e expiração. Sem deploy.
+
+## E5–E7a: fundação transacional supervisionada
+
+[I4_R5E_5_7A_SUBMISSION_TRANSACTION_CORE.md](I4_R5E_5_7A_SUBMISSION_TRANSACTION_CORE.md): núcleo MANDATORY sem expiração REQUIRES_NEW, início/retomada com prazo preservado, inserção explícita de itens e proteção de evidência. Claude Code + supervisão; 352 unitários e 36 IT aprovados localmente. E5–E7 parcialmente implementados; adaptador OIDC, projeção/alternativas, idempotência, concorrência completa, regras de retirada e frontend ainda pendentes. Sem rotas novas, commit/push ou deploy.
+
+## E5b–E6b: adaptador interno e projeção
+
+[I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md](I4_R5E_5_6B_OIDC_RUNNER_PROJECTION.md). Adaptador OIDC e projeção compartilhada implementados, sem exposição HTTP. Claude Code e supervisão: 352 unitários + 39 IT aprovados; igualdade de timestamp após retry corrigida e comprovada. E6b ainda tem gates de atomicidade legada/colisão concorrente; E7b decisão temporal/recuperação e concorrência sweep/submit. Sem ativação ou deploy.

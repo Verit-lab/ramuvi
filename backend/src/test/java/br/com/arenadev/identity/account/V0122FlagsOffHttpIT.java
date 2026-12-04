@@ -39,6 +39,7 @@ class V0122FlagsOffHttpIT extends OidcHttpSupport {
     @LocalServerPort private int port;
     @Autowired private ClassroomService classrooms;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private VerifiedStudentActivityRunnerService runner;
 
     @Override int port() { return port; }
 
@@ -51,6 +52,8 @@ class V0122FlagsOffHttpIT extends OidcHttpSupport {
         assertThat(get(teacher, "/api/classrooms/" + room + "/hub").statusCode()).isEqualTo(404);
         var activityId = UUID.randomUUID();
         jdbc.update("insert into activities(id,classroom_id,title,points,on_time_bonus,resource_kind) values (?,?,?,0,0,'INTERNAL')",activityId,room,"Atividade protegida");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->runner.start(null,activityId))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
         String availability = "/api/activities/" + activityId + "/availability";
         assertThat(get(teacher, availability).statusCode()).isEqualTo(404);
         assertThat(post(teacher, availability + "/publish", "{}").statusCode()).isEqualTo(404);

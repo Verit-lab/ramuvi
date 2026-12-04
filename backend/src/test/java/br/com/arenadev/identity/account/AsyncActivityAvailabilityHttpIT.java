@@ -38,6 +38,12 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private StudentAccountService accounts;
     @Autowired private AsyncActivityAuthorizationTransaction authorization;
+    @Autowired private VerifiedStudentActivityRunnerService runner;
+    @Autowired private br.com.arenadev.session.SessionService sessions;
+    @Autowired private br.com.arenadev.session.SessionJoinService joins;
+    @Autowired private br.com.arenadev.submission.ActivitySubmissionService submissionCore;
+    @Autowired private br.com.arenadev.submission.SubmissionItemService itemCore;
+    @Autowired private br.com.arenadev.submission.SubmissionDeadlineService deadlineCore;
     @Autowired private org.springframework.transaction.PlatformTransactionManager txManager;
     @Override int port() { return port; }
 
@@ -147,6 +153,198 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         jdbc.update("update student_account_identities set revoked_at=now() where account_id=?",account);
         assertThat(get(learner,path).statusCode()).isIn(401,403);
         assertThat(jdbc.queryForObject("select count(*) from activity_submissions",Integer.class)).isEqualTo(before);
+    }
+
+    @Test void authorizedCoreSharesAttemptAndDeadlineAndNeverCallsNestedExpiry() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        UUID student=UUID.randomUUID(), enrollment=UUID.randomUUID(), account=UUID.randomUUID(), identity=UUID.randomUUID();
+        String subject="core-"+identity;
+        jdbc.update("insert into students(id,name) values (?,?)",student,"Núcleo");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?)",enrollment,room,student);
+        jdbc.update("insert into student_accounts(id,student_id,status) values (?,?,'ACTIVE')",account,student);
+        jdbc.update("insert into student_account_identities(id,account_id,method,issuer,subject,verified_at) values (?,?,'OIDC',?,?,now())",identity,account,GOOGLE,subject);
+        jdbc.update("update activities set time_limit_minutes=30 where id=?",id);
+        var teacher=teacher();
+        String path="/api/activities/"+id+"/availability";
+        Instant close=Instant.now().plusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        assertThat(post(teacher,path+"/publish","{\"closesAt\":\""+close+"\"}").statusCode()).isEqualTo(200);
+        var actor=principal(subject);
+        var tx=new org.springframework.transaction.support.TransactionTemplate(txManager);
+        tx.setTimeout(8);
+        assertThatThrownBy(()->submissionCore.startUnderAuthorization(id,enrollment))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        var attempt=tx.execute(status->{
+            var context=authorization.lockAvailable(actor,id);
+            return submissionCore.startUnderAuthorization(id,context.enrollmentId());
+        });
+        UUID attemptId=attempt.getId();
+        assertThat(attempt.getDeadlineAt()).isEqualTo(close);
+        assertThat(submissionCore.start(id,enrollment).getId()).isEqualTo(attemptId);
+        assertThat(tx.execute(status->{
+            var context=authorization.lockAvailable(actor,id);
+            return submissionCore.startUnderAuthorization(id,context.enrollmentId());
+        }).getDeadlineAt()).isEqualTo(close);
+        UUID item=UUID.randomUUID();
+        var command=new br.com.arenadev.submission.SubmissionItemService.SaveItem(
+                br.com.arenadev.submission.SubmissionItemKind.TEXT,null,0,Map.of("value","Resposta confirmada"));
+        assertThatThrownBy(()->itemCore.saveItemUnderAuthorization(id,enrollment,attemptId,item,command))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        tx.executeWithoutResult(status->{
+            var context=authorization.lockEditableAttempt(actor,id,attemptId);
+            itemCore.saveItemUnderAuthorization(id,context.enrollmentId(),attemptId,item,command);
+        });
+        // Existing item id must not move into another submission, even for the same activity.
+        UUID secondStudent=UUID.randomUUID(), secondEnrollment=UUID.randomUUID();
+        jdbc.update("insert into students(id,name) values (?,?)",secondStudent,"Outra pessoa");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?)",secondEnrollment,room,secondStudent);
+        UUID secondAttempt=submissionCore.start(id,secondEnrollment).getId();
+        assertThatThrownBy(()->itemCore.saveItem(id,secondAttempt,item,command))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+        assertThat(jdbc.queryForObject("select submission_id from submission_items where id=?",UUID.class,item)).isEqualTo(attemptId);
+        tx.executeWithoutResult(status->{
+            var context=authorization.lockEditableAttempt(actor,id,attemptId);
+            itemCore.submitUnderAuthorization(id,context.enrollmentId(),attemptId);
+        });
+        deadlineCore.expireIfDue(attemptId);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='SUBMITTED'",Integer.class,attemptId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where enrollment_id=? and activity_id=?",Integer.class,enrollment,id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select content_json from submission_items where id=?",String.class,item)).contains("Resposta confirmada");
+        assertThat(post(teacher,path+"/revoke","{\"version\":0}").statusCode()).isEqualTo(200);
+        assertThatThrownBy(()->tx.execute(status->submissionCore.startUnderAuthorization(id,enrollment)))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
+    }
+
+    private record RunnerLearner(UUID studentId, UUID enrollmentId, UUID identityId,
+            org.springframework.security.oauth2.core.oidc.user.OidcUser principal) {}
+
+    private RunnerLearner runnerLearner(UUID room) {
+        UUID studentId=UUID.randomUUID(), enrollment=UUID.randomUUID(), account=UUID.randomUUID(), identity=UUID.randomUUID();
+        String subject="runner-"+identity;
+        jdbc.update("insert into students(id,name) values (?,?)",studentId,"Aluno runner");
+        jdbc.update("insert into enrollments(id,classroom_id,student_id) values (?,?,?)",enrollment,room,studentId);
+        jdbc.update("insert into student_accounts(id,student_id,status) values (?,?,'ACTIVE')",account,studentId);
+        jdbc.update("insert into student_account_identities(id,account_id,method,issuer,subject,verified_at) values (?,?,'OIDC',?,?,now())",identity,account,GOOGLE,subject);
+        return new RunnerLearner(studentId,enrollment,identity,principal(subject));
+    }
+
+    @Test void internalRunnerAndArenaShareOpaqueQuestionsAttemptAndPublishedBoundary() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        UUID question=jdbc.queryForObject("select id from activity_questions where activity_id=?",UUID.class,id);
+        jdbc.update("update activity_questions set type='MULTIPLE_CHOICE',options_json=?,answer_json=?,expected_answer='PROTECTED_EXPECTED',explanation='PROTECTED_EXPLANATION' where id=?",
+                "[{\"id\":\"raw-a\",\"text\":\"Opção A\"},{\"id\":\"raw-b\",\"text\":\"Opção B\"}]", "\"raw-b\"",question);
+        jdbc.update("update activities set time_limit_minutes=15,individual_option_order=true,individual_question_order=true where id=?",id);
+        var own=runnerLearner(room);
+        var other=runnerLearner(room);
+        var foreignRoom=activity(true,true);
+        UUID foreignRoomId=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,foreignRoom.getId());
+        var foreign=runnerLearner(foreignRoomId);
+        var teacher=teacher();
+        String path="/api/activities/"+id+"/availability";
+        assertThat(post(teacher,path+"/publish","{}").statusCode()).isEqualTo(200);
+        assertStatus(401,()->runner.start(null,id));
+        assertStatus(404,()->runner.start(foreign.principal(),id));
+        var tx=new org.springframework.transaction.support.TransactionTemplate(txManager);
+        assertThatThrownBy(()->tx.execute(status->runner.start(own.principal(),id))).isInstanceOf(IllegalStateException.class);
+        var card=runner.start(own.principal(),id);
+        UUID attempt=card.submissionId();
+        assertThat(card.deadlineAt()).isEqualTo(card.startedAt().plusSeconds(900));
+        assertThat(card.publishedScore()).isNull();
+        assertThat(card.publishedFeedback()).isNull();
+        var q=card.questions().getFirst();
+        @SuppressWarnings("unchecked")
+        var options=(List<Map<String,Object>>)q.options();
+        String opaque=options.stream().filter(o->o.get("text").equals("Opção B")).findFirst().orElseThrow().get("id").toString();
+        assertThat(opaque).isNotEqualTo("raw-b");
+        var ownSession=sessions.start(room,"Arena compartilhada",Set.of(own.studentId(),other.studentId()));
+        joins.ensureCode(ownSession.id());
+        var access=joins.issueMemberAccess(ownSession.id(),own.studentId(),own.identityId());
+        var response=client().send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://localhost:"+port+"/api/join/"+access.code()+"/activities/"+id+"/start"))
+                .header("X-Participant-Token",access.token()).POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        var arena=mapper.readTree(response.body());
+        assertThat(arena.get("submissionId").asText()).isEqualTo(attempt.toString());
+        assertThat(Instant.parse(arena.get("deadlineAt").asText())).isEqualTo(card.deadlineAt());
+        assertThat(arena.get("questions").toString()).isEqualTo(mapper.writeValueAsString(card.questions()));
+        assertThat(response.body()).doesNotContain("raw-a","raw-b","PROTECTED_EXPECTED","PROTECTED_EXPLANATION");
+        var second=runner.start(other.principal(),id);
+        UUID item=UUID.randomUUID();
+        var request=new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(
+                br.com.arenadev.submission.SubmissionItemKind.QUESTION_RESPONSE,question,0,Map.of("value",opaque));
+        assertStatus(404,()->runner.save(other.principal(),id,attempt,item,request));
+        assertStatus(404,()->runner.submit(other.principal(),id,attempt));
+        assertStatus(400,()->runner.save(other.principal(),id,second.submissionId(),UUID.randomUUID(),request));
+        assertStatus(400,()->runner.save(own.principal(),id,attempt,item,new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(
+                br.com.arenadev.submission.SubmissionItemKind.QUESTION_RESPONSE,question,0,Map.of("value","raw-b"))));
+        var saved=runner.save(own.principal(),id,attempt,item,request);
+        assertThat(saved.items().getFirst().content()).isEqualTo(Map.of("value",opaque));
+        assertThat(jdbc.queryForObject("select content_json from submission_items where id=?",String.class,item)).contains("raw-b").doesNotContain(opaque);
+        runner.paste(own.principal(),id,attempt,item,30);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='PASTE'",Integer.class,attempt)).isEqualTo(1);
+        var deleted=runner.delete(own.principal(),id,attempt,item);
+        assertThat(deleted.items()).isEmpty();
+        runner.save(own.principal(),id,attempt,item,request);
+        var submitted=runner.submit(own.principal(),id,attempt);
+        assertThat(submitted.submittedAt()).isNotNull();
+        assertThat(runner.submit(own.principal(),id,attempt).submittedAt()).isEqualTo(submitted.submittedAt());
+        assertThat(runner.start(own.principal(),id).submissionId()).isEqualTo(attempt);
+        assertThat(submitted.publishedScore()).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='SUBMITTED'",Integer.class,attempt)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from submission_assessments where submission_id=?",Integer.class,attempt)).isEqualTo(1);
+        assertStatus(409,()->runner.save(own.principal(),id,attempt,item,request));
+        jdbc.update("update student_account_identities set revoked_at=now() where id=?",other.identityId());
+        assertStatus(404,()->runner.start(other.principal(),id));
+        assertStatus(404,()->runner.paste(other.principal(),id,second.submissionId(),null,20));
+        assertThat(post(teacher,path+"/revoke","{\"version\":0}").statusCode()).isEqualTo(200);
+        assertStatus(404,()->runner.submit(own.principal(),id,attempt));
+        sessions.finish(ownSession.id());
+    }
+
+    @Test void runnerRefusesConcurrentLockThenReusesLegacyAttemptAndSweepFinalizesOnce() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        var learner=runnerLearner(room);
+        var teacher=teacher();
+        String path="/api/activities/"+id+"/availability";
+        assertThat(post(teacher,path+"/publish","{}").statusCode()).isEqualTo(200);
+        var tx=new org.springframework.transaction.support.TransactionTemplate(txManager);
+        var locked=new CountDownLatch(1); var release=new CountDownLatch(1);
+        UUID attempt;
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+            var arena=pool.submit(()->tx.execute(status->{
+                var created=submissionCore.start(id,learner.enrollmentId());
+                locked.countDown();
+                try{if(!release.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("test timeout");}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
+                return created.getId();
+            }));
+            assertThat(locked.await(10,TimeUnit.SECONDS)).isTrue();
+            try { assertStatus(409,()->runner.start(learner.principal(),id)); }
+            finally { release.countDown(); }
+            attempt=arena.get(10,TimeUnit.SECONDS);
+        }
+        var resumed=runner.start(learner.principal(),id);
+        assertThat(resumed.submissionId()).isEqualTo(attempt);
+        assertThat(resumed.deadlineAt()).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from activity_submissions where activity_id=?",Integer.class,id)).isEqualTo(1);
+        UUID item=UUID.randomUUID();
+        var request=new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(
+                br.com.arenadev.submission.SubmissionItemKind.TEXT,null,0,Map.of("value","Salva"));
+        runner.save(learner.principal(),id,attempt,item,request);
+        jdbc.update("update activity_submissions set deadline_at=now()-interval '1 second' where id=?",attempt);
+        assertStatus(409,()->runner.save(learner.principal(),id,attempt,item,request));
+        deadlineCore.expireIfDue(attempt);
+        var expired=runner.submit(learner.principal(),id,attempt);
+        assertThat(expired.submittedAt()).isEqualTo(expired.deadlineAt());
+        deadlineCore.expireIfDue(attempt);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='SUBMITTED'",Integer.class,attempt)).isEqualTo(1);
+    }
+
+    private static void assertStatus(int code, org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+        assertThatThrownBy(action).isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(code));
     }
 
     @Test void transactionLocksActualIdentityWindowAndAttemptWithoutCreatingSubmissions() throws Exception {
