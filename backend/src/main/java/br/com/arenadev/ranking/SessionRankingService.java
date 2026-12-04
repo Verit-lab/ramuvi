@@ -162,6 +162,20 @@ public class SessionRankingService {
         return teacher;
     }
 
+    /** Called only with the participant id resolved by the authenticated session channel.
+     * The participant gets no member list, rank, team id or other teams. Null = feature disabled. */
+    @Transactional(readOnly = true)
+    public OwnTeamState ownTeam(UUID sessionId, UUID participantId) {
+        if (!teamsEnabled) return null;
+        var team = teamMemberRepository.findOwnTeam(sessionId, participantId)
+                .map(row -> new OwnTeamView(row.getName(), row.getColorKey(), row.getShapeKey(), row.getScore()))
+                .orElse(null);
+        return new OwnTeamState(sessionId, team);
+    }
+
+    public record OwnTeamState(UUID sessionId, OwnTeamView team) {}
+    public record OwnTeamView(String name, String colorKey, String shapeKey, long score) {}
+
     public void publishScoreChange(UUID sessionId) {
         if (sessionId == null) return;
         ClassSession session = requireSession(sessionId);
@@ -169,6 +183,8 @@ public class SessionRankingService {
         ProjectionData projection = projection(session);
         RankingStateView teacher = buildTeacherState(session, presentation, projection);
         realtimeGateway.broadcastTeachersAfterCommit(sessionId, "SESSION_RANKING_STATE", teacher);
+        // Invalidation only: never broadcast a participant's private team view.
+        if (teamsEnabled) realtimeGateway.broadcastParticipantsAfterCommit(sessionId, "SESSION_TEAM_CHANGED", Map.of());
         if (presentation.visible()) {
             PublicRankingStateView projector = buildPublicState(session, presentation, projection);
             realtimeGateway.broadcastProjectorsAfterCommit(sessionId, "PUBLIC_RANKING_STATE", projector);

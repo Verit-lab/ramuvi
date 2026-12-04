@@ -135,6 +135,15 @@ public class SessionSocketHandler extends TextWebSocketHandler {
                 gateway.send(socket, "PONG", sessionId, Map.of("at", Instant.now().toString()));
                 return;
             }
+            if ("OWN_TEAM_REQUEST".equals(type)) {
+                UUID participantId = (UUID) socket.getAttributes().get(ATTR_PARTICIPANT_ID);
+                if (authenticatedToken == null || participantId == null || isProjectorSocket(socket.getUri())) {
+                    throw new IllegalArgumentException("Somente participantes autenticados podem consultar a própria equipe.");
+                }
+                // The token was validated above. Ignore all client-supplied identifiers.
+                gateway.send(socket, "OWN_TEAM_STATE", sessionId, runtimeSnapshotService.ownTeam(sessionId, participantId));
+                return;
+            }
             if ("BUZZER_PRESS".equals(type)) {
                 String token = (String) socket.getAttributes().get(ATTR_TOKEN);
                 if (token == null) throw new IllegalArgumentException("Somente participantes identificados podem acionar o Buzzer.");
@@ -190,6 +199,9 @@ public class SessionSocketHandler extends TextWebSocketHandler {
     }
 
     private void authenticateParticipant(WebSocketSession socket, UUID sessionId, String token) {
+        if (isProjectorSocket(socket.getUri()) || isTeacher(socket.getPrincipal())) {
+            throw new IllegalArgumentException("Autenticação de participante disponível apenas no canal de participante.");
+        }
         if (socket.getAttributes().get(ATTR_TOKEN) != null) return;
         SessionParticipant participant = joinService.validateParticipantToken(sessionId, token);
         synchronized (socket) {
@@ -202,7 +214,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
                     sessionId, participant.getId(), connections);
             SessionJoinService.ParticipantConnectionView view = connections == 1 || !participant.isConnected()
                     ? joinService.markConnected(sessionId, token)
-                    : SessionJoinService.ParticipantConnectionView.from(participant);
+                    : joinService.participantConnectionView(sessionId, token);
             // The view carries the civil name: teachers only (ADR-0028), never other students.
             gateway.broadcastTeachers(sessionId, "PARTICIPANT_CONNECTED", view);
             gateway.send(

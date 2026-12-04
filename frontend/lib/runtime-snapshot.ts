@@ -44,7 +44,14 @@ export type PublicRuntimeSnapshot = {
   learningCheck?: LearningCheckProjectorState | null;
 };
 
+/** Private, session-scoped view. Missing = old server or feature disabled. */
+export type OwnTeamState = {
+  sessionId: string;
+  team: { name: string; colorKey: string; shapeKey: string; score: number } | null;
+};
+
 export type ParticipantRuntimeSnapshot = PublicRuntimeSnapshot & {
+  ownTeam?: OwnTeamState | null;
   buzzerParticipant: BuzzerParticipantState;
   wordCloudParticipant: WordCloudParticipantState;
   pollParticipant: PollParticipantState;

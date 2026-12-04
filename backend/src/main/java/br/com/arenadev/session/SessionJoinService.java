@@ -264,6 +264,12 @@ public class SessionJoinService {
         return ParticipantConnectionView.from(participant);
     }
 
+    /** Existing second socket: resolve the lazy student inside a read transaction. */
+    @Transactional(readOnly = true)
+    public ParticipantConnectionView participantConnectionView(UUID sessionId, String token) {
+        return ParticipantConnectionView.from(validateParticipantToken(sessionId, token));
+    }
+
     @Transactional
     public ParticipantConnectionView markDisconnected(UUID sessionId, String token) {
         if (token == null || token.isBlank()) throw new IllegalArgumentException("Token de participante ausente.");

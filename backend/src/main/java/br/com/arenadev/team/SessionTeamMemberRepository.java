@@ -28,4 +28,25 @@ public interface SessionTeamMemberRepository extends JpaRepository<SessionTeamMe
             @Param("sessionId") UUID sessionId,
             @Param("participantId") UUID participantId
     );
+    /** One statement: membership, active session and ledger are read from the same DB snapshot.
+     * Never select other teams or participant identities for the private learner view. */
+    @Query(value = """
+            select t.name as name, t.color_key as "colorKey", t.shape_key as "shapeKey",
+                   coalesce((select sum(e.points) from score_events e
+                             where e.session_id = m.session_id and e.team_id = t.id), 0) as score
+            from session_team_members m
+            join session_teams t on t.id = m.team_id and t.session_id = m.session_id
+            join class_sessions s on s.id = m.session_id and s.status = 'ACTIVE'
+            where m.session_id = :sessionId and m.participant_id = :participantId
+              and t.archived_at is null
+            """, nativeQuery = true)
+    Optional<OwnTeamProjection> findOwnTeam(
+            @Param("sessionId") UUID sessionId, @Param("participantId") UUID participantId);
+
+    interface OwnTeamProjection {
+        String getName();
+        String getColorKey();
+        String getShapeKey();
+        long getScore();
+    }
 }

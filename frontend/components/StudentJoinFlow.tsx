@@ -39,7 +39,9 @@ import stepStyles from "./student-join/prepared-step.module.css";
 import { emptyPollParticipantState, sendPollVote, type PollParticipantState, type PollState } from "@/lib/poll-api";
 import { emptyQuizParticipantState, quizOptionMatchesAnswer, sendQuizAnswer, type QuizParticipantState, type QuizState } from "@/lib/quiz-api";
 import { emptyLearningCheckParticipantState, fetchParticipantLearningCheck, submitLearningCheckAnswer, type LearningCheckParticipantSignal, type LearningCheckParticipantState } from "@/lib/learning-check-api";
-import { reconnectDelayMs, type BuzzerParticipantState, type ParticipantRuntimeSnapshot, type PublicBossState, type PublicBuzzerState } from "@/lib/runtime-snapshot";
+import { reconnectDelayMs, type BuzzerParticipantState, type OwnTeamState, type ParticipantRuntimeSnapshot, type PublicBossState, type PublicBuzzerState } from "@/lib/runtime-snapshot";
+
+import OwnTeamCard from "@/components/student/OwnTeamCard";
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
@@ -62,6 +64,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
   const [buzzer, setBuzzer] = useState<PublicBuzzerState>({ status: "IDLE", presses: [] });
   const [buzzerParticipant, setBuzzerParticipant] = useState<BuzzerParticipantState>({ roundId: null, position: null });
   const [boss, setBoss] = useState<PublicBossState | null>(null);
+  const [ownTeam, setOwnTeam] = useState<{ owner: StudentJoinAccess; state: OwnTeamState } | null>(null);
   const [wordCloud, setWordCloud] = useState<WordCloudState>({ round: null });
   const [poll, setPoll] = useState<PollState>({ round: null });
   const [quiz, setQuiz] = useState<QuizState>({ round: null });
@@ -196,10 +199,44 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     let active = true;
     let authFailed = false;
     let reconnectTimer: number | undefined;
+    let teamTimer: number | undefined;
+    let teamResponseTimer: number | undefined;
+    let teamDirty = false;
+    let teamInFlight = false;
+    let authenticated = false;
+    let snapshotSeen = false;
+    let pendingTeam: OwnTeamState | null = null;
+    setOwnTeam(null);
     setSocketState("connecting");
+
+    function applyTeam(state: OwnTeamState | null) {
+      setOwnTeam(state?.sessionId === access!.sessionId ? { owner: access!, state } : null);
+    }
+
+    // Coalesce bursts of XP changes. No team identifiers ever leave the learner.
+    function requestTeam() {
+      if (!active || !authenticated || !snapshotSeen || teamInFlight || teamTimer !== undefined) return;
+      teamTimer = window.setTimeout(() => {
+        teamTimer = undefined;
+        if (!active || socket.readyState !== WebSocket.OPEN) return;
+        teamDirty = false;
+        teamInFlight = true;
+        socket.send(JSON.stringify({ type: "OWN_TEAM_REQUEST" }));
+        // A missing response must not keep a stale team visible indefinitely.
+        teamResponseTimer = window.setTimeout(() => {
+          if (active && teamInFlight) socket.close();
+        }, 6000);
+      }, 500);
+    }
+
     const socket = connectSessionSocket(access.sessionId, (event: SessionRealtimeEvent) => {
       if (!active) return;
       if (event.type === "AUTH_OK") {
+        authenticated = true;
+        if (snapshotSeen) {
+          if (teamDirty) requestTeam();
+          else applyTeam(pendingTeam);
+        }
         reconnectAttemptRef.current = 0;
         setSocketState("online");
         setError("");
@@ -207,6 +244,14 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
       setLiveStage((shown) => stageFromEvent(shown, event));
       if (event.type === "RUNTIME_SNAPSHOT") {
         const runtime = event.payload as ParticipantRuntimeSnapshot;
+        if (event.sessionId === access.sessionId) {
+          snapshotSeen = true;
+          pendingTeam = runtime.ownTeam ?? null;
+          if (authenticated) {
+            if (teamDirty) requestTeam();
+            else applyTeam(pendingTeam);
+          }
+        }
         setBuzzer(runtime.buzzer);
         setBuzzerParticipant(runtime.buzzerParticipant);
         setWordCloud(runtime.wordCloud);
@@ -217,6 +262,18 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
         setQuizParticipant(runtime.quizParticipant);
         setLearningCheckParticipant(runtime.learningCheckParticipant ?? emptyLearningCheckParticipantState());
         setBoss(runtime.boss ?? null);
+      }
+      if (event.type === "SESSION_TEAM_CHANGED" && event.sessionId === access.sessionId) {
+        teamDirty = true;
+        setOwnTeam(null);
+        requestTeam();
+      }
+      if (event.type === "OWN_TEAM_STATE" && event.sessionId === access.sessionId && authenticated && snapshotSeen && teamInFlight) {
+        teamInFlight = false;
+        if (teamResponseTimer !== undefined) window.clearTimeout(teamResponseTimer);
+        teamResponseTimer = undefined;
+        if (teamDirty) requestTeam();
+        else applyTeam(event.payload as OwnTeamState | null);
       }
       if (event.type === "BUZZER_STATE") setBuzzer(event.payload as PublicBuzzerState);
       if (event.type === "BUZZER_PARTICIPANT_STATE") setBuzzerParticipant(event.payload as BuzzerParticipantState);
@@ -284,6 +341,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
       }
       if (event.type === "SESSION_FINISHED") {
         setSessionFinished(true);
+        setOwnTeam(null);
         if (!memberMode) window.sessionStorage.removeItem(studentAccessStorageKey(access.code));
         setBuzzer({ status: "CLOSED", presses: [] });
         setPollParticipant(emptyPollParticipantState());
@@ -324,6 +382,8 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     return () => {
       active = false;
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      if (teamTimer !== undefined) window.clearTimeout(teamTimer);
+      if (teamResponseTimer !== undefined) window.clearTimeout(teamResponseTimer);
       socketRef.current = null;
       socket.close();
     };
@@ -569,6 +629,10 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
                 <div><span className="student-live-kicker">{access.classroomName}</span><h1>{access.displayName}</h1><p>{access.sessionTitle}</p></div>
               </div>
             </header>
+
+            {!sessionFinished && browserOnline && socketState === "online" && ownTeam?.owner === access && ownTeam.state.team && liveSection === "dynamic" && (
+              <OwnTeamCard team={ownTeam.state.team} />
+            )}
 
             {!browserOnline && (
               <div className="student-network-warning" role="status">

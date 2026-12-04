@@ -52,6 +52,7 @@ class SessionTeamsDisabledIT {
         var groups = mechanics.organizeGroups(session.id(), 1);
 
         assertThat(groups.groups()).hasSize(2);
+        assertThat(ranking.ownTeam(session.id(), UUID.randomUUID())).isNull();
         assertThat(capabilities.capabilities().getBody().sessionTeams()).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from session_teams where session_id = ?",
                 Integer.class, session.id())).isZero();

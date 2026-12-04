@@ -154,6 +154,41 @@ class SessionTeamFormationIT {
     }
 
     @Test
+    void privateOwnTeamFollowsMembershipAndLedgerWithoutDisclosingOtherTeams() {
+        var fx = fixture(4);
+        var ids = fx.studentIds();
+        UUID participant = participants.findBySessionIdAndStudentId(fx.sessionId(), ids.getFirst()).orElseThrow().getId();
+        UUID other = participants.findBySessionIdAndStudentId(fx.sessionId(), ids.getLast()).orElseThrow().getId();
+        assertThat(ranking.ownTeam(fx.sessionId(), participant).team()).isNull();
+        mechanics.setGroups(fx.sessionId(), List.of(ids.subList(0, 2), ids.subList(2, 4)));
+        var formed = teams.list(fx.sessionId());
+        teams.update(fx.sessionId(), formed.getFirst().id(), "Orion", "violeta", "estrela");
+        var original = scores.create(new ScoreEventService.CreateScoreEvent(fx.classroomId(), ids.getFirst(),
+                fx.sessionId(), 15, ScoreCategory.BONUS, "Participação", ScoreSource.ARENA, null, null, UUID.randomUUID()));
+        scores.create(new ScoreEventService.CreateScoreEvent(fx.classroomId(), ids.getLast(),
+                fx.sessionId(), 30, ScoreCategory.BONUS, "Participação", ScoreSource.ARENA, null, null, UUID.randomUUID()));
+        var own = ranking.ownTeam(fx.sessionId(), participant);
+        assertThat(own.team()).isEqualTo(new SessionRankingService.OwnTeamView("Orion","violeta","estrela",15));
+        assertThat(ranking.ownTeam(fx.sessionId(), other).team().score()).isEqualTo(30);
+        var json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(own);
+        assertThat(json).doesNotContain("studentIds", "participantId", "teamId", "memberCount", "position", "Equipe 2");
+        var foreign = fixture(4);
+        assertThat(ranking.ownTeam(foreign.sessionId(), participant).team()).isNull();
+        assertThat(ranking.ownTeam(fx.sessionId(), UUID.randomUUID()).team()).isNull();
+
+        // Membership changes, historical scores do not. Reversals still affect the original team.
+        mechanics.setGroups(fx.sessionId(), List.of(ids.subList(2, 4), ids.subList(0, 2)));
+        assertThat(ranking.ownTeam(fx.sessionId(), participant).team().score()).isEqualTo(30);
+        scores.reverse(original.id());
+        assertThat(ranking.ownTeam(fx.sessionId(), other).team().score()).isZero();
+        mechanics.organizeGroups(fx.sessionId(), 1);
+        assertThat(ranking.ownTeam(fx.sessionId(), participant).team()).isNull();
+        mechanics.organizeGroups(fx.sessionId(), 2);
+        sessions.finish(fx.sessionId());
+        assertThat(ranking.ownTeam(fx.sessionId(), participant).team()).isNull();
+    }
+
+    @Test
     void teamScoreboardProjectsFormedTeamsWithoutMembers() {
         var fx = fixture(4);
         mechanics.organizeGroups(fx.sessionId(), 2);

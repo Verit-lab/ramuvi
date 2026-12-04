@@ -1,0 +1,18 @@
+.card {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+  padding: .7rem .85rem;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--radius-lg);
+  background: var(--ds-surface-raised);
+  color: var(--ds-text-primary);
+}
+.identity,.score {display:grid;gap:.1rem;min-width:0}
+.identity {flex:1}
+.identity strong {overflow-wrap:anywhere;font-size:var(--font-size-md)}
+.identity span,.score span {font-size:var(--font-size-xs);color:var(--ds-text-secondary)}
+.score {text-align:right;flex:0 1 auto}
+.score strong {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:360px){.card{padding:.6rem;gap:.45rem}.score span{max-width:9ch}}
