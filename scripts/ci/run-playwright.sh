@@ -20,4 +20,5 @@ docker run --rm --init --network host --ipc host \
   --env E2E_FRONTEND_URL \
   --env E2E_INTERACTIVE_ENABLED \
   --env E2E_INTERACTIVE_PUBLICATION_ENABLED \
+  --env E2E_TEAMS_INTEGRATED \
   "$image" npm run test:e2e -- "$@"

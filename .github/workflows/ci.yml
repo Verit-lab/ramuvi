@@ -206,6 +206,33 @@ jobs:
         run: |
           bash scripts/ci/run-playwright.sh --project=webkit-mobile e2e/activities-workspace.spec.ts e2e/arena-timer-import.spec.ts e2e/critical-flows.spec.ts e2e/pwa-upgrade-recovery.spec.ts e2e/journey-published-edit.spec.ts --output=test-results/webkit-critical
 
+      # Run the opt-in real Teams test against the synthetic CI stack only.
+      # The legacy suite above intentionally keeps Teams OFF. Reuse the database
+      # when switching ON and OFF so Flyway and existing data remain exercised.
+      - name: Validate Teams OFF with real HTTP and WebSocket
+        env:
+          E2E_TEAMS_INTEGRATED: "off"
+          E2E_FRONTEND_URL: http://127.0.0.1:3000
+          E2E_API_URL: http://127.0.0.1:8080
+          APP_SESSION_TEAMS_ENABLED: "false"
+        run: |
+          docker compose up --detach --no-deps --no-build --wait backend
+          bash scripts/ci/run-playwright.sh e2e/teams-integrated-real.spec.ts --output=test-results/teams-off
+
+      - name: Validate Teams ON with real HTTP and WebSocket
+        env:
+          E2E_TEAMS_INTEGRATED: "on"
+          E2E_FRONTEND_URL: http://127.0.0.1:3000
+          E2E_API_URL: http://127.0.0.1:8080
+          APP_SESSION_TEAMS_ENABLED: "true"
+        run: |
+          docker compose up --detach --no-deps --no-build --wait backend
+          bash scripts/ci/run-playwright.sh e2e/teams-integrated-real.spec.ts --output=test-results/teams-on
+
+      - name: Validate Teams accessibility in Chromium and WebKit
+        run: |
+          bash scripts/ci/run-playwright.sh e2e/learn-own-team.spec.ts e2e/arena-teams-projector.spec.ts e2e/teach-mobile-top-nav.spec.ts --grep 'I5\.[234]' --output=test-results/teams-a11y
+
       - name: Upload Playwright evidence
         if: always()
         uses: actions/upload-artifact@v4
