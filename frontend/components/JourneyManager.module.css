@@ -552,3 +552,19 @@
 .markdownOverwriteButton:hover:not(:disabled){background:#8e2828}
 .markdownOverwriteButton:disabled{opacity:.42;cursor:not-allowed}
 .markdownOverwriteButton:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+
+/* Catalog is a list, not a card containing more cards. */
+.catalog { background:transparent; border:0; border-radius:0; padding:0; align-self:start; }
+.catalogFilters { align-items:center; }
+.card { background:var(--ds-surface-raised); padding:.8rem; }
+.cardTop { display:grid; grid-template-columns:2.5rem minmax(0,1fr) auto; gap:.6rem; align-items:center; }
+.cardIcon { display:grid; place-items:center; width:2.5rem; height:2.5rem; color:var(--ds-accent-text); background:var(--ds-selected-surface); border-radius:var(--radius-md); }
+.cardIdentity { display:grid; gap:.2rem; min-width:0; }
+.cardStatus { font-size:.72rem; color:var(--ds-text-secondary); text-transform:none; }
+.cardStatus.published { color:var(--ds-accent-text); }
+.cardTop > svg { color:var(--ds-text-secondary); }
+.cardMeta { justify-content:space-between; gap:.4rem; border-top:1px solid var(--ds-border-subtle); padding-top:.45rem; }
+@media (max-width:42rem) {
+  .catalog { grid-template-columns:minmax(0,1fr); }
+  .grid { min-height:0; }
+}

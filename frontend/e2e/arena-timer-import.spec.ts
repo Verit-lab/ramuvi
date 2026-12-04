@@ -38,7 +38,8 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   await expect(page.getByRole("heading",{name:"Turmas",exact:true})).toBeVisible();
   await page.locator("article.overview-class-card").filter({hasText:name}).click();
   await page.getByRole("tab",{name:"Atividades"}).click();
-  await page.getByRole("button",{name:"Colar JSON",exact:true}).click();
+  await page.getByRole("button",{name:"Importar",exact:true}).click();
+  await page.getByRole("menuitem",{name:/Colar JSON/}).click();
   const paste=page.getByRole("dialog",{name:"Colar JSON da atividade"});
   const input=paste.getByRole("textbox",{name:"JSON da atividade",exact:true});
   await input.fill("{invalid}");

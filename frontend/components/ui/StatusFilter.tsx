@@ -5,8 +5,9 @@ import styles from "./StatusFilter.module.css";
 type Option<T extends string> = { value: T; label: string; count?: number };
 
 /** Controlled single-choice filter; selection applies immediately. */
-export function StatusFilter<T extends string>({ label, value, defaultValue, options, onChange, icon = "filter", groupLabel = "Situação" }: {
+export function StatusFilter<T extends string>({ label, value, defaultValue, options, onChange, icon = "filter", groupLabel = "Situação", disabled = false }: {
   label: string;
+  disabled?: boolean;
   icon?: "filter" | "sort";
   groupLabel?: string;
   value: T;
@@ -23,7 +24,7 @@ export function StatusFilter<T extends string>({ label, value, defaultValue, opt
   const filtered = value !== defaultValue;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || disabled) return;
     const popup = menu.current;
     const items = Array.from(popup?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []);
     (items.find(item => item.getAttribute("aria-checked") === "true") ?? items[0])?.focus();
@@ -53,13 +54,13 @@ export function StatusFilter<T extends string>({ label, value, defaultValue, opt
       document.removeEventListener("focusin", dismissOutside);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, disabled]);
 
   return (
     <div ref={root} className={styles.root} data-status-filter={icon}>
-      <button ref={trigger} type="button" className={styles.trigger}
+      <button ref={trigger} type="button" disabled={disabled} className={styles.trigger}
         data-filter-active={filtered} aria-label={label} aria-describedby={id + "-status"}
-        aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+        aria-haspopup="menu" aria-expanded={open && !disabled} aria-controls={open && !disabled ? id : undefined}
         title={`${label}: ${selected?.label ?? ""}`}
         onClick={() => setOpen(current => !current)}
         onKeyDown={event => {
@@ -72,7 +73,7 @@ export function StatusFilter<T extends string>({ label, value, defaultValue, opt
         {filtered && <span className={styles.indicator} aria-hidden="true" />}
       </button>
       <span id={id + "-status"} className={styles.hidden}>{groupLabel}: {selected?.label}{filtered ? " (personalizado)" : ""}</span>
-      {open && <div ref={menu} id={id} className={styles.menu} role="menu" aria-label={label}>
+      {open && !disabled && <div ref={menu} id={id} className={styles.menu} role="menu" aria-label={label}>
         <span className={styles.heading} aria-hidden="true">{groupLabel}</span>
         {options.map(option => <button key={option.value} type="button" role="menuitemradio"
           aria-checked={option.value === value} tabIndex={-1}

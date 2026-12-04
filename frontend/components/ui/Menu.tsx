@@ -50,6 +50,7 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const focusOnOpen = useRef<"first" | "last">("first");
 
   function close(returnFocus = false) {
     setOpen(false);
@@ -58,19 +59,10 @@ export function Menu({
     }
   }
 
-  function focusFirst() {
-    queueMicrotask(() => enabledMenuItems(rootRef.current)[0]?.focus());
-  }
-
-  function focusLast() {
-    queueMicrotask(() => {
-      const items = enabledMenuItems(rootRef.current);
-      items.at(-1)?.focus();
-    });
-  }
-
   useEffect(() => {
     if (!open) return;
+    const items = enabledMenuItems(rootRef.current);
+    (focusOnOpen.current === "last" ? items.at(-1) : items[0])?.focus();
 
     const outside = (event: PointerEvent) => {
       if (
@@ -101,18 +93,18 @@ export function Menu({
     ref: triggerRef,
     "aria-haspopup": "menu",
     "aria-expanded": open,
-    onClick: () => setOpen((value) => !value),
+    onClick: () => { focusOnOpen.current = "first"; setOpen((value) => !value); },
     onKeyDown: (event) => {
       if (event.key === "ArrowDown") {
         event.preventDefault();
+        focusOnOpen.current = "first";
         setOpen(true);
-        focusFirst();
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
+        focusOnOpen.current = "last";
         setOpen(true);
-        focusLast();
       }
     },
   };

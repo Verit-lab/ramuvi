@@ -655,3 +655,109 @@ test("Compact filters: students and classrooms, independent ordering and keyboar
     }
   }
 });
+
+test("Teach catalogs: compact actions, grouped metrics and consistent status filters", async ({page}, testInfo) => {
+  const classroom = await mockTeacher(page);
+  const stamp = "2026-12-03T00:00:00Z";
+  const journey = {id:"j1",classroomId:classroom.id,title:"Git e GitHub",description:"Controle de versões",status:"PUBLISHED",stages:[],createdAt:stamp,updatedAt:stamp,copyProtected:false,offlineAllowed:true,releasedChapterCount:null};
+  const activity = {id:"a1",classroomId:classroom.id,title:"Revisão Git",topic:"Versionamento",points:10,onTimeBonus:5,questions:[],createdAt:stamp};
+  await page.route("**/api/journeys?**",route=>route.fulfill({json:[journey,{...journey,id:"j2",title:"SQL",status:"DRAFT"}]}));
+  await page.route("**/api/dashboard/bootstrap",route=>route.fulfill({json:{classrooms:[classroom],students:[],enrollments:[],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[activity]}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=atividades");
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  const header=page.locator(".teach-catalog-header");
+  const metrics=page.locator(".teach-metric-group");
+  const importer=page.getByRole("button",{name:"Importar",exact:true});
+  const copy=page.getByRole("button",{name:"Copiar de outra turma"});
+  const create=page.getByRole("button",{name:"+ Nova atividade",exact:true});
+  await expect(metrics.locator("dd")).toHaveCount(3);
+  await expect(metrics.locator("dd").first()).toHaveText("1");
+  await expect(header).toContainText(classroom.name);
+  await importer.focus();
+  await page.keyboard.press("Enter");
+  const file=page.getByRole("menuitem",{name:/Importar arquivo/});
+  await expect(file).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem",{name:/Colar JSON/})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(importer).toBeFocused();
+  await importer.click();
+  await page.getByRole("menuitem",{name:/Colar JSON/}).click();
+  await expect(page.getByRole("dialog",{name:"Colar JSON da atividade"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog",{name:"Colar JSON da atividade"})).toHaveCount(0);
+  await copy.click();
+  await expect(page.getByRole("dialog",{name:"Importar atividade de outra turma"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog",{name:"Importar atividade de outra turma"})).toHaveCount(0);
+  const kind=page.getByRole("button",{name:"Tipo de atividade"});
+  await kind.click();
+  await page.getByRole("menuitemradio",{name:"Externas"}).click();
+  await expect(page.getByText("Nenhuma atividade corresponde à busca ou ao filtro selecionado.")).toBeVisible();
+  await page.getByRole("button",{name:"Limpar filtros"}).click();
+  await expect(kind).toHaveAttribute("data-filter-active","false");
+  for(const width of [320,390,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const geometry=await metrics.evaluate(el=>({height:el.getBoundingClientRect().height,rows:[...el.children].map(c=>c.getBoundingClientRect().y),overflow:document.documentElement.scrollWidth-innerWidth}));
+      expect(geometry.height).toBeLessThan(110);
+      expect(new Set(geometry.rows).size).toBe(1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      const [n,h,c,i,p]=await Promise.all([nav.boundingBox(),header.boundingBox(),create.boundingBox(),importer.boundingBox(),copy.boundingBox()]);
+      expect(h!.y-(n!.y+n!.height)).toBeGreaterThanOrEqual(18);
+      expect(h!.y-(n!.y+n!.height)).toBeLessThanOrEqual(33);
+      expect(Math.min(...[c,i,p].map(b=>Math.round(b!.height))), `${width} ${theme} action heights`).toBeGreaterThanOrEqual(44);
+      if(width<=640){expect(c!.width).toBeGreaterThan(i!.width);expect(Math.abs(i!.y-p!.y)).toBeLessThanOrEqual(1);}
+      await importer.click();
+      const menu=page.getByRole("menu");
+      const m=await menu.boundingBox();
+      expect(m!.x).toBeGreaterThanOrEqual(-1);
+      expect(m!.x+m!.width).toBeLessThanOrEqual(width+1);
+      expect(await file.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:testInfo.outputPath("activities-compact.png"),fullPage:true});
+  await nav.getByRole("tab",{name:/Jornadas/}).click();
+  const catalog=page.getByRole("complementary",{name:"Jornadas da turma"});
+  const status=catalog.getByRole("button",{name:"Situação da jornada"});
+  const search=catalog.getByRole("searchbox",{name:"Buscar jornadas"});
+  await expect(catalog.getByRole("button",{name:/Git e GitHub/})).toBeVisible();
+  await status.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(catalog.getByRole("menuitemradio",{name:"Todos"})).toBeFocused();
+  await catalog.getByRole("menuitemradio",{name:"Rascunhos"}).click();
+  await expect(status).toHaveAttribute("data-filter-active","true");
+  await expect(catalog.getByRole("button",{name:/Git e GitHub/})).toHaveCount(0);
+  await expect(catalog.getByRole("button",{name:/SQL/})).toBeVisible();
+  await catalog.getByRole("button",{name:"Limpar filtros"}).click();
+  await search.fill("controle");
+  await expect(catalog.getByRole("button",{name:/Git e GitHub/})).toBeVisible();
+  await search.fill("inexistente");
+  await expect(catalog.getByText("Nenhuma jornada corresponde aos filtros.")).toBeVisible();
+  await catalog.getByRole("button",{name:"Limpar filtros"}).click();
+  for(const width of [320,390,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const [n,h,s,f]=await Promise.all([nav.boundingBox(),header.boundingBox(),search.boundingBox(),status.boundingBox()]);
+      expect(h!.y-(n!.y+n!.height)).toBeGreaterThanOrEqual(18);
+      expect(h!.y-(n!.y+n!.height)).toBeLessThanOrEqual(33);
+      expect(s!.width).toBeGreaterThan(f!.width);
+      expect(s!.height).toBeGreaterThanOrEqual(44);
+      expect(f!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      await status.click();
+      const menu=catalog.getByRole("menu");
+      const m=await menu.boundingBox();
+      expect(m!.x).toBeGreaterThanOrEqual(-1);
+      expect(m!.x+m!.width).toBeLessThanOrEqual(width+1);
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:testInfo.outputPath("journeys-compact.png"),fullPage:true});
+});

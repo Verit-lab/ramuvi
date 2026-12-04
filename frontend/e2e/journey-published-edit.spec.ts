@@ -83,19 +83,21 @@ test("the teacher corrects a published Journey's text and title without unpublis
     await page.goto(`/teach?tela=turma&turma=${fixture.classroom.id}&aba=jornadas`);
     const catalog = page.getByRole("complementary", { name: "Jornadas da turma" });
     const search = catalog.getByRole("searchbox", { name: "Buscar jornadas" });
-    const status = catalog.getByRole("combobox", { name: "Situação da jornada" });
+    const status = catalog.getByRole("button", { name: "Situação da jornada" });
     const card = catalog.getByRole("button", { name: new RegExp(fixture.journey.title) });
     await expect(card).toBeVisible();
     await search.fill(fixture.journey.title);
-    await status.selectOption("PUBLISHED");
+    await status.click();
+    await catalog.getByRole("menuitemradio", { name: "Publicadas" }).click();
     await card.click();
     await expect(card).toHaveAttribute("aria-pressed", "true");
-    await status.selectOption("DRAFT");
+    await status.click();
+    await catalog.getByRole("menuitemradio", { name: "Rascunhos" }).click();
     await expect(catalog.getByText("Nenhuma jornada corresponde aos filtros.")).toBeVisible();
     await expect(card).toHaveCount(0);
     await expect(page.getByLabel("Título", { exact: true })).toHaveValue(fixture.journey.title);
     await catalog.getByRole("button", { name: "Limpar filtros" }).click();
-    await expect(status).toHaveValue("ALL");
+    await expect(status).toHaveAttribute("data-filter-active", "false");
     await expect(search).toHaveValue("");
     await expect(card).toHaveAttribute("aria-pressed", "true");
     for (const width of [320, 390, 768, 1440]) {

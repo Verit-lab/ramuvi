@@ -31,6 +31,8 @@ import {
 } from "@/lib/journey-api";
 import styles from "./JourneyManager.module.css";
 import { DialogCloseButton } from "@/components/ui";
+import { StatusFilter } from "@/components/ui/StatusFilter";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import type { Notify } from "@/components/ui";
@@ -556,34 +558,27 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
 
   return (
     <div className={styles.workspace}>
-      <header className={`${styles.header} classroom-page-header`}>
-        <div>
-          <span className={styles.eyebrow}>JORNADAS · CONTEÚDOS</span>
-          <h2>Jornadas de aprendizagem</h2>
-          <p>Comece do zero, use um modelo ou transforme o material que você já possui em um rascunho de jornada.</p>
-        </div>
-        <button className={styles.primary} type="button" onClick={newJourney}>+ Nova jornada</button>
+      <header className="teach-catalog-header">
+        <h1 className="sr-only">Jornadas</h1>
+        <p className="teach-class-context"><InterfaceSymbol icon="people" size={18} /> <span>{classroomName}</span></p>
+        <button className="button primary teach-primary-action" type="button" onClick={newJourney}>+ Nova jornada</button>
       </header>
 
       <div className={styles.grid}>
         <aside className={styles.catalog} aria-label="Jornadas da turma">
           <div className={styles.catalogFilters} role="search" aria-label="Filtrar jornadas">
-            <label className={styles.catalogField}>
-              <span>Buscar jornadas</span>
-              <input type="search" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Título ou descrição" disabled={loading || Boolean(listError)} />
+            <label className="teach-catalog-search">
+              <span className="sr-only">Buscar jornadas</span>
+              <InterfaceSymbol icon="search" size={18} />
+              <input type="search" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Buscar jornadas..." disabled={loading || Boolean(listError)} />
             </label>
-            <label className={styles.catalogField}>
-              <span>Situação da jornada</span>
-              <select value={catalogStatus} onChange={(event) => setCatalogStatus(event.target.value as typeof catalogStatus)} disabled={loading || Boolean(listError)}>
-                <option value="ALL">Todos</option>
-                <option value="DRAFT">Rascunhos</option>
-                <option value="PUBLISHED">Publicadas</option>
-                <option value="ARCHIVED">Arquivadas</option>
-              </select>
-            </label>
+            <StatusFilter key={loading || listError ? "unavailable" : "ready"} label="Situação da jornada" value={catalogStatus} defaultValue="ALL"
+              disabled={loading || Boolean(listError)}
+              options={[{ value: "ALL", label: "Todos" }, { value: "DRAFT", label: "Rascunhos" }, { value: "PUBLISHED", label: "Publicadas" }, { value: "ARCHIVED", label: "Arquivadas" }]}
+              onChange={setCatalogStatus} />
             {!loading && !listError && journeys.length > 0 ? (
               <div className={styles.catalogSummary}>
-                <span role="status">{visibleJourneys.length} de {journeys.length} jornada(s)</span>
+                <span role="status">{filtersActive ? `${visibleJourneys.length} de ${journeys.length} jornadas` : `${journeys.length} ${journeys.length === 1 ? "jornada" : "jornadas"}`}</span>
                 {filtersActive ? <button type="button" className={styles.catalogClear} onClick={clearCatalogFilters}>Limpar filtros</button> : null}
               </div>
             ) : null}
@@ -604,11 +599,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
           ) : visibleJourneys.map((journey) => (
             <button key={journey.id} type="button" aria-pressed={draft?.id === journey.id} className={`${styles.card} ${draft?.id === journey.id ? styles.active : ""}`} onClick={() => selectJourney(journey)}>
               <div className={styles.cardTop}>
-                <h3>{journey.title}</h3>
-                <span className={`${styles.status} ${styles[journey.status.toLowerCase()]}`}>{statusLabel(journey.status)}</span>
+                <span className={styles.cardIcon}><InterfaceSymbol icon="journey" size={20} /></span>
+                <div className={styles.cardIdentity}><h3>{journey.title}</h3><span className={`${styles.cardStatus} ${styles[journey.status.toLowerCase()]}`}>{statusLabel(journey.status)}</span></div>
+                <InterfaceSymbol icon="chevron" size={18} />
               </div>
-              <p>{journey.description || "Sem descrição."}</p>
-              <div className={styles.cardMeta}><span>{journey.stages.length} conteúdo(s)</span><span>Atualizada {new Date(journey.updatedAt).toLocaleDateString("pt-BR")}</span></div>
+              {journey.description && <p>{journey.description}</p>}
+              <div className={styles.cardMeta}><span>{journey.stages.length} {journey.stages.length === 1 ? "conteúdo" : "conteúdos"}</span><span>Atualizada {new Date(journey.updatedAt).toLocaleDateString("pt-BR")}</span></div>
             </button>
           ))}
         </aside>

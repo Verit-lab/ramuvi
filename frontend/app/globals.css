@@ -3052,7 +3052,7 @@ html[data-theme="light"] .classroom-lifecycle-confirmation {
 /* v0.11: one content geometry for the entire classroom workspace, including nested editors. */
 /* A navegação ocupa a largura total; o conteúdo usa uma margem interna uniforme. */
 /* Ampliar o workspace no desktop sem comprometer a leitura ou o iPhone. */
-.classroom-workspace{width:100%;max-width:var(--teacher-content-max);min-width:0;margin-inline:auto;box-sizing:border-box;--classroom-content-gutter:clamp(1rem,2.55vw,3.5rem);--classroom-content-gutter-block:clamp(1.125rem,2.25vw,3rem)}
+.classroom-workspace{width:100%;max-width:var(--teacher-content-max);min-width:0;margin-inline:auto;box-sizing:border-box;--classroom-content-gutter:clamp(1rem,2.55vw,3.5rem);--classroom-content-gutter-block:clamp(1.25rem,2vw,2rem);gap:0}
 .classroom-workspace > :not(.classroom-section-nav){box-sizing:border-box;padding-inline:var(--classroom-content-gutter);padding-block:var(--classroom-content-gutter-block) clamp(1.5rem,2.85vw,3.5rem)}
 .classroom-workspace>*,.classroom-workspace .stack-lg,.classroom-workspace .activity-editor-page{min-width:0}
 .classroom-workspace .activity-editor-page{width:100%;max-width:none;margin:0}

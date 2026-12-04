@@ -6,14 +6,16 @@ import ActivityStepEditor from "@/components/ActivityStepEditor";
 import ActivitySubmissionDashboard from "@/components/ActivitySubmissionDashboard";
 import ObjectiveKeyRevisionPanel from "@/components/ObjectiveKeyRevisionPanel";
 import ExternalResultImportModal from "@/components/ExternalResultImportModal";
-import { type Notify } from "@/components/ui";
+import { Menu, MenuItem, type Notify } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { StatusFilter } from "@/components/ui/StatusFilter";
 import { copyActivity as copyActivityApi, createActivity as createActivityApi, fetchActivity, updateActivity as updateActivityApi, type ActivityUpsertInput } from "@/lib/activity-api";
 import { fetchActivitySteps, replaceActivitySteps } from "@/lib/activity-step-api";
 import { validateActivitySteps } from "@/lib/activity-steps";
 import { createScoreEvents as createScoreEventsApi, ScoreApiError, type CreateScoreEventInput } from "@/lib/score-api";
 import { prepareScoreBatch, type PendingScoreBatch } from "@/lib/score-batch-idempotency";
 import { errorMessage } from "./format";
-import { Avatar, EmptyState, Metric, MiniEmpty, Modal, Panel } from "./ui";
+import { Avatar, EmptyState, MiniEmpty, Modal, Panel } from "./ui";
 import type { Activity, ActivityQuestion, ActivityStep, ArenaData, Student } from "@/lib/types";
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import { INDIVIDUAL_OPTION_ORDER_LABEL, INDIVIDUAL_ORDER_HELP, INDIVIDUAL_ORDER_LOCKED, INDIVIDUAL_ORDER_SECTION, INDIVIDUAL_QUESTION_ORDER_LABEL, individualOrderLabel } from "@/lib/activity-order";
@@ -500,29 +502,33 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   }
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg teach-activities-workspace">
       {!editorOpen && <>
-      <header className="page-action-bar classroom-page-header">
-        <div>
-          <span className="eyebrow accent">CONTEXTO DA TURMA</span>
-          <h2>{classroomName}</h2>
-          <p>Atividades, questões e XP desta página pertencem à turma selecionada no topo.</p>
-        </div>
-        <div className="page-action-buttons">
+      <header className="teach-catalog-header">
+        <h1 className="sr-only">Atividades</h1>
+        <p className="teach-class-context"><InterfaceSymbol icon="people" size={18} /> <span>{classroomName}</span></p>
+        <div className="teach-catalog-actions">
+          <button type="button" className="button primary teach-primary-action" onClick={openNewActivity}>+ Nova atividade</button>
           <input ref={fileInputRef} type="file" accept=".json,application/json" hidden aria-label="Arquivo JSON para importar atividade"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void importQuestionFile(file); }} />
-          <button type="button" className="button" title="Selecionar arquivo JSON versionado com questões para revisar e salvar" onClick={() => fileInputRef.current?.click()}>Importar questões (.json)</button>
-          <button type="button" className="button" onClick={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</button>
-          <button type="button" className="button" onClick={openImport}>Copiar de outra turma</button>
-          <button className="button primary" onClick={openNewActivity}>+ Nova atividade</button>
+          <Menu align="start" trigger={props => <button {...props} type="button" className="button teach-secondary-action"><InterfaceSymbol icon="upload" size={18} /> Importar <InterfaceSymbol icon="chevron-down" size={14} /></button>}>
+            <MenuItem icon={<InterfaceSymbol icon="upload" />} description="Selecionar arquivo JSON" onSelect={() => fileInputRef.current?.click()}>Importar arquivo</MenuItem>
+            <MenuItem icon={<InterfaceSymbol icon="clipboard" />} description="Colar pacote de questões" onSelect={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</MenuItem>
+          </Menu>
+          <button type="button" className="button teach-secondary-action" aria-label="Copiar de outra turma" onClick={openImport}><InterfaceSymbol icon="copy" size={18} /> Copiar de turma</button>
         </div>
       </header>
 
-      <div className="metrics-grid activity-metrics">
-        <Metric label="Atividades" value={classActivities.length.toString()} hint="nesta turma" />
-        <Metric label="Questões" value={totalQuestions.toString()} hint="conteúdo reutilizável na Arena" />
-        <Metric label="XP de atividades" value={activityXp.toString()} hint="entregas e bônus registrados" />
-      </div>
+      <dl className="teach-metric-group" aria-label="Indicadores de atividades">
+        {([
+          { label: "Atividades", value: classActivities.length, icon: "activities" },
+          { label: "Questões", value: totalQuestions, icon: "question" },
+          { label: "XP", value: activityXp, icon: "xp" },
+        ] as const).map(metric => <div key={metric.label}>
+          <dt>{metric.label === "XP" ? <><span aria-hidden="true">XP</span><span className="sr-only">XP de atividades</span></> : metric.label}</dt>
+          <dd><InterfaceSymbol icon={metric.icon} size={18} /><strong>{metric.value.toLocaleString("pt-BR")}</strong></dd>
+        </div>)}
+      </dl>
 
       {dashboardActivity && (
         <ActivitySubmissionDashboard
@@ -532,24 +538,20 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
         />
       )}
 
-      <Panel title="Atividades da turma" subtitle="Abra para editar, acompanhar entregas ou usar as questões diretamente na Arena">
+      <Panel title="Atividades da turma">
         {classActivities.length ? (<>
           <div className="activity-catalog-filters" role="search" aria-label="Filtrar atividades da turma">
-            <label className="activity-catalog-filter">
-              <span>Buscar atividades</span>
-              <input className="input" type="search" value={catalogQuery} placeholder="Título, tópico ou plataforma"
+            <label className="teach-catalog-search">
+              <span className="sr-only">Buscar atividades</span>
+              <InterfaceSymbol icon="search" size={18} />
+              <input type="search" value={catalogQuery} placeholder="Buscar atividades..."
                 onChange={(event) => setCatalogQuery(event.currentTarget.value)} />
             </label>
-            <label className="activity-catalog-filter">
-              <span>Tipo de atividade</span>
-              <select className="select" value={catalogKind} onChange={(event) => setCatalogKind(event.currentTarget.value as typeof catalogKind)}>
-                <option value="all">Todos</option>
-                <option value="internal">Internas</option>
-                <option value="external">Externas</option>
-              </select>
-            </label>
+            <StatusFilter label="Tipo de atividade" groupLabel="Tipo" value={catalogKind} defaultValue="all"
+              options={[{ value: "all", label: "Todos" }, { value: "internal", label: "Internas" }, { value: "external", label: "Externas" }]}
+              onChange={setCatalogKind} />
             {(catalogQuery || catalogKind !== "all") && <button type="button" className="button ghost" onClick={() => { setCatalogQuery(""); setCatalogKind("all"); }}>Limpar filtros</button>}
-            <p className="activity-catalog-count" aria-live="polite">{visibleActivities.length} de {classActivities.length} atividades</p>
+            <p className="activity-catalog-count" aria-live="polite">{catalogQuery.trim() || catalogKind !== "all" ? `${visibleActivities.length} de ${classActivities.length} atividades` : `${classActivities.length} ${classActivities.length === 1 ? "atividade" : "atividades"}`}</p>
           </div>
           {visibleActivities.length ? (
           <div className="activity-catalog">

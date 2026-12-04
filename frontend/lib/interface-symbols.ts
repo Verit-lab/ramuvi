@@ -27,6 +27,13 @@ export const INTERFACE_SYMBOLS = {
   edit: "m14 5 5 5M4 20l5-1L21 7l-5-5L4 14z",
   filter: "M3 5h18l-7 8v6l-4 2v-8z",
   search: "M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21",
+  "chevron-down": "m6 9 6 6 6-6",
+  clipboard: "M9 4H5v17h14V4h-4M9 2h6v5H9zM8 12h8m-8 4h6",
+  copy: "M8 8h12v13H8zM16 8V3H3v13h5",
+  activities: "m3 5 2 2 3-4M11 5h10M3 12l2 2 3-4m3 2h10M3 19l2 2 3-4m3 2h10",
+  question: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-12a2.5 2.5 0 1 1 4 2c-1.5 1-1.5 1.5-1.5 3m0 3h.01",
+  xp: "m13 2-9 12h7l-1 8 10-12h-7z",
+  journey: "M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM20 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM8 5h7a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h7",
   refresh: "M20 8a8 8 0 1 0 .1 8M20 3v5h-5"
 } as const;
 export type InterfaceSymbolId = keyof typeof INTERFACE_SYMBOLS;
