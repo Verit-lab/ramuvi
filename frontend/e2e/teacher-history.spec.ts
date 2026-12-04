@@ -189,13 +189,13 @@ test("the classroom history is one chronological feed with XP and conduction fil
     await page.goto(`/teach?tela=turma&turma=${fixture.classroom.id}&aba=historico`);
     const history = page.getByRole("region", { name: "Histórico da turma" });
     await expect(history).toBeVisible();
-    await expect(history.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
     const filters = history.getByRole("group", { name: "Filtrar eventos do histórico" });
     await expect(filters.getByRole("button", { name: /Tudo/ })).toHaveAttribute("aria-pressed", "true");
-    await filters.getByRole("button", { name: /XP dos alunos/ }).click();
-    await expect(filters.getByRole("button", { name: /XP dos alunos/ })).toHaveAttribute("aria-pressed", "true");
+    await filters.getByRole("button", { name: /^XP / }).click();
+    await expect(filters.getByRole("button", { name: /^XP / })).toHaveAttribute("aria-pressed", "true");
     await expect(history.getByText("Ainda não há lançamentos de XP.")).toBeVisible();
-    await filters.getByRole("button", { name: /Ações e dinâmicas/ }).click();
+    await filters.getByRole("button", { name: /^Dinâmicas / }).click();
     await expect(history.getByText("Ainda não há ações registradas nesta turma.")).toBeVisible();
     const search = history.getByRole("searchbox", { name: "Buscar no histórico" });
     await expect(search).toBeVisible();
@@ -205,7 +205,7 @@ test("the classroom history is one chronological feed with XP and conduction fil
     expect(desktopFilters).not.toBeNull();
     if (desktopSearch && desktopFilters) {
       expect(desktopSearch.x + desktopSearch.width).toBeLessThanOrEqual(desktopFilters.x + 2);
-      expect(Math.abs(desktopSearch.y - desktopFilters.y)).toBeLessThanOrEqual(3);
+      expect(Math.abs(desktopSearch.y + desktopSearch.height/2 - desktopFilters.y - desktopFilters.height/2)).toBeLessThanOrEqual(3);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileSearch = await search.boundingBox();

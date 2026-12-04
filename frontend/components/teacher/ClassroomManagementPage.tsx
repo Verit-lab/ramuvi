@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
@@ -21,6 +21,21 @@ const SETTINGS_SECTIONS: readonly {id: ManagementTab; label: string; description
   { id: "administration", label: "Gerenciamento", description: "Status, arquivamento e exclusão", group: "Administração", icon: "settings" },
 ];
 type ManagementSection = ManagementTab | "home";
+
+/** Native button radios also support conventional arrow-key navigation. */
+function navigateAppearanceRadios(event: KeyboardEvent<HTMLDivElement>) {
+  const keys = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End"];
+  if (!keys.includes(event.key)) return;
+  const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  const index = radios.findIndex(radio => radio === event.target);
+  if (index < 0 || !radios.length) return;
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? radios.length - 1
+    : (index + (event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1) + radios.length) % radios.length;
+  radios[next].focus();
+  radios[next].click();
+}
+
 
 export function ClassroomManagementPage({
   classroom,
@@ -268,22 +283,26 @@ export function ClassroomManagementPage({
             </div>
           </section>
           : section === "appearance" ? <section id="classroom-settings-appearance" className="classroom-settings-card">
-            <div className="classroom-settings-section-heading">
-              <span className="eyebrow accent">APARÊNCIA</span>
-              <h3>Identidade visual da turma</h3>
-              <p>Cor e ícone funcionam como referência contextual sem alterar o tema inteiro da aplicação.</p>
-            </div>
-
             <div className="classroom-settings-appearance">
+              <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
+                <span className="classroom-appearance-preview-icon" aria-hidden><ClassroomSymbol icon={appearancePreview.icon} size={28} /></span>
+                <div>
+                  <small>Pré-visualização</small>
+                  <strong>{name.trim() || classroom.name}</strong>
+                  {code.trim() && <span>{code.trim()}</span>}
+                </div>
+              </div>
+
               <div className="field">
-                <span>Cor da turma</span>
-                <div className="classroom-color-picker" role="radiogroup" aria-label="Cor da turma">
+                <span className="appearance-field-title">Cor da turma <small>{CLASSROOM_THEME_COLORS.find(option => option.id === themeColor)?.label}</small></span>
+                <div className="classroom-color-picker" role="radiogroup" aria-label="Cor da turma" onKeyDown={navigateAppearanceRadios}>
                   {CLASSROOM_THEME_COLORS.map((option) => (
                     <button
                       key={option.id}
                       type="button"
                       role="radio"
                       aria-checked={themeColor === option.id}
+                      tabIndex={themeColor === option.id ? 0 : -1}
                       aria-label={option.label}
                       title={option.label}
                       className={themeColor === option.id ? "classroom-color-swatch selected" : "classroom-color-swatch"}
@@ -297,33 +316,28 @@ export function ClassroomManagementPage({
               </div>
 
               <div className="field">
-                <span>Ícone da turma</span>
-                <div className="classroom-icon-picker classroom-settings-icon-picker" role="radiogroup" aria-label="Ícone da turma">
+                <span className="appearance-field-title">Símbolo da turma <small>{CLASSROOM_THEME_ICONS.find(option => option.id === themeIcon)?.label}</small></span>
+                <div className="classroom-icon-picker classroom-settings-icon-picker" role="radiogroup" aria-label="Ícone da turma" onKeyDown={navigateAppearanceRadios}>
                   {CLASSROOM_THEME_ICONS.map((option) => (
                     <button
                       key={option.id}
                       type="button"
                       role="radio"
                       aria-checked={themeIcon === option.id}
+                      tabIndex={themeIcon === option.id ? 0 : -1}
                       className={themeIcon === option.id ? "classroom-icon-choice selected" : "classroom-icon-choice"}
                       onClick={() => setThemeIcon(option.id)}
                       title={option.label}
+                      aria-label={option.label}
                     >
                       <strong><ClassroomSymbol icon={option.id} size={24} /></strong>
                       <small>{option.label}</small>
+                      {themeIcon === option.id && <span className="appearance-selected-mark"><InterfaceSymbol icon="check" size={12} /></span>}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
-                <span className="classroom-appearance-preview-icon" aria-hidden><ClassroomSymbol icon={appearancePreview.icon} size={28} /></span>
-                <div>
-                  <small>Pré-visualização</small>
-                  <strong>{name.trim() || classroom.name}</strong>
-                  <span>{code.trim() || classroom.code || "Sem código"}</span>
-                </div>
-              </div>
             </div>
           </section>
           : section === "entry" ? <div id="classroom-settings-entry" className="classroom-settings-join">

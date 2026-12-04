@@ -22,6 +22,9 @@ export const INTERFACE_SYMBOLS = {
   logout: "M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4",
   check: "m5 12 4 4L19 6",
   sort: "M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4",
+  upload: "M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5",
+  add: "M12 5v14M5 12h14",
+  edit: "m14 5 5 5M4 20l5-1L21 7l-5-5L4 14z",
   refresh: "M20 8a8 8 0 1 0 .1 8M20 3v5h-5"
 } as const;
 export type InterfaceSymbolId = keyof typeof INTERFACE_SYMBOLS;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { planStudentImport, type StudentImportStatus } from "@/lib/student-import";
 import { type Notify } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { buildClassroomRoster, filterRoster, type RosterStatusFilter } from "@/lib/classroom-roster";
 import {
   invitationIssuanceEnabled,
@@ -311,14 +312,14 @@ export function StudentManager({
         type="button"
         onClick={() => setEntryMode("import")}
       >
-        Importar
+        <InterfaceSymbol icon="upload" size={18} /> Importar
       </button>
       <button
         className="button primary"
         type="button"
         onClick={() => setEntryMode("add")}
       >
-        + Adicionar aluno
+        <InterfaceSymbol icon="add" size={18} /> Adicionar aluno
       </button>
     </div>
   );
@@ -327,15 +328,7 @@ export function StudentManager({
     <div className="student-manager stack-lg">
       {showPageHeader ? (
         <div className="student-page-header">
-          <div className="student-page-heading">
-            <div className="student-page-title-row">
-              <h2>Alunos da turma</h2>
-              <span className="student-count-badge">
-                {allRows.length} {allRows.length === 1 ? "aluno" : "alunos"}
-              </span>
-            </div>
-            <p>Gerencie quem participa da turma e como aparece na Arena.</p>
-          </div>
+          <span className="student-roster-count">{allRows.length} {allRows.length === 1 ? "matrícula" : "matrículas"}</span>
           {actions}
         </div>
       ) : (
@@ -374,11 +367,7 @@ export function StudentManager({
                   <option value="inactive">Inativos ({inactiveCount})</option>
                 </select>
               </label>
-              {inactiveCount > 0 && (
-                <span className="student-active-summary">
-                  {activeCount} ativos · {inactiveCount} inativos
-                </span>
-              )}
+
             </div>
           )}
 
@@ -430,7 +419,7 @@ export function StudentManager({
                         </small>
                       </div>
                     </div>
-                    <div className="student-class-name-cell">
+                    <div className={`student-class-name-cell${!displayName && !isEditing ? " is-unset" : ""}${isEditing ? " is-editing" : ""}`}>
                       {isEditing ? (
                         <div className="student-display-name-editor">
                           <input
@@ -495,7 +484,7 @@ export function StudentManager({
                           title="Editar o nome exibido somente nesta turma"
                         >
                           <span>{displayName || "—"}</span>
-                          <span className="student-edit-icon" aria-hidden="true">✎</span>
+                          <span className="student-edit-icon" aria-hidden="true"><InterfaceSymbol icon="edit" size={14} /></span>
                         </button>
                       )}
                     </div>

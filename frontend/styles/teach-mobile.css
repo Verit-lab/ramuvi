@@ -169,3 +169,76 @@
 }
 .app-topbar-actions .topbar-profile.topbar-profile-compact { border-color:transparent; box-shadow:none; background:transparent; }
 .app-topbar-actions .topbar-profile-compact .topbar-profile-avatar { width:2.125rem; height:2.125rem; }
+
+/* Management detail: one heading, compact controls, preserve the global shell. */
+.classroom-management-page:not([data-management-section="home"]) { gap:.875rem; }
+.classroom-management-page:not([data-management-section="home"]) .management-heading { gap:.2rem; }
+.classroom-management-page:not([data-management-section="home"]) .management-heading p { font-size:.875rem; line-height:1.4; }
+.management-main > .management-data-section { gap:.75rem; padding-top:0; }
+.management-data-section .student-manager { gap:.75rem; }
+.management-data-section .student-page-header { padding:0; gap:.5rem; align-items:center; }
+.student-roster-count { color:var(--ds-text-secondary); font-size:.82rem; font-weight:500; }
+.management-data-section .student-manager-header-actions .button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; }
+.management-data-section .student-manager-header-actions .button svg { flex:none; }
+.management-data-section .student-roster { gap:.6rem; }
+.management-data-section .student-search { min-height:44px; }
+.management-data-section .student-status-filter select { box-sizing:border-box; height:44px; min-height:44px; }
+.management-data-section .student-edit-icon svg { display:block; }
+.management-main #classroom-settings-appearance { gap:0; }
+.management-main .classroom-settings-appearance {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; container-type:inline-size;
+}
+.management-main .classroom-settings-appearance > .field { grid-column:auto; }
+.management-main .classroom-settings-preview {
+  grid-row:auto; grid-column:auto; margin:0; min-height:64px; padding:.7rem .8rem; gap:.65rem;
+  background:transparent; border-radius:12px;
+}
+.management-main .classroom-settings-preview > div { min-width:0; }
+.management-main .classroom-settings-preview strong { overflow-wrap:anywhere; font-size:.95rem; line-height:1.35; }
+.management-main .classroom-settings-preview .classroom-appearance-preview-icon { width:44px; height:44px; }
+.management-main .appearance-field-title { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; flex-wrap:wrap; font-weight:650; }
+.management-main .appearance-field-title small { font-size:.8rem; font-weight:500; color:var(--ds-text-secondary); }
+.management-main .classroom-color-picker { display:grid; grid-template-columns:repeat(8,minmax(44px,1fr)); max-width:30rem; justify-items:center; gap:.4rem; }
+.management-main .classroom-color-swatch { width:44px; height:44px; }
+.management-main .classroom-settings-icon-picker { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; }
+.management-main .classroom-icon-choice {
+  position:relative; width:100%; min-width:0; min-height:64px; padding:.45rem .15rem; gap:.3rem;
+  border:1px solid var(--ds-border-subtle); border-radius:10px; background:transparent; color:var(--ds-text-secondary);
+  align-content:center; justify-items:center;
+}
+.management-main .classroom-icon-choice strong { display:grid; place-items:center; }
+.management-main .classroom-icon-choice small { color:inherit; font-size:.7rem; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
+.management-main .classroom-icon-choice.selected { border-color:var(--ds-accent-text); color:var(--ds-accent-text); background:color-mix(in srgb,var(--ds-accent) 9%,transparent); }
+.management-main .appearance-selected-mark { position:absolute; right:3px; top:3px; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; color:var(--ds-accent-text); }
+.management-main .classroom-icon-choice:focus-visible,.management-main .classroom-color-swatch:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+@container management-roster (max-width:920px) {
+  .management-data-section .student-page-header { align-items:stretch; gap:.4rem; }
+  .management-data-section .student-manager-header-actions .button { font-size:.875rem; }
+  .management-data-section .student-roster-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,8rem); align-items:center; gap:.4rem; }
+  .management-data-section .student-status-filter > span { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .management-data-section .student-status-filter select { padding-inline:.45rem; font-size:.85rem; }
+  .management-data-section .student-search { padding-inline:.6rem; }
+  .management-data-section .student-table-v4 .student-table-row-v3 {
+    grid-template-areas:"identity actions" "status xp" "class-name class-name";
+    gap:.2rem .5rem; padding:.65rem 0; min-height:0;
+  }
+  .management-data-section .student-table-v4 .student-status-cell { padding-left:0; align-self:center; }
+  .management-data-section .student-table-v4 .student-xp { padding:0; align-self:center; }
+  .management-data-section .student-table-v4 .student-badge { border:0; background:transparent; padding:.15rem 0; font-size:.8rem; }
+  .management-data-section .student-table-v4 .student-badge.is-active { color:var(--ds-accent-text); }
+  .management-data-section .student-table-v4 .student-class-name-cell.is-unset { display:none; }
+  .management-data-section .student-table-v4 .student-class-name-cell::before { content:none; }
+  .management-data-section .student-table-v4 .student-class-name-cell:not(.is-editing) .student-display-name::before { content:"Na Arena:"; color:var(--ds-text-secondary); font-size:.75rem; flex-shrink:0; }
+  .management-data-section .student-table-v4 .student-display-name { white-space:normal; padding:0; font-size:.82rem; }
+  .management-data-section .student-table-v4 .student-display-name > span:first-of-type { white-space:normal; overflow-wrap:anywhere; }
+  .management-data-section .student-table-v4 .student-class-name-cell.is-editing::before { content:"Nome de exibição"; display:block; }
+}
+@container management-roster (max-width:350px) {
+  .management-data-section .student-roster-toolbar { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:980px) {
+  .management-main .classroom-color-picker { grid-template-columns:repeat(4,minmax(44px,1fr)); max-width:22rem; }
+}
+@media(max-width:359px) {
+  .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

@@ -264,7 +264,7 @@ test("Teach management relocates roster and history, with old URLs, Home ranking
   const manage=page.getByRole("navigation",{name:"Seções das configurações da turma"});
   await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
   await manage.getByRole("button",{name:"Histórico",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Histórico",exact:true})).toBeVisible();
   await expect(page).toHaveURL(/aba=historico/);
   await expect.poll(()=>historyReads).toBeGreaterThan(0);
   await expect(page.locator("#classroom-settings-students")).toHaveCount(0);
@@ -275,9 +275,9 @@ test("Teach management relocates roster and history, with old URLs, Home ranking
   await page.goForward();
   await expect(manage).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Histórico",exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Histórico",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
   await manage.getByRole("button",{name:"Identificação",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Identificação"})).toBeVisible();
@@ -290,7 +290,7 @@ test("Teach management relocates roster and history, with old URLs, Home ranking
   await expect(page.locator("#classroom-settings-students")).toBeVisible();
   await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=historico");
   await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=historico/);
-  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Histórico",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
 
@@ -511,4 +511,79 @@ test("Management: index, isolated sections, long roster, draft and safe administ
   await nav.getByRole("button",{name:"Aparência",exact:true}).click();
   await expect(page.locator("#classroom-settings-appearance")).toBeVisible();
   await expect(page.locator("#classroom-settings-danger")).toHaveCount(0);
+});
+
+
+test("Management refinement: single headings, compact controls, optional roster fields and appearance feedback", async ({page},testInfo) => {
+  const classroom=await mockTeacher(page);
+  const student={id:"s2",name:"Aluno QA",nickname:"",email:null,active:true,createdAt:"2026-11-01T00:00:00Z"};
+  const enrollment={id:"en2",classroomId:classroom.id,studentId:student.id,preferredName:"",active:true,joinedAt:"2026-11-01T00:00:00Z"};
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms:[classroom],students:[student],enrollments:[enrollment],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[]}}));
+  let reads=0;
+  await page.route("**/api/session-events?*",r=>{reads++; return r.fulfill({json:[{id:"event1",sequenceNo:1,classroomId:classroom.id,sessionId:"session1",sessionTitle:"Sessão QA",actor:"TEACHER",eventType:"DRAW_RESOLVED",summary:"Sorteio encerrado: CONFIRMED",payload:{},occurredAt:"2026-12-03T20:01:00Z"}]});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=gerenciar-turma&turma="+classroom.id+"&aba=historico");
+  await expect(page.getByRole("heading",{name:"Histórico",exact:true})).toHaveCount(1);
+  await expect(page.getByRole("heading",{name:"Histórico de atividades e XP"})).toHaveCount(0);
+  const region=page.getByRole("region",{name:"Histórico da turma"});
+  const search=region.getByRole("searchbox",{name:"Buscar no histórico"});
+  const refresh=region.getByRole("button",{name:"Atualizar eventos"});
+  await expect(refresh).toBeEnabled();
+  const before=reads;
+  await refresh.click();
+  await expect.poll(()=>reads).toBeGreaterThan(before);
+  await expect(region.getByText("Sorteio encerrado: Participação confirmada")).toBeVisible();
+  const searchBox=await search.boundingBox(), refreshBox=await refresh.boundingBox();
+  expect(Math.abs(searchBox!.y-refreshBox!.y)).toBeLessThanOrEqual(2);
+  expect(refreshBox!.width).toBeGreaterThanOrEqual(44);
+  await search.fill("inexistente");
+  await expect(region.getByText("Nenhum evento corresponde à busca.")).toBeVisible();
+  await search.clear();
+  await page.screenshot({path:testInfo.outputPath("history-refined.png"),fullPage:true});
+  await page.goto("/teach?tela=gerenciar-turma&turma="+classroom.id+"&aba=alunos");
+  await expect(page.getByRole("heading",{name:"Alunos",exact:true})).toHaveCount(1);
+  await expect(page.getByRole("heading",{name:"Alunos da turma",exact:true})).toHaveCount(0);
+  await expect(page.getByText("1 matrícula",{exact:true})).toBeVisible();
+  const row=page.locator(".student-table-row-v3");
+  await expect(row.locator(".student-class-name-cell")).toBeHidden();
+  await expect(row.getByText("Ativo",{exact:true})).toBeVisible();
+  await expect(row.getByText("0 XP",{exact:true})).toBeVisible();
+  await row.getByRole("button",{name:"Mais ações para Aluno QA"}).click();
+  await page.getByRole("menuitem",{name:"Editar nome de exibição"}).click();
+  await expect(row.getByRole("textbox",{name:"Nome de exibição de Aluno QA"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row.locator(".student-class-name-cell")).toBeHidden();
+  await page.screenshot({path:testInfo.outputPath("students-refined.png"),fullPage:true});
+  await page.goto("/teach?tela=gerenciar-turma&turma="+classroom.id+"&aba=aparencia");
+  const symbols=page.getByRole("radiogroup",{name:"Ícone da turma"});
+  const colors=page.getByRole("radiogroup",{name:"Cor da turma"});
+  const preview=page.locator(".classroom-settings-preview");
+  await expect(symbols.getByRole("radio")).toHaveCount(16);
+  await expect(colors.getByRole("radio")).toHaveCount(8);
+  const save=page.getByRole("button",{name:"Salvar alterações"});
+  await expect(save).toBeDisabled();
+  await symbols.getByRole("radio",{name:"Segurança",exact:true}).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(symbols.getByRole("radio",{name:"Gastronomia",exact:true})).toBeChecked();
+  await expect(save).toBeEnabled();
+  await symbols.getByRole("radio",{name:"Segurança",exact:true}).click();
+  await colors.getByRole("radio",{name:"Azul",exact:true}).click();
+  await expect(colors.getByRole("radio",{name:"Azul",exact:true})).toBeChecked();
+  await expect(save).toBeEnabled();
+  await colors.getByRole("radio",{name:"Turquesa",exact:true}).click();
+  await expect(save).toBeDisabled();
+  for(const width of [320,390,430,768,1024,1440,1920]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const geometry=await symbols.evaluate(el=>({overflow:document.documentElement.scrollWidth-innerWidth,cols:getComputedStyle(el).gridTemplateColumns.split(" ").length,items:[...el.querySelectorAll("button")].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,overflow:b.scrollWidth-b.clientWidth};})}));
+      expect(geometry.overflow,width+" "+theme).toBeLessThanOrEqual(1);
+      expect(geometry.cols).toBe(width<360?3:4);
+      expect(geometry.items.every(b=>b.w>=44 && b.h>=44 && b.overflow<=1)).toBe(true);
+      const a=await preview.boundingBox(), b=await colors.boundingBox();
+      expect(a!.y+a!.height).toBeLessThanOrEqual(b!.y+1);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:testInfo.outputPath("appearance-refined.png"),fullPage:true});
 });

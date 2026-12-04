@@ -826,7 +826,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
       await expect(page).toHaveURL(/aba=historico/);
       await page.reload();
-      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
       await expect(nav).toHaveCount(0);
       await page.goBack();
       await expect(page.getByRole("navigation",{name:"Seções das configurações da turma"})).toBeVisible();
@@ -860,7 +860,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await nav.getByRole("tab", { name: /Início/ }).click();
       await page.getByRole("button", {name:"Gerenciar turma",exact:true}).first().click();
       await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
-      await expect(page.getByRole("heading", { name: "Histórico de atividades e XP" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
       await expect(nav).toHaveCount(0);
       await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
       await page.getByRole("button", { name: /Voltar para a turma/ }).click();
