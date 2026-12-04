@@ -325,12 +325,12 @@ test.describe("Classroom overview MVP contract", () => {
             const title = rect(".overview-class-title"), arrow = rect(".overview-class-card-arrow");
             const footer = el.querySelector(".overview-class-card-foot")!;
             return { arcCoverage: arc.width / outer.width, titleSize: parseFloat(getComputedStyle(el.querySelector(".overview-class-title")!).fontSize),
-              arrow: arrow.width, lateral: arrow.left >= title.right - 1, footerBackground: getComputedStyle(footer).backgroundColor, height: outer.height };
+              arrow: arrow.width, lateral: Math.abs(outer.right-arrow.right)<=2 && Math.abs(outer.bottom-arrow.bottom)<=2, footerBackground: getComputedStyle(footer).backgroundColor, height: outer.height };
           });
           expect(visual.arcCoverage).toBeGreaterThan(.98);
           expect(visual.titleSize).toBeGreaterThanOrEqual(18);
-          expect(visual.arrow).toBeGreaterThanOrEqual(36);
-          expect(visual.arrow).toBeLessThanOrEqual(44);
+          expect(visual.arrow).toBeGreaterThanOrEqual(86);
+          expect(visual.arrow).toBeLessThanOrEqual(90);
           expect(visual.lateral).toBe(true);
           expect(visual.footerBackground).toBe("rgba(0, 0, 0, 0)");
           expect(visual.height).toBeLessThanOrEqual(240);
@@ -398,8 +398,8 @@ test.describe("Classroom overview MVP contract", () => {
       expect(geometry.titleInside).toBe(true);
       await expect(card.getByText("Turma ativa", { exact: true })).toHaveCount(0);
       expect(geometry.arrowBelow).toBe(true);
-      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(36);
-      expect(geometry.arrowWidth).toBeLessThanOrEqual(44);
+      expect(geometry.arrowWidth).toBeGreaterThanOrEqual(86);
+      expect(geometry.arrowWidth).toBeLessThanOrEqual(90);
       if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v3-mobile.png"), scale: "css"});
       await expect(card.getByRole("button")).toHaveCount(1);
       await page.locator('.contextual-topbar button[aria-label="Abrir menu do professor"]').click();

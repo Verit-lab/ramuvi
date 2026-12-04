@@ -219,8 +219,12 @@ No Teach, o workspace móvel (<1024px) é uma superfície de documento sem borda
 
 ### Refinamento da hierarquia visual do Teach — v0.14
 
-A proporção 70–20–10 é uma referência qualitativa, não uma meta de pixels. Cards de turma usam superfície neutra do tema e texto semântico. A cor escolhida pelo professor identifica faixa superior, símbolo, seta e grafismos de baixa opacidade; o estado de sessão usa a cor semântica live independentemente da turma. O alvo de interação é o card completo, não a seta decorativa de 40px. A criação reutiliza a Signature; a prévia de aparência usa a mesma linguagem compacta.
+A proporção 70–20–10 é uma referência qualitativa, não uma meta de pixels. Cards de turma usam superfície neutra do tema e texto semântico. A cor escolhida pelo professor identifica faixa superior, símbolo, seta e grafismos de baixa opacidade; o estado de sessão usa a cor semântica live independentemente da turma. O alvo de interação é o card completo, não a seta decorativa integrada ao canto inferior direito (88 × 36 px). A criação reutiliza a Signature; a prévia de aparência usa a mesma linguagem compacta.
 
 Catálogos usam busca flexível, filtro por ícone e ordenação independente. Biblioteca agrupa situação, assunto, tag e idioma em diálogo acessível com edição temporária e aplicação explícita. Cancelar não altera os filtros aplicados. Limpar filtros não redefine a ordenação. Falha de consulta não é catálogo vazio; resposta obsoleta não substitui a mais recente. Estados vazios dispensam contornos e ações redundantes.
 
 Jornadas: duas colunas acima de 70rem; em larguras menores, apenas catálogo ou editor, nunca ambos empilhados. Retorno explícito preserva filtros e restaura foco e rolagem; descarte de alterações locais ou liberação não aplicada exige confirmação. Operação em andamento bloqueia retorno/troca. Não altera contratos de publicação, regras de progresso ou persistência. Proteção de saída global do Teach permanece fora deste incremento.
+
+#### Signature — ação integrada (opção 2)
+
+Aprovada em 04/12/2026: curva contínua em SVG no canto inferior direito, preenchimento localizado com 12% da cor da turma, seta de 20px e divisor neutro acima do status. Geometria compartilhada entre cards e prévia de criação; sem botão aninhado, foco único no card, sem translação da superfície e com movimento reduzido respeitado.

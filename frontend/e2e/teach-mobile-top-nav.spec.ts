@@ -785,10 +785,10 @@ test("Visual hierarchy: neutral Signature, compound library filters and dedicate
     await page.setViewportSize({width,height:900});
     for(const theme of ["light","dark"]) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-      const visual=await cards.evaluateAll(els=>els.map(el=>({bg:getComputedStyle(el).backgroundColor,accent:getComputedStyle(el).borderTopColor,arrow:el.querySelector(".overview-class-card-arrow")!.getBoundingClientRect().width,overflow:el.scrollWidth-el.clientWidth})));
+      const visual=await cards.evaluateAll(els=>els.map(el=>({bg:getComputedStyle(el).backgroundColor,accent:getComputedStyle(el).borderTopColor,arrow:el.querySelector(".overview-class-card-arrow")!.getBoundingClientRect().width,cornerRight:el.getBoundingClientRect().right-el.querySelector(".overview-class-card-cta")!.getBoundingClientRect().right,cornerBottom:el.getBoundingClientRect().bottom-el.querySelector(".overview-class-card-cta")!.getBoundingClientRect().bottom,overflow:el.scrollWidth-el.clientWidth})));
       expect(new Set(visual.map(v=>v.bg)).size).toBe(1);
       expect(new Set(visual.map(v=>v.accent)).size).toBe(8);
-      expect(visual.every(v=>v.arrow>=36&&v.arrow<=44&&v.overflow<=1)).toBe(true);
+      expect(visual.every(v=>v.arrow>=86&&v.arrow<=90&&Math.abs(v.cornerRight)<=2&&Math.abs(v.cornerBottom)<=2&&v.overflow<=1)).toBe(true);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     }
   }
