@@ -15,7 +15,7 @@ Status: domínio implementado atrás de `APP_SESSION_TEAMS_ENABLED=false`. Inter
 
 | Parte | Onde | Comportamento com a flag desligada |
 |---|---|---|
-| Migração V87 | `session_teams`, `session_team_members`, `score_events.team_id` | Tabelas vazias, coluna sempre nula |
+| Migração V91 | `session_teams`, `session_team_members`, `score_events.team_id` | Tabelas vazias, coluna sempre nula |
 | Entidades | `br.com.arenadev.team` (`SessionTeam`, `SessionTeamMember`, `TeamIdentity`) | Sem uso |
 | Instantâneo no ledger | `ScoreEventService.build()` grava a equipe ativa do participante; `reverse()` herda a do original | Não consulta equipes |
 | Modo do placar | `RankingMode` `TEAMS`/`INDIVIDUAL`/`OFF` em `SessionRankingService` | `mode` e `teams` ausentes do JSON; `TEAMS` é recusado; um `TEAMS` gravado é lido como `INDIVIDUAL` (rollback) |
@@ -53,3 +53,5 @@ Identidade visual: cor + forma de vocabulário fechado (6 cores × 6 formas). As
 
 1. Interface: formação no Teach, placar por equipe no projetor (sobre o PR #209) e "minha equipe" no Learn.
 2. Testes de concorrência da atribuição e e2e com axe para identificar equipes sem depender da cor.
+
+**Ordem de integração:** V91 sucede V89/V90 do PR #205. A V87 de símbolos já está aplicada na homologação; não alterar o SQL da migração de equipes nem promover este PR antes da reconciliação com #205.
