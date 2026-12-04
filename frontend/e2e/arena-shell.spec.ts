@@ -101,7 +101,7 @@ async function openArena(page: Page, classroomName: string, _sessionTitle: strin
 }
 
 async function openMobileArenaMenuIfNeeded(page: Page) {
-  const trigger = page.getByRole("button", { name: "Abrir menu da Arena" });
+  const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
   if (await trigger.isVisible() && await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu da Arena" })).toBeVisible();
@@ -780,8 +780,8 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     await expect(page.getByRole("button", { name: "Abrir material" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    if (await page.getByRole("button", { name: "Abrir menu da Arena" }).isVisible()) {
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    if (await page.getByRole("button", { name: "Dinâmicas da Arena" }).isVisible()) {
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     } else {
       await expect(page.getByRole("button", { name: "Abrir material" })).toBeFocused();
     }
@@ -884,7 +884,7 @@ test("Material é um modal centralizado no viewport real, sem corte em desktop, 
     await expect(dialog.getByRole("button", { name: "Fechar biblioteca" })).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
   } finally {
     await api.dispose();
@@ -938,7 +938,7 @@ test("Painel pedagógico conserva o cockpit e explica ausência de evidências e
     await expect(dialog.getByText("Sem ciclos de aprendizagem registrados nesta sessão.")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
     await openArenaEvidence(page);
     await dialog.getByRole("button", { name: "Abrir verificação" }).click();
@@ -1084,7 +1084,7 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     for (const width of [320, 375, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 844 });
-      const trigger = page.getByRole("button", { name: "Abrir menu da Arena" });
+      const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
       await expect(trigger).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
       const chrome = await page.locator(".arena-cockpit-nav").evaluate(el => {
@@ -1145,7 +1145,7 @@ test("iOS mobile: Biblioteca usa apenas o fechamento do cabeçalho", async ({ pa
       await expect(dialog.getByRole("button", { name: /Fechar e voltar à Arena/ })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Fechar biblioteca" }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     }
   } finally { await api.dispose(); }
 });
@@ -1263,14 +1263,14 @@ test("Modal contract: QR Code ampliado usa o fechamento compartilhado sem perder
   } finally { await api.dispose(); }
 });
 
-test("Mobile Arena uses one hamburger; desktop retains the shared persistent sidebar", async ({ page }) => {
+test("Mobile Arena uses one dynamics selector; desktop retains the shared persistent sidebar", async ({ page }) => {
   const { api, csrfHeaders } = await authenticatedApi();
   try {
     const fixture = await createArenaFixture(api, csrfHeaders);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     for (const width of [320, 375, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeVisible();
       await expect(page.locator(".arena-nav-scroll")).toBeHidden();
       await expect(page.getByRole("button", { name: "Ativar projetor" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Encerrar sessão", exact: true })).toBeHidden();
@@ -1281,7 +1281,7 @@ test("Mobile Arena uses one hamburger; desktop retains the shared persistent sid
       await expect(timer).toHaveCount(0);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeHidden();
     await expect(page.locator(".arena-nav-scroll")).toBeVisible();
     const desktopNav = page.locator(".arena-nav-scroll");
     await expect(desktopNav.getByRole("button", { name: "Selecionar material" })).toBeVisible();

@@ -24,9 +24,9 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         <div class="arena-live-shell">
           <aside class="arena-cockpit-nav">
             <button class="arena-nav-brand">A</button>
-            <span class="arena-nav-mobile-title">Arena</span>
+            <nav class="arena-nav-mobile-title"><button class="arena-live-classroom-link"><span>←</span><strong>Aprendizagem Profissional em Serviços de Vigilância</strong></button></nav>
             <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button></div>
-            <button class="arena-nav-menu-trigger" aria-label="Abrir menu da Arena">☰</button>
+            <button class="arena-nav-menu-trigger" aria-label="Dinâmicas da Arena"><span class="arena-nav-selector-symbol">▦</span><span class="arena-nav-selector-copy"><span>Dinâmicas da Arena</span><strong>Sorteio</strong></span><span>⌄</span></button>
             <button class="arena-nav-menu-backdrop" aria-label="Fechar menu da Arena"></button>
             <div class="arena-nav-panel" data-open="true">
               <div class="arena-nav-panel-head"><strong>Menu da Arena</strong><button>×</button></div>
@@ -62,12 +62,12 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       return {
         triggerVisible: getComputedStyle(document.querySelector(".arena-nav-menu-trigger")!).display !== "none",
         projectorVisible: getComputedStyle(document.querySelector(".arena-nav-mobile-projector")!).display !== "none",
-        projectorBeforeMenu: projectorRect.right <= triggerRect.left + 1 && projectorRect.width >= 44,
+        projectorBelowMenu: projectorRect.top >= triggerRect.bottom + 7 && projectorRect.width >= 44,
         projectorTarget: rect(".arena-projector-toggle").width >= 44 && rect(".arena-projector-toggle").height >= 44,
         labelHidden: getComputedStyle(document.querySelector(".arena-projector-toggle-label")!).display === "none",
         sheet: Math.abs(menuRect.left) <= 1 && Math.abs(menuRect.width - innerWidth) <= 1
           && Math.abs(menuRect.bottom - innerHeight) <= 1 && menuRect.top >= 0,
-        sameHeaderRow: Math.abs(projectorRect.top + projectorRect.height / 2 - triggerRect.top - triggerRect.height / 2) <= 2,
+        sameWidth: Math.abs(projectorRect.width - triggerRect.width) <= 1,
         projectorInside: projectorRect.left >= -1 && projectorRect.right <= innerWidth + 1,
         menuVisible: getComputedStyle(menu).display !== "none",
         within: menuRect.x >= -1 && menuRect.right <= innerWidth + 1,
@@ -87,12 +87,12 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
     if (width <= 768) {
       expect(m.triggerVisible).toBe(true);
       expect(m.projectorVisible).toBe(true);
-      expect(m.projectorBeforeMenu).toBe(true);
-      expect(m.sameHeaderRow).toBe(true);
+      expect(m.projectorBelowMenu).toBe(true);
+      expect(m.sameWidth).toBe(true);
       expect(m.projectorInside).toBe(true);
       expect(m.menuVisible).toBe(true);
       expect(m.projectorTarget).toBe(true);
-      expect(m.labelHidden).toBe(true);
+      expect(m.labelHidden).toBe(false);
       expect(m.sheet).toBe(true);
       expect(m.sessionCodeVisible).toBe(true);
       expect(m.codeHeight).toBeGreaterThanOrEqual(44);

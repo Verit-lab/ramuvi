@@ -413,21 +413,22 @@
 }
 
 @media (max-width: 48rem) {
+  /* Option D: identity/context, then full-width selector and subordinate projection. */
   .arena-content-full .arena-cockpit-nav {
     position: relative;
     top: auto;
-    display: flex;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     height: auto;
-    min-height: 3.25rem;
+    min-height: 0;
     min-width: 0;
     width: 100%;
     max-width: 100%;
-    flex-direction: row;
     align-items: center;
-    justify-content: flex-start;
-    gap: .5rem;
+    gap: 8px;
     margin: 0;
-    padding: .5rem 0;
+    padding: .5rem 0 .75rem;
     border: 0;
     border-bottom: 1px solid var(--ds-border);
     border-radius: 0;
@@ -436,57 +437,96 @@
     overflow: visible;
   }
   .arena-content-full .arena-nav-brand {
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 2.75rem;
-    min-height: 2.75rem !important;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px !important;
     align-items: center;
     justify-content: center;
     padding: 0 !important;
     border: 0 !important;
   }
   .arena-nav-mobile-title {
+    grid-column: 2;
+    grid-row: 1;
     display: flex;
     min-width: 0;
     align-items: center;
+    justify-content: flex-end;
+  }
+  .arena-nav-mobile-title > .arena-live-classroom-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .4rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: .25rem 0 .25rem .4rem;
+    border: 0;
+    background: transparent;
     color: var(--ds-text-primary, var(--text));
-    font-size: 1rem;
+    text-align: right;
+    cursor: pointer;
+    font: inherit;
+    font-size: .875rem;
   }
-  .arena-content-full .arena-nav-mobile-projector {
-    display: flex;
-    align-items: center;
-    flex: 0 0 auto;
-    min-width: 0;
-    margin-left: auto;
+  .arena-nav-mobile-title > .arena-live-classroom-link > strong {
+    display: block;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    -webkit-line-clamp: unset;
+    line-height: 1.3;
   }
-  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0;
-  }
-  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle-label { display: none; }
   .arena-nav-menu-trigger {
-    display: inline-flex;
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    margin-left: 0;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) 1.25rem;
     align-items: center;
-    justify-content: center;
-    border: 1px solid var(--ds-border, var(--border));
-    border-radius: .65rem;
-    background: var(--ds-surface-raised, var(--surface));
-    color: var(--ds-text-primary, var(--text));
+    gap: .6rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 58px;
+    margin: 0;
+    padding: .5rem .75rem;
+    border: 1px solid color-mix(in srgb, var(--ds-accent, var(--accent)) 35%, var(--ds-border, var(--border)));
+    border-radius: .7rem;
+    background: color-mix(in srgb, var(--ds-accent, var(--accent)) 9%, var(--ds-surface-raised, var(--surface)));
+    color: var(--ds-accent-text, var(--text));
+    text-align: left;
+    font: inherit;
     cursor: pointer;
   }
+  .arena-nav-selector-symbol, .arena-nav-selector-chevron { display: grid; place-items: center; }
+  .arena-nav-selector-symbol svg { width: 24px; height: 24px; }
+  .arena-nav-selector-copy { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
+  .arena-nav-selector-copy > span { font-size: .75rem; color: var(--ds-text-secondary, var(--text)); }
+  .arena-nav-selector-copy > strong { font-size: .95rem; line-height: 1.2; }
+  .arena-nav-menu-trigger[aria-expanded="true"] .arena-nav-selector-chevron { transform: rotate(180deg); }
+  .arena-content-full .arena-nav-mobile-projector {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    display: block;
+    min-width: 0;
+    margin: 0;
+  }
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: .3rem .65rem;
+    font-size: .8rem;
+    border-radius: .65rem;
+  }
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle-label { display: inline; }
   .arena-nav-menu-backdrop {
     display: block;
     position: fixed;
@@ -660,7 +700,8 @@
     padding: .55rem .7rem;
     font-size: .9rem;
   }
-  /* The projector command moves next to the hamburger, leaving the session header one line. */
+  /* The desktop session header is replaced by the mobile context row. */
+  .arena-content-full .arena-live-topbar,
   .arena-content-full .arena-session-actions { display: none; }
   /* The viewport is configured with viewport-fit=cover. The shell owns safe area
      exactly once; the two in-flow header rows contain no fixed offsets. */
@@ -673,7 +714,6 @@
   }
   .arena-content-full .arena-live-shell,
   .arena-content-full .arena-session-workspace { gap: .5rem; }
-  .arena-content-full .arena-live-topbar { margin: 0; padding: .25rem 0 .5rem; grid-template-columns: minmax(0, 1fr); }
   .arena-content-full .arena-live-context > .arena-live-classroom-link { padding-inline: 0; font-size: .875rem; }
   .arena-content-full .arena-live-context { overflow: visible; }
   .arena-content-full .arena-live-topbar .arena-live-context { margin-bottom: 0; }

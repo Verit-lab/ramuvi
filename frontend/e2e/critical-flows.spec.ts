@@ -184,7 +184,7 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     expect(login.status(), await login.text()).toBe(200);
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("button", { name: /^Retomar sessão/ }).click();
-    const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const menu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
     const limit = page.getByRole("combobox", { name: "Respostas por aluno" });
@@ -240,7 +240,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
     const arenaNav = page.getByRole("complementary", { name: "Ferramentas da Arena" });
     await expect(arenaNav.getByRole("button", { name: "Voltar para Turmas" })).toBeVisible();
-    const mobileMenu = arenaNav.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = arenaNav.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) {
       await mobileMenu.click();
       const menu = page.getByRole("dialog", { name: "Menu da Arena" });
@@ -973,7 +973,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
-    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
@@ -1179,8 +1179,8 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     await expect(page.getByRole("heading", { name: "Investigar oscilações de resposta" })).toBeVisible();
     // The consolidated teacher view comes from the same persisted LearningCycle,
     // without confusing self-confidence, participation or XP with verified evidence.
-    if (await page.getByRole("button", { name: "Abrir menu da Arena" }).isVisible()) {
-      await page.getByRole("button", { name: "Abrir menu da Arena" }).click();
+    if (await page.getByRole("button", { name: "Dinâmicas da Arena" }).isVisible()) {
+      await page.getByRole("button", { name: "Dinâmicas da Arena" }).click();
     }
     await page.getByRole("button", { name: "Evidências da aprendizagem" }).click();
     const overviewDialog = page.getByRole("dialog", { name: "Evidências da sessão" });
@@ -1213,7 +1213,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     await expectOk(linkedMaterial, "Vínculo após recuperação");
     expect((await linkedMaterial.json()) as { resourceId: string }).toMatchObject({ resourceId: materialId });
     // The contextual material action lives inside the collapsed Arena menu on mobile.
-    const materialMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const materialMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await materialMenu.isVisible()) await materialMenu.click();
     await page.getByRole("button", { name: "Abrir material" }).click();
     await expect(page.getByRole("dialog", { name: "Biblioteca nesta sessão" })
@@ -1284,7 +1284,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
-    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();

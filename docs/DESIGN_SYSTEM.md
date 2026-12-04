@@ -228,3 +228,7 @@ Jornadas: duas colunas acima de 70rem; em larguras menores, apenas catálogo ou 
 #### Signature — ação integrada (opção 2)
 
 Aprovada em 04/12/2026: curva contínua em SVG no canto inferior direito, preenchimento localizado com 12% da cor da turma, seta de 20px e divisor neutro acima do status. Geometria compartilhada entre cards e prévia de criação; sem botão aninhado, foco único no card, sem translação da superfície e com movimento reduzido respeitado.
+
+### Arena — navegação contextual (opção D)
+
+No mobile até 48rem, o cabeçalho reúne símbolo e contexto da turma (retorno explícito), seguido de seletor de dinâmicas em largura integral (mín. 58px) e projeção secundária abaixo (mín. 44px). Seletor indica a dinâmica ativa; usa o mesmo painel de ferramentas com grupos, código de ingresso, QR e gestão. A projeção mantém seu contrato; nome acessível inclui o texto visível. Desktop preserva rail e barra horizontal de sessão, sem seletor duplicado. Cabeçalhos de dinâmica dispensam categoria genérica; categorias específicas permanecem.

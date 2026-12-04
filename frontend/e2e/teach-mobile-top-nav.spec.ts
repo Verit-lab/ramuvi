@@ -172,7 +172,7 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
   }
 });
 
-test("MOB24 refinement: teacher session code, projector icon and integrated sheet", async ({ page }, testInfo) => {
+test("MOB24 refinement: teacher session code, dynamics selector, projector and integrated sheet", async ({ page }, testInfo) => {
   const classroom = await mockTeacher(page);
   const id = "22222222-2222-4222-8222-222222222222";
   const session = { id, classroomId: classroom.id, classroomName: classroom.name, title: "Sessão QA", status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null };
@@ -203,15 +203,35 @@ test("MOB24 refinement: teacher session code, projector icon and integrated shee
   });
   await page.setViewportSize({width:390,height:844});
   await page.goto("/teach?tela=arena&turma="+classroom.id);
-  const trigger=page.getByRole("button",{name:"Abrir menu da Arena"});
+  const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
   const code=page.getByRole("button",{name:"Copiar código da sessão QA1234"});
   const projector=page.getByRole("button",{name:"Ativar projetor"});
   await expect(projector).toBeEnabled();
   await expect(page.locator(".arena-live-topbar").getByText("QA1234")).toHaveCount(0);
   await expect(code).toBeHidden();
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["light","dark"]) {
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      const [nav, select, project, brand, context] = await Promise.all([page.locator(".arena-cockpit-nav").boundingBox(),trigger.boundingBox(),projector.boundingBox(),page.locator(".arena-nav-brand").boundingBox(),page.locator(".arena-nav-mobile-title").boundingBox()]);
+      expect(Math.abs(select!.width-nav!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(project!.width-select!.width)).toBeLessThanOrEqual(1);
+      expect(project!.y).toBeGreaterThanOrEqual(select!.y+select!.height+7);
+      expect(select!.height).toBeGreaterThan(project!.height);
+      expect(project!.height).toBeGreaterThanOrEqual(43.9);
+      expect(context!.x).toBeGreaterThanOrEqual(brand!.x+brand!.width);
+      expect(select!.y).toBeGreaterThanOrEqual(context!.y+context!.height);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
   for (const theme of ["light","dark"]) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
-    await expect(projector.locator(".arena-projector-toggle-label")).toBeHidden();
+    await expect(projector.locator(".arena-projector-toggle-label")).toHaveText("Projetar dinâmica");
+    await expect(projector).toHaveAccessibleName(/Projetar dinâmica/);
+    await expect(trigger).toContainText("Sorteio");
+    await expect(page.locator(".arena-nav-mobile-title")).toContainText(classroom.name);
+    await expect(page.locator(".arena-live-topbar")).toBeHidden();
     await trigger.click();
     const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
     await expect(sheet).toBeVisible();
@@ -242,6 +262,15 @@ test("MOB24 refinement: teacher session code, projector icon and integrated shee
   await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Menu da Arena"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
+  await expect(trigger).toContainText("Enquete");
+  await page.setViewportSize({width:1440,height:900});
+  await expect(trigger).toBeHidden();
+  await expect(page.locator(".arena-nav-scroll")).toBeVisible();
+  await expect(page.locator(".arena-live-topbar")).toBeVisible();
+  await expect(projector).toHaveCount(1);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:`Voltar para a turma ${classroom.name}`}).click();
+  await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
 });
 
 test("Teach management relocates roster and history, with old URLs, Home ranking and Back preserved", async ({page}) => {

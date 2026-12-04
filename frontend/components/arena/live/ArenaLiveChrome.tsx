@@ -60,6 +60,8 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
 }
 
 type ArenaSidebarProps = {
+  classroomName: string;
+  onBack: () => void;
   activeDynamic: ArenaDynamic;
   activeTool: ArenaTool;
   teacherUsername: string;
@@ -80,7 +82,7 @@ type ArenaSidebarProps = {
 };
 
 export function ArenaSidebar({
-  activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
+  classroomName, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
   materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
@@ -137,6 +139,11 @@ export function ArenaSidebar({
     };
   }, [menuOpen]);
 
+  const currentEntry = ARENA_NAV_GROUPS.flatMap(group => group.entries)
+    .find(entry => entry.kind === "dynamic" && arenaNavEntryActive(entry, activeDynamic, null));
+  const currentLabel = activeDynamic === "runbook" ? "Roteiro da Arena"
+    : activeDynamic === "learning-check" ? "Verificação de aprendizagem" : currentEntry?.label ?? "Sorteio";
+
   const pickDynamic = (id: ArenaDynamic) => { closeMenu(); onSelectDynamic(id); };
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
@@ -158,15 +165,24 @@ export function ArenaSidebar({
         <RamuviLockup environment="teach" className="arena-brand-lockup" />
         <RamuviMark className="arena-brand-symbol" />
       </button>
-      <span className="arena-nav-mobile-title" aria-hidden="true"><strong>Arena</strong></span>
-      <div className="arena-nav-mobile-projector">{projectorAction}</div>
+      <nav className="arena-nav-mobile-title" aria-label="Turma atual">
+        <button type="button" className="arena-live-classroom-link" onClick={onBack}
+          aria-label={`Voltar para a turma ${classroomName}`} title={`Voltar para a turma ${classroomName}`}>
+          <span aria-hidden="true">←</span><strong>{classroomName}</strong>
+        </button>
+      </nav>
       <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
-        aria-label="Abrir menu da Arena" aria-expanded={menuOpen} aria-controls="arena-navigation-panel"
+        aria-label="Dinâmicas da Arena" aria-describedby="arena-current-dynamic"
+        aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="arena-navigation-panel"
         onClick={() => setMenuOpen((value) => !value)}>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
+        <span className="arena-nav-selector-symbol"><ArenaGlyph name="classrooms" /></span>
+        <span className="arena-nav-selector-copy">
+          <span>Dinâmicas da Arena</span>
+          <strong id="arena-current-dynamic">{currentLabel}</strong>
+        </span>
+        <span className="arena-nav-selector-chevron"><ArenaGlyph name="chevron-down" /></span>
       </button>
+      <div className="arena-nav-mobile-projector">{projectorAction}</div>
       {menuOpen && <button type="button" className="arena-nav-menu-backdrop"
         aria-label="Fechar menu da Arena" onClick={closeMenu} />}
       <div id="arena-navigation-panel" ref={panelRef} className="arena-nav-panel"
@@ -260,18 +276,19 @@ type ArenaProjectorButtonProps = {
   onToggleProjector: () => void;
   projectorActive: boolean;
   projectorPending: boolean;
+  compact?: boolean;
 };
 
 /** One action contract, mounted in the mobile navigation or desktop session bar. */
 export function ArenaProjectorButton({
-  canProject, onToggleProjector, projectorActive, projectorPending,
+  canProject, onToggleProjector, projectorActive, projectorPending, compact = false,
 }: ArenaProjectorButtonProps) {
   return (
     <button
       type="button"
       className="arena-projector-toggle"
       aria-pressed={projectorActive}
-      aria-label={projectorPending ? "Conectando projetor" : projectorActive ? "Desativar projetor" : "Ativar projetor"}
+      aria-label={projectorPending ? "Conectando projetor" : projectorActive ? (compact ? "Projetando — Desativar projetor" : "Desativar projetor") : (compact ? "Projetar dinâmica — Ativar projetor" : "Ativar projetor")}
       title={projectorActive ? "Fechar a janela de projeção deste navegador" : "Abrir uma janela de projeção"}
       data-active={projectorActive ? "true" : "false"}
       aria-busy={projectorPending || undefined}
@@ -284,7 +301,7 @@ export function ArenaProjectorButton({
           ? <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>
           : <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 16v4M8 20h8" />{projectorActive && <path d="m8 10 2.5 2.5L16 7" />}</>}
       </svg>
-      <span className="arena-projector-toggle-label">{projectorPending ? "Conectando..." : projectorActive ? "Projetando" : "Projetar"}</span>
+      <span className="arena-projector-toggle-label">{projectorPending ? "Conectando..." : projectorActive ? "Projetando" : compact ? "Projetar dinâmica" : "Projetar"}</span>
     </button>
   );
 }

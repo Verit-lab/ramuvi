@@ -885,6 +885,8 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     <ArenaLiveShell
       sidebar={
         <ArenaSidebar
+          classroomName={classroom?.name ?? "Turma"}
+          onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}
           teacherUsername={teacherUsername}
@@ -897,6 +899,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           evidenceAction={<TeacherLearningOverview key={currentSession.id} sessionId={currentSession.id}
             onOpenLearningCheck={() => selectDynamic("learning-check")} />}
           projectorAction={<ArenaProjectorButton
+            compact
             canProject={Boolean(joinCode)}
             onToggleProjector={projectorControl.toggle}
             projectorActive={projectorControl.projecting}
