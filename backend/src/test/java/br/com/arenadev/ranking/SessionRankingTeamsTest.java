@@ -53,15 +53,25 @@ class SessionRankingTeamsTest {
     }
 
     @Test
-    void storedTeamsModeIsReadAsIndividualAfterRollback() {
-        Fixture fx = new Fixture(false);
-        fx.stored("{\"visible\":true,\"anonymized\":true,\"limit\":\"TOP_5\",\"mode\":\"TEAMS\"}");
+    void rollbackHidesIndividualRankingUntilExplicitlyProjectedAgain() {
+        for (boolean anonymized : List.of(false, true)) {
+            Fixture fx = new Fixture(false);
+            fx.stored("{\"visible\":true,\"anonymized\":" + anonymized
+                    + ",\"limit\":\"ALL\",\"mode\":\"TEAMS\"}");
 
-        var projector = fx.service.publicState(fx.sessionId);
+            var projector = fx.service.publicState(fx.sessionId);
+            var teacher = fx.service.state(fx.sessionId);
 
-        assertThat(projector.visible()).isTrue();
-        assertThat(projector.mode()).isNull();
-        assertThat(projector.teams()).isNull();
+            assertThat(projector.visible()).isFalse();
+            assertThat(projector.entries()).isEmpty();
+            assertThat(projector.anonymized()).isTrue();
+            assertThat(projector.limit()).isEqualTo(RankingLimit.TOP_5);
+            assertThat(projector.mode()).isNull();
+            assertThat(projector.teams()).isNull();
+            assertThat(teacher.presentation().visible()).isFalse();
+            assertThat(teacher.presentation().anonymized()).isTrue();
+            assertThat(teacher.presentation().limit()).isEqualTo(RankingLimit.TOP_5);
+        }
     }
 
     @Test

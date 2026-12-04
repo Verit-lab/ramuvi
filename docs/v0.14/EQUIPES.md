@@ -18,7 +18,7 @@ Status: domínio implementado atrás de `APP_SESSION_TEAMS_ENABLED=false`. Inter
 | Migração V91 | `session_teams`, `session_team_members`, `score_events.team_id` | Tabelas vazias, coluna sempre nula |
 | Entidades | `br.com.arenadev.team` (`SessionTeam`, `SessionTeamMember`, `TeamIdentity`) | Sem uso |
 | Instantâneo no ledger | `ScoreEventService.build()` grava a equipe ativa do participante; `reverse()` herda a do original | Não consulta equipes |
-| Modo do placar | `RankingMode` `TEAMS`/`INDIVIDUAL`/`OFF` em `SessionRankingService` | `mode` e `teams` ausentes do JSON; `TEAMS` é recusado; um `TEAMS` gravado é lido como `INDIVIDUAL` (rollback) |
+| Modo do placar | `RankingMode` `TEAMS`/`INDIVIDUAL`/`OFF` em `SessionRankingService` | `mode` e `teams` ausentes do JSON; `TEAMS` é recusado; um `TEAMS` gravado é lido como `INDIVIDUAL`, oculto, anônimo e Top 5 (rollback seguro; exige nova ação para projetar) |
 | Hard delete | `ClassroomService.hardDelete` remove membros antes dos participantes e equipes depois do ledger | Igual |
 | Formação | `MechanicsService.organizeGroups` e `setGroups` chamam `SessionTeamService.syncFromGroups` | Não chamada: grupos como antes |
 | API do professor | `GET /api/sessions/{id}/teams`, `PATCH /api/sessions/{id}/teams/{teamId}` (nome, cor, forma) | Controller não registrado: 404 |

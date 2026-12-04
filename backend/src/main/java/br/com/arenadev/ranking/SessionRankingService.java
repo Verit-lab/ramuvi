@@ -395,10 +395,10 @@ public class SessionRankingService {
         return teamsEnabled ? base.withMode(RankingMode.TEAMS) : base;
     }
 
-    /** Rollback: com a flag desligada, um TEAMS gravado volta a ser lido como INDIVIDUAL. */
+    /** Rollback seguro: autorização para projetar equipes não autoriza projetar alunos. */
     private StoredPresentation restrict(StoredPresentation stored) {
         return !teamsEnabled && stored.mode() == RankingMode.TEAMS
-                ? stored.withMode(RankingMode.INDIVIDUAL)
+                ? StoredPresentation.defaults()
                 : stored;
     }
 

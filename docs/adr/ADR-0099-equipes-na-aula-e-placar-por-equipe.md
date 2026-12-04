@@ -75,7 +75,7 @@ Não há pontuação "da equipe" sem aluno: o ledger continua por aluno, e o pla
   - só é ativado por escolha explícita do professor, a cada aula.
 - `OFF`: o placar não é exibido.
 
-`visible` continua `false` por padrão: projetar qualquer placar é ação explícita. Sessões já gravadas sem `mode` são lidas como `INDIVIDUAL`, o comportamento atual. Isso preserva aulas em andamento e históricos.
+`visible` continua `false` por padrão: projetar qualquer placar é ação explícita. Sessões já gravadas sem `mode` são lidas como `INDIVIDUAL`, o comportamento atual. Isso preserva aulas em andamento e históricos. Se a flag for desligada após uso de `TEAMS`, o estado efetivo individual é oculto, anônimo e Top 5; a autorização de projeção coletiva nunca é reaproveitada para indivíduos. O JSON anterior não é reescrito pela leitura.
 
 ### 5. Formação (MVP)
 
