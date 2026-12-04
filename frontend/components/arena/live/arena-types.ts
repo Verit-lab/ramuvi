@@ -26,6 +26,10 @@ export type ArenaGlyphName =
   | "qr"
   | "clock"
   | "close"
+  | "play"
+  | "resume"
+  | "plug"
+  | "chevron-down"
   // 11.7: shared with the teacher shell (classroom tabs and global nav).
   | "home"
   | "activities"

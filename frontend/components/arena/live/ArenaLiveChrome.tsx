@@ -30,6 +30,10 @@ export function ArenaGlyph({ name }: { name: ArenaGlyphName }) {
       {name === "qr" && <><path {...common} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7"/><path {...common} d="M6 6h1M17 6h1M6 17h1"/></>}
       {name === "clock" && <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="M12 6v6l4 2"/></>}
       {name === "close" && <path {...common} d="m6 6 12 12M18 6 6 18"/>}
+      {name === "play" && <path {...common} d="M7 4l14 8-14 8z"/>}
+      {name === "resume" && <><circle {...common} cx="12" cy="12" r="9"/><path {...common} d="m10 8 6 4-6 4z"/></>}
+      {name === "plug" && <path {...common} d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-6 6v4M6 11a6 6 0 0 0 6 6"/>}
+      {name === "chevron-down" && <path {...common} d="m6 9 6 6 6-6"/>}
       {name === "draw" && <><circle {...common} cx="12" cy="12" r="7" /><circle {...common} cx="12" cy="12" r="2.5" /><path {...common} d="M12 2v3M19 5l-2 2M22 12h-3" /></>}
       {name === "quiz" && <><path {...common} d="M9.5 9a2.7 2.7 0 1 1 4.7 1.8c-1.2 1-2.2 1.4-2.2 3" /><path {...common} d="M12 18h.01" /><circle {...common} cx="12" cy="12" r="9" /></>}
       {name === "learning-check" && <><circle {...common} cx="12" cy="12" r="8" /><path {...common} d="m8.5 12 2.2 2.2 4.8-5" /></>}

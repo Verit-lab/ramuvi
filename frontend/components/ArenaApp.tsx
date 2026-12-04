@@ -8,6 +8,7 @@ import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import JourneyManager from "@/components/JourneyManager";
 import LibraryWorkspace from "@/components/LibraryWorkspace";
 import ClassroomContextSwitcher from "@/components/ClassroomContextSwitcher";
+import ClassroomIntegrationWorkspace from "@/components/ClassroomIntegrationWorkspace";
 import MicrosoftIntegrationConsole from "@/components/MicrosoftIntegrationConsole";
 import { Breadcrumb, Menu, MenuItem, Toast, type BreadcrumbItem, type ToastMessage, type ToastTone } from "@/components/ui";
 import { xpForStudent } from "@/lib/game";
@@ -312,7 +313,7 @@ export default function ArenaApp() {
 
   function openClassroom(tab: ClassroomTab = "home") {
     setClassroomTab(tab);
-    setView(tab === "students" || tab === "history" ? "classroom-settings" : "classroom");
+    setView(tab === "students" || tab === "history" || tab === "integrations" ? "classroom-settings" : "classroom");
     setClassroomSettingsIntent("general");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
@@ -529,7 +530,7 @@ export default function ArenaApp() {
                       onOpenArena={() => setView("arena")}
                       onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
                       onManageStudents={() => openClassroom("students")}
-                      onManageIntegration={() => setView("integrations")}
+                      onManageIntegration={() => openClassroom("integrations")}
                       shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
                       onShareLinkUnavailable={() => setRecentJoinShare(null)}
                       notify={notify}
@@ -596,8 +597,9 @@ export default function ArenaApp() {
                 data={data}
                 currentSession={currentSession}
                 initialAction={classroomSettingsIntent}
-                section={classroomTab === "students" || classroomTab === "history" ? classroomTab : "general"}
+                section={classroomTab === "students" || classroomTab === "history" || classroomTab === "integrations" ? classroomTab : "general"}
                 onSectionChange={(section) => setClassroomTab(section === "general" ? "home" : section)}
+                integrationsContent={<ClassroomIntegrationWorkspace classroomId={activeClassroom.id} studentCount={classStudents.length} activityCount={data.activities.filter(activity => activity.classroomId === activeClassroom.id).length} onManage={() => setView("integrations")} />}
                 studentsContent={<StudentsView data={data} classroomId={activeClassroom.id} notify={notify} refreshClassroomDomain={refreshClassroomDomain} />}
                 historyContent={<HistoryView
                       classroomId={activeClassroom.id}

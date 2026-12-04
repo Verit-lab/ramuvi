@@ -183,8 +183,14 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
   const state = panel.getByText(/Sem sessão ativa|SESSÃO EM ANDAMENTO/).first();
   const copy = state.locator("../..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
-  expect(copyBox).not.toBeNull();
-  expect(actionBox).not.toBeNull();
+  if (viewport.width <= 640) {
+    expect(copyBox).toBeNull();
+    expect(actionBox).not.toBeNull();
+    expect(Math.abs((await panel.boundingBox())!.height-actionBox!.height)).toBeLessThanOrEqual(1);
+  } else {
+    expect(copyBox).not.toBeNull();
+    expect(actionBox).not.toBeNull();
+  }
 
   if (copyBox && actionBox) {
     if (viewport.width <= 820) {
@@ -571,9 +577,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
         for (const viewport of viewports) {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
-          await expect(
-            page.getByText("Sem sessão ativa", { exact: true }),
-          ).toBeVisible();
+          const status = page.getByText("Sem sessão ativa", { exact: true });
+          if (viewport.width <= 640) await expect(status).toBeHidden();
+          else await expect(status).toBeVisible();
           await expect(page.getByRole("button", { name: /Abrir Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -616,7 +622,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
       ]) {
         await page.setViewportSize(viewport);
         await reopenClassroomAfterReload(page, fixture.classroom.name);
-        await expect(page.getByText("SESSÃO EM ANDAMENTO", { exact: true })).toBeVisible();
+        const status = page.getByText("SESSÃO EM ANDAMENTO", { exact: true });
+        if (viewport.width <= 640) await expect(status).toBeHidden();
+        else await expect(status).toBeVisible();
         await expect(page.getByRole("button", { name: /Retomar sessão/ })).toBeVisible();
         await assertHomeLayout(page, viewport);
       }

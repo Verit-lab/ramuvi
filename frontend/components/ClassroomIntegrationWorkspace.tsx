@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import { Badge, Button } from "@/components/ui";
 import {
   fetchClassroomIntegrationSummary,
@@ -19,11 +20,13 @@ export default function ClassroomIntegrationWorkspace({
   studentCount,
   activityCount,
   onManage,
+  compact = false,
 }: {
   classroomId: string;
   studentCount: number;
   activityCount: number;
   onManage: () => void;
+  compact?: boolean;
 }) {
   const [resolvedSummary, setResolvedSummary] = useState<{
     classroomId: string;
@@ -48,6 +51,23 @@ export default function ClassroomIntegrationWorkspace({
 
   const loading = resolvedSummary?.classroomId !== classroomId;
   const summary = loading ? null : resolvedSummary.summary;
+
+  if (compact) {
+    const integrations = summary?.integrations ?? [];
+    const active = integrations.filter(item => item.connectionStatus === "ACTIVE");
+    const names = [...new Set(active.map(item => providerLabel(item.provider)))];
+    const label = loading ? "Verificando integração…" : !summary
+      ? "Integração não verificada" : !integrations.length ? "Sem integração"
+      : names.length ? names.join(" · ") : "Integração requer atenção";
+    return (
+      <button type="button" className={styles.compact} data-testid="classroom-integration-workspace"
+        aria-label={`Integrações: ${label}`} onClick={onManage}>
+        <ArenaGlyph name="plug" />
+        <span>{label}</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    );
+  }
 
   if (loading) {
     return (

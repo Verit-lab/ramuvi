@@ -37,7 +37,11 @@ test("MOB07: compact top tabs preserve four destinations and content flow", asyn
         return { position: getComputedStyle(el).position, top: rect.top, bottom: rect.bottom, headerBottom: header.bottom, contentTop: content.top, overflow: document.documentElement.scrollWidth-innerWidth, items: [...el.querySelectorAll("button")].map(btn => { const b = btn.getBoundingClientRect(); return { text: btn.querySelector("strong")?.textContent, width: b.width, height: b.height, left: b.left, right: b.right }; }) };
       });
       expect(await hero.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
-      expect(await session.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("1px");
+      expect(await session.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe(width <= 640 ? "0px" : "1px");
+      if (width <= 1023) {
+        expect(Math.abs(geometry.top - geometry.headerBottom)).toBeLessThanOrEqual(1);
+        expect(await nav.evaluate(el => {const c=getComputedStyle(el);return [c.paddingTop,c.paddingBottom];})).toEqual(["8px","8px"]);
+      }
       const global = await page.locator(".contextual-topbar").evaluate(el => {
         const brand=el.querySelector(".topbar-brand")!.getBoundingClientRect();
         const nav=el.querySelector(".topbar-global-nav")!.getBoundingClientRect();
@@ -318,7 +322,9 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
     for(const theme of ["light","dark"]){
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
       await expect(hero.getByText("TURMA",{exact:true})).toBeVisible();
-      await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
+      await expect(panel.getByTestId("classroom-session-action")).toBeVisible();
+      if(width<=640) await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeHidden();
+      else await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
       const h=await hero.boundingBox(), m=await manage.boundingBox(), p=await panel.boundingBox();
       expect(m!.height).toBeGreaterThanOrEqual(44);
       await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
@@ -331,10 +337,12 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
         expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
         expect(Math.abs(m!.x-h!.x)).toBeLessThanOrEqual(1);
         expect(p!.y-(h!.y+h!.height)).toBeLessThanOrEqual(24);
-        const row=await panel.getByText("Sem sessão ativa",{exact:true}).boundingBox();
-        const title=await panel.getByText("Arena",{exact:true}).boundingBox();
-        expect(Math.abs(row!.y-title!.y)).toBeLessThanOrEqual(6);
-        expect(p!.height).toBeLessThanOrEqual(135);
+        const button=await panel.getByTestId("classroom-session-action").boundingBox();
+        expect(Math.abs(p!.height-button!.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(p!.width-button!.width)).toBeLessThanOrEqual(1);
+        await expect(panel.getByTestId("classroom-session-action").locator("svg")).toBeVisible();
+        expect(p!.height).toBeLessThanOrEqual(64);
+        expect(integration!.height).toBeLessThanOrEqual(56);
       }
       const boxes=[];
       for(const item of [students,activities,ranking]){
@@ -354,4 +362,48 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
   await page.goBack();
   await students.click();
   await expect(page.locator("#classroom-settings-students")).toBeVisible();
+});
+
+test("Home compact mobile: active and inactive Arena, integrations states and management deep link", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  const session={id:"22222222-2222-4222-8222-222222222222",classroomId:classroom.id,title:"Sessão QA",status:"ACTIVE",startedAt:new Date().toISOString(),endedAt:null};
+  let active=true;
+  let mode:"empty"|"linked"|"attention"="empty";
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms:[{...classroom,active}],students:[],enrollments:[],sessions:active?[session]:[],sessionParticipants:[],scoreEvents:[],activities:[]}}));
+  await page.route("**/api/integrations/classrooms/*/summary",r=>r.fulfill({json:{classroomId:classroom.id,integrations:mode==="empty"?[]:[{provider:"MICROSOFT_TEAMS",connectionStatus:mode==="linked"?"ACTIVE":"EXPIRED",connectionName:"QA",linkedStudents:0,mappedActivities:0}]}}));
+  await page.setViewportSize({width:390,height:844});
+  for (const [state,label] of [["empty","Sem integração"],["linked","Microsoft Teams"],["attention","Integração requer atenção"]] as const){
+    mode=state;
+    await page.goto("/teach?tela=turma&turma="+classroom.id);
+    const panel=page.getByTestId("classroom-session-panel");
+    await expect(panel.getByRole("button",{name:"Retomar sessão"})).toBeVisible();
+    await expect(panel.getByText("SESSÃO EM ANDAMENTO",{exact:true})).toBeHidden();
+    await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: "+label);
+  }
+  mode="empty";
+  await page.reload();
+  await page.getByTestId("classroom-integration-workspace").click();
+  await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=integracoes/);
+  const section=page.locator("#classroom-settings-integrations");
+  await expect(section.getByRole("heading",{name:"Integrações"})).toBeVisible();
+  await expect(section.getByRole("button",{name:"Vincular plataforma"})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  await page.goForward();
+  await expect(section).toBeVisible();
+  await page.reload();
+  await expect(section).toBeVisible();
+  active=false;
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  await expect(page.getByTestId("classroom-session-action")).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Arena indisponível"})).toBeVisible();
+});
+
+test("Home integration request failure is not mistaken for an empty integration", async ({page,allowedBrowserErrors}) => {
+  const classroom=await mockTeacher(page);
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  await page.route("**/api/integrations/classrooms/*/summary",r=>r.fulfill({status:503,body:"Unavailable"}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: Integração não verificada");
 });

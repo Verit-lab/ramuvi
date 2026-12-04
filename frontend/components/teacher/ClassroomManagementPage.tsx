@@ -14,6 +14,7 @@ const SETTINGS_SECTIONS = [
   { id: "history", label: "Histórico", group: "Acompanhamento" },
   { id: "general", label: "Identificação", group: "Geral" },
   { id: "appearance", label: "Aparência", group: "Geral" },
+  { id: "integrations", label: "Integrações", group: "Geral" },
   { id: "study", label: "Jornadas dos alunos", group: "Geral" },
   { id: "status", label: "Status da turma", group: "Administração" },
   { id: "lifecycle", label: "Arquivamento", group: "Administração" },
@@ -29,6 +30,7 @@ export function ClassroomManagementPage({
   onSectionChange,
   studentsContent,
   historyContent,
+  integrationsContent,
   onBack,
   onDeleted,
   notify,
@@ -41,10 +43,11 @@ export function ClassroomManagementPage({
   data: ArenaData;
   currentSession?: ArenaData["sessions"][number];
   initialAction?: "general" | "delete";
-  section?: "general" | "students" | "history";
-  onSectionChange: (section: "general" | "students" | "history") => void;
+  section?: "general" | "students" | "history" | "integrations";
+  onSectionChange: (section: "general" | "students" | "history" | "integrations") => void;
   studentsContent: ReactNode;
   historyContent: ReactNode;
+  integrationsContent: ReactNode;
   onBack: () => void;
   onDeleted: () => void;
   notify: Notify;
@@ -213,7 +216,7 @@ export function ClassroomManagementPage({
 
       <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={section === "general" ? generalTarget : section}
         onSelectSection={(id) => {
-          if (id === "students" || id === "history") {
+          if (id === "students" || id === "history" || id === "integrations") {
             if (section === id) return false;
             onSectionChange(id);
             return true;
@@ -228,6 +231,10 @@ export function ClassroomManagementPage({
         label="Seções das configurações da turma" contentId="classroom-settings-content">
           {section === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{studentsContent}</div>
             : section === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{historyContent}</div>
+            : section === "integrations" ? <section id="classroom-settings-integrations" className="management-data-section stack-lg">
+                <div className="classroom-settings-section-heading"><h3>Integrações</h3><p>Plataformas vinculadas a esta turma. Contas e sincronização são gerenciadas na central de integrações.</p></div>
+                {integrationsContent}
+              </section>
             : <>
           <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">

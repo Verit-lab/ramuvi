@@ -120,7 +120,7 @@ function HomeShortcut({ title, description, action, onClick }: {
   const descriptionId = useId();
   return (
     <button type="button" className={classroomHomeStyles.shortcut}
-      aria-label={action || title} aria-describedby={descriptionId} onClick={onClick}>
+      aria-label={action === "Preparar" ? "Preparar atividades" : action || title} aria-describedby={descriptionId} onClick={onClick}>
       <span className={classroomHomeStyles.summaryCopy}>
         <strong>{title}</strong>
         <small id={descriptionId}>{description}</small>
@@ -161,7 +161,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
   const presentParticipantCount = sessionParticipants.filter((participant) => participant.present).length;
   const arenaCta = classroomArenaCtaState(
     classroom.active !== false,
-    currentSession?.title,
+    currentSession ? (currentSession.title || "Sessão da Arena") : undefined,
   );
   const classroomTheme = classroomThemePresentation(classroom);
 
@@ -210,10 +210,12 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
                 ? classroomHomeStyles.sessionActionResume
                 : classroomHomeStyles.sessionActionDisabled
           }`}
+          type="button"
           onClick={onOpenArena}
           disabled={arenaCta.disabled}
           data-testid="classroom-session-action"
         >
+          <ArenaGlyph name={arenaCta.disabled ? "arena" : arenaCta.live ? "resume" : "play"} />
           <span className={classroomHomeStyles.sessionActionContent}>
             <strong>{arenaCta.buttonLabel}</strong>
           </span>
@@ -264,7 +266,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             <HomeShortcut
               title="Atividades"
               description={`${activityCount} ${activityCount === 1 ? "atividade preparada" : "atividades preparadas"}`}
-              action={activityCount ? "Ver atividades" : "Preparar atividades"}
+              action={activityCount ? "Ver atividades" : "Preparar"}
               onClick={() => onTabChange("activities")}
             />
           </div>
@@ -274,7 +276,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
             <HomeShortcut title="Ranking da turma" description="XP e evolução dos alunos" onClick={() => onTabChange("ranking")} />
           </div>
           {leaderboard.some(row => row.xp !== 0) && <details>
-            <summary>Ver resumo de XP</summary>
+            <summary><ArenaGlyph name="chevron-down" /> Ver resumo de XP</summary>
             <ol>{leaderboard.slice(0, 3).map(row => <li key={row.student.id}>
               <span>{row.student.nickname || row.student.name}</span><strong>{row.xp} XP</strong>
             </li>)}</ol>
@@ -286,6 +288,7 @@ export function ClassroomHome({ classroom, data, students, currentSession, onOpe
         classroomId={classroom.id}
         studentCount={students.length}
         activityCount={activityCount}
+        compact
         onManage={onManageIntegration}
       />
 

@@ -217,6 +217,7 @@
   box-shadow: none;
 }
 
+.sessionAction > svg { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; }
 .sessionActionContent {
   min-width: 0;
   display: grid;
@@ -254,7 +255,7 @@
   color: var(--ds-text-primary);
   cursor: pointer;
 }
-.shortcut:hover { background: var(--ds-surface-subtle); }
+@media (hover: hover) and (pointer: fine) { .shortcut:hover { background: var(--ds-surface-subtle); } }
 .shortcut:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
 .shortcutAction {
   display: flex; align-items: center; justify-content: flex-end;
@@ -455,7 +456,10 @@
   .hero { --home-glyph-size: 4.5rem; }
   .heroGlyph { top: .25rem; transform: none; right: .5rem; }
   .manageButton { width: 100%; flex: 1 1 100%; min-height: 44px; justify-content: center; }
-  .sessionPanel { gap: 10px; padding: 12px; border-radius: 12px; }
+  .sessionPanel, .sessionPanelLive, .sessionPanelDisabled {
+    gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  }
+  .sessionPanel .sessionCopy { display: none; }
   .sessionTitle { font-size: clamp(1.05rem, 4.5vw, 1.25rem); overflow-wrap: anywhere; }
   .internalCode { margin-top: 6px; font-size: .8rem; }
   .sessionPanelLive .sessionCopy p { display: none; }

@@ -10,6 +10,7 @@
 
 @media (max-width: 1023.98px) {
   .contextual-topbar { position: relative; }
+  .app-shell-no-sidebar .content:has(> .classroom-workspace) { padding-block-start: 0; }
   .classroom-workspace {
     border: 0;
     border-radius: 0;
@@ -58,7 +59,11 @@
 /* Optional teacher-only XP summary, not a new dashboard or a public ranking. */
 .classroom-ranking-summary { min-width: 0; }
 .classroom-ranking-summary details { padding: .25rem 0; }
-.classroom-ranking-summary summary { cursor:pointer; min-height:44px; display:list-item; padding: .75rem .5rem; color:var(--ds-text-secondary); }
+.classroom-ranking-summary summary { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:.5rem; list-style:none; padding: .5rem 0; color:var(--ds-text-secondary); }
+.classroom-ranking-summary summary::-webkit-details-marker { display:none; }
+.classroom-ranking-summary summary::marker { content:""; }
+.classroom-ranking-summary summary svg { width:1rem; height:1rem; flex:0 0 auto; }
+.classroom-ranking-summary details[open] summary svg { transform:rotate(180deg); }
 .classroom-ranking-summary ol { margin:0; padding-inline-start:2rem; }
 .classroom-ranking-summary li { padding:.5rem .25rem; border-bottom:1px solid var(--ds-border-subtle); }
 .classroom-ranking-summary li span { overflow-wrap:anywhere; }

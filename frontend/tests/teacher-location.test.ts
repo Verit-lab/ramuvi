@@ -50,3 +50,10 @@ test("legacy students and history links canonicalize to management; ranking stay
   }
   assert.equal(parseTeacherLocation("?tela=turma&turma=c1&aba=ranking").view, "classroom");
 });
+
+test("classroom integration section preserves context on reload", () => {
+  const location = parseTeacherLocation("?tela=gerenciar-turma&turma=c1&aba=integracoes");
+  assert.deepEqual(location,{view:"classroom-settings",tab:"integrations",classroomId:"c1"});
+  assert.equal(teacherLocationSearch(location),"?tela=gerenciar-turma&turma=c1&aba=integracoes");
+  assert.equal(parseTeacherLocation("?tela=integracoes").view,"integrations");
+});
