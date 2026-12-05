@@ -1460,6 +1460,10 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
 });
 
 
+test.describe("Avaliação e recuperação de leitura", () => {
+  // WebKit's service worker can bypass request interception. Only this
+  // fault-injection scenario disables it; the PWA suite remains unchanged.
+  test.use({ serviceWorkers: "block" });
 test("correção objetiva não ocupa a fila manual e mantém consulta recolhida", async ({ page }) => {
   const { api, csrfHeaders } = await authenticatedApi();
   const participant = await request.newContext({ baseURL: apiBaseUrl });
@@ -1519,7 +1523,33 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     const mixed = page.locator("article").filter({ has: page.getByText("Mista QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
     await mixed.getByRole("button", { name: "Entregas", exact: true }).click();
+    const rubricPath = "**/api/activities/**/rubric";
+    const feedbackPath = "**/api/activities/**/assessment/feedback";
+    // An unavailable read must not turn into an empty, writable rubric or
+    // feedback draft. Preserve all real writes and retry the real reads.
+    await page.route(rubricPath, route => route.request().method() === "GET"
+      ? route.fulfill({ status: 409, json: { message: "Rubrica temporariamente indisponível." } })
+      : route.continue());
+    await page.route(feedbackPath, route => route.request().method() === "GET"
+      ? route.fulfill({ status: 409, json: { message: "Feedback temporariamente indisponível." } })
+      : route.continue());
     await page.getByRole("button", { name: "Corrigir pendências (1)", exact: true }).click();
+    const rubric = page.getByRole("region", { name: "Avaliação estruturada" });
+    const feedback = page.getByRole("region", { name: "Feedback individual" });
+    await expect(rubric).toHaveCount(1);
+    await expect(feedback).toHaveCount(1);
+    await expect(rubric.getByRole("alert")).toBeVisible();
+    await expect(feedback.getByRole("alert")).toBeVisible();
+    await expect(rubric.getByRole("spinbutton")).toHaveCount(0);
+    await expect(rubric.getByRole("button", { name: "Salvar rubrica" })).toHaveCount(0);
+    await expect(feedback.getByRole("textbox")).toHaveCount(0);
+    await expect(feedback.getByRole("button", { name: "Salvar rascunho" })).toHaveCount(0);
+    await page.unroute(rubricPath);
+    await page.unroute(feedbackPath);
+    await rubric.getByRole("button", { name: "Tentar novamente avaliação" }).click();
+    await feedback.getByRole("button", { name: "Tentar novamente feedback" }).click();
+    await expect(rubric.getByRole("heading", { name: "Pontuação da atividade" })).toBeVisible();
+    await expect(feedback.getByRole("textbox")).toBeVisible();
     await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
     await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
     await expect(page.getByText(open.statement, { exact: true }).first()).toBeVisible();
@@ -1560,4 +1590,5 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     await participant.dispose();
     await api.dispose();
   }
+});
 });

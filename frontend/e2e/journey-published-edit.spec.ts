@@ -139,7 +139,7 @@ test("the teacher corrects a published Journey's text and title without unpublis
     const renamed = `${fixture.journey.title} revisada`;
     await page.getByLabel("Título", { exact: true }).fill(renamed);
     await page.getByRole("button", { name: "Salvar alterações" }).click();
-    await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Editor de jornada" }).getByRole("heading", { name: renamed, exact: true })).toBeVisible();
     await expect.poll(async () => {
       const response = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
       await expectOk(response, "Consultar título salvo");

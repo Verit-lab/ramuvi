@@ -38,6 +38,7 @@ export default function AssessmentRubricPanel({
   const [comments, setComments] = useState<Record<string, string>>({});
   // Starts busy: nothing can be scored or saved before this submission's rubric is loaded.
   const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
   // The rubric is applied as soon as it arrives, even if the assessment request then fails,
@@ -60,10 +61,11 @@ export default function AssessmentRubricPanel({
   }
 
   async function load() {
-    setBusy(true); setError("");
+    setBusy(true); setLoaded(false); setError("");
     try {
       showRubric(await fetchActivityRubric(activityId));
       showAssessment(await fetchStructuredAssessment(activityId, submissionId));
+      setLoaded(true);
     } catch (caught) {
       setError(loadErrorMessage(caught));
     } finally { setBusy(false); }
@@ -77,7 +79,7 @@ export default function AssessmentRubricPanel({
         if (!active) return;
         showRubric(rubric);
         const next = await fetchStructuredAssessment(activityId, submissionId);
-        if (active) showAssessment(next);
+        if (active) { showAssessment(next); setLoaded(true); }
       } catch (caught) {
         if (active) setError(loadErrorMessage(caught));
       } finally { if (active) setBusy(false); }
@@ -86,6 +88,7 @@ export default function AssessmentRubricPanel({
   }, [activityId, submissionId]);
 
   async function saveRubric() {
+    if (!loaded || busy) return;
     const criteria = draft.map((item) => ({
       title: item.title.trim(),
       description: item.description.trim() || null,
@@ -139,7 +142,14 @@ export default function AssessmentRubricPanel({
     } finally { setBusy(false); }
   }
 
-  return <section className={styles.shell}>
+  if (!loaded) return <section className={styles.shell} aria-label="Avaliação estruturada">
+    {busy ? <p role="status">Carregando avaliação...</p> : <>
+      <p role="alert">{error || "Avaliação indisponível."}</p>
+      <button type="button" className={styles.button} onClick={() => void load()}>Tentar novamente avaliação</button>
+    </>}
+  </section>;
+
+  return <section className={styles.shell} aria-label="Avaliação estruturada">
     <div className={styles.head}>
       <div><span className="eyebrow accent">{assessment?.questionBased ? "QUESTÕES" : "RUBRICA"}</span><h3>{assessment?.questionBased ? "Pontuação da atividade" : "Avaliação estruturada"}</h3><p>{assessment?.questionBased ? "Questões objetivas são corrigidas automaticamente; pontue apenas as demais. A soma é independente de XP." : "Nota pedagógica separada de XP. Cada critério fica auditável na entrega."}</p></div>
       <div className={styles.total}>{assessment?.criteria.length ? `${assessment.awardedPoints} / ${assessment.maxPoints}` : "—"}</div>

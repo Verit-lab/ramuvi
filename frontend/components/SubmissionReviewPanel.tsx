@@ -136,8 +136,8 @@ export default function SubmissionReviewPanel({
     </div>
     <SubmissionEvidencePanel activityId={activityId} submissionId={review.submissionId} />
     {/* Keyed per submission: scores, comments and feedback drafts never carry over to the next one. */}
-    <AssessmentRubricPanel key={review.submissionId} activityId={activityId} submissionId={review.submissionId} onGraded={async () => { await onChanged(); await load(review.submissionId); }} />
-    <AssessmentFeedbackPanel key={review.submissionId} activityId={activityId} submissionId={review.submissionId} />
+    <AssessmentRubricPanel key={"rubric:" + review.submissionId} activityId={activityId} submissionId={review.submissionId} onGraded={async () => { await onChanged(); await load(review.submissionId); }} />
+    <AssessmentFeedbackPanel key={"feedback:" + review.submissionId} activityId={activityId} submissionId={review.submissionId} />
     <label className="field"><span>Anotações privadas da correção</span><textarea className="textarea" rows={6} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Registre observações para continuar a correção. Ainda não é feedback publicado ao aluno." /></label>
     <div className="modal-footer"><button className="button ghost" disabled={busy} onClick={() => void save(false)}>{busy ? "Salvando..." : "Salvar rascunho"}</button><button className="button primary" disabled={busy || !nextId} onClick={() => void save(true)}>Salvar e revisar próxima</button></div>
   </section>;

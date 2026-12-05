@@ -1,0 +1,23 @@
+# I7.3 — Regressão local e fechamento de defeitos encontrados
+
+05/12/2026. Baseline integral cea158fcd6f60bb3a278fd12a64dcc07e5c686ed. Execução direta sob o contrato I7_EXECUCAO_SUPERVISIONADA.md; sem Claude nesta rodada. Não é atestado de release.
+
+## Evidência integral da baseline
+
+- Gate verify-v0.14-local.sh, árvore limpa e SHA inalterado: 115 testes de scripts, 383 unitários backend, 426 IT PostgreSQL aprovados (428 contabilizados, 2 opt-in ignorados), 758 unitários frontend, total 1682. Lint estrito, TypeScript, formatação configurada, npm ci/audit (zero vulnerabilidades reportadas), build, contrato V92 e Compose aprovados. Aviso do npm sobre postinstall de unrs-resolver bloqueado, não relaxado. Evidência release-evidence/v0.14-local-cea158fcd6f6-20261205T141612Z.log.
+- Ambos os grupos opt-in executados separadamente no mesmo SHA: 3/3, AsyncActivityBrowserIT Chromium/WebKit e SelectiveOfflineBrowserIT. Total 1685 casos das suítes técnicas finais da baseline. /tmp/ramuvi-i7-final-optin.log.
+- Ensaio local com JAR SHA-256 2f7b30126460cfc91aa54fe291723bd03bcaeb398ec8b7006b1485da5942fa43, frontend meta 0.14.0+cea158fcd6f6, backend readiness UP e buildSha completo, V92, dados sintéticos. 194 instâncias E2E centrais: 191 aprovadas, 3 falhas; equipes OFF 2/2, ON 2/2, recursos declarativos publicados/compartilhados/Arena 6/6. 201/204 aprovações iniciais. Matriz limitada a essas suítes, não é todo o catálogo Playwright. Flags somente no backend isolado. Logs /tmp/ramuvi-i7-final-browser-{run,core,off,on,interactive}.log.
+- Concorrência 2x60 repetida na suíte integral, p95 88/89 ms e p99 88/96 ms; variação esperada em máquina compartilhada. Não houve homologação de capacidade sustentada.
+
+## Defeitos corrigidos após a baseline
+
+1. SubmissionReviewPanel usava a mesma key React em dois componentes irmãos (rubrica e feedback). Relatórios dos dois motores exibiram rubrica duplicada, feedback e campos incorretos durante a correção. Chaves agora identificam papel + tentativa. Preserva remount ao mudar entrega.
+2. AssessmentRubricPanel e AssessmentFeedbackPanel apresentavam possibilidade de edição após falha de leitura inicial. Enquanto não houver dados confirmados, mostram carregamento ou erro e retry explícito, sem editor vazio nem ação de gravação. A revisão objetiva/manual, notas e publicação explícita permanecem. Não altera API, backend, banco, flags ou design geral.
+3. Teste de edição de Jornada: WebKit encontrou título idêntico no catálogo e editor durante mudança responsiva. Delimita asserção ao editor, preserva verificação de estado PUBLISHED, título/conteúdo persistidos, original de biblioteca, filtros e liberação.
+4. Regressão de correção objetiva mantém contagem de um campo manual, valida instância única dos dois painéis e injeta 409 apenas nas consultas rubric/feedback, verifica ausência de editor/escrita e retry real. Primeira reexecução 3/4: WebKit Service Worker não interceptava a falha simulada. Fixture bloqueia SW somente neste teste, sem relaxar browserErrorGuard ou alterar testes de PWA. Última rodada 4/4 em Chromium/WebKit com backend real. Logs /tmp/ramuvi-i7-rubric-final.log e /tmp/ramuvi-i7-review-final.log.
+
+Diff final frontend: lint estrito, TypeScript, formatação, build e 758/758 unitários aprovados; última alteração apenas fixture de teste, lint/typecheck reexecutados. 204 cenários E2E distintos com aprovação ao longo das rodadas (201 anteriores + 3 falhas corrigidas, 4 reexecutados); não alegar 204/204 em uma única execução ou no SHA final. Backend e scripts idênticos à baseline. O gate integral e toda a matriz E2E não foram repetidos após este diff; identidade do build de revalidação não foi certificada para o novo SHA. Todos os containers/servidores próprios encerrados.
+
+## Decisão de fechamento
+
+Congelar escopo da candidata. Não reabrir redesign ou adicionar módulos sem defeito reproduzível. Evidência local suficiente para continuar o processo de aceite, não para GO de produção. Permanecem: CI remota no SHA integrado (não consultada conforme decisão de trabalhar localmente), regressão integral final com build identificado, cobertura restante de navegador, teste sustentado/observabilidade e piloto físico; recuperação cifrada real e externa (age indisponível, custódia/proveniência/retensão e revogação pós-rollback); escopo docente global (não vender como isolamento institucional); política de tentativas sem prazo após retirada, LGPD e autorização de rollout; homologação real/HTTPS e provedores habilitados. Gate formal 60 critérios permanece PENDING no template, sem aprovação inventada. Não realizar merge, tag/release, push ou VPS antes de aceite/gate aplicável. Sem alteração de infraestrutura, dependências ou credenciais reais.

@@ -26,7 +26,17 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
     return () => { active = false; };
   }, [activityId, submissionId]);
 
+  async function retry() {
+    setBusy(true); setError("");
+    try {
+      const next = await fetchAssessmentFeedback(activityId, submissionId);
+      setFeedback(next); setDraft(next.feedbackDraft ?? "");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback."); }
+    finally { setBusy(false); }
+  }
+
   async function saveDraft() {
+    if (!feedback || busy) return;
     setBusy(true); setError("");
     try {
       const next = await saveAssessmentFeedbackDraft(activityId, submissionId, draft);
@@ -36,6 +46,7 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
   }
 
   async function fromAi() {
+    if (!feedback || busy) return;
     setBusy(true); setError("");
     try {
       const next = await fetchLatestAiFeedback(activityId, submissionId);
@@ -45,6 +56,7 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
   }
 
   async function publish() {
+    if (!feedback || busy) return;
     if (!window.confirm("Publicar este feedback para o aluno? O texto publicado ficará visível na atividade.")) return;
     setBusy(true); setError("");
     try {
@@ -55,7 +67,14 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
     finally { setBusy(false); }
   }
 
-  const canPublish = feedback?.submissionStatus === "GRADED" || feedback?.submissionStatus === "RETURNED";
+  if (!feedback) return <section className={styles.shell} aria-label="Feedback individual">
+    {busy ? <p role="status">Carregando feedback...</p> : <>
+      <p role="alert">{error || "Feedback indisponível."}</p>
+      <button type="button" className={styles.button} onClick={() => void retry()}>Tentar novamente feedback</button>
+    </>}
+  </section>;
+
+  const canPublish = feedback.submissionStatus === "GRADED" || feedback.submissionStatus === "RETURNED";
 
   return <section className={styles.shell} aria-label="Feedback individual">
     <div className={styles.head}><div><span className={styles.badge}>FEEDBACK AO ALUNO</span><h4>Devolutiva individual</h4><p>Rascunho supervisionado. Só fica visível para o aluno depois de publicação explícita.</p></div></div>
