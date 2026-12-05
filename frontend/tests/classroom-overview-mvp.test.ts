@@ -75,7 +75,7 @@ test("overview cards fill the content width with a stable selected-card cue", ()
   const tokens = read("styles/tokens.css");
   const globals = read("app/globals.css");
 
-  assert.match(css, /grid-template-columns:\s*repeat\(3, minmax\(0, 42rem\)\)/);
+  assert.match(read("styles/teach-mobile.css"), /grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,30rem\),1fr\)\)/);
   assert.doesNotMatch(css, /\.overview-class-card\.selected::before/);
   assert.match(css, /\.overview-class-card\.selected \{[^}]*border-color:/);
   assert.match(css, /\.overview-class-card-open[\s\S]*flex-direction:\s*column/);
@@ -103,4 +103,20 @@ test("Signature preserves configured identity, single access action and compact 
   assert.doesNotMatch(source, /"Sem código"/);
   assert.match(app, /topbar-profile topbar-profile-compact/);
   assert.match(app, /topbar-profile-menu-header/);
+});
+
+test("catalog metrics distinguish active classroom enrollment links from all activities and live sessions", async () => {
+  const { summarizeOverview } = await import("../lib/classroom-overview");
+  const input = {
+    classrooms:[{id:"a",active:true},{id:"b",active:false}],
+    enrollments:[{classroomId:"a",active:true},{classroomId:"a",active:false},{classroomId:"b",active:true}],
+    activities:[{classroomId:"a"},{classroomId:"b"}],
+    sessions:[{id:"live",status:"ACTIVE"},{id:"finished",status:"FINISHED"},{id:"ended",status:"ACTIVE",endedAt:"2026-12-05"}],
+  } as Parameters<typeof summarizeOverview>[0];
+  const result=summarizeOverview(input);
+  assert.equal(result.activeCount,1);
+  assert.equal(result.inactiveCount,1);
+  assert.equal(result.activeEnrollmentCount,1);
+  assert.equal(result.activityCount,2);
+  assert.deepEqual(result.activeSessions.map(item=>item.id),["live"]);
 });

@@ -1,0 +1,9 @@
+# Auditoria Teach — incremento 03, catálogo de turmas
+
+05/12/2026. Base 54c08a52. Escopo aprovado: métricas, busca, filtro, ordenação, cards e estados vazios. Sem alteração de API, banco, permissões ou ativos da marca.
+
+- Métricas globais centralizadas em summarizeOverview, com semântica preexistente preservada e explicitada. Sessões ativas: ACTIVE e sem endedAt; vínculos ativos em turmas ativas; atividades de todas as turmas. Zero continua informação legítima. Destaque de sessão ativa com token semântico oficial e texto.
+- Desktop >=1200 CSS px: faixa sem cards e escopo visível; busca agrupada a filtros em até 42rem; total de resultados; grid intrínseco (mínimo 30rem, card máximo 42rem), tratamento de 1/2 cards. Compacto mantém geometria anterior, escopo das métricas disponível a tecnologia assistiva.
+- Signature e Marco Segmentado: mesma geometria e ação única; metadados com SVGs do catálogo; affordance de acesso no hover e foco, sem botão adicional. Mantida ordenação explicitamente selecionada; recentes prioriza sessões conforme contrato existente.
+- Testes locais: 761 unitários, TypeScript, ESLint, build. Rodada E2E direcionada inicial 8/10; detectou flex-grow legado na busca desktop, corrigido sem relaxar a asserção. Reexecução do caso I03 2/2 em Chromium/WebKit. Dez casos distintos aprovados ao longo das rodadas, API simulada, 320–3440 CSS px, ambos temas, sessão ativa, ausência de resultados, filtros e ordenação. Teste real de backend, Firefox, leitor de tela, dispositivos físicos e aceite visual autenticado pendentes. O teste de grid ultrawide anterior foi atualizado para o contrato adaptativo, não executado com API real nesta rodada.
+- Consolidação: referência remota de integração f2a7b3e7 verificada; 35 commits locais à frente antes desta fatia. Não executar merge ou publicar produção sem CI e revisão. E02 History API permanece aberto.

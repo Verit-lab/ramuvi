@@ -914,3 +914,20 @@
 }
 .overview-class-card-open:active .overview-class-card-corner path:first-child{fill-opacity:.28}
 @media(prefers-reduced-motion:reduce){.overview-class-card-corner path:first-child{transition:none}}
+
+/* Catalog affordance: a label, never a second nested action. */
+.overview-class-access-label { display:none; }
+.overview-page .overview-metrics[data-live="true"] .metric:last-child strong,
+.overview-page .overview-metrics[data-live="true"] .metric:last-child > span { color:var(--ds-live-text); }
+.overview-page .overview-metrics .metric small {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; display:block;
+}
+.overview-page .overview-results-meta[data-filtered="false"] {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.overview-page .overview-results-meta button { min-height:44px; }
+.overview-page .overview-search input::-webkit-search-cancel-button { display:none; }
+.overview-page .overview-search button { min-width:32px; min-height:32px; }
+.overview-page .overview-empty-filter { overflow-wrap:anywhere; }

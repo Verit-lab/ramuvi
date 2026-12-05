@@ -285,7 +285,7 @@ test.describe("Classroom overview MVP contract", () => {
               expect(box).not.toBeNull();
               if (box && firstRowY !== undefined) expect(Math.abs(box.y - firstRowY)).toBeLessThanOrEqual(1);
             }
-            if (rowBoxes[3] && firstRowY !== undefined) expect(rowBoxes[3].y).toBeGreaterThan(firstRowY + 1);
+            if (rowBoxes[3] && firstRowY !== undefined) expect(Math.abs(rowBoxes[3].y - firstRowY)).toBeLessThanOrEqual(1);
           }
         }
 

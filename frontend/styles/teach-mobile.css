@@ -375,3 +375,51 @@
 .classroom-workspace > [role="tabpanel"]:focus-visible {
   outline:2px solid var(--ds-focus); outline-offset:2px;
 }
+
+/* Desktop catalog: shared canvas, compact global metrics and intrinsic tracks. */
+@media (min-width:1200px) {
+  .overview-page .overview-metrics {
+    grid-template-columns:repeat(4,minmax(0,1fr)); gap:0;
+    border-block:1px solid var(--ds-border-subtle);
+  }
+  .overview-page .overview-metrics .metric {
+    position:relative; display:grid; grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto; align-content:center; align-items:center;
+    gap:2px var(--space-3); min-height:60px;
+    padding:var(--space-2) var(--space-4);
+    border:0; border-radius:0; background:transparent; box-shadow:none;
+  }
+  .overview-page .overview-metrics .metric + .metric { border-inline-start:1px solid var(--ds-border-subtle); }
+  .overview-page .overview-metrics .metric:first-child { padding-inline-start:0; }
+  .overview-page .overview-metrics .metric > strong {
+    grid-column:1; grid-row:1 / 3; font-size:var(--font-size-2xl); font-variant-numeric:tabular-nums;
+  }
+  .overview-page .overview-metrics .metric > span {
+    grid-column:2; grid-row:1; text-transform:none; letter-spacing:0; font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-metrics .metric small {
+    position:static; grid-column:2; grid-row:2; width:auto; height:auto; margin:0;
+    overflow:visible; clip-path:none; white-space:normal; font-size:var(--font-size-2xs); color:var(--ds-text-secondary);
+  }
+  .overview-page .overview-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); justify-content:space-between; }
+  .overview-page .overview-toolbar-main:has(> [data-status-filter]) {
+    flex:0 1 42rem; max-width:100%; width:min(100%,42rem); grid-template-columns:minmax(0,1fr) 44px 44px;
+  }
+  .overview-page .overview-results-meta[data-filtered="false"] {
+    position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; white-space:normal;
+  }
+  .overview-page .classroom-card-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,30rem),1fr)); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) { grid-template-columns:minmax(0,42rem); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:nth-child(2)):not(:has(> .overview-class-card:nth-child(3))) {
+    grid-template-columns:repeat(2,minmax(0,42rem));
+  }
+  .overview-page .overview-class-card { max-width:42rem; }
+  .overview-page .overview-class-access-label {
+    display:inline; visibility:hidden; margin-inline-start:auto; color:var(--ds-accent-text); font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-access-label { visibility:visible; }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-card-corner path:first-child { fill-opacity:.22; }
+  @media (hover:hover) and (pointer:fine) {
+    .overview-page .overview-class-card-open:hover .overview-class-access-label { visibility:visible; }
+  }
+}

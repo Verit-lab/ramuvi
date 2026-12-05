@@ -1704,3 +1704,70 @@ test("Audit I02: integration attention survives healthy sibling; responsive empt
   await integration.click();
   await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=integracoes/);
 });
+
+test("Catalog I03: compact metrics, real session state, responsive tracks and single access action", async ({page},testInfo) => {
+  const classroom=await mockTeacher(page);
+  const all=Array.from({length:8},(_,i)=>({...classroom,id:i===0?classroom.id:`class-${i}`,name:i===0?classroom.name:`Turma ${i}`,code:`CAT-${i}`,active:i!==7}));
+  const session={id:"22222222-2222-4222-8222-222222222222",classroomId:classroom.id,title:"Sessão QA",status:"ACTIVE",startedAt:"2026-12-05T12:00:00Z",endedAt:null};
+  let classrooms=all;
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms,students:[],enrollments:[],sessions:classrooms.length?[session]:[],sessionParticipants:[],scoreEvents:[],activities:[]}}));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/teach");
+  const metrics=page.locator(".overview-metrics");
+  const cards=page.getByTestId("classroom-overview-card");
+  const search=page.getByRole("searchbox",{name:"Buscar turma por nome ou código"});
+  await expect(cards).toHaveCount(8);
+  await expect(metrics.locator(".metric strong")).toHaveText(["7","0","0","1"]);
+  await expect(metrics).toHaveAttribute("data-live","true");
+  await expect(cards.first().getByText("Sessão em andamento")).toBeVisible();
+  await expect(cards.first().locator('[data-interface-symbol="people"]')).toBeVisible();
+  await expect(cards.first().locator('[data-interface-symbol="activities"]')).toBeVisible();
+  for(const width of [320,360,390,430,640,768,1024,1199,1200,1280,1440,1920,2560,3440]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const layout=await metrics.evaluate(el=>({height:el.getBoundingClientRect().height,borders:[...el.querySelectorAll(".metric")].map(c=>getComputedStyle(c).borderRadius),overflow:document.documentElement.scrollWidth-innerWidth}));
+      expect(layout.overflow).toBeLessThanOrEqual(1);
+      if(width>=1200){expect(layout.height).toBeLessThanOrEqual(100);expect(layout.borders).toEqual(["0px","0px","0px","0px"]);}
+      else if(width<=640) expect(layout.height).toBeLessThanOrEqual(114);
+      const sizes=await cards.evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {w:r.width,y:r.y,overflow:e.scrollWidth-e.clientWidth};}));
+      expect(sizes.every(r=>r.w<=673&&r.overflow<=1)).toBe(true);
+      if(width>=2560)expect(sizes.filter(r=>Math.abs(r.y-sizes[0].y)<1).length).toBeGreaterThanOrEqual(4);
+      if(width<=640)expect(sizes.filter(r=>Math.abs(r.y-sizes[0].y)<1).length).toBe(1);
+      const s=await search.boundingBox();
+      const f=await page.getByRole("button",{name:"Filtrar turmas"}).boundingBox();
+      expect(s!.width).toBeGreaterThan(75);
+      expect(f!.width).toBeGreaterThanOrEqual(44);
+      if(width>=1200)expect(s!.width).toBeLessThanOrEqual(580);
+    }
+    if(width===1440||width===390) await page.screenshot({path:testInfo.outputPath(`catalog-${width}.png`),fullPage:true});
+  }
+  await page.setViewportSize({width:1440,height:900});
+  const first=cards.first().getByRole("button");
+  await search.focus();
+  await page.keyboard.press("Tab");
+  await first.focus();
+  await expect(first.locator(".overview-class-access-label")).toBeVisible();
+  await expect(cards.first().getByRole("button")).toHaveCount(1);
+  await search.fill("CAT-7");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().getByText("Turma inativa")).toBeVisible();
+  await expect(metrics.locator(".metric strong")).toHaveText(["7","0","0","1"]);
+  await search.fill("inexistente");
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Limpar filtros"})).toHaveCount(1);
+  await page.getByRole("button",{name:"Limpar filtros"}).click();
+  await expect(cards).toHaveCount(8);
+  await page.getByRole("button",{name:"Filtrar turmas"}).click();
+  await page.getByRole("menuitemradio",{name:/^Inativas/}).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("button",{name:"Limpar filtros"}).click();
+  await page.getByRole("button",{name:"Ordenar cards das turmas"}).click();
+  await page.getByRole("menuitemradio",{name:"Nome Z–A"}).click();
+  await expect(cards.first()).toContainText("Turma 7");
+  classrooms=[];
+  await page.reload();
+  await expect(page.getByText("Crie sua primeira turma",{exact:true})).toBeVisible();
+  await expect(metrics.locator(".metric strong")).toHaveText(["0","0","0","0"]);
+  await expect(metrics).toHaveAttribute("data-live","false");
+});

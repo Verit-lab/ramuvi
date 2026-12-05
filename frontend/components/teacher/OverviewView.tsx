@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { type Notify } from "@/components/ui";
 import { EmptyState, Metric } from "./ui";
 import { ClassroomCreateModal } from "./ClassroomCreateModal";
-import { buildClassroomCardCounts, loadRecentClassroomIds, orderOverviewClassrooms, type ClassroomSortMode } from "@/lib/classroom-overview";
+import { buildClassroomCardCounts, loadRecentClassroomIds, orderOverviewClassrooms, summarizeOverview, type ClassroomSortMode } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
 import { StatusFilter } from "@/components/ui/StatusFilter";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
@@ -37,9 +37,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
     };
   }, []);
 
-  const activeSessions = data.sessions.filter((session) => session.status === "ACTIVE" && !session.endedAt);
-  const activeCount = data.classrooms.filter((classroom) => classroom.active).length;
-  const inactiveCount = data.classrooms.length - activeCount;
+  const { activeSessions, activeCount, inactiveCount, activeEnrollmentCount, activityCount } = summarizeOverview(data);
   const filteredClassrooms = data.classrooms.filter((classroom) => {
     if (filter === "ACTIVE") return classroom.active;
     if (filter === "INACTIVE") return !classroom.active;
@@ -52,8 +50,6 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
     activeSessionClassroomIds: activeSessions.map((session) => session.classroomId),
     recentClassroomIds,
   });
-  const activeClassroomIds = new Set(data.classrooms.filter((classroom) => classroom.active).map((classroom) => classroom.id));
-  const activeEnrollments = data.enrollments.filter((enrollment) => enrollment.active && activeClassroomIds.has(enrollment.classroomId));
   const hasActiveFilters = Boolean(query.trim()) || filter !== "ALL";
   const cardCounts = buildClassroomCardCounts(data.enrollments, data.activities);
   const liveSessionByClassroomId = new Map([...activeSessions].reverse().map((session) => [session.classroomId, session] as const));
@@ -74,12 +70,12 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
         </button>
       </header>
 
-      <div className="metrics-grid overview-metrics" aria-label="Resumo das turmas">
+      <section className="metrics-grid overview-metrics" aria-label="Resumo geral das turmas" data-live={activeSessions.length > 0}>
         <Metric label="Turmas ativas" value={activeCount.toString()} hint={`${data.classrooms.length} cadastradas`} />
-        <Metric label="Matrículas ativas" value={activeEnrollments.length.toString()} hint="vínculos, não alunos únicos" />
-        <Metric label="Atividades" value={data.activities.length.toString()} hint="conteúdo preparado" />
-        <Metric label="Sessões ativas" value={activeSessions.length.toString()} hint="em andamento agora" />
-      </div>
+        <Metric label="Matrículas ativas" value={activeEnrollmentCount.toString()} hint="vínculos, não alunos únicos; em turmas ativas" />
+        <Metric label="Atividades" value={activityCount.toString()} hint="Todas as turmas" />
+        <Metric label="Sessões ativas" value={activeSessions.length.toString()} hint="Em andamento agora" />
+      </section>
 
       <div className="overview-toolbar">
         <div className="overview-toolbar-main">
@@ -88,6 +84,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              type="search"
               placeholder="Buscar turma"
               aria-label="Buscar turma por nome ou código"
             />
@@ -98,7 +95,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
                 aria-label="Limpar busca"
                 title="Limpar busca"
               >
-                ×
+                <InterfaceSymbol icon="close" size={16} />
               </button>
             )}
           </label>
@@ -126,16 +123,15 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
             onChange={setSortMode}
           />
         </div>
+        {data.classrooms.length > 0 && (
+          <div className="overview-results-meta" data-filtered={hasActiveFilters}>
+            <span role="status">{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
+            {hasActiveFilters && visibleClassrooms.length > 0 && (
+              <button type="button" onClick={clearOverviewFilters}>Limpar filtros</button>
+            )}
+          </div>
+        )}
       </div>
-
-      {data.classrooms.length > 0 && (
-        <div className={hasActiveFilters ? "overview-results-meta" : "sr-only"} aria-live="polite">
-          <span>{visibleClassrooms.length} {visibleClassrooms.length === 1 ? "turma" : "turmas"}</span>
-          {hasActiveFilters && (
-            <button type="button" onClick={clearOverviewFilters}>Limpar filtros</button>
-          )}
-        </div>
-      )}
 
       {!data.classrooms.length ? (
         <EmptyState
@@ -146,7 +142,7 @@ export function OverviewView({ data, onSelectClassroom, notify, refreshClassroom
         />
       ) : !visibleClassrooms.length ? (
         <div className="overview-empty-filter">
-          <strong>{query ? `Nenhuma turma encontrada para “${query.trim()}”.` : "Nenhuma turma corresponde a este filtro."}</strong>
+          <strong>{query.trim() ? `Nenhuma turma encontrada para “${query.trim()}”.` : "Nenhuma turma corresponde ao filtro selecionado."}</strong>
           <p>Altere a busca ou mostre novamente todas as turmas.</p>
           <button type="button" className="button ghost" onClick={clearOverviewFilters}>Limpar filtros</button>
         </div>

@@ -17,8 +17,8 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                     <span className="overview-class-title">{classroom.name}</span>
                     {classroom.code ? <span className="overview-class-code">{classroom.code}</span> : null}
                     <span className="overview-class-meta">
-                      <span title="Matrículas ativas nesta turma"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>{studentCount} {studentCount === 1 ? "matrícula" : "matrículas"}</span>
-                      <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9h8m-8 5h8"/></svg>{activityCount} {activityCount === 1 ? "atividade" : "atividades"}</span>
+                      <span title="Matrículas ativas nesta turma"><InterfaceSymbol icon="people" size={16} />{studentCount} {studentCount === 1 ? "matrícula" : "matrículas"}</span>
+                      <span><InterfaceSymbol icon="activities" size={16} />{activityCount} {activityCount === 1 ? "atividade" : "atividades"}</span>
                     </span>
                   {platforms?.length ? (
                     <span className="classroom-integration-badges" aria-label="Plataformas vinculadas">
@@ -43,6 +43,7 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                     ) : classroom.active ? (
                       <span className="overview-class-session"><span aria-hidden="true" />Sem sessão ativa</span>
                     ) : null}
+                    {onOpen && <span className="overview-class-access-label" aria-hidden="true">Acessar turma</span>}
                   </span>
                   <span className="overview-class-card-cta" aria-hidden="true">
                     <span className="overview-class-card-arrow">
