@@ -255,7 +255,16 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(sheet.getByText("GAMIFICAÇÃO",{exact:true})).toHaveCount(0);
     const wide = sheet.getByRole("button",{name:"Nuvem de Palavras",exact:true});
     await expect(wide).toHaveClass(/arena-nav-wide/);
-    await expect(sheet.getByRole("button",{name:"Voltar para a turma",exact:true})).toHaveCount(1);
+    // Session-specific actions only. Global account navigation remains outside the mobile sheet.
+    await expect(sheet.getByRole("button",{name:"Voltar para a turma",exact:true})).toHaveCount(0);
+    await expect(sheet.getByRole("button",{name:"Configurações",exact:true})).toHaveCount(0);
+    await expect(sheet.getByRole("button",{name:"Sair da conta",exact:true})).toHaveCount(0);
+    await expect(sheet.getByText("GERENCIAMENTO",{exact:true})).toHaveCount(0);
+    const sessionSection=sheet.locator(".arena-nav-mobile-session");
+    await expect(sessionSection.getByText("SESSÃO",{exact:true})).toBeVisible();
+    await expect(sessionSection.getByText("Duração da sessão",{exact:true})).toBeVisible();
+    await expect(sessionSection.getByRole("button")).toHaveCount(1);
+    await expect(sessionSection.getByRole("button",{name:"Encerrar sessão da Arena"})).toBeEnabled();
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"}).locator('svg[data-interface-symbol="close"]')).toHaveCount(1);
     await code.click();
@@ -1197,7 +1206,11 @@ test("Gesture pilot: compact Arena header, standalone internal history and nativ
   await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
   await expect(header).not.toHaveAttribute("data-teach-gesture-surface","arena");
   await trigger.click();
-  await sheet.getByRole("button",{name:"Voltar para a turma",exact:true}).click();
+  await expect(sheet.getByRole("button",{name:"Voltar para a turma",exact:true})).toHaveCount(0);
+  await sheet.getByRole("button",{name:"Fechar menu da Arena"}).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await header.click();
   await expect(home).toBeVisible();
   // Deep link has no known predecessor; gesture cannot exit the app. Visible fallback works.
   await page.goto("/teach?tela=arena&turma="+classroom.id);

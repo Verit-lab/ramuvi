@@ -258,19 +258,10 @@ export function ArenaSidebar({
           ])}
           {ARENA_NAV_SECONDARY.map(renderSecondary)}
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
-            <span className="arena-cockpit-nav-label">GERENCIAMENTO</span>
-            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onBack(); }}>
-              <span aria-hidden="true"><InterfaceSymbol icon="back" size={20} /></span><strong>Voltar para a turma</strong>
-            </button>
+            <span className="arena-cockpit-nav-label">SESSÃO</span>
             <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
               <ArenaGlyph name="clock"/><span>Duração da sessão</span><strong>{sessionElapsed} / 4h</strong>
             </div>
-            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onOpenSettings(); }}>
-              <span aria-hidden="true"><ArenaGlyph name="settings" /></span><strong>Configurações</strong>
-            </button>
-            <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onLogout(); }}>
-              <span aria-hidden="true"><ArenaGlyph name="logout" /></span><strong>Sair da conta</strong>
-            </button>
             <button type="button" className="arena-nav-danger arena-nav-wide" disabled={sessionBusy}
               onClick={() => { closeMenu(); onEndSession(); }}>
               <span aria-hidden="true"><ArenaGlyph name="stop" /></span><strong>Encerrar sessão da Arena</strong>
