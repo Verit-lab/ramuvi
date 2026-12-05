@@ -40,9 +40,12 @@ if [[ ! -f "${backup_file}.sha256" ]]; then
   [[ "${BACKUP_ALLOW_UNVERIFIED:-0}" == 1 ]] ||
     fail "checksum SHA-256 ausente; restauração recusada (BACKUP_ALLOW_UNVERIFIED=1 para exceção manual)"
 else
-  (cd "$(dirname "$backup_file")" && sha256sum --check "$(basename "$backup_file").sha256") ||
+  python3 "$SCRIPT_DIR/verify-artifact-checksum.py" "$backup_file" ||
     fail "checksum SHA-256 inválido; restauração recusada"
 fi
+
+# Keep the exact caller-selected file when changing to PROJECT_ROOT later.
+backup_file="$(cd "$(dirname "$backup_file")" && pwd -P)/$(basename "$backup_file")"
 
 decrypted_dir=""
 if [[ "$backup_file" == *.age ]]; then

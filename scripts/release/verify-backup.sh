@@ -53,10 +53,7 @@ docker info >/dev/null 2>&1 || fail "daemon Docker indisponível"
 
 checksum_file="${backup_file}.sha256"
 if [[ -f "$checksum_file" ]]; then
-  (
-    cd "$(dirname "$backup_file")"
-    sha256sum --check "$(basename "$checksum_file")"
-  )
+  python3 "$SCRIPT_DIR/verify-artifact-checksum.py" "$backup_file" || fail "checksum SHA-256 inválido"
 else
   if [[ "${BACKUP_REQUIRE_CHECKSUM:-0}" == 1 ]]; then
     fail "checksum SHA-256 obrigatório ausente: $checksum_file"
@@ -97,6 +94,13 @@ restored_versions="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK
 [[ "$restored_versions" == "$expected_versions" ]] || fail "histórico Flyway divergente: esperado [$expected_versions]; encontrado [$restored_versions]"
 invalid_history="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --set ON_ERROR_STOP=1 --command "select count(*) from flyway_schema_history where not success or version is null or version !~ '^[0-9]+$'")"
 [[ "$invalid_history" == 0 ]] || fail "histórico Flyway contém migrations inválidas ou não comprovadas"
+
+# Exact versions alone are insufficient: a divergent SQL migration can have
+# the same version number. Compare all recorded checksums to versioned SQL.
+docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --set ON_ERROR_STOP=1 --command "select version, checksum from flyway_schema_history where success order by version::integer" |
+  python3 "$SCRIPT_DIR/verify-flyway-checksums.py" "$PROJECT_ROOT/backend/src/main/resources/db/migration" "$EXPECTED_SCHEMA_VERSION" ||
+  fail "checksums Flyway não correspondem ao código versionado"
+
 
 expected_tables=(
   classrooms students enrollments class_sessions score_events activities activity_steps

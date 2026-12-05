@@ -105,7 +105,7 @@ class MediaBackupEdgeCaseTests(unittest.TestCase):
         with tarfile.open(archive) as tar:
             tar.extractall(work, filter="data")
         next(work.rglob(sha)).write_bytes(b"tampered")
-        with tarfile.open(archive, "w") as tar:
+        with tarfile.open(archive, "w", format=tarfile.GNU_FORMAT) as tar:
             tar.add(work / "objects", arcname="objects")
         pathlib.Path(str(archive) + ".sha256").write_text(
             f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
@@ -122,12 +122,32 @@ class MediaBackupEdgeCaseTests(unittest.TestCase):
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn("não foi possível ler o .tar", failed.stderr)
         # A tar without objects/ is not an "empty backup".
-        with tarfile.open(archive, "w") as tar:
+        with tarfile.open(archive, "w", format=tarfile.GNU_FORMAT) as tar:
             info = tarfile.TarInfo("other.txt")
             tar.addfile(info)
         pathlib.Path(str(archive) + ".sha256").write_text(
             f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
-        self.assertIn("não contém objects/", self.verify(archive, False).stderr)
+        self.assertIn("entrada de mídia não canônica", self.verify(archive, False).stderr)
+
+    def test_7_rejects_nonregular_entries_even_with_valid_artifact_checksum(self):
+        archive = self.backup()
+        for entry in ("symlink", "hardlink", "fifo", "outside"):
+            with self.subTest(entry=entry):
+                with tarfile.open(archive, "w", format=tarfile.GNU_FORMAT) as tar:
+                    root = tarfile.TarInfo("objects")
+                    root.type = tarfile.DIRTYPE
+                    tar.addfile(root)
+                    bad = tarfile.TarInfo("objects/bad" if entry != "outside" else "unrelated")
+                    bad.type = {"symlink": tarfile.SYMTYPE, "hardlink": tarfile.LNKTYPE,
+                                "fifo": tarfile.FIFOTYPE, "outside": tarfile.REGTYPE}[entry]
+                    bad.linkname = "objects"
+                    tar.addfile(bad)
+                pathlib.Path(str(archive) + ".sha256").write_text(
+                    f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n")
+                result = self.verify(archive, False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("entrada de mídia não canônica", result.stderr)
+
 
 
 if __name__ == "__main__":

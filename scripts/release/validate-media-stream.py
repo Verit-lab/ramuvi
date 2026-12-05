@@ -9,6 +9,7 @@ The manifest contains hashes/sizes (metadata), not plaintext object contents.
 import argparse
 import datetime
 import hashlib
+import os
 import pathlib
 import re
 import sys
@@ -87,13 +88,27 @@ def validate(source, sink, max_bytes):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=pathlib.Path, required=True)
-    parser.add_argument("--paired-dump", required=True)
+    parser.add_argument("--manifest", type=pathlib.Path)
+    parser.add_argument("--paired-dump")
+    parser.add_argument("--inspect", action="store_true",
+                        help="validate without forwarding or extracting; emit object inventory")
     parser.add_argument("--max-bytes", type=int, required=True)
     args = parser.parse_args()
     if not 1024 <= args.max_bytes <= 1024**4:
         parser.error("limite deve estar entre 1 KiB e 1 TiB")
-    if not re.fullmatch(r"ramuvi-[A-Za-z0-9_.-]+\.dump\.age", args.paired_dump):
+    if args.inspect:
+        if args.manifest is not None or args.paired_dump is not None:
+            parser.error("--inspect não cria manifesto")
+        try:
+            with open(os.devnull, "wb") as sink:
+                objects = validate(sys.stdin.buffer, sink, args.max_bytes)
+            for digest, size in sorted(objects.items()):
+                print(f"{digest}\t{size}")
+            return 0
+        except (OSError, ValueError, tarfile.TarError) as exc:
+            print(f"ERRO: fluxo de mídia inválido: {exc}", file=sys.stderr)
+            return 1
+    if args.manifest is None or args.paired_dump is None or not re.fullmatch(r"ramuvi-[A-Za-z0-9_.-]+\.dump\.age", args.paired_dump):
         parser.error("nome de dump cifrado inválido")
     try:
         objects = validate(sys.stdin.buffer, sys.stdout.buffer, args.max_bytes)
