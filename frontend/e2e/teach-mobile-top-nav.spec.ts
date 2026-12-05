@@ -597,9 +597,14 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
       await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
       await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
       expect(await footer.evaluate(el=>el.parentElement!.lastElementChild===el)).toBe(true);
-      const integration=await page.getByTestId("classroom-integration-workspace").boundingBox();
+      const integrationElement=page.getByTestId("classroom-integration-workspace");
+      await expect(integrationElement).toHaveAttribute("data-state","empty");
+      const integration=await integrationElement.boundingBox();
       if(width < 1200) expect(m!.y).toBeGreaterThanOrEqual(integration!.y+integration!.height);
-      else expect(m!.y+m!.height).toBeLessThanOrEqual(h!.y+1);
+      else {
+        expect(integration).toBeNull();
+        expect(m!.y+m!.height).toBeLessThanOrEqual(h!.y+1);
+      }
       expect(await page.getByRole("navigation",{name:"Navegação da turma"}).evaluate(el=>getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
       if(width<=640){
         expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
@@ -616,10 +621,17 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
       for(const item of [students,activities,ranking]){
         const box=await item.boundingBox(); boxes.push(box!);
         expect(box!.height).toBeGreaterThanOrEqual(44);
-        expect(Math.abs(box!.width-h!.width)).toBeLessThanOrEqual(1);
+        if(width<1200) expect(Math.abs(box!.width-h!.width)).toBeLessThanOrEqual(1);
+        else expect(box!.width).toBeLessThan(h!.width);
         expect(await item.evaluate(el=>{const css=getComputedStyle(el);return css.borderTopWidth==="0px" && css.borderBottomWidth==="1px" && css.backgroundColor==="rgba(0, 0, 0, 0)";})).toBe(true);
       }
-      for(let i=1;i<boxes.length;i++) expect(Math.abs(boxes[i].y-boxes[i-1].y-boxes[i-1].height)).toBeLessThanOrEqual(2);
+      if(width<1200) {
+        for(let i=1;i<boxes.length;i++) expect(Math.abs(boxes[i].y-boxes[i-1].y-boxes[i-1].height)).toBeLessThanOrEqual(2);
+      } else {
+        expect(boxes[2].x).toBeGreaterThan(boxes[0].x+boxes[0].width);
+        expect(Math.abs(boxes[2].y-boxes[0].y)).toBeLessThanOrEqual(2);
+        expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].y+boxes[0].height-1);
+      }
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
       if(width===390) await page.screenshot({path:testInfo.outputPath("home-fidelity-"+theme+".png"),fullPage:true});
     }
@@ -1619,4 +1631,76 @@ test("Open Workspace: desktop ambient uses C4.3, one gutter and intact compact l
   await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Turmas"}).click();
   await expect(workspace).toHaveCount(0);
   expect(await page.locator(".app-shell-no-sidebar .content").evaluate(el=>getComputedStyle(el).backgroundImage)).toBe("none");
+});
+
+test("Audit I01: manual keyboard tabs, accessible panel association, real Arena navigation", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  const tabs=nav.getByRole("tab");
+  const home=nav.getByRole("tab",{name:"Início",exact:true});
+  const journeys=nav.getByRole("tab",{name:"Jornadas",exact:true});
+  const activities=nav.getByRole("tab",{name:"Atividades",exact:true});
+  await expect(home).toHaveAttribute("tabindex","0");
+  await expect(activities).toHaveAttribute("tabindex","-1");
+  await expect(activities.locator("small")).toHaveCount(0);
+  await home.focus();
+  const url=page.url();
+  await page.keyboard.press("ArrowRight");
+  await expect(journeys).toBeFocused();
+  await expect(home).toHaveAttribute("aria-selected","true");
+  expect(page.url()).toBe(url);
+  await page.keyboard.press("End");
+  await expect(activities).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(home).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(activities).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/aba=atividades/);
+  await expect(activities).toHaveAttribute("aria-selected","true");
+  await expect(activities).toHaveAttribute("tabindex","0");
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await expect(page.getByRole("tabpanel")).toHaveAccessibleName("Atividades");
+  for(const tab of await tabs.all()){
+    const id=await tab.getAttribute("aria-controls");
+    await expect(page.locator("#"+id)).toHaveCount(1);
+  }
+  await page.keyboard.press("Home");
+  await expect(home).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  await expect(page.getByTestId("classroom-session-action").locator('[data-interface-symbol="forward"]')).toBeVisible();
+  await expect(page.getByTestId("classroom-session-action").locator('[data-interface-symbol="play"]')).toHaveCount(0);
+  await page.goBack();
+  await expect(activities).toHaveAttribute("aria-selected","true");
+  await page.goForward();
+  await expect(home).toHaveAttribute("aria-selected","true");
+});
+
+test("Audit I02: integration attention survives healthy sibling; responsive empty state", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  const healthy={provider:"MICROSOFT_TEAMS",connectionStatus:"ACTIVE",connectionName:"Teams",linkedStudents:0,mappedActivities:0};
+  const expired={provider:"GOOGLE_CLASSROOM",connectionStatus:"EXPIRED",connectionName:"Classroom",linkedStudents:0,mappedActivities:0};
+  let integrations=[healthy,expired];
+  await page.route("**/api/integrations/classrooms/*/summary",route=>route.fulfill({json:{classroomId:classroom.id,integrations}}));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const integration=page.getByTestId("classroom-integration-workspace");
+  await expect(integration).toHaveAttribute("data-state","attention");
+  await expect(integration).toHaveAccessibleName("Integrações: Integração requer atenção");
+  integrations=[healthy];
+  await page.reload();
+  await expect(integration).toHaveAccessibleName("Integrações: Microsoft Teams");
+  integrations=[];
+  await page.reload();
+  await expect(integration).toHaveAttribute("data-state","empty");
+  await expect(integration).toBeHidden();
+  await page.setViewportSize({width:1024,height:900});
+  await expect(integration).toBeVisible();
+  await expect(integration).toHaveAccessibleName("Integrações: Sem integração");
+  await page.setViewportSize({width:390,height:844});
+  await expect(integration).toBeVisible();
+  await integration.click();
+  await expect(page).toHaveURL(/tela=gerenciar-turma.*aba=integracoes/);
 });

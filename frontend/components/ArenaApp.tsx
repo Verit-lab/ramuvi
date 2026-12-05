@@ -547,8 +547,11 @@ export default function ArenaApp() {
                   arenaDisabled={activeClassroom.active === false}
                   arenaLive={Boolean(currentSession)}
                 />
+                <div role="tabpanel" tabIndex={0}
+                  id={`classroom-panel-${classroomTab === "ranking" ? "home" : classroomTab}`}
+                  aria-labelledby={`classroom-tab-${classroomTab === "ranking" ? "home" : classroomTab}`}
+                  className={classroomTab === "home" ? "classroom-home-content" : "classroom-tab-content"}>
                 {classroomTab === "home" && (
-                  <div className="classroom-home-content">
                     <ClassroomHome
                       classroom={activeClassroom}
                       gestureEnabled={Boolean(currentSession && activeClassroom.active && !sessionExpired)}
@@ -567,7 +570,6 @@ export default function ArenaApp() {
                       leaderboard={leaderboard}
                       hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
                     />
-                  </div>
                 )}
                 {classroomTab === "activities" && (
                   <ActivitiesView
@@ -607,6 +609,10 @@ export default function ArenaApp() {
                     <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
                   </div>
                 )}
+                </div>
+                {(["home", "journeys", "activities"] as const)
+                  .filter(item => item !== (classroomTab === "ranking" ? "home" : classroomTab))
+                  .map(item => <div key={item} hidden role="tabpanel" id={`classroom-panel-${item}`} aria-labelledby={`classroom-tab-${item}`} />)}
               </div>
             ) : (
               <EmptyState

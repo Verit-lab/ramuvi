@@ -75,3 +75,13 @@ export async function fetchClassroomIntegrationSummary(
 
   return (await response.json()) as ClassroomIntegrationSummary;
 }
+
+
+/** Attention takes precedence when healthy and unhealthy links coexist. */
+export function classroomIntegrationCompactState(loading: boolean, summary: ClassroomIntegrationSummary | null) {
+  if (loading) return "loading" as const;
+  if (!summary) return "unverified" as const;
+  if (!summary.integrations.length) return "empty" as const;
+  if (summary.integrations.some(item => item.connectionStatus !== "ACTIVE")) return "attention" as const;
+  return "linked" as const;
+}

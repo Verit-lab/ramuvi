@@ -5,6 +5,7 @@ import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import { Badge, Button } from "@/components/ui";
 import {
   fetchClassroomIntegrationSummary,
+  classroomIntegrationCompactState,
   type ClassroomIntegrationSummary,
 } from "@/lib/classroom-integrations";
 import styles from "@/components/ClassroomIntegrationWorkspace.module.css";
@@ -21,12 +22,14 @@ export default function ClassroomIntegrationWorkspace({
   activityCount,
   onManage,
   compact = false,
+  hideEmptyOnDesktop = false,
 }: {
   classroomId: string;
   studentCount: number;
   activityCount: number;
   onManage: () => void;
   compact?: boolean;
+  hideEmptyOnDesktop?: boolean;
 }) {
   const [resolvedSummary, setResolvedSummary] = useState<{
     classroomId: string;
@@ -56,14 +59,15 @@ export default function ClassroomIntegrationWorkspace({
     const integrations = summary?.integrations ?? [];
     const active = integrations.filter(item => item.connectionStatus === "ACTIVE");
     const names = [...new Set(active.map(item => providerLabel(item.provider)))];
-    const label = loading ? "Verificando integração…" : !summary
-      ? "Integração não verificada" : !integrations.length ? "Sem integração"
-      : names.length ? names.join(" · ") : "Integração requer atenção";
+    const state = classroomIntegrationCompactState(loading, summary);
+    const label = state === "loading" ? "Verificando integração…" : state === "unverified"
+      ? "Integração não verificada" : state === "empty" ? "Sem integração"
+      : state === "attention" ? "Integração requer atenção" : names.join(" · ");
     return (
-      <button type="button" className={styles.compact} data-testid="classroom-integration-workspace"
+      <button type="button" className={`${styles.compact} ${hideEmptyOnDesktop && state === "empty" ? styles.desktopEmpty : ""}`} data-state={state} data-testid="classroom-integration-workspace"
         aria-label={`Integrações: ${label}`} onClick={onManage}>
         <ArenaGlyph name="plug" />
-        <span>{label}</span>
+        <span aria-live="polite">{label}</span>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     );

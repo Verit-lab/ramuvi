@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classroomArenaCtaState } from "../lib/classroom-arena-cta";
 
-test("shows start action for an active classroom without a live session", () => {
+test("shows navigation action for an active classroom without a live session", () => {
   const state = classroomArenaCtaState(true);
 
   assert.equal(state.buttonLabel, "Abrir Arena");
+  assert.equal(state.icon, "→");
   assert.equal(state.title, "Sem sessão ativa");
   assert.equal(state.description, "");
   assert.equal(state.live, false);

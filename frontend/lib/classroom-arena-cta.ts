@@ -49,6 +49,6 @@ export function classroomArenaCtaState(
     disabled: false,
     live: false,
     tone: "start",
-    icon: "▶",
+    icon: "→",
   };
 }

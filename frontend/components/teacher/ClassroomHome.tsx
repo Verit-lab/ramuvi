@@ -1,5 +1,5 @@
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
-import { useId } from "react";
+import { useId, type KeyboardEvent } from "react";
 import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import { ArenaGlyph, type ArenaGlyphName } from "@/components/arena/live/ArenaLiveChrome";
 import ClassroomIntegrationWorkspace from "@/components/ClassroomIntegrationWorkspace";
@@ -39,14 +39,31 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpen
   arenaLive?: boolean;
 }) {
   const badgeFor = (id: ClassroomTab) => {
-    if (id === "activities") return activityCount;
+    if (id === "activities" && activityCount > 0) return activityCount;
     return undefined;
   };
   const contextParent = CLASSROOM_CONTEXT_PARENT[tab];
 
+  // Manual activation: arrows move focus without pushing browser history.
+  function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": next = (index + 1) % tabs.length; break;
+      case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+      case "Home": next = 0; break;
+      case "End": next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    tabs[next]?.focus();
+  }
+
   return (
     <nav className="classroom-section-nav" aria-label="Navegação da turma">
-      <div className="classroom-section-tabs" role="tablist" aria-label="Conteúdo da turma">
+      <div className="classroom-section-tabs" role="tablist" aria-label="Conteúdo da turma" onKeyDown={onTabKeyDown}>
         {CLASSROOM_TABS.map((item) => {
           const badge = badgeFor(item.id);
           const classes = ["classroom-section-tab"];
@@ -57,6 +74,9 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpen
               key={item.id}
               type="button"
               role="tab"
+              id={`classroom-tab-${item.id}`}
+              aria-controls={`classroom-panel-${item.id}`}
+              tabIndex={tab === item.id || contextParent === item.id ? 0 : -1}
               aria-selected={tab === item.id || contextParent === item.id}
               aria-label={contextParent === item.id ? "Início (Ranking aberto)" : undefined}
               data-tab={item.id}
@@ -134,7 +154,7 @@ function HomeShortcut({ title, description, action, onClick }: {
       </span>
       <span className={classroomHomeStyles.shortcutAction} aria-hidden="true">
         {action && <span>{action}</span>}
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+        <InterfaceSymbol icon="chevron" size={18} />
       </span>
     </button>
   );
@@ -193,20 +213,23 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
 
       {!hub && <section aria-label="Sessão da Arena" style={classroomTheme.style} className={`${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroomHomeStyles.sessionPanel} ${arenaCta.live ? classroomHomeStyles.sessionPanelLive : ""} ${arenaCta.disabled ? classroomHomeStyles.sessionPanelDisabled : ""}`} data-testid="classroom-session-panel">
         <div className={classroomHomeStyles.sessionCopy}>
-          <div className={classroomHomeStyles.sessionHeading}>
-          <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
-            {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
-            {arenaCta.live ? arenaCta.eyebrow : "Arena"}
-          </span>
-          {!arenaCta.live && <span className={classroomHomeStyles.sessionStatus}>{arenaCta.title}</span>}
+          <span className={classroomHomeStyles.sessionIcon} aria-hidden="true"><ArenaGlyph name="arena" /></span>
+          <div className={classroomHomeStyles.sessionText}>
+            <div className={classroomHomeStyles.sessionHeading}>
+              <span className={`${classroomHomeStyles.sessionKicker} ${arenaCta.live ? classroomHomeStyles.sessionKickerLive : ""}`}>
+                {arenaCta.live && <i className={classroomHomeStyles.liveDot} aria-hidden />}
+                {arenaCta.live ? arenaCta.eyebrow : "Arena"}
+              </span>
+              {!arenaCta.live && <span id="classroom-arena-idle-state" className={classroomHomeStyles.sessionStatus}>{arenaCta.title}</span>}
+            </div>
+            {arenaCta.live && <strong className={classroomHomeStyles.sessionTitle}>{arenaCta.title}</strong>}
+            {arenaCta.description && <p>{arenaCta.description}</p>}
+            {arenaCta.live && sessionParticipants.length > 0 && (
+              <small className={classroomHomeStyles.sessionMeta}>
+                {presentParticipantCount} de {students.length} {students.length === 1 ? "aluno" : "alunos"} · {presentParticipantCount === 1 ? "presente" : "presentes"}
+              </small>
+            )}
           </div>
-          {arenaCta.live && <strong className={classroomHomeStyles.sessionTitle}>{arenaCta.title}</strong>}
-          {arenaCta.description && <p>{arenaCta.description}</p>}
-          {arenaCta.live && sessionParticipants.length > 0 && (
-            <small className={classroomHomeStyles.sessionMeta}>
-              {presentParticipantCount} de {students.length} {students.length === 1 ? "aluno" : "alunos"} · {presentParticipantCount === 1 ? "presente" : "presentes"}
-            </small>
-          )}
         </div>
 
         <button
@@ -221,8 +244,9 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
           onClick={onOpenArena}
           disabled={arenaCta.disabled}
           data-testid="classroom-session-action"
+          aria-describedby={!arenaCta.live && !arenaCta.disabled ? "classroom-arena-idle-state" : undefined}
         >
-          <ArenaGlyph name={arenaCta.disabled ? "arena" : arenaCta.live ? "resume" : "play"} />
+          {arenaCta.live ? <InterfaceSymbol icon="resume" /> : arenaCta.disabled ? <ArenaGlyph name="arena" /> : <InterfaceSymbol icon="forward" />}
           <span className={classroomHomeStyles.sessionActionContent}>
             <strong>{arenaCta.buttonLabel}</strong>
           </span>
@@ -259,8 +283,9 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
         notify={notify}
       />
 
-      <div className={classroomHomeStyles.overview}>
+      <div className={classroomHomeStyles.overview} data-testid="classroom-home-overview">
         <section className={classroomHomeStyles.summaryGrid} aria-label="Resumo da turma" data-testid="classroom-summary">
+          <h3 className={classroomHomeStyles.regionHeading}>Organização</h3>
           <div className={classroomHomeStyles.summaryCard}>
             <HomeShortcut
               title="Alunos"
@@ -278,9 +303,10 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
             />
           </div>
         </section>
-        <section className="classroom-ranking-summary" aria-label="Ranking da turma">
+        <section className={`classroom-ranking-summary ${classroomHomeStyles.rankingRegion}`} aria-label="Acompanhamento">
+          <h3 className={classroomHomeStyles.regionHeading}>Acompanhamento</h3>
           <div data-testid="classroom-context">
-            <HomeShortcut title="Ranking da turma" description="XP e evolução dos alunos" onClick={() => onTabChange("ranking")} />
+            <HomeShortcut title="Ranking da turma" description="Pontuações e histórico de XP" onClick={() => onTabChange("ranking")} />
           </div>
           {leaderboard.some(row => row.xp !== 0) && <details>
             <summary><ArenaGlyph name="chevron-down" /> Ver resumo de XP</summary>
@@ -296,6 +322,7 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
         studentCount={students.length}
         activityCount={activityCount}
         compact
+        hideEmptyOnDesktop
         onManage={onManageIntegration}
       />
 

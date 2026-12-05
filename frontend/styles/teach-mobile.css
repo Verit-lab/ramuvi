@@ -368,3 +368,10 @@
     border-bottom:1px solid var(--ds-border-subtle);
   }
 }
+
+
+/* Tab semantics: inactive targets exist for aria-controls but never occupy layout. */
+.classroom-workspace > [role="tabpanel"][hidden] { display:none; }
+.classroom-workspace > [role="tabpanel"]:focus-visible {
+  outline:2px solid var(--ds-focus); outline-offset:2px;
+}

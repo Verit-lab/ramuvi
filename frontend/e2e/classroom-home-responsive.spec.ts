@@ -147,7 +147,10 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
   expect(await page.getByTestId("classroom-home-hero").evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
   await expect(page.getByTestId("classroom-session-action")).toBeVisible();
   await expect(page.getByTestId("classroom-summary")).toBeVisible();
-  await expect(page.getByTestId("classroom-integration-workspace")).toBeVisible();
+  const integration = page.getByTestId("classroom-integration-workspace");
+  await expect(integration).not.toHaveAttribute("data-state", "loading");
+  if (viewport.width >= 1200 && await integration.getAttribute("data-state") === "empty") await expect(integration).toBeHidden();
+  else await expect(integration).toBeVisible();
 
   const overflow = await page.evaluate(
     () =>

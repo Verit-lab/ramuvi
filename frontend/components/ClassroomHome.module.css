@@ -481,3 +481,25 @@
   .managementFooter { width:100%; }
   .managementFooter .manageButton { width:100%; min-height:44px; }
 }
+
+
+/* Home operational regions. Compact layouts retain their existing sequence. */
+.regionHeading { display:none; }
+.sessionIcon { display:none; }
+.sessionText { min-width:0; display:grid; gap:var(--space-2); }
+@media (min-width:1200px) {
+  .hero { min-height: max(5.5rem, var(--home-glyph-size)); }
+  .sessionCopy { display:flex; align-items:center; gap:var(--space-3); }
+  .sessionIcon {
+    flex:none; display:grid; place-items:center; width:2.75rem; height:2.75rem;
+    border-radius:var(--radius-md); background:var(--ds-selected-surface); color:var(--ds-accent-text);
+  }
+  .sessionIcon svg { width:1.5rem; height:1.5rem; }
+  .sessionText { gap:var(--space-1); }
+  .sessionHeading { flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:var(--space-1); }
+  .sessionStatus { text-align:left; }
+  .sessionAction { min-width:12rem; }
+  .overview { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--space-6); align-items:start; }
+  .rankingRegion { border-inline-start:1px solid var(--ds-border-subtle); padding-inline-start:var(--space-5); }
+  .regionHeading { display:block; margin:0 0 var(--space-2); font-size:var(--font-size-xs); font-weight:var(--font-semibold); color:var(--ds-text-secondary); text-transform:uppercase; letter-spacing:.04em; }
+}
