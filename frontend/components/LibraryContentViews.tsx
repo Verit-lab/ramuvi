@@ -29,7 +29,11 @@ export function AnchoredMarkdown({ children, outline, resolveAsset, interactive 
     <div className={styles.markdown}>
       {segments.map((segment, index) => {
         const formatted = (
-          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset} interactive={interactive}>
+          <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset} interactive={interactive}
+            focusCodeBlocks components={{
+              table: ({ children }) => <div className={styles.tableScroll} role="region"
+                aria-label="Tabela do material com rolagem horizontal" tabIndex={0}><table>{children}</table></div>,
+            }}>
             {segment.content}
           </SafeMarkdown>
         );

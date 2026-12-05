@@ -1411,3 +1411,48 @@ test("I5.3: Teach requires explicit projection and hides on mode change", async 
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   }
 });
+
+test("Library reader: wide imported tables and code never shrink the mobile page", async ({page}) => {
+  await mockTeacher(page);
+  const stamp="2026-12-05T00:00:00Z";
+  const longToken="reference_"+"abcdefghij".repeat(24);
+  const body=["# Git e GitHub","","## Consulta rápida","","| Objetivo | Comando / fluxo | Referência | Observação |",
+    "| --- | --- | --- | --- |",
+    "| Ver histórico | `git log --oneline --graph --decorate --all` | "+longToken+" | Preservar todos os comandos |",
+    "| Abrir commit antigo | `git switch --detach <commit>` | Histórico | Consulte as versões |","","```bash",
+    "git log --oneline --graph --decorate --all "+longToken,"```","","Leitura completa sem zoom."].join("\n");
+  const resource={id:"r-mobile",title:"Git e GitHub",summary:"Material importado",subject:"Tecnologia",tags:["Git"],language:"pt-BR",sourceType:"MANUAL",format:"MARKDOWN",revision:1,updatedAt:stamp,createdAt:stamp,body,outline:[{anchor:"git",title:"Git e GitHub",level:1,children:[{anchor:"consulta",title:"Consulta rápida",level:2,children:[]}]}]};
+  await page.route("**/api/library/resources/facets",r=>r.fulfill({json:{subjects:[],tags:[],languages:[]}}));
+  await page.route(/\/api\/library\/resources(?:\?|$)/,r=>r.fulfill({json:[resource]}));
+  await page.route("**/api/library/resources/r-mobile",r=>r.fulfill({json:resource}));
+  await page.route("**/api/library/resources/r-mobile/usage",r=>r.fulfill({json:{journeys:[]}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach");
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Biblioteca"}).click();
+  await page.getByRole("button",{name:/Git e GitHub.*Material importado/}).click();
+  const table=page.getByRole("table");
+  await expect(table).toBeVisible();
+  for (const width of [320,390,430,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    for (const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const geometry=await page.evaluate(()=>({overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-document.documentElement.clientWidth,
+        scale:visualViewport?.scale,client:document.documentElement.clientWidth,inner:innerWidth,
+        header:document.querySelector(".app-topbar")?.getBoundingClientRect().width}));
+      expect(geometry.overflow,JSON.stringify({width,theme,...geometry})).toBeLessThanOrEqual(1);
+      expect(geometry.scale??1).toBeGreaterThanOrEqual(.99);
+      expect(geometry.client).toBe(width);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  const region=page.getByRole("region",{name:"Tabela do material com rolagem horizontal"});
+  await expect(region).toBeVisible();
+  await region.focus();
+  await expect(region).toBeFocused();
+  expect(await region.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await region.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  expect(await region.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  const code=page.getByRole("region",{name:"Bloco de código"});
+  await expect(code).toBeVisible();
+  expect(await code.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+});
