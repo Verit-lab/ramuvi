@@ -54,6 +54,11 @@ if [[ "$backup_file" == *.age ]]; then
   trap 'rm -rf "$decrypted_dir"' EXIT
   age --decrypt --identity "$BACKUP_AGE_IDENTITY" --output "$decrypted_dir/restore.dump" "$backup_file"
   backup_file="$decrypted_dir/restore.dump"
+  # The outer ciphertext checksum was checked before decryption; age has
+  # authenticated the plaintext. Bind this exact private file to the verifier
+  # without weakening BACKUP_REQUIRE_CHECKSUM.
+  (cd "$decrypted_dir" && sha256sum restore.dump > restore.dump.sha256)
+
 fi
 
 cd "$PROJECT_ROOT"
