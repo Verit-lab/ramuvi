@@ -739,6 +739,23 @@
   .studyTrailStep .studyContinue{margin-inline:6px;padding-inline:8px}
 }
 
+/* Compact chapters have a centered reading order, not an artificial zigzag.
+   The vertical connector spans only the gap, never the content text. */
+.studyTrailSteps:is([data-trail-layout="single"],[data-trail-layout="vertical"]) .studyTrailStep::before{display:none}
+.studyView .studyTrailSteps:is([data-trail-layout="single"],[data-trail-layout="vertical"]) .studyTrailStep>.studyContentRow{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;
+  justify-items:center;gap:10px;min-height:104px;padding:14px 12px;
+}
+.studyTrailSteps:is([data-trail-layout="single"],[data-trail-layout="vertical"]) .studyTrailStep .studyMarker{
+  grid-column:1;grid-row:1;
+}
+.studyTrailSteps:is([data-trail-layout="single"],[data-trail-layout="vertical"]) .studyTrailStep .studyContentText{
+  grid-column:1;grid-row:2;align-self:center;text-align:center;width:100%;max-width:32rem;
+}
+.studyTrailSteps:is([data-trail-layout="single"],[data-trail-layout="vertical"]) .studyTrailStep .studyContinue{
+  grid-column:1;grid-row:3;justify-self:center;margin-inline:0;
+}
+
 /* Retain the curricular count and percentage in the compact mobile header. */
 .studyView .studyProgressMeta>span:first-child{display:inline}
 .studyView .studyProgressMeta>span.studyProgressCompactPercent{display:none}

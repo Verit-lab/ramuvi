@@ -178,7 +178,7 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
       </div>
       {!showTrail && journey.modules.length > 1 && <div><button type="button" onClick={() => setCollapsedModules(new Set(moduleKeys))}>Recolher tudo</button><button type="button" onClick={() => setCollapsedModules(new Set())}>Expandir tudo</button></div>}
     </div>
-    {showTrail ? <ol className={styles.studyTrail} aria-label="Trilha da jornada">{journey.modules.map((journeyModule, moduleIndex) => {
+    {journey.modules.length === 0 ? <div className={styles.empty} role="status">Nenhum capítulo disponível nesta jornada.</div> : showTrail ? <ol className={styles.studyTrail} aria-label="Trilha da jornada">{journey.modules.map((journeyModule, moduleIndex) => {
       const progress = moduleProgress(journeyModule.contents);
       const teacherLocked = journey.releasedChapterCount != null && moduleIndex >= journey.releasedChapterCount;
       return <li className={styles.studyTrailChapter} key={moduleKeys[moduleIndex]}>
@@ -187,11 +187,11 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
           <span>{teacherPreview ? contentCount(progress.total) : teacherLocked ? `${contentCount(progress.total)} · Bloqueado` : `${progress.completed}/${progress.total} concluídos`}</span>
         </header>
         {journeyModule.contents.length === 0 ? <p className={styles.studyLead}>Nenhum conteúdo neste capítulo.</p> :
-          <ol className={styles.studyTrailSteps} aria-label={`Conteúdos de ${journeyModule.title}`}>
+          <ol className={styles.studyTrailSteps} data-trail-layout={progress.total === 1 ? "single" : progress.total === 2 ? "vertical" : "zigzag"} aria-label={`Conteúdos de ${journeyModule.title}`}>
             {journeyModule.contents.map((content, index) => <li key={content.id} className={styles.studyTrailStep}>
               <ContentRow journeyId={journey.id} content={content} preview={teacherPreview} teacherLocked={teacherLocked} />
               {index < journeyModule.contents.length - 1 && <svg className={styles.studyTrailConnector} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path d="M25 0 C25 15 75 15 75 30" fill="none" vectorEffect="non-scaling-stroke" />
+                <path d={progress.total === 2 ? "M50 0 V30" : "M25 0 C25 15 75 15 75 30"} fill="none" vectorEffect="non-scaling-stroke" />
               </svg>}
             </li>)}
           </ol>}

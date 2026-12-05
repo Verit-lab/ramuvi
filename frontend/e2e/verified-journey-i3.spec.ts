@@ -475,6 +475,50 @@ test("I4b.T: Lista e Trilha compartilham estados, links, progresso e preferênci
   expect(state.legacy).toBe(0);
 });
 
+test("I7 homologation: compact trail centers one or two contents, keeps longer chapters zigzag and handles empty journeys", async ({page}) => {
+  const state = { completed:false, writes:0, legacy:0 };
+  await mockAccount(page.context(), state);
+  const item = (id:string,title:string,status:string) => ({...journeyView(false).modules[0].contents[0],id,title,state:status});
+  let view = {...journeyView(false), modules:[] as {id:string,title:string,description:null,contents:ReturnType<typeof item>[] }[] };
+  await page.route("**/api/student-account/study/journeys/"+journeyId, route => route.fulfill({json:view}));
+  await page.addInitScript(()=>localStorage.setItem("ramuvi.learn.journeyView","trail"));
+  await page.goto("/learn/journeys/"+journeyId);
+  await expect(page.getByText("Nenhum capítulo disponível nesta jornada.")).toBeVisible();
+  for(const count of [0,1,2,3,5]){
+    const contents = Array.from({length:count},(_,i)=>item(i===0?contentId:"step-"+i,"Conteúdo "+(i+1),i===0?"CURRENT":i===1?"AVAILABLE":"LOCKED"));
+    view = {...view,progress:{completedContents:0,totalContents:count,percent:0},modules:[{id:"chapter",title:"Capítulo único",description:null,contents}]};
+    await page.reload();
+    const trail=page.getByRole("list",{name:"Trilha da jornada"});
+    await expect(trail).toBeVisible();
+    if(count===0){
+      await expect(trail.getByText("Nenhum conteúdo neste capítulo.")).toBeVisible();
+      continue;
+    }
+    const steps=trail.getByRole("list",{name:"Conteúdos de Capítulo único"});
+    await expect(steps).toHaveAttribute("data-trail-layout",count===1?"single":count===2?"vertical":"zigzag");
+    await expect(steps.locator(":scope > li")).toHaveCount(count);
+    await expect(steps.locator(":scope > li > svg")).toHaveCount(count-1);
+    await expect(steps.getByRole("link",{name:/Conteúdo 1/})).toHaveAttribute("href","/learn/journeys/"+journeyId+"/content/"+contentId);
+    for(const width of [320,360,390,430,768,1024,1440]){
+      await page.setViewportSize({width,height:844});
+      for(const theme of ["light","dark"]){
+        await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+        const geometry=await steps.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          const nodes=Array.from(el.querySelectorAll(":scope > li > :first-child > span:first-child")).map(n=>{const b=n.getBoundingClientRect();return (b.left+b.width/2-r.left)/r.width;});
+          return {nodes,overflow:document.documentElement.scrollWidth-innerWidth};
+        });
+        expect(geometry.nodes).toHaveLength(count);
+        expect(geometry.overflow).toBeLessThanOrEqual(1);
+        if(count<=2) for(const x of geometry.nodes) expect(x).toBeCloseTo(.5,1);
+        else {expect(geometry.nodes[0]).toBeCloseTo(.25,1);expect(geometry.nodes[1]).toBeCloseTo(.75,1);}
+      }
+    }
+  }
+  expect(state.writes).toBe(0);
+  expect(state.legacy).toBe(0);
+});
+
 test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de conteúdo", async ({ page }, testInfo) => {
   const state = { completed: false, writes: 0, legacy: 0 };
   await mockAccount(page.context(), state);
