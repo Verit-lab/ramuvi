@@ -840,3 +840,14 @@
   .academicItemBody>.academicPrimary,.academicItemBody>.academicSecondary{width:100%}
   .historyPagination button{padding-inline:10px}
 }
+
+/* I6.1: flatten account groups on small screens, preserving the desktop grid. */
+.accountPage{font-size:var(--study-body)}
+.accountGrid{gap:20px}
+@media(max-width:600px){
+  .accountGrid{gap:0;margin-top:20px}
+  .accountPage .accountPanel{padding:18px 0;border:0;border-radius:0;border-top:1px solid var(--study-line);background:transparent}
+  .accountPage .accountList{gap:0}
+  .accountPage .accountList li{padding:12px 0;border:0;border-bottom:1px solid var(--study-line);border-radius:0;background:transparent}
+  .accountPage .accountList li:last-child{border-bottom:0}
+}

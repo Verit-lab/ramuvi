@@ -393,3 +393,45 @@ test("I4.R3: Home prioritizes actual sessions and entry failure clears stale ses
   await expect(live).toHaveCount(0);
   await expect(hero).toBeVisible();
 });
+
+test("I6.1: account lookup retry, classroom loading and mobile hierarchy", async ({page}) => {
+  const server: Server = {linked:true, classrooms:[classroom("1","Turma de Sistemas")],requests:[]};
+  await mockApi(page,server);
+  let available=false;
+  await page.route("**/api/student-account/session",route=>route.fulfill(available?{json:{
+    accountId,studentId,role:"STUDENT",displayName:"Ana Google",email:"ana@example.test",emailVerified:true,provider:"google"
+  }}:{status:503}));
+  await page.goto("/learn/conta");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Não foi possível verificar sua conta.");
+  available=true;
+  await page.getByRole("button",{name:"Tentar novamente",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Conta de acesso"})).toContainText("ana@example.test");
+  await expect(page.getByRole("region",{name:"Minhas turmas"})).toContainText("Turma de Sistemas");
+  await expect(page.getByRole("main").getByText("Minha conta",{exact:true})).toHaveCount(1);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  const panel=page.getByRole("region",{name:"Conta de acesso"});
+  expect(await panel.evaluate(el=>getComputedStyle(el).borderLeftWidth)).toBe("0px");
+});
+
+test("I6.1: account rejects classroom response belonging to a different identity", async ({page}) => {
+  await mockApi(page,{linked:true,classrooms:[],requests:[]});
+  let owner=accountId;
+  await page.route("**/api/student-account/session",route=>route.fulfill({json:{accountId:owner,studentId,role:"STUDENT",displayName:"Ana Google"}}));
+  await page.route("**/api/student-account/classrooms",route=>{
+    owner="66666666-6666-4666-8666-666666666666";
+    return route.fulfill({json:[classroom("other","TURMA DA CONTA ANTERIOR")]});
+  });
+  await page.goto("/learn/conta");
+  await expect(page.getByRole("alert").filter({hasText:"encerrada ou revogada"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Minhas turmas"})).toHaveCount(0);
+  await expect(page.getByText("TURMA DA CONTA ANTERIOR",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Entrar em outra turma"})).toHaveCount(0);
+});

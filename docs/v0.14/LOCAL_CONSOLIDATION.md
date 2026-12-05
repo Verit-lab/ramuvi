@@ -24,3 +24,8 @@
 | Lousa | Protótipo aprovado apenas como piloto; integração nativa separada, com autorização de escopo, flag OFF e contrato de segurança. Não atrasar v0.14 por expansão de produto não homologada |
 
 Fonte de planejamento: Notion Ramuvi v0.14 — Identidade e Experiência Integrada, Rodada 02 (429f3eb198c3816187d8c1af5ca7ff12); docs/v0.14/I4_R5E_ASYNC_RUNNER_IMPLEMENTATION.md e I5_5_HOMOLOGACAO_EQUIPES.md. A decisão atual permite prosseguir localmente mesmo sem CI remota, mas não altera o requisito de autorização transacional da escrita acadêmica nem a necessidade de homologar o fluxo R5e antes de modificar a conclusão das Jornadas.
+
+
+## Decisão de continuidade (04/12/2026)
+
+Responsável aprovou reservar o redesign criativo da landing (comparador Professor × Aluno, parallax, motion e narrativa de marca) para v0.15. Na v0.14, apenas correções funcionais, textuais, de privacidade e acessibilidade da página existente. I6 não deve repetir redesign já realizado. Revisão visual/pedagógica do percurso e leitor de Jornada no Learn pelo responsável em ambiente VPS, depois da publicação autorizada; registrar feedback por evidência, sem presumir novas mudanças. Defeito funcional, segurança, regressão ou bloqueio de uso continua gate de v0.14; melhoria visual adicional não bloqueia por si só. Não interpretar a intenção de migrar para VPS como autorização de deploy/merge ou aceite integral antes de I7 e dos gates de release.

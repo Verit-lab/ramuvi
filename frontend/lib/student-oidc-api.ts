@@ -134,6 +134,7 @@ export type ClaimedEnrollment = {
 export async function fetchStudentClassrooms(): Promise<StudentActiveClassroom[] | null> {
   const response = await apiFetch("/api/student-account/classrooms");
   if (response.status === 404) return null;
+  if (response.status === 401 || response.status === 403) throw new StudentAccountSessionUnavailable();
   if (!response.ok) throw new Error("Não foi possível consultar as turmas desta conta.");
   return (await response.json()) as StudentActiveClassroom[];
 }

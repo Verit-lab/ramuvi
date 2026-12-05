@@ -43,6 +43,8 @@ function providerName(session: StudentOidcSession) {
 export default function StudentAccountPage() {
   const router = useRouter();
   const [account, setAccount] = useState<AccountState>({ kind: "loading" });
+  const [accountRetry, setAccountRetry] = useState(0);
+  const classroomRevision = useRef(0);
   // Keyed by account so a session change never shows the previous account's classrooms.
   const [classroomState, setClassroomState] = useState<{ owner: string; items: StudentActiveClassroom[] | null; failed: boolean } | null>(null);
   const [profiles, setProfiles] = useState<StudentProfileEntry[] | null>(null);
@@ -64,16 +66,34 @@ export default function StudentAccountPage() {
       .catch((caught: unknown) => {
         if (active) setAccount({ kind: caught instanceof StudentAccountSessionUnavailable ? "revoked" : "error" });
       });
+    return () => { active = false; classroomRevision.current += 1; };
+  }, [accountRetry]);
+
+  useEffect(() => {
+    let active = true;
     void fetchAllStudentProfiles().then((loaded) => { if (active) setProfiles(loaded); });
     return () => { active = false; };
   }, []);
 
   const loadClassrooms = useCallback(async (owner: string) => {
+    const revision = ++classroomRevision.current;
+    const isCurrent = () => accountRef.current === owner && classroomRevision.current === revision;
     try {
       const items = await fetchStudentClassrooms();
-      if (accountRef.current === owner) setClassroomState({ owner, items, failed: false });
-    } catch {
-      if (accountRef.current === owner) setClassroomState({ owner, items: null, failed: true });
+      if (!isCurrent()) return;
+      // The session could have changed in another tab while the list was loading.
+      const current = await fetchStudentOidcSession();
+      if (!isCurrent()) return;
+      if (!current || current.accountId !== owner) throw new StudentAccountSessionUnavailable();
+      setClassroomState({ owner, items, failed: false });
+    } catch (caught) {
+      if (!isCurrent()) return;
+      if (caught instanceof StudentAccountSessionUnavailable) {
+        accountRef.current = null;
+        setClassroomState(null);
+        setStatus("");
+        setAccount({ kind: "revoked" });
+      } else setClassroomState({ owner, items: null, failed: true });
     }
   }, []);
 
@@ -82,9 +102,23 @@ export default function StudentAccountPage() {
   }, [accountKey, loadClassrooms]);
 
   const refreshAfterChange = useCallback(async (owner: string) => {
-    const current = await fetchStudentOidcSession().catch(() => null);
-    if (accountRef.current !== owner || !current || current.accountId !== owner) return;
+    let current: StudentOidcSession | null;
+    try { current = await fetchStudentOidcSession(); }
+    catch (caught) {
+      if (!(caught instanceof StudentAccountSessionUnavailable)) return;
+      current = null;
+    }
+    if (accountRef.current !== owner) return;
+    if (!current || current.accountId !== owner) {
+      accountRef.current = null;
+      classroomRevision.current += 1;
+      setClassroomState(null);
+      setStatus("");
+      setAccount({ kind: "revoked" });
+      return;
+    }
     setAccount({ kind: "account", session: current });
+    setClassroomState(null);
     await loadClassrooms(owner);
   }, [loadClassrooms]);
 
@@ -108,6 +142,11 @@ export default function StudentAccountPage() {
     setError("");
     try {
       await logoutStudentOidc();
+      accountRef.current = null;
+      classroomRevision.current += 1;
+      setClassroomState(null);
+      setStatus("");
+      setAccount({ kind: "revoked" });
       router.replace("/learn");
     } catch {
       setError("Não foi possível sair. Tente novamente.");
@@ -117,7 +156,6 @@ export default function StudentAccountPage() {
 
   return <div className={styles.accountPage}>
     <header className={styles.accountHeader}>
-      <p className={styles.eyebrow}>Minha conta</p>
       <h1 className={styles.title}>Minha conta</h1>
       <p className={styles.lead}>Sua conta de acesso, suas turmas e as preferências de estudo em um só lugar.</p>
     </header>
@@ -128,16 +166,17 @@ export default function StudentAccountPage() {
     {account.kind === "revoked" && <div className={styles.error} role="alert">
       <strong>Sua sessão de conta foi encerrada ou revogada.</strong>
       <p>Entre novamente para ver suas turmas. Nenhum cadastro deste dispositivo foi usado no lugar da sua conta.</p>
-      <Link href="/learn?account=1" className={styles.button}>Entrar novamente</Link>
+      <Link prefetch={false} href="/learn?account=1" className={styles.button}>Entrar novamente</Link>
     </div>}
     {account.kind === "error" && <div className={styles.error} role="alert">
       <strong>Não foi possível verificar sua conta.</strong>
-      <p>Confira sua conexão e recarregue a página.</p>
+      <p>Confira sua conexão e tente novamente.</p>
+      <button type="button" className={styles.academicSecondary} onClick={() => { setAccount({ kind: "loading" }); setAccountRetry(value => value + 1); }}>Tentar novamente</button>
     </div>}
     {account.kind === "none" && <section className={styles.accountPanel} aria-labelledby="account-signin-title">
       <h2 id="account-signin-title">Conta de acesso</h2>
       <p>Você está usando o acesso por código neste dispositivo. Entre com sua conta para ver suas turmas em qualquer aparelho.</p>
-      <Link href="/learn?account=1" className={styles.button}>Entrar com minha conta</Link>
+      <Link prefetch={false} href="/learn?account=1" className={styles.button}>Entrar com minha conta</Link>
     </section>}
 
     <div className={styles.accountGrid}>
@@ -156,7 +195,7 @@ export default function StudentAccountPage() {
       {session && <section className={styles.accountPanel} aria-labelledby="account-classrooms-title">
         <h2 id="account-classrooms-title">Minhas turmas</h2>
         {classroomsFailed ? <div role="alert"><p>Não foi possível consultar suas turmas.</p>
-          <button type="button" className={styles.button} onClick={() => { if (accountKey) void loadClassrooms(accountKey); }}>Tentar novamente</button></div>
+          <button type="button" className={styles.button} onClick={() => { if (accountKey) { setClassroomState(null); void loadClassrooms(accountKey); } }}>Tentar novamente</button></div>
           : classrooms === undefined ? <p role="status">Carregando turmas…</p>
             : classrooms === null ? <p>A lista de turmas por conta ainda não foi habilitada nesta instalação.</p>
               : classrooms.length === 0 ? <p>Nenhuma turma ativa foi encontrada para esta conta.</p>
@@ -184,7 +223,7 @@ export default function StudentAccountPage() {
         </>}
       </section>}
 
-      {session && classrooms !== null && <section className={styles.accountPanel} id="entrar-em-turma" aria-labelledby="account-join-title">
+      {session && Array.isArray(classrooms) && <section className={styles.accountPanel} id="entrar-em-turma" aria-labelledby="account-join-title">
         <h2 id="account-join-title">Entrar em outra turma</h2>
         <p>Cole o link enviado pelo professor. Você confirma a turma antes de entrar.</p>
         <JoinLinkEntryForm onToken={openLink} />
@@ -200,7 +239,7 @@ export default function StudentAccountPage() {
 
     <h2 className={styles.profileSectionHeading}>Cadastro e dispositivos</h2>
     {!profiles && <div className={`${styles.empty} ${styles.skeleton}`}>Carregando seu cadastro…</div>}
-    {profiles && profiles.length === 0 && <div className={styles.empty}><strong>Nenhum cadastro lembrado neste dispositivo.</strong><p>Entre em uma aula com a opção “Lembrar neste dispositivo” marcada. <Link href="/join">Participar de uma sessão</Link></p></div>}
+    {profiles && profiles.length === 0 && <div className={styles.empty}><strong>Nenhum cadastro lembrado neste dispositivo.</strong><p>Entre em uma aula com a opção “Lembrar neste dispositivo” marcada. <Link prefetch={false} href="/join">Participar de uma sessão</Link></p></div>}
     {profiles?.map((profile) => <StudentDeviceProfileForm
       key={profile.classroomId + ":" + profile.studentId}
       profile={profile}

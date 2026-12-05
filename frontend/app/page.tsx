@@ -59,14 +59,14 @@ const FAQ = [
       "Quando o acesso por conta está habilitado, o aluno entra com uma identidade verificada e utiliza o convite ou vínculo aprovado pelo professor. Após vinculado, pode acessar os conteúdos da turma sem repetir o código de cada aula.",
   },
   {
-    question: "XP e ranking contam como nota?",
+    question: "XP e placar contam como nota?",
     answer:
       "Não. São formas de reconhecer participação. Notas e avaliações formais seguem as regras da instituição e são definidas pelo professor.",
   },
   {
     question: "Quem vê os dados dos alunos?",
     answer:
-      "O professor das turmas às quais o aluno está vinculado. Na sessão da Arena, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação; o professor decide se o ranking aparece e se fica anônimo. Os detalhes estão na Política de Privacidade.",
+      "Os dados acadêmicos são acessados conforme as permissões da turma. Na Arena, o professor controla a exibição do placar; os modos disponíveis dependem da configuração da instalação. Os detalhes estão na Política de Privacidade.",
   },
   {
     question: "A Ramuvi funciona sem internet?",
