@@ -64,8 +64,11 @@
 }
 
 .dialog {
-  max-width: min(96vw, 1600px);
-  max-height: 96vh;
+  box-sizing: border-box;
+  width: min(96vw, 1600px);
+  max-width: calc(100vw - 16px);
+  max-height: 90vh;
+  max-height: 90dvh;
   padding: 0;
   border: 1px solid var(--ds-border);
   border-radius: 10px;
@@ -81,14 +84,14 @@
   display: grid;
   gap: .75rem;
   padding: 1rem;
-  justify-items: center;
+  min-width: 0;
 }
 
 .dialogImage {
   width: auto;
   height: auto;
-  max-width: 100%;
-  max-height: calc(96vh - 8rem);
+  max-width: none;
+  max-height: none;
   object-fit: contain;
 }
 
@@ -138,3 +141,14 @@
   color: var(--ds-text-secondary, var(--muted));
   font-size: .9em;
 }
+
+/* Reading detail: fit first, then true image sizing inside a bounded scrollport. */
+.zoomHint { display:block; padding:8px 4px; color:var(--ds-accent-text); font-size:.82em; font-weight:650; }
+.viewerToolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.viewerToolbar button { min-width:44px; min-height:44px; padding:6px 10px; font:inherit; color:var(--ds-text-primary); background:var(--ds-surface-raised); border:1px solid var(--ds-border); border-radius:8px; cursor:pointer; }
+.viewerToolbar button:disabled { opacity:.5; cursor:default; }
+.viewerToolbar .close { margin-inline-start:auto; }
+.viewerViewport { min-width:0; max-width:100%; overflow:auto; max-height:65vh; max-height:65dvh; overscroll-behavior:contain; border-radius:6px; }
+.viewerViewport .dialogImage { display:block; object-fit:contain; }
+.viewerViewport .dialogImage[data-zoom="100"] { max-height:65dvh; }
+.viewerViewport:focus-visible,.viewerToolbar button:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }

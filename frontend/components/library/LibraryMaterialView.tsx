@@ -1,5 +1,6 @@
 "use client";
 
+import ReaderTable from "@/components/study/ReaderTable";
 import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { useMemo } from "react";
 import type { SnapshotInteractive } from "@/lib/student-library-api";
@@ -48,12 +49,9 @@ export default function LibraryMaterialView({ material, resolveAsset, embedded =
     </header>
     {material.copyProtected && <p className={styles.readerProtectedNote}>A cópia deste material foi desativada por quem o compartilhou.</p>}
     {material.interactiveStatus === "UNAVAILABLE" && <p role="status">{material.interactiveNotice ?? "Simuladores indisponíveis."}</p>}
-    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks resolveAsset={resolveAsset} interactive={interactive} components={{
-      table: ({ children }) => <div className={styles.readerTableFrame}>
-        <p className={styles.readerTableHint} aria-hidden="true">Role lateralmente para consultar a tabela. Pelo teclado, use Tab e as setas.</p>
-        <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material com rolagem horizontal" tabIndex={0}><table>{children}</table></div>
-      </div>,
-    }}>{material.body}</SegmentedMarkdown></div>}
+    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks showDiagramSource={false} resolveAsset={resolveAsset} interactive={interactive} components={{
+      table: ReaderTable,
+      }}>{material.body}</SegmentedMarkdown></div>}
     {material.body && material.format !== "MARKDOWN" && <div className={styles.readerPlainText} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{material.body}</div>}
     {external && <div className={styles.readerSource}>
       <div><span>Referência externa</span><strong>{material.sourceLabel || new URL(external).hostname}</strong>

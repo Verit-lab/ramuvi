@@ -1,6 +1,7 @@
 "use client";
 
 import DeclarativeInteractiveRenderer from "@/components/DeclarativeInteractiveRenderer";
+import ReaderTable from "@/components/study/ReaderTable";
 import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { blockOutsideEditable } from "@/lib/copy-protection";
 import { safeExternalUrl } from "@/lib/content-links";
@@ -34,13 +35,8 @@ export default function JourneyContentReader({ content, resolveAsset }: {
     </p>}
     {content.body ? (isPlainText
       ? <div className={styles.readerPlainText}>{content.body}</div>
-      : <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks interactive={interactive} components={{
-        table: ({ children }) => <div className={styles.readerTableFrame}>
-          <p className={styles.readerTableHint} aria-hidden="true">Role lateralmente para consultar a tabela. Pelo teclado, use Tab e as setas.</p>
-          <div className={styles.readerTableScroll} role="region" aria-label="Tabela do material com rolagem horizontal" tabIndex={0}>
-            <table>{children}</table>
-          </div>
-        </div>,
+      : <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks showDiagramSource={false} interactive={interactive} components={{
+        table: ReaderTable,
       }} resolveAsset={resolveAsset}>{content.body}</SegmentedMarkdown></div>)
       : placements.length ? placements.map(item => <DeclarativeInteractiveRenderer key={item.slot} instanceKey={content.id + ":" + item.slot + ":" + item.revision} documentJson={item.documentJson}/>)
       : <div className={styles.readerEmpty}>Este conteúdo não possui texto incorporado.</div>}

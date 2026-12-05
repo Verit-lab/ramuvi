@@ -27,10 +27,11 @@ test("Journey filters are mobile-friendly and absent for a truly empty catalog",
 });
 
 test("Reader retains native semantic table with independently scrollable and keyboard reachable overflow", () => {
-  assert.match(reader, /table: \(\{ children \}\) => <div className=\{styles\.readerTableFrame\}/);
-  assert.match(reader, /className=\{styles\.readerTableScroll\} role="region"/);
-  assert.match(reader, /tabIndex=\{0\}/);
-  assert.match(reader, /<table>\{children\}<\/table>/);
+  const table = readFileSync("components/study/ReaderTable.tsx", "utf8");
+  assert.match(reader, /table: ReaderTable/);
+  assert.match(table, /className=\{styles\.readerTableScroll\} role="region"/);
+  assert.match(table, /tabIndex=\{0\}/);
+  assert.match(table, /<table>\{children\}<\/table>/);
   assert.match(css, /\.readerMarkdown \.readerTableScroll\{[^}]*overflow-x:auto/);
   assert.match(css, /\.readerMarkdown \.readerTableScroll th,[^\n]*\.readerMarkdown \.readerTableScroll td\{[^}]*overflow-wrap:normal;word-break:normal/);
 });

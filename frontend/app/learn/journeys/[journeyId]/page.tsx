@@ -26,22 +26,24 @@ function stateLabelFor(state: JourneyContentView["state"]) {
   return state === "COMPLETED" ? "Concluído" : state === "CURRENT" ? "Próximo conteúdo" : state === "AVAILABLE" ? "Disponível" : "Bloqueado";
 }
 
-function ContentRow({ journeyId, content, preview = false, teacherLocked = false }: { journeyId: string; content: JourneyContentView; preview?: boolean; teacherLocked?: boolean }) {
+function ContentRow({ journeyId, content, preview = false, teacherLocked = false, trail = false }: { journeyId: string; content: JourneyContentView; preview?: boolean; teacherLocked?: boolean; trail?: boolean }) {
   const locked = !preview && content.state === "LOCKED";
   const completed = !preview && content.state === "COMPLETED";
   const stateLabel = stateLabelFor(content.state);
   const chapterNotReleased = preview && teacherLocked;
-  const excerpt = contentStudyExcerpt(content.description, content.title);
-  const marker = preview ? <PendingIcon /> : content.state === "COMPLETED" ? <CheckIcon /> : content.state === "CURRENT" ? <CurrentIcon /> : locked ? <LockIcon /> : <PendingIcon />;
+  const excerpt = !trail && contentStudyExcerpt(content.description, content.title);
+  const marker = preview || content.state === "CURRENT" || content.state === "AVAILABLE" ? <CurrentIcon /> : completed ? <CheckIcon /> : locked ? <LockIcon /> : <PendingIcon />;
   const lockedHint = teacherLocked ? "Aguarde a liberação deste capítulo pelo professor." : "Conclua o conteúdo anterior para avançar.";
+  const action = completed ? "Revisar" : preview ? "Abrir conteúdo" : content.state === "CURRENT" ? "Abrir conteúdo" : "Abrir";
   const body = <>
     <span className={`${styles.studyMarker} ${styles[`studyMarker${preview ? "AVAILABLE" : content.state}`]}`} aria-hidden="true">{marker}</span>
     <span className={styles.studyContentText}><strong>{content.title}</strong>{excerpt && <span>{excerpt}</span>}{!preview && <small>{locked ? `${stateLabel} · ${lockedHint}` : stateLabel}</small>}{chapterNotReleased && <small>Capítulo ainda não liberado</small>}</span>
-    <span className={`${styles.studyContinue} ${completed ? styles.studyReviewIcon : ""}`} title={completed ? "Revisar" : undefined}>{preview ? "Abrir" : content.state === "CURRENT" ? "Abrir conteúdo" : content.state === "AVAILABLE" ? "Abrir" : completed ? <><ReviewIcon /><span className={styles.studyVisuallyHidden}>Revisar</span></> : ""}</span>
+    {!locked && <span className={styles.studyContinue}>{trail ? action : <>{completed ? <ReviewIcon /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>}<span className={styles.studyVisuallyHidden}>{action}</span></>}</span>}
   </>;
+  const className = `${trail ? styles.studyTrailNode : styles.studyContentRow} ${locked ? styles.studyContentLocked : !preview && content.state === "CURRENT" ? styles.studyContentCurrent : ""}`;
   return locked
-    ? <div className={`${styles.studyContentRow} ${styles.studyContentLocked}`} aria-disabled="true">{body}</div>
-    : <Link prefetch={false} className={`${styles.studyContentRow} ${!preview && content.state === "CURRENT" ? styles.studyContentCurrent : ""}`} href={`/learn/journeys/${journeyId}/content/${content.id}${preview ? "?preview=teacher" : ""}`}>{body}</Link>;
+    ? <div className={className} aria-disabled="true">{body}</div>
+    : <Link prefetch={false} className={className} href={`/learn/journeys/${journeyId}/content/${content.id}${preview ? "?preview=teacher" : ""}`}>{body}</Link>;
 }
 
 function learnerJourneyDescription(description: string | null | undefined) {
@@ -158,16 +160,16 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
   const currentExcerpt = current ? contentStudyExcerpt(current.content.description, current.content.title) : "";
   const contentCount = (total: number) => `${total} ${total === 1 ? "conteúdo" : "conteúdos"}`;
   const percent = progressBarAttributes(journey.progress.percent, "Progresso da jornada")["aria-valuenow"];
-  return <div className={styles.studyView} data-teacher-preview={teacherPreview ? "true" : undefined}>
+  return <div className={`${styles.studyView} ${styles.journeyRefined}`} data-teacher-preview={teacherPreview ? "true" : undefined}>
     {teacherPreview && <div className={styles.teacherPreviewBar}><span><strong>ⓘ Prévia do professor</strong><span className={styles.previewDetail}> · sem registrar progresso</span></span><a href={`/teach?journey=${encodeURIComponent(journeyId)}`}>Editar jornada</a></div>}
-    {backLink}
     <header className={styles.studyHeader}>
-      <div><p className={styles.eyebrow}>Jornada de estudo</p><h1 className={styles.studyTitle}>{journey.title}</h1>{learnerJourneyDescription(journey.description) && <p className={styles.studyLead}>{learnerJourneyDescription(journey.description)}</p>}</div>
+      <div className={styles.journeyTitleRow}><Link prefetch={false} href={backHref} className={styles.journeyBackIcon} aria-label="Voltar para Jornadas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></Link><h1 className={styles.studyTitle}>{journey.title}</h1></div>
+      {learnerJourneyDescription(journey.description) && <p className={styles.studyLead}>{learnerJourneyDescription(journey.description)}</p>}
       {!teacherPreview && <div className={styles.studyProgressNumber}><strong>{percent}%</strong><span>concluído</span></div>}
     </header>
     {!teacherPreview && <><div className={styles.studyProgressTrack} {...progressBarAttributes(journey.progress.percent, "Progresso da jornada")}><span style={{ width: `${percent}%` }} /></div>
     <div className={styles.studyProgressMeta}><span>{journey.progress.completedContents} de {journey.progress.totalContents} conteúdos concluídos</span><span className={styles.studyProgressCompactPercent}>{percent}%</span></div>
-    {current && <Link prefetch={false} className={styles.studyResume} href={`/learn/journeys/${journey.id}/content/${current.content.id}`}><span className={styles.resumeIcon}><CurrentIcon /></span><span><small>PRÓXIMO CONTEÚDO · {current.moduleTitle}</small><strong>{current.content.title}</strong>{currentExcerpt && <em>{currentExcerpt}</em>}</span><b>Abrir conteúdo</b></Link>}
+    {current && journey.progress.totalContents > 1 && !showTrail && <Link prefetch={false} className={styles.studyResume} href={`/learn/journeys/${journey.id}/content/${current.content.id}`}><span className={styles.resumeIcon}><CurrentIcon /></span><span><small>PRÓXIMO CONTEÚDO · {current.moduleTitle}</small><strong>{current.content.title}</strong>{currentExcerpt && <em>{currentExcerpt}</em>}</span><b>Abrir conteúdo</b></Link>}
     {journey.progress.totalContents > 0 && journey.progress.completedContents === journey.progress.totalContents && <div className={styles.studyComplete}><span><CheckIcon /></span><div><small>JORNADA CONCLUÍDA</small><strong>Você concluiu todos os conteúdos.</strong></div></div>}</>}
 
     <div className={styles.studyModulesToolbar}>
@@ -183,13 +185,13 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
       const teacherLocked = journey.releasedChapterCount != null && moduleIndex >= journey.releasedChapterCount;
       return <li className={styles.studyTrailChapter} key={moduleKeys[moduleIndex]}>
         <header className={styles.studyTrailChapterHeader}>
-          <div><span>Capítulo {String(moduleIndex + 1).padStart(2, "0")}</span><h2>{journeyModule.title}</h2></div>
+          <div>{journey.modules.length > 1 && <span>Capítulo {String(moduleIndex + 1).padStart(2, "0")}</span>}<h2>{journeyModule.title}</h2></div>
           <span>{teacherPreview ? contentCount(progress.total) : teacherLocked ? `${contentCount(progress.total)} · Bloqueado` : `${progress.completed}/${progress.total} concluídos`}</span>
         </header>
         {journeyModule.contents.length === 0 ? <p className={styles.studyLead}>Nenhum conteúdo neste capítulo.</p> :
           <ol className={styles.studyTrailSteps} data-trail-layout={progress.total === 1 ? "single" : progress.total === 2 ? "vertical" : "zigzag"} aria-label={`Conteúdos de ${journeyModule.title}`}>
             {journeyModule.contents.map((content, index) => <li key={content.id} className={styles.studyTrailStep}>
-              <ContentRow journeyId={journey.id} content={content} preview={teacherPreview} teacherLocked={teacherLocked} />
+              <ContentRow journeyId={journey.id} content={content} preview={teacherPreview} teacherLocked={teacherLocked} trail />
               {index < journeyModule.contents.length - 1 && <svg className={styles.studyTrailConnector} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 <path d={progress.total === 2 ? "M50 0 V30" : "M25 0 C25 15 75 15 75 30"} fill="none" vectorEffect="non-scaling-stroke" />
               </svg>}
@@ -199,16 +201,15 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
       </li>;
     })}</ol> : <div className={styles.studyModules}>{journey.modules.map((journeyModule, moduleIndex) => {
       const progress = moduleProgress(journeyModule.contents);
-      const done = !teacherPreview && progress.total > 0 && progress.completed === progress.total;
       const moduleKey = moduleKeys[moduleIndex];
       const collapsed = collapsedModules.has(moduleKey);
       const hasCurrent = !teacherPreview && journeyModule.contents.some((content) => content.state === "CURRENT");
       return <section className={`${styles.studyModule} ${collapsed ? styles.studyModuleCollapsed : ""} ${hasCurrent ? styles.studyModuleActive : ""}`} key={moduleKey} aria-labelledby={`module-${moduleIndex}`}>
-        <div className={`${styles.studyModuleIndex} ${done ? styles.studyModuleIndexDone : ""} ${hasCurrent ? styles.studyModuleIndexCurrent : ""}`}>{done ? <CheckIcon /> : hasCurrent ? <CurrentIcon /> : <span>{String(moduleIndex + 1).padStart(2, "0")}</span>}</div>
+
         <div className={styles.studyModuleBody}>
           <header className={styles.studyModuleHeader}>
             <button type="button" className={styles.studyModuleToggle} onClick={() => toggleModule(moduleKey)} aria-expanded={!collapsed} aria-controls={`module-contents-${moduleIndex}`}>
-              <span className={styles.studyModuleHeading}><h2 id={`module-${moduleIndex}`}>{journeyModule.title}</h2>{journeyModule.description && <p>{journeyModule.description}</p>}</span>
+              <span className={styles.studyModuleHeading}><h2 id={`module-${moduleIndex}`}>{journey.modules.length > 1 && <span className={styles.journeyChapterNumber} aria-hidden="true">{String(moduleIndex + 1).padStart(2,"0")} · </span>}{journeyModule.title}</h2>{journeyModule.description && <p>{journeyModule.description}</p>}</span>
               <span className={styles.studyModuleMeta}><span className={styles.studyModuleCount}>{teacherPreview ? contentCount(progress.total) : `${progress.completed}/${progress.total}`}</span><span className={styles.studyModuleChevron} aria-hidden="true"><ChevronIcon collapsed={collapsed} /></span></span>
             </button>
           </header>

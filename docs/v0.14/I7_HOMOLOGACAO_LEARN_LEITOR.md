@@ -1,0 +1,14 @@
+# Homologação v0.14 — Learn: percurso e leitura móvel
+
+05/12/2026. Base 663293e5. Correção da homologação visual, incluindo refinamento anterior que permanecia local sem aceite.
+
+- Lista: remove coluna/linha de numeração, número inline apenas com vários capítulos; linha em largura útil integral, ação por chevron com nome acessível, estados e recolhimento preservados. Título/retorno integrados, faixa de prévia compacta, controle Lista/Trilha segmentado. Atalho de retomada não duplica o nó atual na Trilha ou em jornada de conteúdo único.
+- Trilha: componente de nó circular sem card, título central abaixo, sem trecho longo, ação textual e estado semântico; 1/2 central, 3+ alternado, conector decorativo entre passos. Mesmo ContentRow autoriza somente links já permitidos; nenhuma mutação de progresso por alternar visualização, preferência e prévia preservadas.
+- Learn: lockup vetorial aprovado não alterado; cor explícita --ds-text-primary em vez de cor de link herdada; alinhamento do cabeçalho e safe-area superior, gutters móveis de 16px.
+- Tabelas Markdown dos leitores Learn: duas colunas refluem em largura útil no mobile, código inline pode quebrar visualmente sem alterar texto. Matrizes largas continuam semanticamente tabelas, scroll local e botão Ampliar tabela com dialog nativo e retorno de foco. Teach mantém seu leitor e comportamento.
+- ContentImage: modal compartilhado com ajuste inicial à tela, zoom 100–400% em passos de 50%, rolagem interna nos dois eixos e retorno de foco; Mermaid com indicação Ampliar diagrama. Preserva renderização como imagem blob e política de mídia existente. Não adiciona dependências.
+- SafeMarkdown/SegmentedMarkdown: showDiagramSource default true; false em JourneyContentReader e LibraryMaterialView (inclui prévia discente e leitura desses componentes offline). Oculta código de Mermaid renderizado e de fallback, mantém aviso de erro e código pedagógico ordinário. Não é DRM nem fronteira de autorização. Sem nova configuração persistida por material: avaliar necessidade após uso, evitar migration/snapshot/política adicional na v0.14.
+- Imagens ausentes referenciadas como !nome.jpg são problema de importação/vínculo do material real; não inventar imagens, não suprimir referências nem modificar conteúdo persistido. Não alterado nesta fatia.
+
+## Evidência
+758 unitários, lint estrito, TypeScript, build aprovados. 60/60 E2E da suíte verified-journey-i3 em Chromium/WebKit; segunda rodada 18/18 após testes de geometria do lockup, lista sem indentação, nó sem fundo/card, tabela 2 colunas, zoom e modal, além de regressões Biblioteca e projetor. 68 casos distintos (10 reexecutados), não somar 60+18 como distintos. Testes de backend simulado, não dispositivo físico. Logs /tmp/ramuvi-reader-refine-{lint,type,unit,build,browser}.log e /tmp/ramuvi-reader-final-{lint,type,build,browser}.log. Proteções e dados do backend preservados. Candidata para aceite humano na homologação; não aprova produção.

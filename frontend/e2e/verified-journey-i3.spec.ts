@@ -519,6 +519,29 @@ test("I7 homologation: compact trail centers one or two contents, keeps longer c
   expect(state.legacy).toBe(0);
 });
 
+test("I7 reader: two-column reference fits mobile and opens a full-size native table", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  const body="| Objetivo | Comando |\n| --- | --- |\n| Salvar alterações | `git add . && git commit -m mensagem && git push` |\n| Consultar | `"+ "identificador".repeat(16)+"` |";
+  await page.route("**/api/student-account/study/journeys/"+journeyId+"/contents/"+contentId,route=>route.fulfill({json:{id:contentId,title:"Consulta rápida",description:null,state:"CURRENT",resourceId:null,body,format:"MARKDOWN",sourceUrl:null,sourceLabel:null,hasExternalSource:false,copyProtected:true}}));
+  await page.goto("/learn/journeys/"+journeyId+"/content/"+contentId);
+  const region=page.getByRole("region",{name:"Tabela do material com rolagem horizontal"});
+  await expect(region.getByRole("table")).toBeVisible();
+  for(const width of [320,360,390,430,768]){
+    await page.setViewportSize({width,height:844});
+    expect(await region.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:390,height:844});
+  const trigger=page.getByRole("button",{name:"Ampliar tabela"});
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Tabela ampliada"});
+  await expect(dialog.getByRole("table")).toContainText("git add .");
+  await dialog.getByRole("button",{name:"Fechar"}).click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de conteúdo", async ({ page }, testInfo) => {
   const state = { completed: false, writes: 0, legacy: 0 };
   await mockAccount(page.context(), state);
@@ -563,6 +586,20 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
   const diagram = article.getByRole("img",{name:"Fluxo de consulta"});
   await article.getByRole("figure",{name:"Fluxo de consulta"}).scrollIntoViewIfNeeded();
   await expect(diagram).toBeVisible({timeout:20000});
+  await expect(article.getByText("Código do diagrama",{exact:true})).toHaveCount(0);
+  await article.getByRole("button",{name:"Ampliar Fluxo de consulta"}).click();
+  const diagramDialog=page.getByRole("dialog",{name:"Fluxo de consulta"});
+  await expect(diagramDialog).toBeVisible();
+  await diagramDialog.getByRole("button",{name:"Aumentar zoom"}).click();
+  await expect(diagramDialog.getByRole("button",{name:"Ajustar à tela"})).toContainText("150%");
+  await expect.poll(()=>diagramDialog.getByRole("region",{name:"Imagem ampliada com rolagem"}).evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await diagramDialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await expect(diagramDialog).toBeHidden();
+  await article.getByRole("button",{name:"Ampliar tabela",exact:true}).click();
+  const tableDialog=page.getByRole("dialog",{name:"Tabela ampliada"});
+  await expect(tableDialog.getByRole("table")).toBeVisible();
+  await tableDialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await expect(tableDialog).toBeHidden();
   await article.getByText("Ver resposta",{exact:true}).click();
   await expect(article.getByText("Resposta estática",{exact:true})).toBeVisible();
   await expect(table.getByRole("table")).toBeVisible();
@@ -677,10 +714,51 @@ test("I4.R2: preview Lista/Trilha is presentation-only and cleans imported descr
   const row=page.getByRole("link",{name:/Git e GitHub.*Consulta rápida/});
   const expected="/learn/journeys/"+journeyId+"/content/"+contentId+"?preview=teacher";
   await expect(row).toHaveAttribute("href",expected);
+  await page.setViewportSize({width:390,height:844});
+  for(const theme of ["light","dark"]){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    const listLayout=await row.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      const heading=el.closest("section")!.getBoundingClientRect();
+      const header=el.ownerDocument.querySelector("header:has(a[aria-label='Ramuvi Learn — início dos estudos'])")!;
+      const brand=header.querySelector("a[aria-label='Ramuvi Learn — início dos estudos']")!;
+      const account=header.querySelector("a[aria-label='Minha conta']")!;
+      const svg=brand.querySelector("svg")!;
+      const reference=document.createElement("span");
+      reference.style.color="var(--ds-text-primary)";
+      brand.append(reference);
+      const color=getComputedStyle(reference).color;
+      reference.remove();
+      const b=brand.getBoundingClientRect(),a=account.getBoundingClientRect();
+      return {indent:r.left-heading.left, widthDifference:heading.width-r.width,
+        brandColor:getComputedStyle(svg).color,expectedColor:color,
+        verticalDelta:Math.abs(b.top+b.height/2-a.top-a.height/2)};
+    });
+    expect(Math.abs(listLayout.indent)).toBeLessThanOrEqual(1);
+    expect(Math.abs(listLayout.widthDifference)).toBeLessThanOrEqual(1);
+    expect(listLayout.brandColor).toBe(listLayout.expectedColor);
+    expect(listLayout.verticalDelta).toBeLessThanOrEqual(1);
+  }
   await picker.getByRole("button",{name:"Trilha"}).click();
   const trail=page.getByRole("list",{name:"Trilha da jornada"});
   await expect(trail).toBeVisible();
-  await expect(trail.getByRole("link",{name:/Git e GitHub.*Consulta rápida/})).toHaveAttribute("href",expected);
+  await expect(trail.getByRole("link",{name:/Git e GitHub/})).toHaveAttribute("href",expected);
+  await expect(trail.getByText(/Consulta rápida/)).toHaveCount(0);
+  const node=trail.getByRole("link",{name:/Git e GitHub/});
+  const visual=await node.evaluate(el=>{
+    const marker=el.firstElementChild!.getBoundingClientRect();
+    const title=el.querySelector("strong")!.getBoundingClientRect();
+    const css=getComputedStyle(el);
+    return {background:css.backgroundColor,border:css.borderTopWidth,
+      markerSize:marker.width,markerHeight:marker.height,vertical:marker.bottom<=title.top,
+      aligned:Math.abs(marker.left+marker.width/2-title.left-title.width/2)};
+  });
+  expect(visual.background).toBe("rgba(0, 0, 0, 0)");
+  expect(visual.border).toBe("0px");
+  expect(visual.markerSize).toBeGreaterThanOrEqual(44);
+  expect(visual.markerSize).toBe(visual.markerHeight);
+  expect(visual.vertical).toBe(true);
+  expect(visual.aligned).toBeLessThanOrEqual(1);
   await expect(trail.getByText("Capítulo ainda não liberado")).toBeVisible();
   await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveCount(0);
   for(const width of [320,390,768,1024,1440,1920]){
@@ -688,7 +766,7 @@ test("I4.R2: preview Lista/Trilha is presentation-only and cleans imported descr
     for(const theme of ["light","dark"]){
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
-      const rect=await row.boundingBox();
+      const rect=await trail.getByRole("link",{name:/Git e GitHub/}).boundingBox();
       expect(rect!.height).toBeGreaterThanOrEqual(44);
     }
   }
