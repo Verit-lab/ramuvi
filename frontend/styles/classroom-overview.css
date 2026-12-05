@@ -71,10 +71,6 @@
   font-size: var(--button-font);
   font-weight: var(--button-weight);
 }
-.overview-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-}
 .overview-metrics .metric {
   min-height: 3.3rem;
   padding: var(--space-2) var(--space-3);
@@ -104,12 +100,6 @@
 .overview-toolbar {
   display: block;
 }
-.overview-toolbar-main {
-  display: grid;
-  grid-template-columns: auto minmax(16rem, 1fr) minmax(10.5rem, 12rem);
-  align-items: center;
-  gap: var(--space-3);
-}
 .segmented-control {
   box-sizing: border-box;
   min-height: var(--control-height);
@@ -136,6 +126,9 @@
 }
 .overview-search {
   box-sizing: border-box;
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:8px; padding:0 10px; border:1px solid var(--ds-border);
+  transition:background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
   min-width: 0;
   min-height: var(--control-height);
   border-radius: var(--control-radius);
@@ -151,21 +144,14 @@
   color: var(--ds-text-tertiary);
 }
 .overview-search input {
+  min-width:0; height:40px; padding:0; border:0; outline:0; background:transparent;
   color: var(--ds-text-primary);
   font-size: var(--control-font);
 }
 .overview-search button {
-  border: 0;
+  display:grid; place-items:center; border:0; border-radius:var(--radius-sm);
   background: var(--ds-surface-hover);
   color: var(--ds-text-secondary);
-}
-.overview-sort {
-  min-width: 0;
-  width: 100%;
-  height: var(--control-height);
-  border-radius: var(--control-radius);
-  font-size: var(--control-font);
-  font-weight: var(--font-regular);
 }
 .overview-results-meta {
   min-height: 1.75rem;
@@ -203,15 +189,6 @@
   margin: 0 0 var(--space-2);
   color: var(--ds-text-secondary);
   font-size: var(--font-size-sm);
-}
-.classroom-card-grid {
-  width: 100%;
-  display: grid;
-  /* Cap the five-card row on ultrawide without stretching any card beyond 380px. */
-  max-width: min(100%, calc(5 * 23.75rem + 4 * var(--space-3)));
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--space-3);
 }
 .overview-class-card {
   position: relative;
@@ -429,11 +406,6 @@
 .classroom-card-menu > button.danger > span {
   color: var(--ds-danger-text);
 }
-@media (max-width: 80rem) {
-  .classroom-card-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 /* On wider desktops, the professor popover should not partially cover
    the 'Nova turma' action immediately underneath the topbar. */
 @media (min-width: 48rem) {
@@ -442,24 +414,9 @@
     right: calc(100% + var(--space-3));
   }
 }
-@media (max-width: 55rem) {
-  .classroom-card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 70rem) {
   .contextual-topbar {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
-  }
-  .overview-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-toolbar-main {
-    grid-template-columns: 1fr minmax(10.5rem, 12rem);
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-column: 1 / -1;
-    width: fit-content;
   }
 }
 @media (max-width: 45rem) {
@@ -482,28 +439,8 @@
   .overview-new-classroom {
     width: 100%;
   }
-  .overview-metrics {
-    grid-template-columns: 1fr 1fr;
-  }
-  .overview-toolbar-main {
-    grid-template-columns: 1fr;
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-column: auto;
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .classroom-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .overview-class-card-open {
     min-height: 11.5rem;
-  }
-}
-@media (max-width: 36rem) {
-  .classroom-card-grid {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 32.5rem) {
@@ -515,12 +452,6 @@
   }
   .overview-page-header h1 {
     font-size: var(--font-size-2xl);
-  }
-  .overview-metrics {
-    grid-template-columns: 1fr;
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-template-columns: 1fr;
   }
   .overview-results-meta {
     align-items: flex-start;
@@ -614,18 +545,16 @@
 
 /* Signature v2: continuous color field, large curves and independent actions.
    The approved reference is the layout contract, not just a color treatment. */
+/* Only OverviewView owns this grid. Signature preview keeps its own layout. */
 .overview-page .classroom-card-grid {
-  max-width: none;
-  grid-template-columns: repeat(3, minmax(0, 42rem));
+  display:grid; width:100%; max-width:none; gap:var(--space-3);
+  align-items:stretch; grid-template-columns:repeat(2,minmax(0,42rem));
 }
-@media (max-width: 112rem) {
-  .overview-page .classroom-card-grid { grid-template-columns: repeat(2, minmax(0, 42rem)); }
-}
-@media (max-width: 72rem) {
-  .overview-page .classroom-card-grid { grid-template-columns: minmax(0, 42rem); }
+@media (max-width:72rem) {
+  .overview-page .classroom-card-grid { grid-template-columns:minmax(0,42rem); }
 }
 .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) {
-  grid-template-columns: minmax(0, 42rem);
+  grid-template-columns:minmax(0,42rem);
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card {
   --signature-field: var(--ds-surface-raised);
@@ -931,3 +860,91 @@
 .overview-page .overview-search input::-webkit-search-cancel-button { display:none; }
 .overview-page .overview-search button { min-width:32px; min-height:32px; }
 .overview-page .overview-empty-filter { overflow-wrap:anywhere; }
+
+
+/* Catalog layout is owned here across all viewport sizes. */
+.overview-page .overview-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+.overview-page .overview-toolbar-main {
+  display:grid; min-width:0; width:100%; align-items:center;
+  grid-template-columns:minmax(0,1fr) 44px 44px; gap:8px;
+}
+.overview-page .overview-toolbar-main .overview-search { grid-column:1; grid-row:1; min-height:44px; }
+.overview-page .overview-toolbar-main > [data-status-filter="filter"] { grid-column:2; grid-row:1; }
+.overview-page .overview-toolbar-main > [data-status-filter="sort"] { grid-column:3; grid-row:1; }
+@media (max-width:70rem) {
+  .overview-page .overview-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:640px) {
+  .overview-page { gap: 14px; }
+  .overview-page .overview-page-header { flex-direction: row; align-items: center; gap: 8px; }
+  .overview-page-header > div { min-width: 0; }
+  .overview-page-header .eyebrow { display: block; font-size: var(--font-size-2xs); line-height: 1.4; overflow-wrap: anywhere; }
+  .overview-page-header h1 { font-size: 1.4rem; }
+  .overview-page .overview-new-classroom { width: auto; min-height: 44px; padding-inline: 12px; white-space: nowrap; }
+  .overview-page .overview-metrics {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 0;
+    border-block: 1px solid var(--ds-border);
+  }
+  .overview-page .overview-metrics .metric {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+    gap: 2px; padding: 6px 8px; min-width: 0; min-height: 48px;
+    border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  .overview-page .overview-metrics .metric:nth-child(-n+2) { border-bottom: 1px solid var(--ds-border); }
+  .overview-page .overview-metrics .metric:nth-child(odd) { border-right: 1px solid var(--ds-border); }
+  .overview-page .overview-metrics .metric span { font-size: var(--font-size-2xs); letter-spacing: 0; text-transform: none; }
+  .overview-page .overview-metrics .metric strong { font-size: 1.05rem; margin: 0; flex-shrink: 0; }
+  .overview-page .overview-results-meta { flex-direction: row; align-items: center; margin: 0; min-height: 0; }
+}
+@media (max-width:32.5rem) {
+  .overview-page .overview-metrics .metric span,
+  .overview-page .overview-metrics .metric small { overflow-wrap:anywhere; line-height:1.3; }
+}
+/* Desktop catalog: shared canvas, compact global metrics and intrinsic tracks. */
+@media (min-width:1200px) {
+  .overview-page .overview-metrics {
+    grid-template-columns:repeat(4,minmax(0,1fr)); gap:0;
+    border-block:1px solid var(--ds-border-subtle);
+  }
+  .overview-page .overview-metrics .metric {
+    position:relative; display:grid; grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto; align-content:center; align-items:center;
+    gap:2px var(--space-3); min-height:60px;
+    padding:var(--space-2) var(--space-4);
+    border:0; border-radius:0; background:transparent; box-shadow:none;
+  }
+  .overview-page .overview-metrics .metric + .metric { border-inline-start:1px solid var(--ds-border-subtle); }
+  .overview-page .overview-metrics .metric:first-child { padding-inline-start:0; }
+  .overview-page .overview-metrics .metric > strong {
+    grid-column:1; grid-row:1 / 3; font-size:var(--font-size-2xl); font-variant-numeric:tabular-nums;
+  }
+  .overview-page .overview-metrics .metric > span {
+    grid-column:2; grid-row:1; text-transform:none; letter-spacing:0; font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-metrics .metric small {
+    position:static; grid-column:2; grid-row:2; width:auto; height:auto; margin:0;
+    overflow:visible; clip-path:none; white-space:normal; font-size:var(--font-size-2xs); color:var(--ds-text-secondary);
+  }
+  .overview-page .overview-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); justify-content:space-between; }
+  .overview-page .overview-toolbar-main {
+    flex:0 1 42rem; max-width:100%; width:min(100%,42rem); grid-template-columns:minmax(0,1fr) 44px 44px;
+  }
+  .overview-page .overview-results-meta[data-filtered="false"] {
+    position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; white-space:normal;
+  }
+  .overview-page .classroom-card-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,30rem),1fr)); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) { grid-template-columns:minmax(0,42rem); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:nth-child(2)):not(:has(> .overview-class-card:nth-child(3))) {
+    grid-template-columns:repeat(2,minmax(0,42rem));
+  }
+  .overview-page .overview-class-card { max-width:42rem; }
+  .overview-page .overview-class-access-label {
+    display:inline; visibility:hidden; margin-inline-start:auto; color:var(--ds-accent-text); font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-access-label { visibility:visible; }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-card-corner path:first-child { fill-opacity:.22; }
+  @media (hover:hover) and (pointer:fine) {
+    .overview-page .overview-class-card-open:hover .overview-class-access-label { visibility:visible; }
+  }
+}

@@ -1,4 +1,4 @@
-/* iOS/mobile reflow for Arena live and teacher overview.
+/* iOS/mobile reflow for Arena live and shared application surfaces.
  * Loaded after the legacy CSS so viewport-specific layout can override desktop tracks.
  * Do not hide overflowing content at document level: reflow the components instead.
  */
@@ -162,42 +162,6 @@
   }
 }
 
-@media (max-width: 32.5rem) {
-  .overview-page .overview-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .65rem;
-  }
-
-  .overview-page .overview-metrics .metric {
-    min-width: 0;
-    min-height: 0;
-    padding: .8rem;
-  }
-
-  .overview-page .overview-metrics .metric span,
-  .overview-page .overview-metrics .metric small {
-    overflow-wrap: anywhere;
-    line-height: 1.3;
-  }
-
-  .overview-page .overview-metrics .metric strong {
-    font-size: clamp(1.4rem, 5vw, 1.9rem);
-    margin: .4rem 0;
-  }
-
-  .overview-page .overview-toolbar-main .segmented-control {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .overview-page .overview-toolbar-main .segmented-control button {
-    min-width: 0;
-    padding-inline: .15rem;
-    font-size: .75rem;
-    white-space: nowrap;
-  }
-
-}
-
 /* iOS: fixed-height navigation, compact profile and single-column session rail. */
 @media (max-width: 48rem) {
   .arena-content-full .arena-context-rail {
@@ -275,15 +239,6 @@
     min-width: 2.75rem;
     margin: 0;
     justify-self: end;
-  }
-
-  /* Keep all three status filters on one line at narrow phone widths. */
-  .overview-page .overview-toolbar-main .segmented-control {
-    width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .overview-page .overview-toolbar-main .segmented-control button:first-child {
-    grid-column: auto;
   }
 
   /* Cards should be content-sized rather than enforcing desktop-height whitespace. */

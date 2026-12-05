@@ -149,16 +149,16 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 /* Incremento 9.1 — Visão geral do sistema + Home contextual da turma */
 .overview-heading{background:linear-gradient(120deg,color-mix(in srgb, var(--ds-accent) 7%, transparent),transparent 58%),var(--surface)}
-.overview-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-.overview-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+
+
 .segmented-control{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--ds-surface-control)}.segmented-control button{border:0;background:transparent;color:var(--muted);border-radius:7px;padding:8px 10px;font-size:var(--font-size-2xs);font-weight:800}.segmented-control button span{margin-left:5px;color:var(--ds-text-tertiary)}.segmented-control button.active{background:color-mix(in srgb, var(--ds-accent) 9%, transparent);color:var(--accent-2)}.segmented-control button.active span{color:var(--ds-accent-text)}
 .icon-action{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,.018);color:var(--muted);font-size:14px}.icon-action:hover{border-color:color-mix(in srgb, var(--ds-accent) 25%, transparent);color:var(--accent-2);background:color-mix(in srgb, var(--ds-accent) 5%, transparent)}
 .hero-actions{display:flex;align-items:center;gap:9px;position:relative;z-index:2}.context-warning{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid rgba(255,188,88,.22);border-radius:11px;padding:12px 14px;background:rgba(255,188,88,.055)}.context-warning strong,.context-warning span{display:block}.context-warning strong{font-size:11px;color:#ffd18c}.context-warning span{margin-top:3px;font-size:9px;color:var(--muted)}
 .field{display:flex;flex-direction:column;gap:6px}.field>span{font-size:10px;color:var(--muted);font-weight:750}.button.small{padding:7px 10px;font-size:9px}.button.danger{border-color:rgba(255,107,115,.45);background:var(--ds-danger-fill);color:#fff}.wizard-steps{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:20px}.wizard-steps>div{display:flex;align-items:center;gap:9px;color:var(--muted)}.wizard-steps>div>span{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;border:1px solid var(--border);font-size:10px;font-weight:900}.wizard-steps strong,.wizard-steps small{display:block}.wizard-steps strong{font-size:10px}.wizard-steps small{margin-top:2px;font-size:8px;color:var(--muted)}.wizard-steps>i{width:48px;height:1px;background:var(--border)}.wizard-steps>div.active{color:var(--accent-2)}.wizard-steps>div.active>span,.wizard-steps>div.done>span{border-color:color-mix(in srgb, var(--ds-accent) 35%, transparent);background:color-mix(in srgb, var(--ds-accent) 9%, transparent);color:var(--ds-accent-text)}
 .class-status-control{display:flex;align-items:center;justify-content:space-between;gap:18px;border:1px solid var(--border);border-radius:10px;padding:12px}.class-status-control strong,.class-status-control small{display:block}.class-status-control strong{font-size:11px}.class-status-control small{margin-top:4px;color:var(--muted);font-size:9px;line-height:1.45}.status-toggle{min-width:82px;border:1px solid var(--border);border-radius:999px;padding:8px 12px;background:var(--ds-surface-control);color:var(--muted);font-size:9px;font-weight:850}.status-toggle.active{border-color:color-mix(in srgb, var(--ds-accent) 28%, transparent);background:color-mix(in srgb, var(--ds-accent) 8%, transparent);color:var(--ds-accent-text)}.inline-note{border:1px solid var(--border);border-radius:9px;padding:10px 12px;color:var(--muted);font-size:9px;line-height:1.5}.inline-note.warning{border-color:rgba(255,188,88,.2);background:rgba(255,188,88,.04);color:var(--ds-warning-text)}.danger-zone{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:6px;border:1px solid rgba(255,107,115,.18);border-radius:11px;padding:13px;background:rgba(255,107,115,.035)}.danger-zone strong{font-size:10px;color:var(--ds-danger-text)}.danger-zone p{max-width:460px;margin:4px 0 0;color:var(--muted);font-size:9px;line-height:1.45}.confirm-actions{display:flex;gap:7px;white-space:nowrap}.student-manager-entry{align-items:start}
 
-@media (max-width:820px){.overview-metrics{grid-template-columns:1fr 1fr}.hero-actions{width:100%;align-items:stretch;flex-direction:column}.hero-actions .button{width:100%}.danger-zone,.class-status-control,.context-warning{align-items:flex-start;flex-direction:column}.wizard-steps{grid-template-columns:1fr}.wizard-steps>i{display:none}}
-@media (max-width:520px){.overview-metrics{grid-template-columns:1fr}.segmented-control{display:grid;grid-template-columns:1fr 1fr;width:100%}.segmented-control button:first-child{grid-column:1/-1}.confirm-actions{width:100%;flex-direction:column}.confirm-actions .button{width:100%}}
+@media (max-width:820px){.hero-actions{width:100%;align-items:stretch;flex-direction:column}.hero-actions .button{width:100%}.danger-zone,.class-status-control,.context-warning{align-items:flex-start;flex-direction:column}.wizard-steps{grid-template-columns:1fr}.wizard-steps>i{display:none}}
+@media (max-width:520px){.segmented-control{display:grid;grid-template-columns:1fr 1fr;width:100%}.segmented-control button:first-child{grid-column:1/-1}.confirm-actions{width:100%;flex-direction:column}.confirm-actions .button{width:100%}}
 .icon-action.danger{color:#b87c82}.icon-action.danger:hover{border-color:rgba(255,107,115,.3);background:rgba(255,107,115,.06);color:var(--ds-danger-text)}
 
 /* Incremento 9.2 — contexto único na sidebar, guias de turma e cards refinados */
@@ -176,7 +176,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 @media(max-width:900px){.topbar-classroom-select{min-width:180px;width:min(330px,42vw)}.classroom-section-tab{padding:0 11px}}
 
 /* Ajuste 9.2.1 — seletor no header e ação de criação junto aos filtros */
-@media(max-width:820px){.overview-toolbar{align-items:stretch;flex-direction:column}.overview-new-classroom{align-self:flex-end}.topbar-actions{justify-content:flex-end}.topbar-classroom-select{min-width:0;width:100%}}
+@media(max-width:820px){.overview-new-classroom{align-self:flex-end}.topbar-actions{justify-content:flex-end}.topbar-classroom-select{min-width:0;width:100%}}
 @media(max-width:520px){.overview-new-classroom{align-self:stretch;width:100%}}
 
 /* Incremento 10 — join por QR, presença conectada e Buzzer em tempo real */
@@ -268,122 +268,6 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 @media(max-width:900px){.timer-setup-grid{grid-template-columns:1fr}.timer-settings-content{grid-template-columns:1fr}.timer-selected-duration{text-align:left}.timer-setup-heading{flex-direction:column}}
 @media(max-width:620px){.timer-active-toolbar{flex-direction:column}.timer-focus-launch{align-self:stretch}.timer-duration-editor{gap:5px}.timer-duration-segment>div{grid-template-columns:28px minmax(48px,1fr) 28px}.timer-duration-segment input{font-size:18px;padding:10px 2px}.timer-duration-colon{font-size:18px}.timer-setup-actions{display:grid;grid-template-columns:1fr 1fr}.timer-focus-overlay{padding:16px}.timer-focus-header .button{padding:8px 10px}.timer-focus-time{font-size:clamp(72px,23vw,130px)}}
-
-
-/* Incremento 12.3D.1 — Visão geral como hub de turmas */
-.overview-toolbar-main {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.overview-search {
-  min-width: 240px;
-  flex: 1;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--ds-surface-control);
-  transition: .15s ease;
-}
-
-.overview-search:focus-within {
-  border-color: color-mix(in srgb, var(--ds-accent) 42%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 5.5%, transparent);
-}
-
-.overview-search > span {
-  color: #6f847b;
-  font-size: 15px;
-}
-
-.overview-search input {
-  min-width: 0;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font-size:var(--font-size-md);
-}
-
-.overview-search input::placeholder {
-  color: #657970;
-}
-
-.overview-search button {
-  width: 25px;
-  height: 25px;
-  border: 0;
-  border-radius: 7px;
-  background: rgba(255,255,255,.035);
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1;
-}
-
-.overview-sort {
-  min-width: 176px;
-  height: 42px;
-  font-size:var(--font-size-2xs);
-  font-weight: 700;
-}
-
-@media (max-width: 1120px) {
-  .overview-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .overview-toolbar-main {
-    width: 100%;
-  }
-
-  .overview-new-classroom {
-    align-self: flex-end;
-  }
-}
-
-@media (max-width: 820px) {
-  .overview-toolbar-main {
-    display: grid;
-    grid-template-columns: 1fr 180px;
-  }
-
-  .overview-toolbar-main .segmented-control {
-    grid-column: 1 / -1;
-  }
-
-  .overview-search {
-    min-width: 0;
-  }
-
-  .overview-sort {
-    min-width: 0;
-    width: 100%;
-  }
-}
-
-@media (max-width: 560px) {
-  .overview-toolbar-main {
-    grid-template-columns: 1fr;
-  }
-
-  .overview-toolbar-main .segmented-control {
-    grid-column: auto;
-  }
-
-  .overview-new-classroom {
-    align-self: stretch;
-  }
-}
 
 
 /* Home da turma usa ownership local em components/ClassroomHome.module.css. */
@@ -1989,12 +1873,8 @@ html[data-theme="light"] .classroom-lifecycle-confirmation {
 }
 
 /* 13.7F — semantic theme completion */
-.overview-search,
 .segmented-control { background: var(--ds-surface-control); }
-.overview-search > span,
-.overview-search input::placeholder,
 .segmented-control button span { color: var(--ds-text-tertiary); }
-.overview-search button { background: var(--ds-surface-hover); }
 .overview-class-stats > div {
   border-color: var(--ds-border-subtle);
   background: var(--ds-surface-stat);
@@ -2085,7 +1965,7 @@ html[data-theme="light"] .classroom-lifecycle-confirmation {
 .classroom-integration-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px}
 .classroom-integration-badges span{font-size:var(--font-size-2xs)}
 @media(max-width:820px){.integration-settings-grid{grid-template-columns:1fr}}
-@media(max-width:640px){.overview-toolbar{align-items:stretch;flex-direction:column}.overview-toolbar-actions{width:100%}.overview-toolbar-actions .button{flex:1}}
+@media(max-width:640px){.overview-toolbar-actions{width:100%}.overview-toolbar-actions .button{flex:1}}
 
 
 /* ClassroomIntegrationWorkspace usa CSS Module local. */

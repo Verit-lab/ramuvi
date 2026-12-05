@@ -1245,6 +1245,8 @@ test("Gesture pilot: compact Arena header, standalone internal history and nativ
   // Browser mode: no custom recognizer. The native history remains functional.
   await page.evaluate(() => { Object.defineProperty(navigator,"standalone",{configurable:true,value:false}); });
   await page.setViewportSize({width:800,height:844});
+  // Wait for the media-query transition before resizing again; WebKit coalesces rapid resizes.
+  await expect(page.locator("html")).not.toHaveAttribute("data-teach-gestures","true");
   await page.setViewportSize({width:390,height:844});
   await expect(page.locator("html")).not.toHaveAttribute("data-teach-gestures","true");
   await nav.getByRole("button",{name:/Arena/}).click();
@@ -1770,4 +1772,76 @@ test("Catalog I03: compact metrics, real session state, responsive tracks and si
   await expect(page.getByText("Crie sua primeira turma",{exact:true})).toBeVisible();
   await expect(metrics.locator(".metric strong")).toHaveText(["0","0","0","0"]);
   await expect(metrics).toHaveAttribute("data-live","false");
+});
+
+test("I04: actual Arena keeps compact presence rail hidden and QR reachable", async ({page}) => {
+  const classroom=await mockLiveGestureSession(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
+  const rail=page.locator(".arena-context-rail");
+  await expect(trigger).toBeVisible();
+  await expect(rail).toHaveCount(1);
+  for(const width of [320,390,430,768]){
+    await page.setViewportSize({width,height:844});
+    await expect(rail).toBeHidden();
+    await expect(page.locator(".arena-nav-mobile-title button")).toBeVisible();
+    const geometry=await page.locator(".arena-cockpit").evaluate(el=>{
+      const main=el.querySelector(".arena-cockpit-main")!.getBoundingClientRect();
+      const rail=el.querySelector(".arena-context-rail")!.getBoundingClientRect();
+      return {tracks:getComputedStyle(el).gridTemplateColumns.split(" ").length,railHidden:rail.width===0&&rail.height===0,mainInside:main.left>=-1&&main.right<=innerWidth+1};
+    });
+    expect(geometry).toEqual({tracks:1,railHidden:true,mainInside:true});
+    await trigger.click();
+    const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
+    await expect(sheet.getByRole("button",{name:"Mostrar QR Code da sessão"})).toBeVisible();
+    await expect(sheet.getByRole("button",{name:"Presença e acesso",exact:true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await expect(rail).toBeVisible();
+});
+
+test("I04: instrument native history writes under repeated Teach navigation", async ({page},testInfo) => {
+  const classroom=await mockTeacher(page);
+  await page.addInitScript(()=>{
+    const calls: {method:string;at:number}[]=[];
+    Object.defineProperty(window,"qaHistoryWrites",{value:calls});
+    for(const method of ["pushState","replaceState"] as const){
+      const original=History.prototype[method];
+      History.prototype[method]=function(this:History,...args:Parameters<History[typeof method]>){
+        calls.push({method,at:performance.now()});
+        return Reflect.apply(original,this,args);
+      };
+    }
+  });
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  const home=nav.getByRole("tab",{name:"Início",exact:true});
+  const activities=nav.getByRole("tab",{name:"Atividades",exact:true});
+  await expect(home).toHaveAttribute("aria-selected","true");
+  const read=()=>page.evaluate(()=> (window as Window & {qaHistoryWrites?:{method:string;at:number}[]}).qaHistoryWrites ?? []);
+  const baseline=await read();
+  for(let i=0;i<16;i++){
+    const next=i%2===0?activities:home;
+    await next.click();
+    await expect(next).toHaveAttribute("aria-selected","true");
+    await expect(page.getByRole("tabpanel")).toHaveAccessibleName(i%2===0?"Atividades":"Início");
+    if(i%2===0) await expect(page).toHaveURL(/aba=atividades/);
+    else await expect(page).not.toHaveURL(/aba=atividades/);
+  }
+  const writes=(await read()).slice(baseline.length);
+  const pushes=writes.filter(x=>x.method==="pushState").length;
+  const replacements=writes.filter(x=>x.method==="replaceState").length;
+  expect(pushes).toBe(16);
+  await testInfo.attach("history-native-counts",{body:JSON.stringify({pushes,replacements,elapsedMs:writes.at(-1)!.at-writes[0].at}),contentType:"application/json"});
+  console.log(`I04 history native writes: ${testInfo.project.name} push=${pushes} replace=${replacements}`);
+  await home.click();
+  expect((await read()).filter(x=>x.method==="pushState").length).toBe(baseline.filter(x=>x.method==="pushState").length+16);
+  await page.goBack();
+  await expect(activities).toHaveAttribute("aria-selected","true");
+  await page.goForward();
+  await expect(home).toHaveAttribute("aria-selected","true");
 });

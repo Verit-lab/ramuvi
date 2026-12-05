@@ -75,7 +75,7 @@ test("overview cards fill the content width with a stable selected-card cue", ()
   const tokens = read("styles/tokens.css");
   const globals = read("app/globals.css");
 
-  assert.match(read("styles/teach-mobile.css"), /grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,30rem\),1fr\)\)/);
+  assert.match(css, /grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,30rem\),1fr\)\)/);
   assert.doesNotMatch(css, /\.overview-class-card\.selected::before/);
   assert.match(css, /\.overview-class-card\.selected \{[^}]*border-color:/);
   assert.match(css, /\.overview-class-card-open[\s\S]*flex-direction:\s*column/);
