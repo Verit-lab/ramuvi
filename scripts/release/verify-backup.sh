@@ -37,6 +37,12 @@ EOF
 }
 [[ $# -eq 1 ]] || fail "informe exatamente um arquivo de backup"
 
+[[ "$EXPECTED_SCHEMA_VERSION" =~ ^[1-9][0-9]{0,5}$ ]] || fail "versão Flyway esperada inválida"
+expected_versions="$(find "$PROJECT_ROOT/backend/src/main/resources/db/migration" -maxdepth 1 -name 'V[0-9]*__*.sql' -printf '%f\n' \
+  | sed -nE 's/^V([0-9]+)__.*$/\1/p' | sort -n | awk -v head="$EXPECTED_SCHEMA_VERSION" '$1 <= head' | paste -sd, -)"
+[[ -n "$expected_versions" && "${expected_versions##*,}" == "$EXPECTED_SCHEMA_VERSION" ]] || fail "versão Flyway esperada não registrada no checkout"
+[[ "$expected_versions" == "$(printf '%s\n' "$expected_versions" | tr ',' '\n' | sort -nu | paste -sd, -)" ]] || fail "versões Flyway duplicadas no checkout"
+
 backup_file="$1"
 [[ -f "$backup_file" ]] || fail "backup não encontrado: $backup_file"
 [[ -s "$backup_file" ]] || fail "backup vazio: $backup_file"
@@ -84,11 +90,13 @@ $ready || fail "PostgreSQL temporário ou banco $CHECK_DATABASE não ficou pront
 docker exec -i "$CONTAINER_NAME" pg_restore --list < "$backup_file" >/dev/null
 docker exec -i "$CONTAINER_NAME"   pg_restore     --host "$PGHOST_CHECK"     --username "$CHECK_USER"     --dbname "$CHECK_DATABASE"     --no-owner     --no-privileges     --exit-on-error < "$backup_file"
 
-migration_count="$(docker exec "$CONTAINER_NAME"   psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE"   --command "select count(*) from flyway_schema_history where success and version ~ '^[0-9]+$'")"
-[[ "$migration_count" -eq "$EXPECTED_SCHEMA_VERSION" ]] ||   fail "histórico Flyway restaurado possui $migration_count migrations numéricas; esperado $EXPECTED_SCHEMA_VERSION"
-
-latest_version="$(docker exec "$CONTAINER_NAME"   psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE"   --command "select max(version::integer) from flyway_schema_history where success and version ~ '^[0-9]+$'")"
-[[ "$latest_version" -eq "$EXPECTED_SCHEMA_VERSION" ]] ||   fail "maior migration restaurada é V$latest_version; esperado V$EXPECTED_SCHEMA_VERSION"
+# The registered lineage can have intentional gaps (v0.14 reserves V88).
+# Compare the exact successful numeric versions, not count == schema head.
+# A missing version, duplicate row or unexpected version must still fail closed.
+restored_versions="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --set ON_ERROR_STOP=1 --command "select coalesce(string_agg(version, ',' order by version::integer), '') from flyway_schema_history where success and version ~ '^[0-9]+$'")"
+[[ "$restored_versions" == "$expected_versions" ]] || fail "histórico Flyway divergente: esperado [$expected_versions]; encontrado [$restored_versions]"
+invalid_history="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --set ON_ERROR_STOP=1 --command "select count(*) from flyway_schema_history where not success or version is null or version !~ '^[0-9]+$'")"
+[[ "$invalid_history" == 0 ]] || fail "histórico Flyway contém migrations inválidas ou não comprovadas"
 
 expected_tables=(
   classrooms students enrollments class_sessions score_events activities activity_steps
@@ -208,6 +216,27 @@ if (( EXPECTED_SCHEMA_VERSION >= 67 )); then
   [[ "$overwrite_snapshot_columns" -eq 4 ]] || \
     fail "restore V67 perdeu as colunas de conteúdo e progresso da Jornada"
 fi
+# v0.14 persistence contracts. Names are scoped to their tables, not merely
+# a global constraint-name count; all constraints must be validated.
+if (( EXPECTED_SCHEMA_VERSION >= 89 )); then
+  availability_contract="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" -tA -U "$CHECK_USER" -d "$CHECK_DATABASE" -v ON_ERROR_STOP=1 -c "select count(*) from pg_constraint where conrelid=to_regclass('public.activity_availability') and convalidated and conname in ('activity_availability_pkey','activity_availability_activity_id_key','activity_availability_activity_id_fkey','ck_activity_availability_dates','ck_activity_availability_revoked_by')")"
+  [[ "$availability_contract" == 5 ]] || fail "restore V89 perdeu contrato de disponibilização de atividades"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 90 )); then
+  credential_contract="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" -tA -U "$CHECK_USER" -d "$CHECK_DATABASE" -v ON_ERROR_STOP=1 -c "select (select count(*) from information_schema.columns where table_schema='public' and table_name='session_participants' and column_name='access_identity_id' and data_type='uuid') + (select count(*) from pg_constraint where conrelid='public.session_participants'::regclass and convalidated and conname='ck_participant_access_identity')")"
+  [[ "$credential_contract" == 2 ]] || fail "restore V90 perdeu proveniência de credenciais"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 91 )); then
+  teams_contract="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" -tA -U "$CHECK_USER" -d "$CHECK_DATABASE" -v ON_ERROR_STOP=1 -c "select (to_regclass('public.session_teams') is not null)::int + (to_regclass('public.session_team_members') is not null)::int + (select count(*) from information_schema.columns where table_schema='public' and table_name='score_events' and column_name='team_id' and data_type='uuid') + (select count(*) from pg_index i join pg_class c on c.oid=i.indexrelid where i.indrelid=to_regclass('public.session_teams') and i.indisvalid and i.indisunique and i.indpred is not null and c.relname in ('uk_session_team_name_active','uk_session_team_identity_active'))")"
+  [[ "$teams_contract" == 5 ]] || fail "restore V91 perdeu contrato de equipes e XP"
+fi
+if (( EXPECTED_SCHEMA_VERSION >= 92 )); then
+  scope_contract="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" -tA -U "$CHECK_USER" -d "$CHECK_DATABASE" -v ON_ERROR_STOP=1 -c "select count(*) from pg_constraint where convalidated and ((conrelid='public.session_teams'::regclass and conname='uk_session_team_scope' and contype='u') or (conrelid='public.session_participants'::regclass and conname='uk_session_participant_scope' and contype='u') or (conrelid='public.session_team_members'::regclass and conname in ('fk_team_member_team_scope','fk_team_member_participant_scope') and contype='f') or (conrelid='public.score_events'::regclass and ((conname='ck_score_team_requires_session' and contype='c') or (conname='fk_score_team_scope' and contype='f'))))")"
+  [[ "$scope_contract" == 6 ]] || fail "restore V92 perdeu restrições de escopo de equipes"
+  invalid_scope="$(docker exec "$CONTAINER_NAME" psql -X --host "$PGHOST_CHECK" -tA -U "$CHECK_USER" -d "$CHECK_DATABASE" -v ON_ERROR_STOP=1 -c "select (select count(*) from session_team_members m left join session_teams t on t.id=m.team_id and t.session_id=m.session_id left join session_participants p on p.id=m.participant_id and p.session_id=m.session_id where t.id is null or p.id is null) + (select count(*) from score_events e left join session_teams t on t.id=e.team_id and t.session_id=e.session_id where e.team_id is not null and t.id is null)")"
+  [[ "$invalid_scope" == 0 ]] || fail "restore V92 contém vínculos de equipe fora da sessão"
+fi
+
 if (( EXPECTED_SCHEMA_VERSION >= 84 )); then
   grading_contract="$(docker exec "$CONTAINER_NAME" psql --tuples-only --no-align --username "$CHECK_USER" --dbname "$CHECK_DATABASE" --command "select (to_regclass('public.objective_key_revisions') is not null)::int + (to_regclass('public.objective_score_revisions') is not null)::int + (select count(*) from information_schema.columns where table_schema='public' and (table_name='activity_questions' and column_name in ('key_revision','individually_annulled') or table_name='quiz_rounds' and column_name='answer_key_snapshot' or table_name='submission_assessments' and column_name='score_revised_at'))")"
   [[ "$grading_contract" -eq 6 ]] || fail "restore V84 perdeu contrato de revisão objetiva"
