@@ -130,6 +130,30 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         }
     }
 
+    @Test
+    void teacherLogoutRevokesOnlyItsOwnExistingSocket() throws Exception {
+        UUID id = session();
+        var first = teacher();
+        var second = teacher();
+        try (var old = new TeamSocket(first.client(), id, "sessions", "{\"type\":\"PING\"}");
+             var current = new TeamSocket(second.client(), id, "sessions", "{\"type\":\"PING\"}")) {
+            old.await("LIVE_STAGE_STATE");
+            current.await("LIVE_STAGE_STATE");
+            old.await("PONG");
+            current.await("PONG");
+            assertThat(send(first.client(), "POST", "/api/auth/logout", null, first.csrf()).statusCode()).isEqualTo(204);
+            assertThat(get(first, "/api/auth/session").statusCode()).isEqualTo(401);
+            // A teacher-only broadcast must not leak even when the old socket
+            // sends no more inbound frames after HTTP logout.
+            gateway.broadcastTeachers(id, "TEACHER_REVOKE_TEST", java.util.Map.of("private", "synthetic"));
+            assertThat(old.closed.get(8, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(1008);
+            assertThat(old.types).doesNotContain("TEACHER_REVOKE_TEST");
+            current.await("TEACHER_REVOKE_TEST");
+            current.send("{\"type\":\"PING\"}");
+            current.await("PONG");
+        }
+    }
+
     /** Isolated loopback functional load gate, not a capacity certification. */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(ints = {15, 30, 60})
@@ -253,7 +277,7 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         TeamSocket(java.net.http.HttpClient http, UUID id, String channel, String auth) {
             socket = http.newWebSocketBuilder()
                     .connectTimeout(java.time.Duration.ofSeconds(5))
-                    .buildAsync(java.net.URI.create("ws://127.0.0.1:" + port + "/ws/"+channel+"/" + id), this)
+                    .buildAsync(java.net.URI.create("ws://localhost:" + port + "/ws/"+channel+"/" + id), this)
                     .orTimeout(8, java.util.concurrent.TimeUnit.SECONDS).join();
             send(auth);
         }

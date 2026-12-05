@@ -71,6 +71,8 @@ class SessionSocketHandlerTimerTest {
         );
 
         WebSocketSession socket = socket(sessionId, new org.springframework.security.authentication.TestingAuthenticationToken("teacher", null, "ROLE_TEACHER"));
+        socket.getAttributes().put(SessionRealtimeGateway.ATTR_TEACHER_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> true);
         handler.afterConnectionEstablished(socket);
 
         var order = inOrder(gateway);

@@ -95,6 +95,10 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         // v0.12.7: a sessão HTTP precisa ter ROLE_TEACHER — uma conta de aluno (OIDC, ROLE_STUDENT)
         // também tem principal e não pode receber o canal docente (gabarito antes do reveal, nomes).
         if (isTeacher(socket.getPrincipal())) {
+            if (!teacherSessionCurrent(socket)) {
+                socket.close(CloseStatus.POLICY_VIOLATION.withReason("Sessão docente encerrada."));
+                return;
+            }
             gateway.registerTeacher(sessionId, socket);
             log.info("realtime connect role=TEACHER session={}", sessionId);
             sendTeacherState(socket, sessionId);
@@ -109,6 +113,10 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         if (sessionId == null || !socket.isOpen()) return;
         gateway.touch(socket);
         try {
+            if (!isProjectorSocket(socket.getUri()) && isTeacher(socket.getPrincipal()) && !teacherSessionCurrent(socket)) {
+                socket.close(CloseStatus.POLICY_VIOLATION.withReason("Sessão docente encerrada."));
+                return;
+            }
             String authenticatedToken = (String) socket.getAttributes().get(ATTR_TOKEN);
             if (authenticatedToken != null) {
                 try {
@@ -373,6 +381,15 @@ public class SessionSocketHandler extends TextWebSocketHandler {
             }
         }
         if (disconnected != null) gateway.broadcastTeachers(sessionId, "PARTICIPANT_DISCONNECTED", disconnected);
+    }
+
+    private static boolean teacherSessionCurrent(WebSocketSession socket) {
+        Object authorization = socket.getAttributes().get(SessionRealtimeGateway.ATTR_TEACHER_AUTHORIZATION);
+        try {
+            return authorization instanceof java.util.function.BooleanSupplier verifier && verifier.getAsBoolean();
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     static boolean isTeacher(Principal principal) {

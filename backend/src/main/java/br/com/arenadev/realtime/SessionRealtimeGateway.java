@@ -39,6 +39,7 @@ public class SessionRealtimeGateway {
     private final Map<WebSocketSession, Instant> lastSeen = new ConcurrentHashMap<>();
     static final String ATTR_PARTICIPANT_AUTHORIZATION = "arena.participantAuthorization";
     static final String ATTR_PROJECTOR_AUTHORIZATION = "arena.projectorAuthorization";
+    static final String ATTR_TEACHER_AUTHORIZATION = "arena.teacherAuthorization";
     static final Duration SEND_TIME_LIMIT = Duration.ofSeconds(3);
     static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
     /** Clients ping every 25 s; two missed pings mean a half-open connection. */
@@ -239,14 +240,16 @@ public class SessionRealtimeGateway {
             return;
         }
         boolean projector = socket.getAttributes().containsKey(ATTR_PROJECTOR_AUTHORIZATION);
-        Object authorization = socket.getAttributes().get(projector
+        boolean teacher = socket.getAttributes().containsKey(ATTR_TEACHER_AUTHORIZATION);
+        Object authorization = socket.getAttributes().get(teacher ? ATTR_TEACHER_AUTHORIZATION : projector
                 ? ATTR_PROJECTOR_AUTHORIZATION : ATTR_PARTICIPANT_AUTHORIZATION);
-        if (!terminal && authorization instanceof java.util.function.BooleanSupplier verifier) {
+        if ((!terminal || teacher) && authorization instanceof java.util.function.BooleanSupplier verifier) {
             boolean allowed;
             try { allowed = verifier.getAsBoolean(); } catch (RuntimeException unavailable) { allowed = false; }
             if (!allowed) {
                 close(socket, CloseStatus.POLICY_VIOLATION.withReason(projector
-                        ? "Código do projetor inválido." : "Credencial de participante inválida."));
+                        ? "Código do projetor inválido." : teacher
+                        ? "Sessão docente encerrada." : "Credencial de participante inválida."));
                 return;
             }
         }
