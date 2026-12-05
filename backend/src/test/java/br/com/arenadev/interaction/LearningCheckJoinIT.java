@@ -7,6 +7,9 @@ import br.com.arenadev.learning.LearningTargetService;
 import br.com.arenadev.learning.LearningTargetType;
 import br.com.arenadev.learning.confidence.LearnerConfidenceService;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Duration;
 import br.com.arenadev.session.SessionJoinService;
 import br.com.arenadev.session.SessionService;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,7 @@ class LearningCheckJoinIT {
     @Autowired private LearningCheckService checkService;
     @Autowired private LearnerConfidenceService confidence;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
     void participantAnswerSurvivesReconnectThroughPublicJoinProjection() throws Exception {
@@ -162,6 +166,49 @@ class LearningCheckJoinIT {
         assertThat(jdbc.queryForObject("select count(*) from score_events where session_id=?",Long.class,session.id())).isZero();
     }
 
+    @Test
+    void checkAndConfidenceRejectRevokedAndContendedMembershipWithoutChangingAnswers() throws Exception {
+        Scenario scenario = scenario();
+        Scenario foreign = scenario();
+        String route = "/api/join/" + scenario.joinCode() + "/learning-check/" + scenario.runId();
+        var access = joinService.join(scenario.joinCode(), scenario.registration(), false).access();
+        var outsider = joinService.join(foreign.joinCode(), foreign.registration(), false).access();
+        assertThat(post(route + "/answer", choice(outsider.token(), "optionKey", "a")).statusCode()).isEqualTo(403);
+        assertThat(post(route + "/confidence", choice(outsider.token(), "level", "LOW")).statusCode()).isEqualTo(403);
+        joinService.releaseDevice(access.sessionId(), access.participantId());
+        assertThat(post(route + "/answer", choice(access.token(), "optionKey", "a")).statusCode()).isEqualTo(403);
+        assertThat(post(route + "/confidence", choice(access.token(), "level", "LOW")).statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("select count(*) from interaction_responses where interaction_run_id=?", Long.class, scenario.runId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from learner_confidence where run_id=?", Long.class, scenario.runId())).isZero();
+
+        var replacement = joinService.join(scenario.joinCode(), scenario.registration(), false).access();
+        assertThat(post(route + "/answer", choice(replacement.token(), "optionKey", "b")).statusCode()).isEqualTo(200);
+        assertThat(post(route + "/confidence", choice(replacement.token(), "level", "HIGH")).statusCode()).isEqualTo(200);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertThat(jdbc.update("""
+                    update enrollments set active=false
+                    where student_id=(select student_id from session_participants where id=?)
+                      and classroom_id=(select classroom_id from class_sessions where id=?)
+                    """, replacement.participantId(), replacement.sessionId())).isEqualTo(1);
+            try {
+                assertThat(post(route + "/answer", choice(replacement.token(), "optionKey", "a")).statusCode()).isEqualTo(409);
+                assertThat(post(route + "/confidence", choice(replacement.token(), "level", "LOW")).statusCode()).isEqualTo(409);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(post(route + "/answer", choice(replacement.token(), "optionKey", "a")).statusCode()).isEqualTo(403);
+        assertThat(post(route + "/confidence", choice(replacement.token(), "level", "LOW")).statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("select count(*) from interaction_responses where interaction_run_id=?", Long.class, scenario.runId())).isEqualTo(1);
+        assertThat(confidence.own(replacement.sessionId(), scenario.runId(), replacement.participantId()))
+                .isEqualTo(LearnerConfidenceService.Level.HIGH);
+        assertThat(checkService.participantState(replacement.sessionId(), replacement.participantId()).selectedOptionKey()).isEqualTo("b");
+    }
+
+    private String choice(String token, String field, String value) {
+        return "{\"token\":\"" + token + "\",\"" + field + "\":\"" + value + "\"}";
+    }
+
     private Scenario scenario() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         String registration = "LCJ-" + suffix;
@@ -226,6 +273,7 @@ class LearningCheckJoinIT {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + path)
                 )
+                .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();

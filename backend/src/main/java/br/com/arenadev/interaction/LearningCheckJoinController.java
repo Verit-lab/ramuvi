@@ -47,14 +47,10 @@ public class LearningCheckJoinController {
             @Valid @RequestBody AnswerRequest request
     ) {
         var session = joinService.lookup(code);
-        SessionParticipant participant = joinService.validateParticipantToken(
-                session.sessionId(),
-                request.token()
-        );
-        return checkService.submit(
+        return checkService.submitAuthenticated(
                 session.sessionId(),
                 runId,
-                participant.getId(),
+                request.token(),
                 request.optionKey()
         );
     }

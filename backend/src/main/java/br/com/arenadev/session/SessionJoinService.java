@@ -450,6 +450,14 @@ public class SessionJoinService {
         }
     }
 
+    /**
+     * Cheap preflight before acquiring a round lock. This is not the write
+     * authorization: lockInteractionParticipant must still run after that lock.
+     */
+    public void requireCurrentInteractionCredential(UUID sessionId, String token) {
+        if (!credentialCurrent(sessionId, token)) throw invalidSubmissionCredential();
+    }
+
     private record InteractionMembership(UUID participantId, UUID studentId, UUID identityId) {}
 
     private static org.springframework.web.server.ResponseStatusException invalidSubmissionCredential(){

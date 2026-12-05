@@ -5,6 +5,7 @@ import br.com.arenadev.interaction.InteractionRun;
 import br.com.arenadev.interaction.InteractionRunRepository;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipantRepository;
+import br.com.arenadev.session.SessionJoinService;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -21,15 +22,18 @@ public class LearnerConfidenceService {
     private final InteractionResponseRepository responses;
     private final SessionParticipantRepository participants;
     private final ClassSessionRepository sessions;
+    private final SessionJoinService joinService;
 
     public LearnerConfidenceService(JdbcTemplate jdbc,InteractionRunRepository runs,
                                     InteractionResponseRepository responses,
-                                    SessionParticipantRepository participants,ClassSessionRepository sessions) {
+                                    SessionParticipantRepository participants,ClassSessionRepository sessions,
+                                    SessionJoinService joinService) {
         this.jdbc=jdbc;
         this.runs=runs;
         this.responses=responses;
         this.participants=participants;
         this.sessions=sessions;
+        this.joinService=joinService;
     }
 
     public enum Level {LOW, MEDIUM, HIGH, SKIPPED}
@@ -45,6 +49,20 @@ public class LearnerConfidenceService {
 
     @Transactional
     public Level record(UUID sessionId,UUID runId,UUID participantId,Level level) {
+        lockOpenRun(sessionId,runId,level);
+        ensureParticipant(sessionId,participantId);
+        return saveLevel(runId,participantId,level);
+    }
+
+    @Transactional
+    public Level recordAuthenticated(UUID sessionId,UUID runId,String token,Level level) {
+        joinService.requireCurrentInteractionCredential(sessionId, token);
+        lockOpenRun(sessionId,runId,level);
+        UUID participantId=joinService.lockInteractionParticipant(sessionId,token).getId();
+        return saveLevel(runId,participantId,level);
+    }
+
+    private void lockOpenRun(UUID sessionId,UUID runId,Level level) {
         if(level==null) throw new IllegalArgumentException("Escolha uma opção ou prefira não informar.");
         InteractionRun run=runs.findByIdForUpdate(runId)
                 .orElseThrow(()->new ResourceNotFoundException("Verificação não encontrada."));
@@ -56,7 +74,9 @@ public class LearnerConfidenceService {
         if(!run.acceptsResponses() || run.resultsVisiblePublicly()) {
             throw new IllegalArgumentException("Autopercepção só pode ser registrada enquanto a verificação está aberta e sem correção revelada.");
         }
-        ensureParticipant(sessionId,participantId);
+    }
+
+    private Level saveLevel(UUID runId,UUID participantId,Level level) {
         if(responses.findByRunIdAndParticipantId(runId,participantId).isEmpty()) {
             throw new IllegalArgumentException("Responda à verificação antes de registrar sua percepção.");
         }
