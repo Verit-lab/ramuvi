@@ -100,3 +100,17 @@
   .general-settings-page .classroom-settings-main > section { padding-block: 24px; }
   .general-settings-page .classroom-settings-main > section:first-child { padding-top: 4px; }
 }
+
+/* I6.2 — recovery controls share existing tokens and remain readable on small screens. */
+.general-settings-page .settings-retry{justify-self:start;min-height:44px;max-width:100%;white-space:normal}
+.general-settings-page .settings-recovery,.general-settings-page .integration-provider-error{display:grid;gap:10px;min-width:0;justify-items:start}
+.general-settings-page .integration-provider-error{padding-block:12px}
+.general-settings-page .integration-provider-error p,.general-settings-page .settings-recovery p{margin:0;overflow-wrap:anywhere}
+.general-settings-page .integration-settings-grid button{min-height:44px;max-width:100%;white-space:normal}
+.general-settings-page :is(.settings-content-panel,.integration-settings-grid) :is(button,select):focus-visible{outline:2px solid var(--ds-focus);outline-offset:2px}
+@media(max-width:680px){
+  .general-settings-page .settings-content-panel,.general-settings-page .integration-settings-grid{padding-inline:0;border-inline:0;border-radius:0;background:transparent}
+  .general-settings-page .settings-retry,.general-settings-page .integration-provider-error button,.general-settings-page .settings-recovery button{width:100%}
+  .general-settings-page .settings-health-grid{gap:0 14px}
+  .general-settings-page .settings-health-grid>div{padding:12px 0;border:0;border-bottom:1px solid var(--ds-border-subtle);border-radius:0}
+}

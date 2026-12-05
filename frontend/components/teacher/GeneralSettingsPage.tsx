@@ -47,7 +47,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
       <SettingsWorkspace sections={SECTIONS} initialSection="profile" sectionPrefix="general-settings-"
         label="Seções das configurações gerais" contentId="general-settings-content">
       <section id="general-settings-profile" className="settings-profile-section">
-        <div className="settings-section-heading"><h3>Meu perfil</h3><p>Identidade da conta autenticada.</p></div>
+        <div className="settings-section-heading"><h3>Meu perfil</h3><p>Identidade usada para acessar o Teach.</p></div>
         <div className="panel settings-content-panel">
           <div className="teacher-profile-card">
             <span className="teacher-profile-avatar">
@@ -113,7 +113,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
       <section id="general-settings-access" className="settings-session-section">
         <div className="settings-section-heading">
           <h3>Acesso e segurança</h3>
-          <p>Defina o tempo de inatividade da autenticação. Não altera a duração da Arena.</p>
+          <p>Defina quando o acesso será encerrado por inatividade. Não altera a duração de uma sessão da Arena.</p>
         </div>
         <div className="panel settings-content-panel">
           <TeacherSessionSettings />
@@ -124,7 +124,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
         <div className="settings-section-heading">
           <h3>Integrações</h3>
           <p>
-            Conecte plataformas educacionais sem duplicar turmas.
+            Consulte e gerencie as conexões com plataformas educacionais.
           </p>
         </div>
         <IntegrationSettingsSummary onManage={onManageIntegrations} />
