@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityRunner } from "@/components/StudentActivitiesPanel";
 import { accountActivityRunnerClient } from "@/lib/account-activity-runner-client";
 import { fetchStudentActivityCatalog, type ActivityCatalogPage, type CatalogActivity } from "@/lib/student-activity-catalog-api";
@@ -51,11 +51,10 @@ function Catalog() {
     setState({kind:"loading"});
     if(next===page)setRetry(n=>n+1);else setPage(next);
   }
-  function backToCatalog(){ setSelected(null); load(page); }
-  if(selected && client) return <>
-    <button type="button" className={styles.sectionLink} onClick={()=>{if(window.confirm("Voltar ao catálogo? Respostas não confirmadas pelo servidor poderão ser perdidas."))backToCatalog();}}>Voltar ao catálogo</button>
-    <ActivityRunner key={selected.accountId+":"+selected.item.id} client={client} classroomName={selected.item.classroomName} account={{onClose:backToCatalog}}/>
-  </>;
+  // The runner and its opener unmount on exit; focus returns to this activity's catalog entry.
+  const returnFocusId=useRef<string|null>(null);
+  function backToCatalog(){ returnFocusId.current=selected?.item.id??null; setSelected(null); load(page); }
+  if(selected && client) return <ActivityRunner key={selected.accountId+":"+selected.item.id} client={client} classroomName={selected.item.classroomName} account={{onClose:backToCatalog,backClassName:styles.sectionLink}}/>;
   return <>
     <div className={styles.academicToolbar}>
       <p className={styles.lead}>A tentativa só começa quando você escolher iniciar.</p>
@@ -79,7 +78,7 @@ function Catalog() {
               <div><dt>Tempo individual</dt><dd>{item.timeLimitMinutes===null?"Sem limite":`${item.timeLimitMinutes} min`}</dd></div>
               {item.submissionStatus==="IN_PROGRESS" && item.deadlineAt && <div><dt>Prazo da tentativa</dt><dd><time dateTime={item.deadlineAt}>{dateLabel(item.deadlineAt)}</time></dd></div>}
             </dl>
-            <button type="button" className={item.submissionStatus==="NOT_STARTED" || actionLabel(item,state.data.serverNow)==="Continuar"?styles.academicPrimary:styles.academicSecondary} onClick={()=>setSelected({item,accountId:state.data.accountId})}>{actionLabel(item,state.data.serverNow)}</button>
+            <button type="button" ref={element=>{if(element && returnFocusId.current===item.id){returnFocusId.current=null;element.focus();}}} className={item.submissionStatus==="NOT_STARTED" || actionLabel(item,state.data.serverNow)==="Continuar"?styles.academicPrimary:styles.academicSecondary} onClick={()=>setSelected({item,accountId:state.data.accountId})}>{actionLabel(item,state.data.serverNow)}</button>
           </div>
         </article>)}
       </div>

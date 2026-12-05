@@ -133,3 +133,6 @@
 }
 
 .runnerBrand > span { flex-shrink: 0; background: var(--ds-shell); color: var(--ds-on-shell); --ds-marco-mark: var(--ds-marco); }
+
+/* The runner container only receives programmatic focus on open; it is not a control. */
+.runner:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

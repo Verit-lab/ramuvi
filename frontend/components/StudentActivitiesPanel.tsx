@@ -18,6 +18,7 @@ import { DialogCloseButton } from "@/components/ui";
 import StudentAccessibilityControls from "@/components/student/StudentAccessibilityControls";
 import { persistChangedQuestionDrafts } from "@/lib/submission-drafts";
 import { studentActivityReview } from "@/lib/student-activity-review";
+import { hasUnconfirmedDrafts, useActivityRunnerModal } from "@/lib/activity-runner-modal";
 
 function contentValue(value: unknown) {
   if (value == null) return "";
@@ -87,7 +88,7 @@ function draftsOf(activity: ParticipantActivity) {
 export function ActivityRunner({ client, classroomName, disabled, visible = true, account }: {
   client: ActivityRunnerClient; classroomName: string; disabled?: boolean; visible?: boolean;
   /** Verified-account context only; the Arena keeps its own behavior when absent. */
-  account?: { onClose: () => void };
+  account?: { onClose: () => void; backClassName?: string };
 }) {
   // Account only: no further writes until the student explicitly checks the server again.
   const [blocked, setBlocked] = useState("");
@@ -118,6 +119,9 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   const itemIdsRef = useRef(new Map<string, string>());
   const accessibilityMenuRef = useRef<HTMLDetailsElement>(null);
   const runnerMainRef = useRef<HTMLElement>(null);
+  const runnerDialogRef = useRef<HTMLDivElement>(null);
+  const runnerOpenerRef = useRef<HTMLElement | null>(null);
+  const closingRef = useRef(false);
   useEffect(() => { runnerMainRef.current?.scrollTo({ top: 0 }); }, [openId, questionIndex]);
 
   useEffect(() => {
@@ -132,6 +136,8 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       if (event.key === "Escape" && menu?.open) {
         menu.open = false;
         menu.querySelector("summary")?.focus();
+        // Consumed: the runner's own Escape (close activity) must not also run.
+        event.preventDefault();
         event.stopPropagation();
       }
     }
@@ -182,8 +188,7 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       if (!updated) return;
       if (updated.submissionStatus !== "IN_PROGRESS") {
         const server = draftsOf(updated);
-        const differs = Object.keys(drafts).some((key) => (drafts[key] ?? "") !== (server[key] ?? ""));
-        if (differs && !window.confirm("A tentativa já foi finalizada sem alguns rascunhos desta tela. Substituí-los pelas respostas registradas?")) return;
+        if (hasUnconfirmedDrafts(drafts, server) && !window.confirm("A tentativa já foi finalizada sem alguns rascunhos desta tela. Substituí-los pelas respostas registradas?")) return;
         setDrafts(server);
       }
       activeActivityRef.current = updated;
@@ -387,32 +392,50 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     );
   }
 
+  function dismissActivity() {
+    setOpenId(null);
+    activeActivityRef.current = null;
+    account?.onClose();
+  }
+
+  /**
+   * The single exit contract of an open activity, shared by the close button, "Fechar entrega"
+   * and Escape, in the Arena and in the verified account: persist the current answer first; an
+   * answer the server has not confirmed is discarded only after explicit confirmation;
+   * cancelling keeps the activity open with every draft intact.
+   */
   async function closeActivity() {
-    if (busy) return;
+    if (busy || closingRef.current) return;
+    closingRef.current = true;
     setBusy(true);
     try {
       await persistCurrentQuestion();
       const current = activeActivityRef.current;
-      if (account && lockedRef.current && current?.submissionStatus === "IN_PROGRESS") {
-        const server = draftsOf(current);
-        if (Object.keys(drafts).some((key) => (drafts[key] ?? "") !== (server[key] ?? ""))
-          && !window.confirm("Há rascunhos não salvos. Fechar e descartá-los?")) return;
-      }
-      setOpenId(null);
-      activeActivityRef.current = null;
-      account?.onClose();
+      if (current && hasUnconfirmedDrafts(drafts, draftsOf(current))
+        && !window.confirm("Há rascunhos não salvos. Fechar e descartá-los?")) return;
+      dismissActivity();
     } catch (caught) {
-      if (account && window.confirm("Não foi possível salvar. Fechar e descartar os rascunhos não salvos?")) {
-        activeActivityRef.current = null;
-        setOpenId(null);
-        account.onClose();
+      // A lost identity or authorization already removed the activity and explained why.
+      if (!activeActivityRef.current) return;
+      if (window.confirm("Não foi possível salvar. Fechar e descartar os rascunhos não salvos?")) {
+        dismissActivity();
         return;
       }
       setError(caught instanceof Error ? caught.message : "Não foi possível salvar antes de fechar.");
     } finally {
+      closingRef.current = false;
       setBusy(false);
     }
   }
+
+  useActivityRunnerModal({
+    active: !!open && visible,
+    busy,
+    dialogRef: runnerDialogRef,
+    menuRef: accessibilityMenuRef,
+    returnFocusRef: runnerOpenerRef,
+    onEscape: () => { void closeActivity(); },
+  });
 
   async function goToQuestion(nextIndex: number) {
     if (!open || busy || nextIndex < 0 || nextIndex >= open.questions.length) return;
@@ -465,7 +488,9 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   const total = open?.questions.length ?? 0;
   const isLast = questionIndex === total - 1;
 
-  return <section className={styles.shell}>
+  return <>
+    {account && <button type="button" className={account.backClassName} disabled={busy} onClick={() => void closeActivity()}>Voltar ao catálogo</button>}
+    <section className={styles.shell}>
     <header className={styles.head}>
       <div><span className={styles.kicker}>MINHAS ATIVIDADES</span><h2>{account ? "Realizar atividade" : "Entregas da turma"}</h2><p>Abra, continue e envie atividades sem sair da experiência do aluno.</p></div>
       <button type="button" className={styles.refresh} disabled={busy} onClick={() => void load()}>{busy ? "Atualizando..." : "↻ Atualizar"}</button>
@@ -479,11 +504,11 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
           <div><h3>{activity.title}{hasActivityUpdate(activity) && <span className={styles.updateDot} role="img" aria-label="Atividade atualizada após o início da sua tentativa" title="Esta atividade foi atualizada após o início da sua tentativa" />}</h3><div className={styles.meta}><span>{activity.topic || "Atividade"}</span><span>{activity.points} XP previsto</span>{(!account || activity.submissionId) && <span>{activity.questions.length} questão(ões)</span>}{activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min após iniciar</span>}</div></div>
           <span className={styles.status}>{statusLabel(activity.submissionStatus)}</span>
         </div>
-        <button type="button" className={`${styles.action} ${activity.submissionStatus === "NOT_STARTED" ? styles.primary : ""}`} disabled={disabled || busy} onClick={() => void openActivity(activity)}>
+        <button type="button" className={`${styles.action} ${activity.submissionStatus === "NOT_STARTED" ? styles.primary : ""}`} disabled={disabled || busy} onClick={(event) => { runnerOpenerRef.current = event.currentTarget; void openActivity(activity); }}>
           {activity.submissionStatus === "NOT_STARTED" ? "Iniciar atividade" : activity.submissionStatus === "IN_PROGRESS" ? (account && isExpired(activity) ? "Visualizar tentativa" : "Continuar atividade") :studentActivityReview(activity)?.pendingMessage === null ? "Ver devolutiva" : "Visualizar entrega"}
         </button>
 
-        {open?.id === activity.id && <div className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
+        {open?.id === activity.id && <div ref={runnerDialogRef} tabIndex={-1} className={styles.runner} role="dialog" aria-modal="true" aria-label={`Atividade ${open.title}`}>
             <header className={styles.runnerTop}>
               <div className={styles.runnerBrand}><span aria-hidden="true"><RamuviMark size={26} /></span><div><strong>RAMUVI</strong><small>{classroomName}</small></div></div>
               <div className={styles.runnerTitle}><span>ATIVIDADE</span><strong>{open.title}</strong></div>
@@ -554,5 +579,5 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
       </article>)}
       {!activities.length && !busy && !error && <div className={styles.empty}>{account ? "Atividade indisponível." : "Nenhuma atividade disponível nesta turma."}</div>}
     </div>
-  </section>;
+  </section></>;
 }

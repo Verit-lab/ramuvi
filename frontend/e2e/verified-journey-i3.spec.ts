@@ -860,6 +860,127 @@ test("I4.R5e: account runner starts explicitly, restores saved answers, and reco
   expect(state.legacy).toBe(0);
 });
 
+test("I7.2d: runner modal keeps focus, inerts the background and every exit shares the draft contract", async ({page}) => {
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  const id="activity-modal", question="question-modal", attempt="attempt-modal";
+  const now=new Date().toISOString();
+  let saveAttempts=0,submits=0,failSaves=false;
+  let item:Record<string,unknown>|null=null;
+  let status="NOT_STARTED";
+  const card=()=>({id,title:"Prática de programação",topic:"Python",points:10,onTimeBonus:0,
+    questions:status==="NOT_STARTED"?[]:[{id:question,type:"OPEN",statement:"Explique a função.",points:10,position:0,options:null,code:null,language:null}],
+    submissionId:status==="NOT_STARTED"?null:attempt,submissionStatus:status,startedAt:status==="NOT_STARTED"?null:now,
+    submittedAt:null,activityUpdatedAt:now,items:item?[item]:[],publishedFeedback:null,
+    feedbackPublishedAt:null,publishedScore:null,timeLimitMinutes:null,deadlineAt:null,serverNow:now});
+  const saved=()=>(item?.content as {value?:string}|undefined)?.value;
+  await page.route("**/api/student-account/capabilities",r=>r.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:true,asyncActivityCatalog:true}}));
+  await page.route("**/api/join/**",r=>{state.legacy++;return r.fulfill({status:403});});
+  await page.route("**/api/student-account/study/activities?*",r=>r.fulfill({json:{page:0,hasNext:false,serverNow:now,items:[{id,title:"Prática de programação",topic:"Python",classroomName:"Turma autenticada",timeLimitMinutes:null,closesAt:null,deadlineAt:null,submissionStatus:status}]}}));
+  await page.route("**/api/student-account/study/activities/"+id+"**",async r=>{
+    const path=new URL(r.request().url()).pathname, method=r.request().method();
+    if(path.endsWith("/start")) status="IN_PROGRESS";
+    else if(path.includes("/items/")&&method==="PUT"){
+      saveAttempts++;
+      if(failSaves) return r.fulfill({status:422,json:{message:"Não foi possível validar a resposta."}});
+      item={...r.request().postDataJSON(),id:path.split("/").at(-1),updatedAt:now};
+    } else if(path.endsWith("/submit")) submits++;
+    return r.fulfill({json:card()});
+  });
+  // Every native confirmation is recorded; nothing is accepted unless the test says so.
+  const prompts:string[]=[];
+  let decision:"accept"|"dismiss"="dismiss";
+  page.on("dialog",d=>{prompts.push(d.message());void(decision==="accept"?d.accept():d.dismiss());});
+  const insideRunner=()=>page.evaluate(()=>!!document.activeElement?.closest('[role="dialog"][aria-modal="true"]'));
+
+  await page.goto("/learn/activities");
+  const inertBefore=await page.locator("[inert]").count();
+  await page.getByRole("button",{name:"Abrir atividade",exact:true}).click();
+  const start=page.getByRole("button",{name:"Iniciar atividade",exact:true});
+  await start.focus();
+  await page.keyboard.press("Enter");
+  const dialog=page.getByRole("dialog",{name:"Atividade Prática de programação"});
+  const answer=dialog.getByRole("textbox",{name:"Sua resposta"});
+  await expect(answer).toBeVisible();
+  // Initial focus is the runner itself, not a control that a stray Enter would trigger.
+  await expect(dialog).toBeFocused();
+
+  // Background: the catalog exit and the shell links leave the tab order and the a11y tree.
+  const back=page.locator("button",{hasText:"Voltar ao catálogo"});
+  expect(await back.evaluate(el=>!!el.closest("[inert]"))).toBe(true);
+  expect(await page.locator('a[href="/learn"]').first().evaluate(el=>!!el.closest("[inert]"))).toBe(true);
+  expect(await dialog.evaluate(el=>!!el.closest("[inert]"))).toBe(false);
+
+  // Containment in both directions; the native accessibility summary stays reachable.
+  const reached=new Set<string>();
+  for(const key of ["Tab","Shift+Tab"]){
+    for(let i=0;i<10;i++){
+      await page.keyboard.press(key);
+      expect(await insideRunner(),`${key} #${i+1} must stay in the runner`).toBe(true);
+      reached.add(await page.evaluate(()=>{const el=document.activeElement as HTMLElement|null;return el?.getAttribute("aria-label")??el?.textContent?.trim()??"";}));
+    }
+  }
+  for(const name of ["Acessibilidade","Fechar atividade","Enviar atividade"]) expect([...reached]).toContain(name);
+
+  // Escape with the accessibility menu open closes only the menu.
+  const toggle=dialog.locator('summary[aria-label="Acessibilidade"]');
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("group",{name:"Opções de acessibilidade da atividade"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("group",{name:"Opções de acessibilidade da atividade"})).not.toBeVisible();
+  await expect(toggle).toBeFocused();
+  await expect(dialog).toBeVisible();
+  expect(prompts).toEqual([]);
+
+  // A draft the server rejected: Escape and the close button ask the same explicit question,
+  // and cancelling keeps the runner open with the draft intact.
+  failSaves=true;
+  await answer.fill("Rascunho ainda não confirmado");
+  await page.keyboard.press("Escape");
+  await expect.poll(()=>prompts.length).toBe(1);
+  await expect(dialog).toBeVisible();
+  await expect(answer).toHaveValue("Rascunho ainda não confirmado");
+  await dialog.getByRole("button",{name:"Fechar atividade"}).click();
+  await expect.poll(()=>prompts.length).toBe(2);
+  expect(prompts[0]).toBe("Não foi possível salvar. Fechar e descartar os rascunhos não salvos?");
+  expect(prompts[1]).toBe(prompts[0]);
+  await expect(dialog).toBeVisible();
+  await expect(answer).toHaveValue("Rascunho ainda não confirmado");
+  expect(saved()).toBeUndefined();
+
+  // Once saving works, Escape persists the draft and closes without any prompt.
+  failSaves=false;
+  await answer.focus();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(saved()).toBe("Rascunho ainda não confirmado");
+  expect(prompts).toHaveLength(2);
+  await expect(page.getByRole("button",{name:"Continuar",exact:true})).toBeFocused();
+  await expect(page.locator("[inert]")).toHaveCount(inertBefore);
+
+  // Explicitly accepted discard: nothing is silently saved or submitted.
+  await page.getByRole("button",{name:"Continuar",exact:true}).click();
+  await page.getByRole("button",{name:"Continuar atividade",exact:true}).click();
+  await expect(answer).toHaveValue("Rascunho ainda não confirmado");
+  failSaves=true; decision="accept";
+  const attemptsBefore=saveAttempts;
+  await answer.fill("Alteração descartada");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(prompts).toHaveLength(3);
+  expect(prompts[2]).toBe(prompts[0]);
+  expect(saveAttempts).toBeGreaterThan(attemptsBefore);
+  expect(saved()).toBe("Rascunho ainda não confirmado");
+  expect(submits).toBe(0);
+  failSaves=false;
+  await page.getByRole("button",{name:"Continuar",exact:true}).click();
+  await page.getByRole("button",{name:"Continuar atividade",exact:true}).click();
+  await expect(answer).toHaveValue("Rascunho ainda não confirmado");
+  expect(submits).toBe(0);
+  expect(state.legacy).toBe(0);
+});
+
 
 test("I4.R5f: automatic stage offers no manual completion and refreshes real server state",async({page})=>{
   const state={completed:false,writes:0,legacy:0};
