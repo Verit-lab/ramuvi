@@ -40,7 +40,7 @@ const ASSET = /^ramuvi-asset:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 export function attributeValue(tag: string, name: string, value: string): string | null {
   const element = tag.toLowerCase();
   const attribute = name.toLowerCase();
-  if (!(ALLOWED[element] ?? []).includes(attribute)) return null;
+  if (!Object.hasOwn(ALLOWED, element) || !ALLOWED[element].includes(attribute)) return null;
   const trimmed = value.trim();
   switch (attribute) {
     case "colspan": case "rowspan": return SPAN.test(trimmed) ? trimmed : null;

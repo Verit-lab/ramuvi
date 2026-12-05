@@ -48,7 +48,7 @@ export function prepareMermaid(raw: string): PreparedDiagram {
   const altLine = lines.find((line) => /^\s*%%\s*alt\s*:/i.test(line));
   const declaration = lines.find((line) => line.trim() !== "" && !line.trim().startsWith("%%"));
   const type = declaration?.trim().split(/\s+/)[0] ?? "";
-  const kind = KINDS[type];
+  const kind = Object.hasOwn(KINDS, type) ? KINDS[type] : undefined;
   if (!kind) return { ok: false, reason: `Tipo de diagrama não suportado${type ? ` (${type})` : ""}.` };
 
   const alt = altLine?.replace(/^\s*%%\s*alt\s*:/i, "").trim() || `Diagrama: ${kind}`;

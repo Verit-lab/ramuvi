@@ -39,3 +39,10 @@ test("the reader never injects HTML strings", () => {
   assert.doesNotMatch(source, /dangerouslySetInnerHTML|innerHTML\s*=|insertAdjacentHTML|outerHTML/);
   assert.match(source, /new DOMParser\(\)\.parseFromString\(html, "text\/html"\)/);
 });
+
+test("inherited object properties never grant an HTML element or attribute", () => {
+  for (const tag of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+    assert.equal(elementDecision(tag), "unwrap");
+    assert.equal(attributeValue(tag, "src", "ramuvi-asset:00000000-0000-4000-8000-000000000001"), null);
+  }
+});

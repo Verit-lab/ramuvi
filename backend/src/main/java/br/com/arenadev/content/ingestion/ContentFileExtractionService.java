@@ -40,13 +40,19 @@ public class ContentFileExtractionService {
         }
 
         requireSignatureMatches(file, extension);
+        if (extension.equals(".docx") || extension.equals(".pptx")) {
+            OfficePackageLimits.requireValid(file, extension);
+        }
 
         try {
             // The (already validated) name lets Tika pick the text parser and detect the charset
             // (UTF-8, Windows-1252, Latin-1, UTF-16) instead of treating legacy text as binary.
             org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
             metadata.set(org.apache.tika.metadata.TikaCoreProperties.RESOURCE_NAME_KEY, filename);
-            String text = tika.parseToString(file.getInputStream(), metadata);
+            String text;
+            try (var input = file.getInputStream()) {
+                text = tika.parseToString(input, metadata);
+            }
             if (text.length() > ContentIngestionLimits.MAX_ANALYSIS_CHARACTERS) {
                 throw new IllegalArgumentException("O arquivo tem mais de 1 milhão de caracteres de texto, o limite por análise. "
                         + "Divida o material em partes e importe cada uma separadamente.");

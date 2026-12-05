@@ -45,3 +45,9 @@ test("the editor template is a valid diagram that never creates a section", () =
   const inner = MERMAID_TEMPLATE.split("\n").slice(1, -1).join("\n");
   assert.equal(prepareMermaid(inner).ok, true);
 });
+
+test("only own entries in the diagram allowlist are accepted", () => {
+  for (const type of ["constructor", "toString", "valueOf", "__proto__", "hasOwnProperty"]) {
+    assert.equal(prepareMermaid(type + "\n A --> B").ok, false, type);
+  }
+});
