@@ -85,6 +85,7 @@ class WordCloudSocketHandlerTest {
                 URI.create("ws://localhost/ws/sessions/" + sessionId)
         );
         when(socket.getAttributes()).thenReturn(new HashMap<>());
+        when(socket.isOpen()).thenReturn(true);
 
         handler.afterConnectionEstablished(socket);
         handler.handleTextMessage(

@@ -54,59 +54,81 @@ public class SessionRealtimeGateway {
     }
 
     public void register(UUID sessionId, WebSocketSession socket) {
-        sessions.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(sessions, sessionId, socket);
     }
 
 
     public void registerTeacher(UUID sessionId, WebSocketSession socket) {
         register(sessionId, socket);
-        teacherSockets.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(teacherSockets, sessionId, socket);
     }
 
     public void registerProjector(UUID sessionId, WebSocketSession socket) {
-        projectorSockets.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(projectorSockets, sessionId, socket);
     }
 
     public int registerParticipant(UUID sessionId, UUID participantId, WebSocketSession socket) {
         register(sessionId, socket);
-        Set<WebSocketSession> sockets = participantSockets
-                .computeIfAbsent(sessionId, ignored -> new ConcurrentHashMap<>())
-                .computeIfAbsent(participantId, ignored -> ConcurrentHashMap.newKeySet());
-        sockets.add(socket);
-        return sockets.size();
+        int[] count = {0};
+        participantSockets.compute(sessionId, (id, existing) -> {
+            var byParticipant = existing == null
+                    ? new ConcurrentHashMap<UUID, Set<WebSocketSession>>() : existing;
+            var sockets = byParticipant.computeIfAbsent(participantId, ignored -> ConcurrentHashMap.newKeySet());
+            sockets.add(socket);
+            count[0] = sockets.size();
+            return byParticipant;
+        });
+        return count[0];
     }
 
     public int unregisterParticipant(UUID sessionId, UUID participantId, WebSocketSession socket) {
-        Map<UUID, Set<WebSocketSession>> byParticipant = participantSockets.get(sessionId);
-        if (byParticipant == null) return 0;
-        Set<WebSocketSession> sockets = byParticipant.get(participantId);
-        if (sockets == null) return 0;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) byParticipant.remove(participantId);
-        if (byParticipant.isEmpty()) participantSockets.remove(sessionId);
-        return sockets.size();
+        int[] count = {0};
+        participantSockets.computeIfPresent(sessionId, (id, byParticipant) -> {
+            var sockets = byParticipant.get(participantId);
+            if (sockets != null) {
+                sockets.remove(socket);
+                count[0] = sockets.size();
+                if (sockets.isEmpty()) byParticipant.remove(participantId);
+            }
+            return byParticipant.isEmpty() ? null : byParticipant;
+        });
+        return count[0];
+    }
+
+    /** Called under the handler's presence lock. Old rotated tokens cannot
+     * keep the current credential marked online after its last socket closes. */
+    boolean hasOpenSocketForCredential(UUID sessionId, UUID participantId, String token) {
+        return participantSockets.getOrDefault(sessionId, Map.of())
+                .getOrDefault(participantId, Set.of()).stream()
+                .anyMatch(socket -> socket.isOpen()
+                        && token.equals(socket.getAttributes().get(SessionSocketHandler.ATTR_TOKEN)));
+    }
+
+    private static void addSocket(Map<UUID, Set<WebSocketSession>> registry, UUID sessionId, WebSocketSession socket) {
+        registry.compute(sessionId, (id, existing) -> {
+            var sockets = existing == null ? ConcurrentHashMap.<WebSocketSession>newKeySet() : existing;
+            sockets.add(socket);
+            return sockets;
+        });
+    }
+
+    private static void removeSocket(Map<UUID, Set<WebSocketSession>> registry, UUID sessionId, WebSocketSession socket) {
+        registry.computeIfPresent(sessionId, (id, sockets) -> {
+            sockets.remove(socket);
+            return sockets.isEmpty() ? null : sockets;
+        });
     }
 
     public void unregister(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = sessions.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) sessions.remove(sessionId);
+        removeSocket(sessions, sessionId, socket);
     }
 
-
     public void unregisterTeacher(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = teacherSockets.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) teacherSockets.remove(sessionId);
+        removeSocket(teacherSockets, sessionId, socket);
     }
 
     public void unregisterProjector(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = projectorSockets.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) projectorSockets.remove(sessionId);
+        removeSocket(projectorSockets, sessionId, socket);
     }
 
     public void broadcast(UUID sessionId, String type, Object payload) {

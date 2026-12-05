@@ -214,6 +214,7 @@ class SessionSocketHandlerTimerTest {
         );
         when(socket.getPrincipal()).thenReturn(principal);
         when(socket.getAttributes()).thenReturn(new HashMap<>());
+        when(socket.isOpen()).thenReturn(true);
         return socket;
     }
 }

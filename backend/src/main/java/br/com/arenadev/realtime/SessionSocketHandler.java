@@ -31,11 +31,19 @@ public class SessionSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(SessionSocketHandler.class);
     private static final String ATTR_SESSION_ID = "arena.sessionId";
     private static final String ATTR_PARTICIPANT_ID = "arena.participantId";
-    private static final String ATTR_TOKEN = "arena.participantToken";
+    static final String ATTR_TOKEN = "arena.participantToken";
     private static final String ATTR_PROJECTOR = "arena.projector";
     private static final String ATTR_RATE_WINDOW = "arena.rateWindow";
     private static final String ATTR_RATE_COUNT = "arena.rateCount";
     private static final int MAX_MESSAGES_PER_SECOND = 8;
+    // A bounded registry of locks serializes local presence transitions, not
+    // message delivery. This deployment has one backend instance.
+    private final Object[] presenceLocks = java.util.stream.IntStream.range(0, 256)
+            .mapToObj(ignored -> new Object()).toArray();
+
+    private Object presenceLock(UUID sessionId, UUID participantId) {
+        return presenceLocks[Math.floorMod(java.util.Objects.hash(sessionId, participantId), presenceLocks.length)];
+    }
 
     private final SessionRealtimeGateway gateway;
     private final SessionJoinService joinService;
@@ -98,7 +106,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession socket, TextMessage message) {
         UUID sessionId = (UUID) socket.getAttributes().get(ATTR_SESSION_ID);
-        if (sessionId == null) return;
+        if (sessionId == null || !socket.isOpen()) return;
         gateway.touch(socket);
         try {
             String authenticatedToken = (String) socket.getAttributes().get(ATTR_TOKEN);
@@ -202,29 +210,31 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         if (isProjectorSocket(socket.getUri()) || isTeacher(socket.getPrincipal())) {
             throw new IllegalArgumentException("Autenticação de participante disponível apenas no canal de participante.");
         }
-        if (socket.getAttributes().get(ATTR_TOKEN) != null) return;
-        SessionParticipant participant = joinService.validateParticipantToken(sessionId, token);
+        SessionJoinService.ParticipantConnectionView view;
+        UUID participantId;
         synchronized (socket) {
-            socket.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
-                    (java.util.function.BooleanSupplier) () -> joinService.credentialCurrent(sessionId, token));
-            int connections = gateway.registerParticipant(sessionId, participant.getId(), socket);
-            socket.getAttributes().put(ATTR_TOKEN, token);
-            socket.getAttributes().put(ATTR_PARTICIPANT_ID, participant.getId());
-            log.info("realtime connect role=PARTICIPANT session={} participant={} sockets={}",
-                    sessionId, participant.getId(), connections);
-            SessionJoinService.ParticipantConnectionView view = connections == 1 || !participant.isConnected()
-                    ? joinService.markConnected(sessionId, token)
-                    : joinService.participantConnectionView(sessionId, token);
-            // The view carries the civil name: teachers only (ADR-0028), never other students.
-            gateway.broadcastTeachers(sessionId, "PARTICIPANT_CONNECTED", view);
-            gateway.send(
-                    socket,
-                    "RUNTIME_SNAPSHOT",
-                    sessionId,
-                    runtimeSnapshotService.participant(sessionId, participant.getId())
-            );
-            gateway.send(socket, "AUTH_OK", sessionId, view);
+            if (!socket.isOpen() || socket.getAttributes().get(ATTR_TOKEN) != null) return;
+            SessionParticipant participant = joinService.validateParticipantToken(sessionId, token);
+            participantId = participant.getId();
+            synchronized (presenceLock(sessionId, participantId)) {
+                // Recheck and persist before publishing the registration. The
+                // same lock protects removal and the last-socket DB update.
+                view = joinService.markConnected(sessionId, token);
+                socket.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                        (java.util.function.BooleanSupplier) () -> joinService.credentialCurrent(sessionId, token));
+                socket.getAttributes().put(ATTR_TOKEN, token);
+                socket.getAttributes().put(ATTR_PARTICIPANT_ID, participantId);
+                int connections = gateway.registerParticipant(sessionId, participantId, socket);
+                log.info("realtime connect role=PARTICIPANT session={} participant={} sockets={}",
+                        sessionId, participantId, connections);
+            }
         }
+        // No network sends inside the presence lock. Teacher events invalidate
+        // the participant list, which is reloaded from the authoritative DB.
+        gateway.broadcastTeachers(sessionId, "PARTICIPANT_CONNECTED", view);
+        gateway.send(socket, "RUNTIME_SNAPSHOT", sessionId,
+                runtimeSnapshotService.participant(sessionId, participantId));
+        gateway.send(socket, "AUTH_OK", sessionId, view);
     }
 
     private void rejectAuthentication(
@@ -312,37 +322,39 @@ public class SessionSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession socket, CloseStatus status) {
-        gateway.release(socket);
-        UUID sessionId = (UUID) socket.getAttributes().get(ATTR_SESSION_ID);
-        if (sessionId == null) return;
-        log.info("realtime disconnect session={} participant={} projector={} code={}",
-                sessionId,
-                socket.getAttributes().get(ATTR_PARTICIPANT_ID),
-                Boolean.TRUE.equals(socket.getAttributes().get(ATTR_PROJECTOR)),
-                status.getCode());
-
-        if (Boolean.TRUE.equals(socket.getAttributes().get(ATTR_PROJECTOR))) {
-            gateway.unregisterProjector(sessionId, socket);
-            return;
-        }
-
-        gateway.unregister(sessionId, socket);
-        UUID participantId = (UUID) socket.getAttributes().get(ATTR_PARTICIPANT_ID);
-        if (participantId == null && isTeacher(socket.getPrincipal())) {
-            gateway.unregisterTeacher(sessionId, socket);
-        }
-        String token = (String) socket.getAttributes().get(ATTR_TOKEN);
-        if (participantId != null && token != null) {
-            int remaining = gateway.unregisterParticipant(sessionId, participantId, socket);
-            if (remaining == 0) {
-                try {
-                    SessionJoinService.ParticipantConnectionView participant = joinService.markDisconnected(sessionId, token);
-                    gateway.broadcastTeachers(sessionId, "PARTICIPANT_DISCONNECTED", participant);
-                } catch (RuntimeException ignored) {
-                    // A sessão ou o token podem ter sido encerrados/liberados.
+        SessionJoinService.ParticipantConnectionView disconnected = null;
+        UUID sessionId;
+        synchronized (socket) {
+            gateway.release(socket);
+            sessionId = (UUID) socket.getAttributes().get(ATTR_SESSION_ID);
+            if (sessionId == null) return;
+            UUID participantId = (UUID) socket.getAttributes().remove(ATTR_PARTICIPANT_ID);
+            String token = (String) socket.getAttributes().remove(ATTR_TOKEN);
+            log.info("realtime disconnect session={} participant={} projector={} code={}",
+                    sessionId, participantId, Boolean.TRUE.equals(socket.getAttributes().get(ATTR_PROJECTOR)),
+                    status.getCode());
+            if (Boolean.TRUE.equals(socket.getAttributes().get(ATTR_PROJECTOR))) {
+                gateway.unregisterProjector(sessionId, socket);
+                return;
+            }
+            gateway.unregister(sessionId, socket);
+            if (participantId == null && isTeacher(socket.getPrincipal())) {
+                gateway.unregisterTeacher(sessionId, socket);
+            }
+            if (participantId != null && token != null) {
+                synchronized (presenceLock(sessionId, participantId)) {
+                    gateway.unregisterParticipant(sessionId, participantId, socket);
+                    if (!gateway.hasOpenSocketForCredential(sessionId, participantId, token)) {
+                        try {
+                            disconnected = joinService.markDisconnected(sessionId, token);
+                        } catch (RuntimeException ignored) {
+                            // Token may already have been rotated or released.
+                        }
+                    }
                 }
             }
         }
+        if (disconnected != null) gateway.broadcastTeachers(sessionId, "PARTICIPANT_DISCONNECTED", disconnected);
     }
 
     static boolean isTeacher(Principal principal) {

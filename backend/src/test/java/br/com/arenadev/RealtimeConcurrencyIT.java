@@ -111,6 +111,51 @@ class RealtimeConcurrencyIT {
     }
 
     @Test
+    void connectionCannotReopenFinishedSessionAndRepeatedAuthenticationPreservesJoinedAt() throws Exception {
+        Fixture fixture = createFixture(1);
+        var access = joinService.join(fixture.joinCode(), fixture.students().getFirst().registration());
+        joinService.markConnected(fixture.sessionId(), access.token());
+        var joinedAt = joinService.validateParticipantToken(fixture.sessionId(), access.token()).getJoinedAt();
+        joinService.markConnected(fixture.sessionId(), access.token());
+        assertThat(joinService.validateParticipantToken(fixture.sessionId(), access.token()).getJoinedAt()).isEqualTo(joinedAt);
+        joinService.markDisconnected(fixture.sessionId(), access.token());
+
+        CountDownLatch finishing = new CountDownLatch(1), release = new CountDownLatch(1);
+        CountDownLatch reconnectStarted = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var ending = pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+                sessionService.finish(fixture.sessionId());
+                finishing.countDown();
+                try {
+                    if (!release.await(8, TimeUnit.SECONDS)) throw new IllegalStateException("fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(error);
+                }
+            }));
+            try {
+                assertThat(finishing.await(5, TimeUnit.SECONDS)).isTrue();
+                var reconnect = pool.submit(() -> {
+                    reconnectStarted.countDown();
+                    try {
+                        joinService.markConnected(fixture.sessionId(), access.token());
+                        return false;
+                    } catch (IllegalArgumentException rejected) {
+                        return true;
+                    }
+                });
+                assertThat(reconnectStarted.await(2, TimeUnit.SECONDS)).isTrue();
+                release.countDown();
+                ending.get(10, TimeUnit.SECONDS);
+                assertThat(reconnect.get(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(jdbcTemplate.queryForObject("select connected from session_participants where id=?",
+                        Boolean.class, access.participantId())).isFalse();
+                assertThat(joinService.credentialCurrent(fixture.sessionId(), access.token())).isFalse();
+            } finally { release.countDown(); }
+        }
+    }
+
+    @Test
     void keepsAtMostOneOpenBuzzerRoundWhenOpenRequestsRace() throws Exception {
         Fixture fixture = createFixture(1);
 

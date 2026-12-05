@@ -257,10 +257,13 @@ public class SessionJoinService {
     @Transactional
     public ParticipantConnectionView markConnected(UUID sessionId, String token) {
         if (token == null || token.isBlank()) throw new IllegalArgumentException("Token de participante inválido.");
+        sessionRepository.findByIdForShare(sessionId)
+                .filter(session -> session.getStatus() == SessionStatus.ACTIVE)
+                .orElseThrow(() -> new IllegalArgumentException("Sessão encerrada."));
         SessionParticipant participant = participantRepository.findByAccessTokenHashForUpdate(hashToken(token))
                 .orElseThrow(() -> new IllegalArgumentException("Token de participante inválido."));
         if (!credentialCurrent(sessionId, token)) throw new IllegalArgumentException("Token de participante inválido.");
-        participant.markConnected();
+        if (!participant.isConnected()) participant.markConnected();
         return ParticipantConnectionView.from(participant);
     }
 
