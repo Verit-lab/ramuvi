@@ -95,12 +95,12 @@ public class ApiExceptionHandler {
      * Domain services throw IllegalStateException without a cause for state
      * conflicts ("Somente entregas enviadas podem entrar em correção."): 409
      * with the message. With a cause it is an internal failure (serialization,
-     * provider, crypto): 500 with a generic message, logged with the stack.
+     * provider, crypto): 500 with a generic message and sanitized diagnostic metadata.
      */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> illegalState(IllegalStateException exception) {
         if (exception.getCause() == null) return response(HttpStatus.CONFLICT, exception.getMessage());
-        log.error("Falha interna não tratada", exception);
+        InternalFailureLog.record(log, exception);
         return response(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno. Tente novamente; se persistir, verifique os logs do servidor.");
     }
 
