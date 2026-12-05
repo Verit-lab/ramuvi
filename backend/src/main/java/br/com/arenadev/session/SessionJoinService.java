@@ -119,6 +119,21 @@ public class SessionJoinService {
         return access;
     }
 
+    /** Projector authorization is not a permanent grant from its handshake. */
+    @Transactional(readOnly = true)
+    public boolean projectorCredentialCurrent(UUID sessionId, String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) return false;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                    select 1 from session_join_codes j
+                    join class_sessions s on s.id=j.session_id and s.status='ACTIVE'
+                    join classrooms c on c.id=s.classroom_id and c.active
+                    where j.session_id=? and j.code=? and j.active
+                      and j.expires_at>clock_timestamp()
+                )
+                """, Boolean.class, sessionId, rawCode.trim().toUpperCase(Locale.ROOT)));
+    }
+
     @Transactional
     public JoinAccessView join(String rawCode, String identity) {
         return join(rawCode, identity, false).access();
@@ -260,9 +275,9 @@ public class SessionJoinService {
         sessionRepository.findByIdForShare(sessionId)
                 .filter(session -> session.getStatus() == SessionStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("Sessão encerrada."));
-        SessionParticipant participant = participantRepository.findByAccessTokenHashForUpdate(hashToken(token))
-                .orElseThrow(() -> new IllegalArgumentException("Token de participante inválido."));
-        if (!credentialCurrent(sessionId, token)) throw new IllegalArgumentException("Token de participante inválido.");
+        // Membership, student and identity must remain authorized until the
+        // presence write commits, not merely at the handshake/preflight.
+        SessionParticipant participant = lockInteractionParticipant(sessionId, token);
         if (!participant.isConnected()) participant.markConnected();
         return ParticipantConnectionView.from(participant);
     }

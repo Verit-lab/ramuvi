@@ -156,6 +156,19 @@ class RealtimeConcurrencyIT {
     }
 
     @Test
+    void projectorCredentialTracksSessionRotationAndFinish() {
+        Fixture fixture = createFixture(1);
+        Fixture other = createFixture(1);
+        assertThat(joinService.projectorCredentialCurrent(fixture.sessionId(), fixture.joinCode())).isTrue();
+        assertThat(joinService.projectorCredentialCurrent(other.sessionId(), fixture.joinCode())).isFalse();
+        var rotated = joinService.rotate(fixture.sessionId());
+        assertThat(joinService.projectorCredentialCurrent(fixture.sessionId(), fixture.joinCode())).isFalse();
+        assertThat(joinService.projectorCredentialCurrent(fixture.sessionId(), rotated.code())).isTrue();
+        sessionService.finish(fixture.sessionId());
+        assertThat(joinService.projectorCredentialCurrent(fixture.sessionId(), rotated.code())).isFalse();
+    }
+
+    @Test
     void keepsAtMostOneOpenBuzzerRoundWhenOpenRequestsRace() throws Exception {
         Fixture fixture = createFixture(1);
 
@@ -281,6 +294,7 @@ class RealtimeConcurrencyIT {
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
             }));
             assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+            assertConflict(() -> joinService.markConnected(fixture.sessionId(), access.token()));
             assertConflict(() -> pollService.voteAuthenticated(fixture.sessionId(), access.token(), option));
             assertConflict(() -> wordCloudService.submitAuthenticated(fixture.sessionId(), access.token(), List.of("Java")));
             assertConflict(() -> buzzerService.press(fixture.sessionId(), access.token()));

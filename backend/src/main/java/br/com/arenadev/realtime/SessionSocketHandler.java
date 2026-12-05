@@ -174,8 +174,12 @@ public class SessionSocketHandler extends TextWebSocketHandler {
             if ("POLL_VOTE".equals(type)) {
                 submitPollVote(socket, sessionId, payload.get("optionId"));
             }
-        } catch (RuntimeException error) {
+        } catch (IllegalArgumentException error) {
             gateway.send(socket, "ERROR", sessionId, Map.of("message", error.getMessage() == null ? "Evento inválido." : error.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException error) {
+            String messageText = error.getStatusCode().is4xxClientError() && error.getReason() != null
+                    ? error.getReason() : "Não foi possível processar o evento.";
+            gateway.send(socket, "ERROR", sessionId, Map.of("message", messageText));
         } catch (Exception error) {
             gateway.send(socket, "ERROR", sessionId, Map.of("message", "Mensagem em tempo real inválida."));
         }
@@ -189,8 +193,11 @@ public class SessionSocketHandler extends TextWebSocketHandler {
 
         SessionJoinService.PublicSessionView access = joinService.validateProjectorAccess(sessionId, code);
         synchronized (socket) {
-            gateway.registerProjector(sessionId, socket);
+            if (!socket.isOpen() || Boolean.TRUE.equals(socket.getAttributes().get(ATTR_PROJECTOR))) return;
+            socket.getAttributes().put(SessionRealtimeGateway.ATTR_PROJECTOR_AUTHORIZATION,
+                    (java.util.function.BooleanSupplier) () -> joinService.projectorCredentialCurrent(sessionId, access.code()));
             socket.getAttributes().put(ATTR_PROJECTOR, true);
+            gateway.registerProjector(sessionId, socket);
             log.info("realtime connect role=PROJECTOR session={}", sessionId);
             gateway.send(
                     socket,
@@ -242,9 +249,20 @@ public class SessionSocketHandler extends TextWebSocketHandler {
             UUID sessionId,
             RuntimeException error
     ) {
-        String message = error.getMessage() == null
-                ? "Não foi possível autenticar este canal."
-                : error.getMessage();
+        if (error instanceof org.springframework.web.server.ResponseStatusException response
+                && response.getStatusCode().value() == 409) {
+            // The credential may still be valid. Reconnect with the same token;
+            // AUTH_FAILED/1008 would trigger device recovery or token rotation.
+            try {
+                if (socket.isOpen()) socket.close(new CloseStatus(1013, "Acesso em atualização. Tente novamente."));
+            } catch (Exception ignored) {
+                // Transport may have closed.
+            }
+            return;
+        }
+        String message = error instanceof IllegalArgumentException && error.getMessage() != null
+                ? error.getMessage()
+                : "Não foi possível autenticar este canal.";
         log.info("realtime auth rejected session={} reason={}", sessionId, error.getClass().getSimpleName());
         if (socket.getAttributes().get(ATTR_TOKEN) == null) gateway.send(socket, "AUTH_FAILED", sessionId, Map.of("message", message));
         try {

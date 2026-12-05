@@ -38,6 +38,7 @@ public class SessionRealtimeGateway {
     private final Map<WebSocketSession, ConcurrentWebSocketSessionDecorator> outbound = new ConcurrentHashMap<>();
     private final Map<WebSocketSession, Instant> lastSeen = new ConcurrentHashMap<>();
     static final String ATTR_PARTICIPANT_AUTHORIZATION = "arena.participantAuthorization";
+    static final String ATTR_PROJECTOR_AUTHORIZATION = "arena.projectorAuthorization";
     static final Duration SEND_TIME_LIMIT = Duration.ofSeconds(3);
     static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
     /** Clients ping every 25 s; two missed pings mean a half-open connection. */
@@ -195,7 +196,18 @@ public class SessionRealtimeGateway {
         } catch (Exception error) {
             throw new IllegalStateException("Falha ao serializar evento em tempo real.", error);
         }
-        for (WebSocketSession socket : sockets) send(socket, body);
+        for (WebSocketSession socket : sockets) {
+            // Terminal notification is intentionally minimal, including on a
+            // projector whose code is no longer valid after session finish.
+            if ("SESSION_FINISHED".equals(type) && socket.getAttributes().containsKey(ATTR_PROJECTOR_AUTHORIZATION)) {
+                try {
+                    send(socket, json.writeValueAsString(new RealtimeEvent(type, sessionId,
+                            Instant.now().toString(), Map.of("sessionId", sessionId))), true);
+                } catch (Exception error) {
+                    close(socket, CloseStatus.POLICY_VIOLATION);
+                }
+            } else send(socket, body);
+        }
     }
 
     private void afterCommit(Runnable action) {
@@ -226,12 +238,15 @@ public class SessionRealtimeGateway {
             release(socket);
             return;
         }
-        Object authorization = socket.getAttributes().get(ATTR_PARTICIPANT_AUTHORIZATION);
+        boolean projector = socket.getAttributes().containsKey(ATTR_PROJECTOR_AUTHORIZATION);
+        Object authorization = socket.getAttributes().get(projector
+                ? ATTR_PROJECTOR_AUTHORIZATION : ATTR_PARTICIPANT_AUTHORIZATION);
         if (!terminal && authorization instanceof java.util.function.BooleanSupplier verifier) {
             boolean allowed;
             try { allowed = verifier.getAsBoolean(); } catch (RuntimeException unavailable) { allowed = false; }
             if (!allowed) {
-                close(socket, CloseStatus.POLICY_VIOLATION.withReason("Credencial de participante inválida."));
+                close(socket, CloseStatus.POLICY_VIOLATION.withReason(projector
+                        ? "Código do projetor inválido." : "Credencial de participante inválida."));
                 return;
             }
         }

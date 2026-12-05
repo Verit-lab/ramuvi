@@ -125,6 +125,34 @@ class SessionRealtimeGatewayResilienceTest {
         assertThat(message.getValue().getPayload()).contains("SESSION_FINISHED",session.toString()).doesNotContain("do-not-send");
     }
 
+    @Test
+    void revokedProjectorReceivesNoRegularFrameAndTerminalSignalIsMinimal() throws Exception {
+        UUID session = UUID.randomUUID();
+        WebSocketSession revoked = socket("revoked-projector"), legitimate = socket("legitimate-projector");
+        revoked.getAttributes().put(SessionRealtimeGateway.ATTR_PROJECTOR_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> false);
+        legitimate.getAttributes().put(SessionRealtimeGateway.ATTR_PROJECTOR_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> true);
+        gateway.registerProjector(session, revoked);
+        gateway.registerProjector(session, legitimate);
+        gateway.broadcastProjectors(session, "PUBLIC_TEST", Map.of("value", "current"));
+        verify(revoked, never()).sendMessage(any(TextMessage.class));
+        verify(revoked).close(CloseStatus.POLICY_VIOLATION.withReason("Código do projetor inválido."));
+        verify(legitimate).sendMessage(any(TextMessage.class));
+
+        // The actual container would remove a closed socket. Exercise the
+        // terminal path separately with a still-open but no-longer-valid code.
+        WebSocketSession finishing = socket("finishing-projector");
+        finishing.getAttributes().put(SessionRealtimeGateway.ATTR_PROJECTOR_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> false);
+        gateway.registerProjector(session, finishing);
+        gateway.broadcastProjectors(session, "SESSION_FINISHED", Map.of("internal", "do-not-send"));
+        var message = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(finishing).sendMessage(message.capture());
+        assertThat(message.getValue().getPayload()).contains("SESSION_FINISHED", session.toString())
+                .doesNotContain("do-not-send");
+    }
+
     // No id stubbed on purpose: the gateway must not depend on getId().
     private static WebSocketSession socket(String name) {
         WebSocketSession socket = mock(WebSocketSession.class, name);

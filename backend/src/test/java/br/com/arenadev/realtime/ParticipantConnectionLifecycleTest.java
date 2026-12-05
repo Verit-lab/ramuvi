@@ -123,6 +123,21 @@ class ParticipantConnectionLifecycleTest {
         verify(socket).close(CloseStatus.POLICY_VIOLATION.withReason("revoked"));
     }
 
+    @Test
+    void transientPresenceConflictRequestsReconnectWithoutRejectingCredential() throws Exception {
+        var socket = socket();
+        when(joins.markConnected(session, "current")).thenThrow(
+                new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT, "Acesso em atualização"));
+        authenticate(socket, "current");
+        assertThat(gateway.diagnostics(session).participantSockets()).isZero();
+        assertThat(socket.getAttributes()).doesNotContainKey(SessionSocketHandler.ATTR_TOKEN);
+        verify(socket).close(new CloseStatus(1013, "Acesso em atualização. Tente novamente."));
+        var frames = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(socket).sendMessage(frames.capture());
+        assertThat(frames.getValue().getPayload()).contains("AUTH_REQUIRED").doesNotContain("AUTH_FAILED");
+    }
+
     private SessionJoinService.ParticipantConnectionView view(boolean online) {
         return new SessionJoinService.ParticipantConnectionView(participant, student, "Aluno sintético", online);
     }
