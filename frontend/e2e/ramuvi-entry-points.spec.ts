@@ -47,7 +47,7 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   await expect(page.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ramuvi Teach" })).toBeVisible();
   // No login form on the landing page and no session lookup.
-  await expect(page.getByLabel("Senha")).toHaveCount(0);
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveCount(0);
   expect(apiCalls).toEqual([]);
 
   // Every internal link resolves (no broken links).
@@ -119,12 +119,20 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
 });
 
 test("v0.12 / Ramuvi: anonymous teacher at /teach gets the Ramuvi Teach login", async ({ page }) => {
+  await page.route("**/api/auth/session", (route) => route.fulfill({ status: 401 }));
   await page.goto("/teach");
   await expect(page).toHaveURL(/\/teach$/);
   await expect(page).toHaveTitle("Ramuvi Teach");
   await expect(page.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Acesso do professor" })).toBeVisible();
-  await expect(page.getByLabel("Senha")).toBeVisible();
+  await expect(page.getByLabel("Senha", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Página inicial" })).toHaveAttribute("href", "/");
+  await page.getByLabel("Senha", { exact: true }).fill("example-test");
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await expect(page.getByLabel("Senha", { exact: true })).toHaveAttribute("type", "password");
+  await page.getByLabel("Senha", { exact: true }).clear();
   await expect(page.getByRole("link", { name: "Entrar no Ramuvi Learn" })).toHaveAttribute("href", "/learn");
   await expect(page.getByRole("link", { name: /Voltar para a Ramuvi/ })).toHaveAttribute("href", "/");
   // Legal links: one discreet line, outside the login card; no MVP hints.

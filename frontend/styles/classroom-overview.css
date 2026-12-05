@@ -905,3 +905,12 @@
     }
   }
 }
+
+/* Session status is independent of the card navigation action. */
+.overview-class-session-live svg{flex:none}
+.overview-class-card-corner path:first-child{transition:fill-opacity var(--motion-base) var(--ease-standard)}
+@media (hover:hover) and (pointer:fine){
+  .overview-class-card-open:hover .overview-class-card-corner path:first-child{fill-opacity:.22}
+}
+.overview-class-card-open:active .overview-class-card-corner path:first-child{fill-opacity:.28}
+@media(prefers-reduced-motion:reduce){.overview-class-card-corner path:first-child{transition:none}}

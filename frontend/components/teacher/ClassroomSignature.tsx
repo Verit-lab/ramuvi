@@ -39,9 +39,9 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                   <span className="overview-class-card-foot" id={statusId}>
                     {!classroom.active && <span className="overview-class-inactive">Turma inativa</span>}
                     {sessionActive ? (
-                      <span className="overview-class-session overview-class-session-live"><span aria-hidden="true" />Sessão em andamento</span>
+                      <span className="overview-class-session overview-class-session-live"><InterfaceSymbol icon="live" size={16} />Sessão em andamento</span>
                     ) : classroom.active ? (
-                      <span className="overview-class-session"><span aria-hidden="true" />Nenhuma sessão em andamento</span>
+                      <span className="overview-class-session"><span aria-hidden="true" />Sem sessão ativa</span>
                     ) : null}
                   </span>
                   <span className="overview-class-card-cta" aria-hidden="true">

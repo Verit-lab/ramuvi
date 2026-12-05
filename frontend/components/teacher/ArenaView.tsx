@@ -1,3 +1,4 @@
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import Image from "next/image";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
@@ -892,7 +893,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               <div className="inline-actions"><button type="button" className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button type="button" className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
             </>
           )}
-          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy} aria-describedby={!presentIds.length ? "arena-setup-start-reason" : undefined}>{sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
+          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy} aria-describedby={!presentIds.length ? "arena-setup-start-reason" : undefined}><InterfaceSymbol icon="play" size={18} /> {sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
           {!presentIds.length && <p id="arena-setup-start-reason" className="arena-setup-reason">{students.length === 0 ? "Cadastre ou ative alunos para iniciar a sessão." : "Marque ao menos um aluno presente para iniciar a sessão."}</p>}
         </Panel>
         <details className="arena-setup-help">

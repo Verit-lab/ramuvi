@@ -1,5 +1,6 @@
 "use client";
 
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import RamuviMark from "@/components/brand/RamuviMark";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -233,7 +234,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
               })
             }
           >
-            Iniciar
+            <InterfaceSymbol icon="play" size={18} /> Iniciar
           </button>
         )}
 
@@ -243,7 +244,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
             disabled={busy}
             onClick={() => void execute(() => pauseTimer(sessionId, timer.id))}
           >
-            Pausar
+            <InterfaceSymbol icon="pause" size={18} /> Pausar
           </button>
         )}
 
@@ -253,7 +254,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
             disabled={busy}
             onClick={() => void execute(() => resumeTimer(sessionId, timer.id))}
           >
-            Retomar
+            <InterfaceSymbol icon="play" size={18} /> Retomar
           </button>
         )}
 
@@ -289,7 +290,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
                 })
               }
             >
-              Finalizar
+              <InterfaceSymbol icon="stop" size={18} /> Finalizar
             </button>
           </>
         )}

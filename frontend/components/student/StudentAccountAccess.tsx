@@ -25,6 +25,7 @@ import {
   type StudentOidcSession,
 } from "@/lib/student-oidc-api";
 import RamuviLockup from "@/components/brand/RamuviLockup";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./student-account.module.css";
@@ -315,11 +316,8 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
 
   return (
     <main className={styles.shell}>
-      {!session && <Link href={ENTRY_ROUTES.landing} prefetch={false} className={styles.back}>
-        <span aria-hidden="true">←</span> Voltar para a {BRAND.name}
-      </Link>}
       <section className={styles.card} aria-labelledby="student-login-title" data-view={view.kind}>
-        <p className={styles.brand}><RamuviLockup environment="learn" className="login-brand-lockup" /></p>
+        <p className={styles.brand}>{session ? <RamuviLockup environment="learn" className="login-brand-lockup" /> : <Link href={ENTRY_ROUTES.landing} prefetch={false} className="login-brand-home" aria-label={`Voltar para a ${BRAND.name}`}><RamuviLockup environment="learn" className="login-brand-lockup" /></Link>}</p>
         {session && !linked && view.kind !== "joined" && <ol className={styles.steps} aria-label="Etapas do primeiro acesso">
           <li data-state="done">Conta conectada</li>
           <li data-state={view.kind === "request-pending" ? "waiting" : "current"} aria-current="step">
@@ -456,6 +454,7 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
           Conectado{session.displayName ? <> como <strong>{session.displayName}</strong></> : " com sua conta"}.
         </p>}
         <div className={styles.footer}>
+          {!session && <Link href={ENTRY_ROUTES.teach}>Sou professor · Acessar Teach</Link>}
           {session && <Link href="/learn/conta">Gerenciar minha conta</Link>}
           <Link href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão com código</Link>
           {!session && hasDeviceClaim && !sessionUnavailable && <Link href="/learn/journeys">Acessar Jornadas com código</Link>}
@@ -464,7 +463,7 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
           </button>}
         </div>
       </section>
-      <LegalLinks className={styles.legal} />
+      <div className="login-footer">{!session && <Link href={ENTRY_ROUTES.landing} prefetch={false} className="login-home-link"><InterfaceSymbol icon="home" size={16} /> Página inicial</Link>}<LegalLinks className={styles.legal} /></div>
     </main>
   );
 }

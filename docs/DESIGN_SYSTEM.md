@@ -246,3 +246,7 @@ Uso: DialogCloseButton compartilhado e glyphs equivalentes da Arena consomem Int
 ### Ramuvi Motion — piloto de navegação por gestos (04/12/2026)
 
 Arena mobile até 48rem: nome completo da turma clicável, sem seta ou texto de retorno no header; alternativa textual no menu, desktop preservado. Browser usa gestos nativos e History API. PWA instalada até 40rem tem gesto complementar em superfícies explícitas Home/Sorteio sem operações pendentes; bordas nativas, rolagem, zoom e controles excluídos. Autorizar somente entradas internas adjacentes observadas na mesma turma; deep link/reload seguro. Feedback de deslocamento discreto, reduced motion. Não estender a editores antes de validar rascunhos e dispositivos físicos. Detalhes em v0.14/I_GESTURE_NAVIGATION_PILOT.md.
+
+### Ampliação operacional v0.14 · 05/12/2026
+
+48 IDs/SVGs no Ramuvi Interface, incluindo play, pause, stop, resume, home, eye, eye-off e live; os 16 símbolos Classroom e lockups permanecem. A ação do card continua acessar a turma; estado de sessão é independente. Pausa existe exclusivamente no cronômetro. Navegação pública de login: logo clicável e Página inicial no rodapé, alternância de ambiente sem alterar autenticação. Controles mantêm nome acessível e feedback discreto.

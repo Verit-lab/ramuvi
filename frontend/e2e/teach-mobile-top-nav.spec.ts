@@ -126,6 +126,11 @@ test("MOB14: hub states use an independent compact panel", async ({ page }) => {
       }
     }
     if (state === "disabled") await expect(panel.getByRole("button")).toHaveCount(0);
+    else if (state === "start") await expect(panel.getByTestId("hub-start").locator('[data-interface-symbol="play"]')).toBeVisible();
+    else {
+      await expect(panel.getByTestId("hub-resume").locator('[data-interface-symbol="resume"]')).toBeVisible();
+      await expect(panel.getByTestId("hub-switch").locator('[data-interface-symbol="stop"]')).toBeVisible();
+    }
   }
 });
 
@@ -638,6 +643,7 @@ test("Home compact mobile: active and inactive Arena, integrations states and ma
     await page.goto("/teach?tela=turma&turma="+classroom.id);
     const panel=page.getByTestId("classroom-session-panel");
     await expect(panel.getByRole("button",{name:"Retomar sessão"})).toBeVisible();
+    await expect(panel.getByTestId("classroom-session-action").locator('[data-interface-symbol="resume"]')).toBeVisible();
     await expect(panel.getByText("SESSÃO EM ANDAMENTO",{exact:true})).toBeHidden();
     await expect(page.getByTestId("classroom-integration-workspace")).toHaveAccessibleName("Integrações: "+label);
   }
@@ -1036,6 +1042,7 @@ test("Visual hierarchy: neutral Signature, compound library filters and dedicate
   const cards=page.getByTestId("classroom-overview-card");
   await expect(cards).toHaveCount(8);
   await expect(cards.locator('svg[data-interface-symbol="forward"]')).toHaveCount(8);
+  await expect(cards.getByText("Sem sessão ativa",{exact:true})).toHaveCount(8);
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:900});
     for(const theme of ["light","dark"]) {

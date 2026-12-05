@@ -82,7 +82,7 @@ test("login não apresenta achados críticos no axe-core WCAG A/AA", async ({ pa
   const baseURL = process.env.E2E_FRONTEND_URL ?? "http://localhost:3000";
   await page.goto(`${baseURL}/teach`);
   await page.getByLabel("Usuário").fill(process.env.E2E_TEACHER_USERNAME ?? "professor");
-  await page.getByLabel("Senha").fill(process.env.E2E_TEACHER_PASSWORD ?? "arena-dev-change-me");
+  await page.getByLabel("Senha", { exact: true }).fill(process.env.E2E_TEACHER_PASSWORD ?? "arena-dev-change-me");
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
   const loginFindings=await audit(page, "body");
   expect(loginFindings.filter((issue)=>issue.impact==="critical")).toEqual([]);

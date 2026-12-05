@@ -17,6 +17,7 @@ import {
   startClassroomSession,
   switchClassroomSession,
 } from "@/lib/classroom-hub-api";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import styles from "./ClassroomSessionHub.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -167,21 +168,21 @@ export function ClassroomSessionHub({
               <input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} data-testid="hub-session-title" />
             </label>
             <Button type="submit" variant="primary" loading={busy} loadingLabel="Iniciando…" data-testid="hub-start">
-              Iniciar sessão
+              <InterfaceSymbol icon="play" size={18} /> Iniciar sessão
             </Button>
           </form>
         )}
 
         {(action.kind === "resume" || action.kind === "stale") && (
           <div className={styles.actions}>
-            <Button variant="primary" onClick={() => { void resume(); }} disabled={busy} data-testid="hub-resume">Retomar sessão</Button>
+            <Button variant="primary" onClick={() => { void resume(); }} disabled={busy} data-testid="hub-resume"><InterfaceSymbol icon="resume" size={18} /> Retomar sessão</Button>
             <Button
               variant={action.kind === "stale" ? "secondary" : "ghost"}
               onClick={() => { setNextTitle(suggestedSessionTitle()); setConfirmOpen(true); }}
               disabled={busy}
               data-testid="hub-switch"
             >
-              Encerrar e iniciar outra
+              <InterfaceSymbol icon="stop" size={18} /> Encerrar e iniciar outra
             </Button>
           </div>
         )}

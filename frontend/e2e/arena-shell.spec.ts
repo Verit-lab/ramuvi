@@ -84,7 +84,7 @@ async function createArenaFixture(
 async function openArena(page: Page, classroomName: string, _sessionTitle: string) {
   await page.goto("/teach");
   await page.getByLabel("Usuário").fill(teacherUsername);
-  await page.getByLabel("Senha").fill(teacherPassword);
+  await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
   const classroomCard = page

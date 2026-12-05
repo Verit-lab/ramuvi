@@ -17,7 +17,7 @@ test("Dashboard initializes from one batched snapshot, hydrates mechanics only o
 
   await page.goto("/teach");
   await page.getByLabel("Usuário").fill(process.env.E2E_TEACHER_USERNAME ?? "professor");
-  await page.getByLabel("Senha").fill(process.env.E2E_TEACHER_PASSWORD ?? "arena-dev-change-me");
+  await page.getByLabel("Senha", { exact: true }).fill(process.env.E2E_TEACHER_PASSWORD ?? "arena-dev-change-me");
   const responsePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/dashboard/bootstrap") && response.request().method() === "GET",
     { timeout: 20_000 },

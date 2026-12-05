@@ -83,6 +83,8 @@ test("learner login: back link, account-first layout and a single legal line", a
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continuar com Google" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Voltar para a Ramuvi/ })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Página inicial" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: /Sou professor/ })).toHaveAttribute("href", "/teach");
   const legal = page.getByRole("navigation", { name: "Documentos legais" });
   await expect(legal.getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
   await expect(legal.getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/privacidade");

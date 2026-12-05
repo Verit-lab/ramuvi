@@ -105,7 +105,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
     await check("login");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     const card = page.locator("article.overview-class-card").filter({ hasText: classroomName });
     await expect(card).toBeVisible();
@@ -217,7 +217,7 @@ for (const theme of ["dark", "light"] as const) {
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
 
@@ -242,7 +242,7 @@ test("prévia do professor ocupa a coluna, setas navegam e Editar jornada abre a
   const page = await context.newPage();
   await page.goto("/teach");
   await page.getByLabel("Usuário").fill(teacherUsername);
-  await page.getByLabel("Senha").fill(teacherPassword);
+  await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
 
@@ -282,7 +282,7 @@ test("leitor da Jornada: cabeçalho compacto e rodapé truncado no celular", asy
   try {
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
     await page.goto("/learn/journeys/" + journeyId + "/content/" + nextContentId + "?preview=teacher");

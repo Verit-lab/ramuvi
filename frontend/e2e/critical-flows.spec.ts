@@ -176,7 +176,7 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     const fixture = await createSessionFixture(api, csrfHeaders, "CLOUD-PREVIEW");
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [login] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
       page.getByRole("button", { name: "Entrar", exact: true }).click(),
@@ -216,7 +216,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) =>
         response.url().endsWith("/api/auth/login"),
@@ -947,7 +947,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) =>
         response.url().endsWith("/api/auth/login"),
@@ -1253,7 +1253,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
       page.getByRole("button", { name: "Entrar", exact: true }).click(),
@@ -1417,7 +1417,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await expectOk(activity, "Atividade para painel de entregas");
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();
@@ -1506,7 +1506,7 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     }
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();

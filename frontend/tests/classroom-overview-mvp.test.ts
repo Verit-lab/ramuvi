@@ -96,7 +96,7 @@ test("Signature preserves configured identity, single access action and compact 
   assert.match(source, /style=\{theme.style\}/);
   assert.match(source, /overview-class-card-arcs/);
   assert.match(source, /overview-class-card-cta/);
-  assert.match(source, /Nenhuma sessão em andamento/);
+  assert.match(source, /Sem sessão ativa/);
   assert.match(source, /<ClassroomSymbol icon=\{theme.icon\}/);
   assert.match(read("components/teacher/ClassroomCreateModal.tsx"), /<ClassroomSignature/);
   assert.match(source, /classroom.code \? <span/);
