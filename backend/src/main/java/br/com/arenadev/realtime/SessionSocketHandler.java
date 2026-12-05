@@ -269,7 +269,7 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         List<String> words = values.stream().map(String.class::cast).toList();
 
         WordCloudService.ParticipantStateView participantState =
-                wordCloudService.submit(sessionId, participantId, words);
+                wordCloudService.submitAuthenticated(sessionId, (String) socket.getAttributes().get(ATTR_TOKEN), words);
 
         gateway.send(
                 socket,
@@ -294,9 +294,9 @@ public class SessionSocketHandler extends TextWebSocketHandler {
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException("Opção de enquete inválida.");
         }
-        PollService.ParticipantStateView participantState = pollService.vote(
+        PollService.ParticipantStateView participantState = pollService.voteAuthenticated(
                 sessionId,
-                participantId,
+                (String) socket.getAttributes().get(ATTR_TOKEN),
                 optionId
         );
         gateway.send(socket, "POLL_PARTICIPANT_STATE", sessionId, participantState);

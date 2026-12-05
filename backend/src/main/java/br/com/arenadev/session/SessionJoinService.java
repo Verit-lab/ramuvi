@@ -405,6 +405,53 @@ public class SessionJoinService {
         }
     }
 
+    /**
+     * Revalidate a live interaction credential inside its write transaction,
+     * after the round lock. NOWAIT avoids waiting on the session/identity
+     * locks held by concurrent finish, revocation or account-link operations.
+     * No authorization is cached from the socket handshake.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public SessionParticipant lockInteractionParticipant(UUID sessionId, String token) {
+        if (token == null || token.isBlank()) throw invalidSubmissionCredential();
+        try {
+            var rows = jdbc.query("""
+                    select p.id as participant_id, st.id as student_id, p.access_identity_id
+                      from session_participants p
+                      join class_sessions s on s.id=p.session_id and s.status='ACTIVE'
+                      join classrooms c on c.id=s.classroom_id and c.active
+                      join students st on st.id=p.student_id and st.active and st.anonymized_at is null
+                      join enrollments e on e.student_id=st.id and e.classroom_id=c.id and e.active
+                     where p.session_id=? and p.access_token_hash=?
+                     for update of p,st nowait for share of s,c,e nowait
+                    """, (rs,n) -> new InteractionMembership(rs.getObject("participant_id", UUID.class),
+                    rs.getObject("student_id", UUID.class), rs.getObject("access_identity_id", UUID.class)),
+                    sessionId, hashToken(token));
+            if (rows.size() != 1) throw invalidSubmissionCredential();
+            var member = rows.getFirst();
+            if (member.identityId() == null) {
+                if (hasLinkedAccount(member.studentId())) throw invalidSubmissionCredential();
+            } else {
+                var identities = jdbc.query("""
+                        select i.id from student_account_identities i
+                        join student_accounts a on a.id=i.account_id and a.status='ACTIVE'
+                        where i.id=? and i.method='OIDC' and i.revoked_at is null and a.student_id=?
+                        for share of i,a nowait
+                        """, (rs,n) -> rs.getObject("id", UUID.class), member.identityId(), member.studentId());
+                if (identities.size() != 1) throw invalidSubmissionCredential();
+            }
+            return participantRepository.findByIdAndSessionId(member.participantId(), sessionId)
+                    .orElseThrow(SessionJoinService::invalidSubmissionCredential);
+        } catch (org.springframework.dao.DataAccessException error) {
+            if (error.getMostSpecificCause() instanceof java.sql.SQLException sql && "55P03".equals(sql.getSQLState()))
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "O acesso está sendo atualizado. Tente novamente.", error);
+            throw error;
+        }
+    }
+
+    private record InteractionMembership(UUID participantId, UUID studentId, UUID identityId) {}
+
     private static org.springframework.web.server.ResponseStatusException invalidSubmissionCredential(){
         return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
                 "Credencial de participante inválida.");

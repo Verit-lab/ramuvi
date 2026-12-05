@@ -5,6 +5,7 @@ import br.com.arenadev.realtime.SessionRealtimeGateway;
 import br.com.arenadev.session.ClassSession;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipant;
+import br.com.arenadev.session.SessionJoinService;
 import br.com.arenadev.session.SessionParticipantRepository;
 import br.com.arenadev.session.SessionStatus;
 import br.com.arenadev.shared.ResourceNotFoundException;
@@ -45,6 +46,7 @@ public class PollService {
     private final LiveStageService liveStageService;
     private final SessionEventService sessionEventService;
     private final PollInteractionShadowBridge shadowBridge;
+    private final SessionJoinService joinService;
 
     public PollService(
             PollRoundRepository roundRepository,
@@ -54,7 +56,8 @@ public class PollService {
             SessionRealtimeGateway realtimeGateway,
             LiveStageService liveStageService,
             SessionEventService sessionEventService,
-            PollInteractionShadowBridge shadowBridge
+            PollInteractionShadowBridge shadowBridge,
+            SessionJoinService joinService
     ) {
         this.roundRepository = roundRepository;
         this.voteRepository = voteRepository;
@@ -64,6 +67,7 @@ public class PollService {
         this.liveStageService = liveStageService;
         this.sessionEventService = sessionEventService;
         this.shadowBridge = shadowBridge;
+        this.joinService = joinService;
     }
 
     @Transactional
@@ -205,6 +209,21 @@ public class PollService {
 
         SessionParticipant participant = participantRepository.findByIdAndSessionIdForUpdate(participantId, sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participante não encontrado nesta sessão."));
+        return recordVote(sessionId, round, participant, optionId);
+    }
+
+    /** Transport entry point: the credential is authoritative, never a client participant id. */
+    @Transactional
+    public ParticipantStateView voteAuthenticated(UUID sessionId, String token, UUID optionId) {
+        ensureActive(getSession(sessionId));
+        PollRound round = latestOpenRoundForUpdate(sessionId);
+        if (!round.acceptsVotes()) throw new IllegalArgumentException("A enquete já foi encerrada.");
+        SessionParticipant participant = joinService.lockInteractionParticipant(sessionId, token);
+        return recordVote(sessionId, round, participant, optionId);
+    }
+
+    private ParticipantStateView recordVote(UUID sessionId, PollRound round, SessionParticipant participant, UUID optionId) {
+        UUID participantId = participant.getId();
         PollOption option = round.getOptions().stream()
                 .filter(item -> item.getId().equals(optionId))
                 .findFirst()

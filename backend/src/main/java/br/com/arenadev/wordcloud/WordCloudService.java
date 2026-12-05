@@ -5,6 +5,7 @@ import br.com.arenadev.realtime.SessionRealtimeGateway;
 import br.com.arenadev.session.ClassSession;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipant;
+import br.com.arenadev.session.SessionJoinService;
 import br.com.arenadev.session.SessionParticipantRepository;
 import br.com.arenadev.session.SessionStatus;
 import br.com.arenadev.shared.ResourceNotFoundException;
@@ -44,6 +45,7 @@ public class WordCloudService {
     private final LiveStageService liveStageService;
     private final SessionEventService sessionEventService;
     private final WordCloudInteractionShadowBridge shadowBridge;
+    private final SessionJoinService joinService;
 
     public WordCloudService(
             WordCloudRoundRepository roundRepository,
@@ -53,7 +55,8 @@ public class WordCloudService {
             SessionRealtimeGateway realtimeGateway,
             LiveStageService liveStageService,
             SessionEventService sessionEventService,
-            WordCloudInteractionShadowBridge shadowBridge
+            WordCloudInteractionShadowBridge shadowBridge,
+            SessionJoinService joinService
     ) {
         this.roundRepository = roundRepository;
         this.submissionRepository = submissionRepository;
@@ -63,6 +66,7 @@ public class WordCloudService {
         this.liveStageService = liveStageService;
         this.sessionEventService = sessionEventService;
         this.shadowBridge = shadowBridge;
+        this.joinService = joinService;
     }
 
     @Transactional
@@ -217,6 +221,22 @@ public class WordCloudService {
             );
         }
 
+        return recordWords(sessionId, round, participant, rawWords);
+    }
+
+    /** Transport entry point: revalidate the token while the round is locked. */
+    @Transactional
+    public ParticipantStateView submitAuthenticated(UUID sessionId, String token, List<String> rawWords) {
+        ensureActive(getSession(sessionId));
+        WordCloudRound round = latestOpenRoundForUpdate(sessionId);
+        if (round.getStatus() != WordCloudStatus.COLLECTING)
+            throw new IllegalArgumentException("A coleta desta Nuvem de Palavras já foi encerrada.");
+        SessionParticipant participant = joinService.lockInteractionParticipant(sessionId, token);
+        return recordWords(sessionId, round, participant, rawWords);
+    }
+
+    private ParticipantStateView recordWords(UUID sessionId, WordCloudRound round, SessionParticipant participant, List<String> rawWords) {
+        UUID participantId = participant.getId();
         List<WordCloudSubmission> existing = submissionRepository
                 .findByRoundIdAndParticipantIdOrderByCreatedAtAsc(
                         round.getId(),
