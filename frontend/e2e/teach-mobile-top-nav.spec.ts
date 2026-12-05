@@ -36,7 +36,7 @@ test("MOB07: compact top tabs preserve four destinations and content flow", asyn
         const rect = el.getBoundingClientRect();
         const header = document.querySelector(".contextual-topbar")!.getBoundingClientRect();
         const content = el.nextElementSibling!.getBoundingClientRect();
-        return { position: getComputedStyle(el).position, top: rect.top, bottom: rect.bottom, headerBottom: header.bottom, contentTop: content.top, overflow: document.documentElement.scrollWidth-innerWidth, items: [...el.querySelectorAll("button")].map(btn => { const b = btn.getBoundingClientRect(); return { text: btn.querySelector("strong")?.textContent, width: b.width, height: b.height, left: b.left, right: b.right }; }) };
+        return { position: getComputedStyle(el).position, top: rect.top, bottom: rect.bottom, headerBottom: header.bottom, contentTop: content.top, overflow: document.documentElement.scrollWidth-innerWidth, items: [...el.querySelectorAll("button")].filter(btn=>btn.getClientRects().length>0).map(btn => { const b = btn.getBoundingClientRect(); return { text: btn.querySelector("strong")?.textContent, width: b.width, height: b.height, left: b.left, right: b.right }; }) };
       });
       expect(await hero.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
       expect(await session.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe(width <= 640 ? "0px" : "1px");
@@ -57,7 +57,7 @@ test("MOB07: compact top tabs preserve four destinations and content flow", asyn
       expect(geometry.top).toBeGreaterThanOrEqual(geometry.headerBottom - 1);
       expect(geometry.bottom).toBeLessThanOrEqual(geometry.contentTop + 1);
       expect(geometry.overflow, width + " " + theme).toBeLessThanOrEqual(1);
-      expect(geometry.items.map(item=>item.text)).toEqual(["Início", "Jornadas", "Atividades", "Arena"]);
+      expect(geometry.items.map(item=>item.text)).toEqual(width>=1200?["Início", "Jornadas", "Atividades", "Arena", "Gerenciar turma"]:["Início", "Jornadas", "Atividades", "Arena"]);
       for (const item of geometry.items) {
         expect(item.height).toBeGreaterThanOrEqual(44);
         expect(item.width).toBeGreaterThanOrEqual(44);
@@ -157,7 +157,7 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
       expect(geometry.pointer).toBe("none");
       expect(geometry.contained).toBe(true);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
-      await expect(hero.getByRole("button", {name:"Gerenciar turma"})).toHaveCount(width >= 1200 ? 1 : 0);
+      await expect(hero.getByRole("button", {name:"Gerenciar turma"})).toHaveCount(0);
       if(width>1024){
         await expect(switcher).toBeVisible();
         await expect(switcher.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol","security");
@@ -594,12 +594,12 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
       else await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
       const h=await hero.boundingBox(), m=await page.getByRole("button",{name:"Gerenciar turma",exact:true}).boundingBox(), p=await panel.boundingBox();
       expect(m!.height).toBeGreaterThanOrEqual(44);
-      await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(width >= 1200 ? 1 : 0);
+      await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
       await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
       expect(await footer.evaluate(el=>el.parentElement!.lastElementChild===el)).toBe(true);
       const integration=await page.getByTestId("classroom-integration-workspace").boundingBox();
       if(width < 1200) expect(m!.y).toBeGreaterThanOrEqual(integration!.y+integration!.height);
-      else expect(m!.y).toBeLessThan(p!.y);
+      else expect(m!.y+m!.height).toBeLessThanOrEqual(h!.y+1);
       expect(await page.getByRole("navigation",{name:"Navegação da turma"}).evaluate(el=>getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
       if(width<=640){
         expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
@@ -1514,4 +1514,52 @@ test("Management adaptive: continuous desktop, compact tablet/mobile, shared dra
   await page.reload();
   await expect(layout).toHaveAttribute("data-management-layout","wide");
   await expect(page.locator("#classroom-settings-appearance")).toBeInViewport();
+});
+
+test("Contextual management action: desktop on every pedagogical tab, compact Home footer only", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  const base="/teach?tela=turma&turma="+classroom.id;
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  const action=nav.getByRole("button",{name:"Gerenciar turma",exact:true});
+  const footer=page.getByTestId("classroom-management-footer");
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base);
+  for(const width of [1200,1280,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      for(const tab of ["Início","Jornadas","Atividades"]){
+        await nav.getByRole("tab",{name:new RegExp(tab)}).click();
+        await expect(action).toBeVisible();
+        await expect(nav.getByRole("tab")).toHaveCount(3);
+        await expect(nav.getByRole("tablist").getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
+        await expect(action.locator('svg[data-interface-symbol="settings"]')).toBeVisible();
+        await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
+        const n=await nav.boundingBox(), a=await action.boundingBox(), arena=await nav.getByTestId("classroom-bottom-nav-arena").boundingBox();
+        expect(a!.height).toBeGreaterThanOrEqual(44);
+        expect(a!.x).toBeGreaterThanOrEqual(arena!.x+arena!.width+8);
+        expect(Math.abs(a!.y+a!.height/2-arena!.y-arena!.height/2)).toBeLessThanOrEqual(1);
+        expect(n!.x+n!.width-a!.x-a!.width).toBeLessThanOrEqual(64);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  await action.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/tela=gerenciar-turma/);
+  await expect(page.locator(".classroom-management-page")).toHaveAttribute("data-management-layout","wide");
+  await page.goBack();
+  await expect(nav.getByRole("tab",{name:/Atividades/})).toHaveAttribute("aria-selected","true");
+  for(const width of [1199,1024,768,390,320]){
+    await page.setViewportSize({width,height:900});
+    await expect(action).toBeHidden();
+    await nav.getByRole("tab",{name:"Início",exact:true}).click();
+    const compact=footer.getByRole("button",{name:"Gerenciar turma"});
+    await expect(compact).toBeVisible();
+    await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
+    const f=await footer.boundingBox(), b=await compact.boundingBox();
+    expect(Math.abs(f!.width-b!.width)).toBeLessThanOrEqual(1);
+    await nav.getByRole("tab",{name:/Jornadas/}).click();
+    await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(0);
+  }
 });

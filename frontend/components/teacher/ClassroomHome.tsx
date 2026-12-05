@@ -28,12 +28,13 @@ export const CLASSROOM_CONTEXT_PARENT: Partial<Record<ClassroomTab, ClassroomTab
   ranking: "home",
 };
 
-export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpenArena, arenaDisabled = false, arenaLive = false }: {
+export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpenArena, onManageClassroom, arenaDisabled = false, arenaLive = false }: {
   tab: ClassroomTab;
   onTabChange: (tab: ClassroomTab) => void;
   activityCount: number;
   /** Abre a view Arena existente; nunca inicia sessão. */
   onOpenArena?: () => void;
+  onManageClassroom: () => void;
   arenaDisabled?: boolean;
   arenaLive?: boolean;
 }) {
@@ -83,6 +84,11 @@ export function ClassroomWorkspaceTabs({ tab, onTabChange, activityCount, onOpen
           {arenaLive && <i className="classroom-section-arena-live" aria-hidden="true" />}
         </button>
       )}
+      <button type="button" className="classroom-section-manage" data-testid="classroom-nav-manage"
+        onClick={onManageClassroom}>
+        <InterfaceSymbol icon="settings" size={18} />
+        <strong>Gerenciar turma</strong>
+      </button>
     </nav>
   );
 }
@@ -181,12 +187,6 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
             <span className={classroomHomeStyles.eyebrow}>TURMA</span>
             <h2>{classroom.name}</h2>
             {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
-          </div>
-          <div className={classroomHomeStyles.managementDesktop}>
-            <button className={`button ghost ${classroomHomeStyles.manageButton}`}
-              type="button" onClick={onManageClassroom}>
-              <ArenaGlyph name="settings" /> Gerenciar turma
-            </button>
           </div>
         </div>
       </section>

@@ -70,3 +70,16 @@ test("Learn persistent navigation does not start speculative RSC prefetch", () =
   assert.ok(links.length >= 10, "cover all persistent navigation links");
   for (const [link] of links) assert.match(link, /prefetch=\{false\}/);
 });
+
+test("desktop management is a separate contextual action; compact retains Home footer", () => {
+  const source = read("components/teacher/ClassroomHome.tsx");
+  const app = read("components/ArenaApp.tsx");
+  const css = read("styles/teach-mobile.css");
+  assert.match(source, /<\/div>\s*\{onOpenArena &&[\s\S]*?className="classroom-section-manage"/);
+  assert.match(source, /data-testid="classroom-nav-manage"/);
+  assert.match(source, /data-testid="classroom-management-footer"/);
+  assert.match(app, /onManageClassroom=\{\(\) => openClassroomSettings\(activeClassroom.id\)\}/);
+  assert.match(css, /\.classroom-section-manage \{ display:none; \}/);
+  assert.match(css, /@media \(min-width:1200px\)[\s\S]*?\.classroom-workspace \.classroom-section-manage[\s\S]*?margin-inline-start:auto/);
+  assert.doesNotMatch(source, /managementDesktop/);
+});

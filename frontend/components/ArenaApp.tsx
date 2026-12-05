@@ -543,6 +543,7 @@ export default function ArenaApp() {
                   onTabChange={setClassroomTab}
                   activityCount={data.activities.filter((activity) => activity.classroomId === activeClassroom.id).length}
                   onOpenArena={() => setView("arena")}
+                  onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
                   arenaDisabled={activeClassroom.active === false}
                   arenaLive={Boolean(currentSession)}
                 />

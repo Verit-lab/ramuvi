@@ -555,9 +555,9 @@ test.describe.serial("Classroom Home responsive contract", () => {
         expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
         await expectInsideViewport(page, "classroom-home-hero", width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toHaveCount(width >= 1200 ? 1 : 0);
+        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toHaveCount(0);
         if (width < 1200) await expect(page.getByTestId("classroom-management-footer").getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
-        else await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
+        else await expect(page.getByTestId("classroom-nav-manage")).toBeVisible();
       }
     }
   });
