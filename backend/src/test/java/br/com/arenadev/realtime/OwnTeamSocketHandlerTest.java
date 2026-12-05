@@ -71,9 +71,14 @@ class OwnTeamSocketHandlerTest {
             when(socket.getUri()).thenReturn(URI.create("ws://localhost/ws/" + (projector ? "projector/" : "sessions/") + sessionId));
             when(socket.getAttributes()).thenReturn(new HashMap<>());
             when(socket.isOpen()).thenReturn(true);
-            if (!projector) when(socket.getPrincipal()).thenReturn(
-                    new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
-                            "professor", null, java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_TEACHER"))));
+            if (!projector) {
+                when(socket.getPrincipal()).thenReturn(
+                        new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                                "professor", null, java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_TEACHER"))));
+                // Model a valid HTTP teacher session, as established by the handshake interceptor.
+                socket.getAttributes().put(SessionRealtimeGateway.ATTR_TEACHER_AUTHORIZATION,
+                        (java.util.function.BooleanSupplier) () -> true);
+            }
             handler.afterConnectionEstablished(socket);
             handler.handleTextMessage(socket, new TextMessage("{\"type\":\"AUTH_PARTICIPANT\",\"token\":\"credential\"}"));
             verify(gateway).send(eq(socket), eq("AUTH_FAILED"), eq(sessionId), any());
