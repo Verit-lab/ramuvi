@@ -2,7 +2,7 @@
 
 import RamuviMark from "@/components/brand/RamuviMark";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   cancelTimer,
   createTimer,
@@ -54,7 +54,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
   useBodyScrollLock(focusOpen);
   const [openFocusOnStart, setOpenFocusOnStart] = useState(true);
   const [alerts, setAlerts] = useState({ five: true, one: true, end: true });
-  const previousRemaining = useRef<number | null>(null);
+  const previousSample = useRef<{id: string; remaining: number} | null>(null);
 
   const timer = state.timer;
   const remaining = useMemo(
@@ -75,30 +75,32 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
     ? Math.max(0, Math.min(100, (remaining / timer.durationSeconds) * 100))
     : 0;
 
+  const applyFetchedTimer = useEffectEvent((next: TimerState) => {
+    onStateChange(next);
+    setNowMs(Date.now());
+  });
+  const reportFetchError = useEffectEvent((error: unknown) => notify(message(error), "error"));
+
   useEffect(() => {
     let active = true;
     void fetchTimerState(sessionId)
       .then((next) => {
-        if (active) onStateChange(next);
+        if (active && (!next.timer || next.timer.sessionId === sessionId)) applyFetchedTimer(next);
       })
       .catch((error) => {
-        if (active) notify(message(error), "error");
+        if (active) reportFetchError(error);
       });
     return () => {
       active = false;
     };
   }, [sessionId]);
 
+  // Sample the clock while the drawer is mounted, including before starting a
+  // timer, so a new RUNNING state never inherits a long-stale timestamp.
   useEffect(() => {
-    setNowMs(Date.now());
-    previousRemaining.current = null;
-  }, [timer?.id]);
-
-  useEffect(() => {
-    if (timer?.status !== "RUNNING") return;
     const interval = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(interval);
-  }, [timer?.id, timer?.status]);
+  }, []);
 
   useEffect(() => {
     if (!focusOpen) return;
@@ -113,46 +115,25 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
     };
   }, [focusOpen]);
 
+  const timerId = timer?.id;
+  const timerStatus = timer?.status;
+  const timerDuration = timer?.durationSeconds ?? 0;
   useEffect(() => {
-    if (!timer || timer.status !== "RUNNING") {
-      previousRemaining.current = remaining;
-      return;
-    }
-
-    const previous = previousRemaining.current;
-    if (previous !== null) {
-      if (
-        alerts.five &&
-        timer.durationSeconds > 300 &&
-        previous > 300 &&
-        remaining <= 300
-      ) {
+    if (!timerId) { previousSample.current = null; return; }
+    const previous = previousSample.current?.id === timerId ? previousSample.current.remaining : null;
+    if (timerStatus === "RUNNING" && previous !== null) {
+      if (alerts.five && timerDuration > 300 && previous > 300 && remaining <= 300) {
         notify("Timer: faltam 5 minutos.");
       }
-      if (
-        alerts.one &&
-        timer.durationSeconds > 60 &&
-        previous > 60 &&
-        remaining <= 60
-      ) {
+      if (alerts.one && timerDuration > 60 && previous > 60 && remaining <= 60) {
         notify("Timer: falta 1 minuto.");
       }
       if (alerts.end && previous > 0 && remaining <= 0) {
         notify("Timer encerrado.");
       }
     }
-
-    previousRemaining.current = remaining;
-  }, [
-    alerts.end,
-    alerts.five,
-    alerts.one,
-    notify,
-    remaining,
-    timer?.durationSeconds,
-    timer?.id,
-    timer?.status,
-  ]);
+    previousSample.current = { id: timerId, remaining };
+  }, [alerts.end, alerts.five, alerts.one, notify, remaining, timerDuration, timerId, timerStatus]);
 
   async function execute(
     action: () => Promise<SessionTimer>,
@@ -164,7 +145,6 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
     try {
       const next = await action();
       onStateChange({ timer: next });
-      setNowMs(Date.now());
       if (options.openFocus) setFocusOpen(true);
       if (options.closeFocus) setFocusOpen(false);
     } catch (error) {

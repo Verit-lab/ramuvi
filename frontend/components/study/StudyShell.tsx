@@ -3,7 +3,7 @@
 import RamuviLockup from "@/components/brand/RamuviLockup";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import styles from "./study.module.css";
 import { useStudentPreferences } from "@/components/student/StudentAccessibilityControls";
 import { fetchStudentCapabilities, type StudentCapabilities } from "@/lib/student-capabilities-api";
@@ -16,6 +16,28 @@ function ProfileIcon(){return <svg viewBox="0 0 24 24" aria-hidden="true"><path 
 function SidebarIcon(){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5h15v15h-15zM9.5 4.5v15" /></svg>}
 function LibraryIcon(){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.2l3.6-1 3 14.4-3.6 1z"/></svg>}
 function AchievementIcon(){return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L9.5 8z"/></svg>}
+
+/** Per-device presentation preference of the study sidebar (no academic data). */
+const SIDEBAR_HIDDEN_KEY = "arena-dev:study-sidebar-hidden";
+const sidebarListeners = new Set<() => void>();
+// The choice made in this document wins even if storage is unavailable or refuses the write.
+let sidebarHiddenChoice: boolean | null = null;
+
+function subscribeSidebarPreference(listener: () => void) {
+  sidebarListeners.add(listener);
+  return () => { sidebarListeners.delete(listener); };
+}
+
+function readSidebarHidden() {
+  if (sidebarHiddenChoice !== null) return sidebarHiddenChoice;
+  try { return window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1"; } catch { return false; }
+}
+
+function writeSidebarHidden(hidden: boolean) {
+  sidebarHiddenChoice = hidden;
+  sidebarListeners.forEach((listener) => listener());
+  try { window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* the in-memory choice still applies to this tab */ }
+}
 
 export default function StudyShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -33,7 +55,6 @@ export default function StudyShell({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
   const { scale: textScale, reducedMotion } = useStudentPreferences();
-  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [achievementToast, setAchievementToast] = useState<{ title: string; description: string } | null>(null);
   useEffect(() => {
     function onAchievement(event: Event) {
@@ -45,12 +66,10 @@ export default function StudyShell({ children }: { children: ReactNode }) {
     window.addEventListener("arena:achievement-unlocked", onAchievement);
     return () => window.removeEventListener("arena:achievement-unlocked", onAchievement);
   }, []);
-  useEffect(() => {
-    setSidebarHidden(window.localStorage.getItem("arena-dev:study-sidebar-hidden") === "1");
-  }, []);
+  // Server and hydration render the visible sidebar; the stored device preference applies right after.
+  const sidebarHidden = useSyncExternalStore(subscribeSidebarPreference, readSidebarHidden, () => false);
   function toggleSidebar(hidden: boolean) {
-    setSidebarHidden(hidden);
-    window.localStorage.setItem("arena-dev:study-sidebar-hidden", hidden ? "1" : "0");
+    writeSidebarHidden(hidden);
   }
   return <div className={`${styles.shell}${sidebarHidden ? ` ${styles.sidebarHidden}` : ""}`} style={{ "--study-text-scale": textScale, "--study-content-scale": textScale, "--study-text-percent": `${Math.round(textScale * 100)}%` } as React.CSSProperties} data-student-motion={reducedMotion ? "reduce" : undefined}>
     <aside className={styles.studySidebar} hidden={sidebarHidden}>

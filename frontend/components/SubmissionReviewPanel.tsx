@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { individualOrderLabel } from "@/lib/activity-order";
 import { openSubmissionReview, saveSubmissionReviewNotes, type SubmissionReview } from "@/lib/submission-review-api";
 import AssessmentRubricPanel from "@/components/AssessmentRubricPanel";
@@ -12,6 +12,10 @@ function renderContent(content: unknown) {
   if (content == null) return "—";
   if (typeof content === "string") return content;
   return JSON.stringify(content, null, 2);
+}
+
+function openErrorMessage(caught: unknown) {
+  return caught instanceof Error ? caught.message : "Não foi possível abrir a entrega.";
 }
 
 export default function SubmissionReviewPanel({
@@ -30,25 +34,51 @@ export default function SubmissionReviewPanel({
   const [currentId, setCurrentId] = useState(initialSubmissionId);
   const [review, setReview] = useState<SubmissionReview | null>(null);
   const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
+  // The initial submission is opened on mount, so the panel starts in its loading state.
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  // Only the latest opened submission may replace the review and its private notes.
+  const openRevision = useRef(0);
 
   const index = Math.max(0, submissionIds.indexOf(currentId));
   const previousId = index > 0 ? submissionIds[index - 1] : undefined;
   const nextId = index + 1 < submissionIds.length ? submissionIds[index + 1] : undefined;
 
+  function showOpened(id: string, next: SubmissionReview) {
+    setCurrentId(id); setReview(next); setNotes(next.teacherNotes ?? "");
+  }
+
   async function load(id: string) {
+    const revision = ++openRevision.current;
     setBusy(true); setError("");
     try {
       const next = await openSubmissionReview(activityId, id);
-      setCurrentId(id); setReview(next); setNotes(next.teacherNotes ?? "");
+      if (revision !== openRevision.current) return;
+      showOpened(id, next);
       await onChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível abrir a entrega.");
-    } finally { setBusy(false); }
+      if (revision === openRevision.current) setError(openErrorMessage(caught));
+    } finally { if (revision === openRevision.current) setBusy(false); }
   }
 
-  useEffect(() => { void load(initialSubmissionId); }, [activityId, initialSubmissionId]);
+  // Reads the latest parent callback after the open command without re-running the effect.
+  const notifyOpened = useEffectEvent(() => onChanged());
+
+  // One open command per mounted activity/submission (StrictMode replays the mount, as before).
+  useEffect(() => {
+    let active = true;
+    const revision = ++openRevision.current;
+    const isCurrent = () => active && revision === openRevision.current;
+    void openSubmissionReview(activityId, initialSubmissionId)
+      .then(async (next) => {
+        if (!isCurrent()) return;
+        showOpened(initialSubmissionId, next);
+        await notifyOpened();
+      })
+      .catch((caught: unknown) => { if (isCurrent()) setError(openErrorMessage(caught)); })
+      .finally(() => { if (isCurrent()) setBusy(false); });
+    return () => { active = false; };
+  }, [activityId, initialSubmissionId]);
 
   const questionById = useMemo(() => new Map((review?.questions ?? []).map((q) => [q.id, q])), [review]);
 
@@ -105,8 +135,9 @@ export default function SubmissionReviewPanel({
       {!manualItems.length && <div className="mini-empty">Nenhuma resposta manual registrada nesta entrega.</div>}
     </div>
     <SubmissionEvidencePanel activityId={activityId} submissionId={review.submissionId} />
-    <AssessmentRubricPanel activityId={activityId} submissionId={review.submissionId} onGraded={async () => { await onChanged(); await load(review.submissionId); }} />
-    <AssessmentFeedbackPanel activityId={activityId} submissionId={review.submissionId} />
+    {/* Keyed per submission: scores, comments and feedback drafts never carry over to the next one. */}
+    <AssessmentRubricPanel key={review.submissionId} activityId={activityId} submissionId={review.submissionId} onGraded={async () => { await onChanged(); await load(review.submissionId); }} />
+    <AssessmentFeedbackPanel key={review.submissionId} activityId={activityId} submissionId={review.submissionId} />
     <label className="field"><span>Anotações privadas da correção</span><textarea className="textarea" rows={6} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Registre observações para continuar a correção. Ainda não é feedback publicado ao aluno." /></label>
     <div className="modal-footer"><button className="button ghost" disabled={busy} onClick={() => void save(false)}>{busy ? "Salvando..." : "Salvar rascunho"}</button><button className="button primary" disabled={busy || !nextId} onClick={() => void save(true)}>Salvar e revisar próxima</button></div>
   </section>;

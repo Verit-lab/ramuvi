@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import RamuviLockup from "@/components/brand/RamuviLockup";
@@ -41,6 +41,12 @@ import { secureId } from "@/lib/secure-id";
 
 type View = TeacherView;
 
+const subscribeThemeStorage = (listener: () => void) => {
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+};
+const serverThemePreference = (): ThemePreference => "system";
+
 export default function ArenaApp() {
   const [data, setData] = useState<ArenaData>(EMPTY_DATA);
   const [teacherSession, setTeacherSession] = useState<TeacherSession | null | undefined>(undefined);
@@ -69,7 +75,9 @@ export default function ArenaApp() {
   }, []);
   const [apiError, setApiError] = useState("");
   const [arenaActivityId, setArenaActivityId] = useState<string | undefined>();
-  const [themePreference, setThemePreferenceState] = useState<ThemePreference>("system");
+  const storedTheme = useSyncExternalStore(subscribeThemeStorage, loadThemePreference, serverThemePreference);
+  const [themeChoice, setThemePreferenceState] = useState<ThemePreference | null>(null);
+  const themePreference = themeChoice ?? storedTheme;
   const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false, sessionTeams: false });
 
   useEffect(() => {
@@ -129,12 +137,6 @@ export default function ArenaApp() {
   }, [data, hydrated]);
 
   useEffect(() => {
-    const initial = loadThemePreference();
-    setThemePreferenceState(initial);
-    applyThemePreference(initial);
-  }, []);
-
-  useEffect(() => {
     applyThemePreference(themePreference);
     if (themePreference !== "system") return;
     const media = window.matchMedia(DARK_SCHEME_QUERY);
@@ -145,7 +147,8 @@ export default function ArenaApp() {
 
   function setThemePreference(preference: ThemePreference) {
     setThemePreferenceState(preference);
-    saveThemePreference(preference);
+    try { saveThemePreference(preference); }
+    catch { applyThemePreference(preference); }
   }
 
   const activeClassroom = data.classrooms.find((item) => item.id === data.activeClassroomId) ?? data.classrooms[0];
@@ -275,11 +278,9 @@ export default function ArenaApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  useEffect(() => {
-    if (hydrated && !data.activeClassroomId && data.classrooms[0]) {
-      setData((current) => ({ ...current, activeClassroomId: current.classrooms[0]?.id }));
-    }
-  }, [hydrated, data.activeClassroomId, data.classrooms]);
+  if (hydrated && !data.activeClassroomId && data.classrooms[0]) {
+    setData(current => ({ ...current, activeClassroomId: current.classrooms[0]?.id }));
+  }
 
   const classEnrollments = useMemo(
     () => data.enrollments.filter((item) => item.classroomId === activeClassroomId),

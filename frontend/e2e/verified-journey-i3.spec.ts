@@ -115,7 +115,7 @@ test("I3: com feature desligada, a conta não usa tokens locais de outro aluno (
     window.localStorage.setItem("arena-dev-device:33333333-3333-4333-8333-333333333333", "legacy-token");
   });
   await page.goto("/learn/journeys");
-  await expect(page.getByRole("status").filter({ hasText: "As Jornadas pela conta ainda não estão disponíveis" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "As Jornadas pela conta ainda não estão disponíveis" })).toBeVisible();
   await page.goto(`/learn/journeys/${journeyId}`);
   await expect(page.getByText("As Jornadas pela conta ainda não estão disponíveis")).toBeVisible();
   expect(legacy).toBe(0);

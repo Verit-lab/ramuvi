@@ -25,39 +25,36 @@ type Props = {
   onOpenGroups: () => void;
 };
 
-export default function LearningCyclePanel({
-  sessionId,
-  state,
-  onStateChange,
-  notify,
-  onOpenGroups,
-}: Props) {
+export default function LearningCyclePanel(props: Props) {
+  return <LearningCycle key={props.sessionId} {...props} />;
+}
+function LearningCycle({ sessionId, state, onStateChange, notify, onOpenGroups }: Props) {
   const [cycles, setCycles] = useState<LearningCycleView[]>([]);
   const [note, setNote] = useState("");
   const [strategy, setStrategy] = useState<InterventionType>("EXPLANATION");
-  const [comparison, setComparison] = useState<LearningCycleComparison | null>(null);
-  const [confidenceSummary, setConfidenceSummary] = useState<ConfidenceSummary | null>(null);
+  const [comparisonResult, setComparison] = useState<LearningCycleComparison | null>(null);
+  const [confidenceResult, setConfidenceSummary] = useState<{key: string; value: ConfidenceSummary} | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = state.run;
   const runId = run?.id;
   const targetId = state.definition?.learningTargetId;
+  const confidenceKey = JSON.stringify([runId, run?.acceptsResponses, run?.status]);
+  const confidenceSummary = confidenceResult?.key === confidenceKey ? confidenceResult.value : null;
   useEffect(() => {
     let active = true;
-    setConfidenceSummary(null);
     if (!runId || run?.acceptsResponses || run?.status === "CREATED") return;
     void fetchConfidenceSummary(sessionId, runId)
-      .then((value) => { if (active) setConfidenceSummary(value); })
+      .then((value) => { if (active) setConfidenceSummary({key: confidenceKey, value}); })
       .catch(() => { if (active) setConfidenceSummary(null); });
     return () => { active = false; };
-  }, [sessionId, runId, run?.acceptsResponses, run?.status]);
+  }, [sessionId, runId, run?.acceptsResponses, run?.status, confidenceKey]);
 
   useEffect(() => {
     let active = true;
-    setError(null);
     void fetchLearningCycles(sessionId)
       .then((rows) => {
-        if (active) setCycles(rows);
+        if (active) { setCycles(rows.filter(row => row.sessionId === sessionId)); setError(null); }
       })
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : "Falha ao buscar o ciclo.");
@@ -74,9 +71,9 @@ export default function LearningCyclePanel({
     [cycles, runId, targetId],
   );
 
+  const comparison = current?.status === "VERIFIED" && comparisonResult?.cycleId === current.id ? comparisonResult : null;
   useEffect(() => {
     let active = true;
-    setComparison(null);
     if (current?.status !== "VERIFIED") return;
     void compareLearningCycle(sessionId, current.id)
       .then((result) => {

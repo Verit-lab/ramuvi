@@ -13,20 +13,18 @@ import styles from "./AssessmentFeedbackPanel.module.css";
 export default function AssessmentFeedbackPanel({ activityId, submissionId }: { activityId: string; submissionId: string }) {
   const [feedback, setFeedback] = useState<AssessmentFeedback | null>(null);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Starts busy: the draft stays read-only until this submission's feedback is loaded.
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
-  async function load() {
-    setBusy(true); setError("");
-    try {
-      const next = await fetchAssessmentFeedback(activityId, submissionId);
-      setFeedback(next); setDraft(next.feedbackDraft ?? "");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback.");
-    } finally { setBusy(false); }
-  }
-
-  useEffect(() => { void load(); }, [activityId, submissionId]);
+  useEffect(() => {
+    let active = true;
+    void fetchAssessmentFeedback(activityId, submissionId)
+      .then((next) => { if (active) { setFeedback(next); setDraft(next.feedbackDraft ?? ""); } },
+        (caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback."); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [activityId, submissionId]);
 
   async function saveDraft() {
     setBusy(true); setError("");

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchSubmissionDashboard, prepareObjectiveSubmissions, type SubmissionDashboard, type SubmissionDashboardStatus } from "@/lib/submission-dashboard-api";
 import SubmissionReviewPanel from "@/components/SubmissionReviewPanel";
 import BatchAssessmentToolbar from "@/components/BatchAssessmentToolbar";
@@ -34,7 +34,18 @@ function dateTime(value: string | null) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 }
 
-export default function ActivitySubmissionDashboard({ activityId, activityTitle, onClose }: { activityId: string; activityTitle: string; onClose: () => void }) {
+function dashboardErrorMessage(caught: unknown) {
+  return caught instanceof Error ? caught.message : "Não foi possível carregar as entregas.";
+}
+
+type DashboardProps = { activityId: string; activityTitle: string; onClose: () => void };
+
+/** Keyed by activity: selection, review queue and loaded rows never cross activities. */
+export default function ActivitySubmissionDashboard(props: DashboardProps) {
+  return <ActivitySubmissionDashboardContent key={props.activityId} {...props} />;
+}
+
+function ActivitySubmissionDashboardContent({ activityId, activityTitle, onClose }: DashboardProps) {
   const [dashboard, setDashboard] = useState<SubmissionDashboard | null>(null);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [loading, setLoading] = useState(true);
@@ -48,13 +59,30 @@ export default function ActivitySubmissionDashboard({ activityId, activityTitle,
   const [statsError, setStatsError] = useState("");
   const [statsBusy, setStatsBusy] = useState(false);
 
+  // Only the latest dashboard request may update the screen.
+  const loadRevision = useRef(0);
+
   async function load() {
+    const revision = ++loadRevision.current;
     setLoading(true); setError("");
-    try { setDashboard(await fetchSubmissionDashboard(activityId)); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível carregar as entregas."); }
-    finally { setLoading(false); }
+    try {
+      const next = await fetchSubmissionDashboard(activityId);
+      if (revision === loadRevision.current) setDashboard(next);
+    }
+    catch (caught) { if (revision === loadRevision.current) setError(dashboardErrorMessage(caught)); }
+    finally { if (revision === loadRevision.current) setLoading(false); }
   }
-  useEffect(() => { void load(); }, [activityId]);
+
+  // Initial load; `loading` already starts true and `error` empty for this keyed activity.
+  useEffect(() => {
+    let active = true;
+    const revision = ++loadRevision.current;
+    const isCurrent = () => active && revision === loadRevision.current;
+    void fetchSubmissionDashboard(activityId)
+      .then((next) => { if (isCurrent()) setDashboard(next); }, (caught: unknown) => { if (isCurrent()) setError(dashboardErrorMessage(caught)); })
+      .finally(() => { if (isCurrent()) setLoading(false); });
+    return () => { active = false; };
+  }, [activityId]);
 
   const rows = useMemo(() => {
     const source = dashboard?.students ?? [];
@@ -85,7 +113,7 @@ export default function ActivitySubmissionDashboard({ activityId, activityTitle,
   }
   function toggleSelected(id:string){ setSelectedIds(current=>current.includes(id)?current.filter(x=>x!==id):current.length>=20?current:[...current,id]); }
 
-  if (reviewSubmissionId) return <SubmissionReviewPanel activityId={activityId} submissionIds={reviewQueue} initialSubmissionId={reviewSubmissionId} onClose={() => setReviewSubmissionId(null)} onChanged={load} />;
+  if (reviewSubmissionId) return <SubmissionReviewPanel key={reviewSubmissionId} activityId={activityId} submissionIds={reviewQueue} initialSubmissionId={reviewSubmissionId} onClose={() => setReviewSubmissionId(null)} onChanged={load} />;
 
   return <section className={styles.shell}>
     <header className={styles.header}><div><span className={styles.kicker}>ENTREGAS DA ATIVIDADE</span><h3>{dashboard?.activityTitle || activityTitle}</h3><p>Acompanhe a turma inteira sem depender de controle paralelo.</p></div><div className={styles.actions}><button className={styles.button} type="button" disabled={loading} onClick={() => void load()}>{loading ? "Atualizando..." : "Atualizar"}</button><button className={styles.button} type="button" onClick={onClose}>Fechar</button></div></header>

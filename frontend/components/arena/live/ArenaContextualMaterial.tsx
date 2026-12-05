@@ -28,13 +28,17 @@ import type { Notify } from "@/components/ui";
 type Props = { sessionId: string; notify: Notify };
 
 /** Teacher-only placement. Does not publish material to student/projector or advance steps. */
-export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
+export default function ArenaContextualMaterial(props: Props) {
+  return <ContextualMaterial key={props.sessionId} {...props} />;
+}
+function ContextualMaterial({ sessionId, notify }: Props) {
   const [grants, setGrants] = useState<LessonMaterialGrant[]>([]);
   const [placement, setPlacement] = useState<ArenaContextMaterial | null>(null);
   const [presentation, setPresentation] = useState<MaterialPublication | null>(null);
   const [sectionAnchor, setSectionAnchor] = useState<string | null>(null);
   const [resources, setResources] = useState<LearningResource[]>([]);
-  const [selected, setSelected] = useState<LearningResource | null>(null);
+  const [loadedResource, setSelected] = useState<LearningResource | null>(null);
+  const selected = placement?.available && loadedResource?.id === placement.resourceId ? loadedResource : null;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -47,12 +51,6 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
 
   useEffect(() => {
     let active = true;
-    setGrants([]);
-    setPlacement(null);
-    setPresentation(null);
-    setSectionAnchor(null);
-    setSelected(null);
-    setOpen(false);
     void fetchArenaContextMaterial(sessionId)
       .then((value) => { if (active) setPlacement(value); })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Falha ao buscar material."); });
@@ -63,14 +61,15 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
   }, [sessionId]);
 
   useEffect(() => {
+    let active = true;
     const onMaterialUpdated = (event: Event) => {
       if ((event as CustomEvent<{ sessionId: string }>).detail?.sessionId !== sessionId) return;
       void fetchArenaContextMaterial(sessionId)
-        .then(setPlacement)
-        .catch(() => setError("Não foi possível atualizar o vínculo do material."));
+        .then(value => { if (active) setPlacement(value); })
+        .catch(() => { if (active) setError("Não foi possível atualizar o vínculo do material."); });
     };
     window.addEventListener("arena-context-material-updated", onMaterialUpdated);
-    return () => window.removeEventListener("arena-context-material-updated", onMaterialUpdated);
+    return () => { active = false; window.removeEventListener("arena-context-material-updated", onMaterialUpdated); };
   }, [sessionId]);
 
   useEffect(() => {
@@ -96,23 +95,28 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoading(true);
-    setError(null);
     void fetchContentLibrary({ sort: "TITLE_ASC" })
       .then((rows) => { if (active) setResources(rows.filter((row) => row.libraryVisible && !row.archivedAt)); })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Biblioteca indisponível."); })
       .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
     if (placement?.available) {
       void fetchLibraryResource(placement.resourceId)
         .then((resource) => { if (active) setSelected(resource); })
         .catch(() => { if (active) setSelected(null); });
     }
     return () => { active = false; };
-  }, [open, sessionId, placement?.resourceId, placement?.available]);
+  }, [open, placement?.resourceId, placement?.available]);
 
   useEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const trigger = triggerRef.current;
     const dialog = dialogRef.current;
     const first = dialog?.querySelector<HTMLElement>("button");
     first?.focus();
@@ -132,7 +136,6 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      const trigger = triggerRef.current;
       const mobileMenu = document.querySelector<HTMLButtonElement>('.arena-nav-menu-trigger');
       const visibleTrigger = trigger && trigger.getClientRects().length > 0 ? trigger : null;
       (visibleTrigger ?? (mobileMenu && mobileMenu.getClientRects().length > 0 ? mobileMenu : null) ?? previousFocus)?.focus();
@@ -270,7 +273,7 @@ export default function ArenaContextualMaterial({ sessionId, notify }: Props) {
         <button type="button" ref={triggerRef} className={styles.action}
           title={placement?.title ?? "Selecionar material da Biblioteca"}
           aria-label={placement ? "Abrir material" : "Selecionar material"}
-          onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
+          onClick={() => { setLoading(true); setError(null); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open}>
           <ArenaGlyph name="material" /> Material da sessão{isPresented ? " · No palco" : ""}
         </button>
       </div>

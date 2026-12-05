@@ -170,14 +170,13 @@ export default function DrawWheel({ participants, selectedStudentId, drawing, di
     };
   }, [animatedMode, drawing, participants.length, selectedStudentId]);
 
-  useEffect(() => {
-    if (!animatedMode || drawing || !selectedStudentId || participants.length === 0) return;
-
-    const winnerIndex = participants.findIndex((student) => student.id === selectedStudentId);
-    if (winnerIndex < 0) return;
-
-    setWindowStart(wrapIndex(winnerIndex - centerSlotIndex, participants.length));
-  }, [animatedMode, centerSlotIndex, drawing, selectedStudentId, participants]);
+  const winnerIndex = !drawing && selectedStudentId
+    ? participants.findIndex(student => student.id === selectedStudentId) : -1;
+  const settledStart = animatedMode && winnerIndex >= 0
+    ? wrapIndex(winnerIndex - centerSlotIndex, participants.length) : null;
+  if (settledStart !== null && windowStart !== settledStart) {
+    setWindowStart(settledStart);
+  }
 
   const visibleParticipants = useMemo(() => {
     if (participants.length === 0) return [];

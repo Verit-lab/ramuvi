@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node -e \"require('fs').rmSync('.test-dist',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js",
     "test:e2e": "playwright test",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "format:check": "prettier --check lib/http eslint.config.mjs package.json .prettierrc.json",
     "format:check:all": "prettier --check app components lib styles tests e2e *.ts *.mjs *.json"
   },

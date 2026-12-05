@@ -74,6 +74,7 @@ export function ClassroomManagementPage({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const previousSection = useRef<ManagementSection | null>(null);
+  const [lastSection, setLastSection] = useState(section);
   const [name, setName] = useState(classroom.name);
   const [code, setCode] = useState(classroom.code);
   const [themeColor, setThemeColor] = useState<ClassroomThemeColor>(classroom.themeColor ?? "emerald");
@@ -89,10 +90,6 @@ export function ClassroomManagementPage({
       previousSection.current = section;
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       heading.current?.focus({ preventScroll: true });
-      if (section !== "administration") {
-        setDeleteConfirmation("");
-        setManagementAction(null);
-      }
     }
   }, [section]);
 
@@ -110,23 +107,26 @@ export function ClassroomManagementPage({
     || themeIcon !== (classroom.themeIcon ?? "code");
   const appearancePreview = classroomThemePresentation({ ...classroom, themeColor, themeIcon });
 
-  useEffect(() => {
+  const savedIdentity = JSON.stringify([classroom.id, classroom.name, classroom.code, classroom.themeColor, classroom.themeIcon]);
+  const [previousIdentity, setPreviousIdentity] = useState(savedIdentity);
+  if (previousIdentity !== savedIdentity) {
+    setPreviousIdentity(savedIdentity);
     setName(classroom.name);
     setCode(classroom.code);
     setThemeColor(classroom.themeColor ?? "emerald");
     setThemeIcon(classroom.themeIcon ?? "code");
-  }, [
-    classroom.id,
-    classroom.name,
-    classroom.code,
-    classroom.themeColor,
-    classroom.themeIcon,
-  ]);
-
-  useEffect(() => {
+  }
+  const actionContext = JSON.stringify([classroom.id, initialAction]);
+  const [previousActionContext, setPreviousActionContext] = useState(actionContext);
+  if (previousActionContext !== actionContext) {
+    setPreviousActionContext(actionContext);
     setDeleteConfirmation("");
     setManagementAction(initialAction === "delete" ? "delete" : null);
-  }, [classroom.id, initialAction]);
+  } else if (lastSection !== section && section !== "administration") {
+    setDeleteConfirmation("");
+    setManagementAction(null);
+  }
+  if (lastSection !== section) setLastSection(section);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;

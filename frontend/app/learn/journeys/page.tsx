@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   fetchStudyJourneyCatalog,
   redeemJourneyCode,
@@ -73,22 +73,6 @@ export default function JourneysPage() {
     }
   }
 
-  useEffect(() => {
-    // Do not redeem a device code into a profile while a verified account is active.
-    void (async () => {
-      const mode = await refreshJourneys();
-      const incoming = new URLSearchParams(window.location.search).get("redeem");
-      if (incoming && mode === "DEVICE") {
-        const normalized = incoming.toUpperCase();
-        setRedeemCode(normalized);
-        setRedeemOpen(true);
-        window.history.replaceState(null, "", "/learn/journeys");
-        void redeem(normalized);
-      }
-    })();
-    return () => { requestRevision.current++; };
-  }, []);
-
   const classrooms = useMemo(
     () => Array.from(new Map(journeys.map((journey) => [journey.classroomId, journey.classroomName || "Turma"]))).entries(),
     [journeys],
@@ -140,6 +124,27 @@ export default function JourneysPage() {
       setRedeeming(false);
     }
   }
+
+  // One-shot consumption of ?redeem=: the URL is cleaned before the single POST is sent.
+  const redeemIncomingCode = useEffectEvent((code: string) => {
+    setRedeemCode(code);
+    setRedeemOpen(true);
+    window.history.replaceState(null, "", "/learn/journeys");
+    void redeem(code);
+  });
+
+  useEffect(() => {
+    let active = true;
+    // Do not redeem a device code into a profile while a verified account is active.
+    void (async () => {
+      const mode = await refreshJourneys();
+      // A superseded run (StrictMode replay, unmount) never consumes the link; only the live run does.
+      if (!active || mode !== "DEVICE") return;
+      const incoming = new URLSearchParams(window.location.search).get("redeem");
+      if (incoming) redeemIncomingCode(incoming.toUpperCase());
+    })();
+    return () => { active = false; };
+  }, []);
 
   return <>
     <h1 className={styles.title}>Seus percursos de estudo</h1>

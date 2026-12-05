@@ -1,8 +1,9 @@
 "use client";
 
 import RamuviLockup from "@/components/brand/RamuviLockup";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import StudentPresentedMaterial from "@/components/student/StudentPresentedMaterial";
 import StudentLessonMaterials, { useLessonMaterialCatalog } from "@/components/student/StudentLessonMaterials";
 import StudentActivitiesPanel from "@/components/StudentActivitiesPanel";
@@ -47,12 +48,61 @@ function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
 }
 
-export default function StudentJoinFlow({ embedded = false, initialCode = "", memberAccess, onMemberExit }: {
+type JoinProps = {
   embedded?: boolean; initialCode?: string; memberAccess?: StudentJoinAccess; onMemberExit?: (reason?: string) => void;
-}) {
+};
+const subscribeBrowser = () => () => {};
+const browserSnapshot = () => true;
+const serverSnapshot = () => false;
+function subscribeOnline(listener: () => void) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => { window.removeEventListener("online", listener); window.removeEventListener("offline", listener); };
+}
+const readOnline = () => navigator.onLine;
+
+type JoinEntry = {
+  session: PublicSession; access: StudentJoinAccess | null;
+  recognition: DeviceRecognition | null; deviceToken: string | null;
+};
+
+async function readJoinEntry(normalized: string, isCurrent: () => boolean): Promise<JoinEntry | null> {
+  const result = await fetchPublicSession(normalized);
+  if (!isCurrent()) return null;
+  const key = studentAccessStorageKey(result.code);
+  const saved = window.sessionStorage.getItem(key);
+  const restored = restoreStudentAccess(saved, result.sessionId);
+  if (saved && !restored) window.sessionStorage.removeItem(key);
+  let recognition: DeviceRecognition | null = null;
+  let deviceToken: string | null = null;
+  if (!restored) {
+    const claimKey = deviceClaimStorageKey(result.classroomId);
+    const rememberedToken = window.localStorage.getItem(claimKey);
+    if (rememberedToken) {
+      try {
+        const candidate = await recognizeRememberedDevice(result.code, rememberedToken);
+        if (!isCurrent()) return null;
+        recognition = candidate;
+        deviceToken = rememberedToken;
+      } catch {
+        if (!isCurrent()) return null;
+        window.localStorage.removeItem(claimKey);
+      }
+    }
+  }
+  return isCurrent() ? {session: result, access: restored, recognition, deviceToken} : null;
+}
+
+export default function StudentJoinFlow(props: JoinProps) {
+  const browser = useSyncExternalStore(subscribeBrowser, browserSnapshot, serverSnapshot);
+  return <JoinRuntime key={JSON.stringify([browser, props.initialCode, props.memberAccess?.token])} browser={browser} {...props} />;
+}
+function JoinRuntime({ embedded = false, initialCode = "", memberAccess, onMemberExit, browser }: JoinProps & {browser: boolean}) {
+  const router = useRouter();
   const memberMode = memberAccess !== undefined;
   const [focusMode, setFocusMode] = useState(false);
-  const [code, setCode] = useState(() => normalizeJoinCode(initialCode));
+  const [entryCode] = useState(() => normalizeJoinCode(browser ? new URLSearchParams(window.location.search).get("code") || initialCode : initialCode));
+  const [code, setCode] = useState(entryCode);
   const { scale: studentScale, reducedMotion } = useStudentPreferences();
   const [session, setSession] = useState<PublicSession | null>(null);
   const [identity, setIdentity] = useState("");
@@ -60,7 +110,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
   const [recognizedDevice, setRecognizedDevice] = useState<DeviceRecognition | null>(null);
   const [deviceToken, setDeviceToken] = useState<string | null>(null);
   const [rememberDevice, setRememberDevice] = useState(true);
-  const [hasRememberedClassroom, setHasRememberedClassroom] = useState(false);
+  const [hasRememberedClassroom, setHasRememberedClassroom] = useState(() => browser && !embedded && studyDeviceClaims().length > 0);
   const [buzzer, setBuzzer] = useState<PublicBuzzerState>({ status: "IDLE", presses: [] });
   const [buzzerParticipant, setBuzzerParticipant] = useState<BuzzerParticipantState>({ roundId: null, position: null });
   const [boss, setBoss] = useState<PublicBossState | null>(null);
@@ -77,60 +127,80 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
   const [selfConfidenceSubmitting, setSelfConfidenceSubmitting] = useState(false);
   const [quizDraftAnswer, setQuizDraftAnswer] = useState<string | boolean | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(browser && entryCode && !memberMode));
   const [error, setError] = useState("");
-  const [socketState, setSocketState] = useState<"offline" | "connecting" | "reconnecting" | "online">("offline");
-  const [browserOnline, setBrowserOnline] = useState(true);
+  const [socketState, setSocketState] = useState<"offline" | "connecting" | "reconnecting" | "online">(memberAccess ? "connecting" : "offline");
+  const browserOnline = useSyncExternalStore(subscribeOnline, readOnline, browserSnapshot);
   const [sessionFinished, setSessionFinished] = useState(false);
   const [liveSection, setLiveSection] = useState<"dynamic" | "materials" | "activities">("dynamic");
   const [reconnectVersion, setReconnectVersion] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectAttemptRef = useRef(0);
+  const lookupRevision = useRef(0);
+  const [socketScope, setSocketScope] = useState({access, reconnectVersion, sessionFinished});
+  if (socketScope.access !== access || socketScope.reconnectVersion !== reconnectVersion || socketScope.sessionFinished !== sessionFinished) {
+    setSocketScope({access, reconnectVersion, sessionFinished});
+    setOwnTeam(null);
+    setSocketState(access && !sessionFinished && browserOnline ? "connecting" : "offline");
+    if (socketScope.access !== access) {
+      // No private snapshot or pending answer from the prior identity survives.
+      setBuzzer({status: "IDLE", presses: []});
+      setBuzzerParticipant({roundId: null, position: null});
+      setBoss(null);
+      setWordCloud({round: null});
+      setPoll({round: null});
+      setQuiz({round: null});
+      setLiveStage(emptyLiveStageState());
+      setWordCloudParticipant(emptyWordCloudParticipantState());
+      setPollParticipant(emptyPollParticipantState());
+      setQuizParticipant(emptyQuizParticipantState());
+      setLearningCheckParticipant(emptyLearningCheckParticipantState());
+      setQuizDraftAnswer(null);
+      setLiveSection("dynamic");
+    }
+  }
+
+  function applyJoinEntry(entry: JoinEntry) {
+    setCode(entry.session.code);
+    setSession(entry.session);
+    setAccess(entry.access);
+    setRecognizedDevice(entry.recognition);
+    setDeviceToken(entry.deviceToken);
+    if (!embedded) window.history.replaceState(null, "", `/join?code=${encodeURIComponent(entry.session.code)}`);
+  }
+  function entryFailure(caught: unknown) {
+    setSession(null);
+    setAccess(null);
+    setError(messageOf(caught));
+  }
 
   async function resolveCode(nextCode: string) {
     const normalized = normalizeJoinCode(nextCode);
     if (!normalized) return;
     if (normalized.startsWith("J-")) {
-      window.location.assign(`/learn/journeys?redeem=${encodeURIComponent(normalized)}`);
+      router.push(`/learn/journeys?redeem=${encodeURIComponent(normalized)}`);
       return;
     }
+    const revision = ++lookupRevision.current;
+    const isCurrent = () => revision === lookupRevision.current;
     setLoading(true);
     setError("");
     try {
-      const result = await fetchPublicSession(normalized);
-      setCode(result.code);
-      setSession(result);
-      const key = studentAccessStorageKey(result.code);
-      const saved = window.sessionStorage.getItem(key);
-      const restored = restoreStudentAccess(saved, result.sessionId);
-      setAccess(restored);
-      setRecognizedDevice(null);
-      setDeviceToken(null);
-      if (saved && !restored) window.sessionStorage.removeItem(key);
-      if (!restored) {
-        const claimKey = deviceClaimStorageKey(result.classroomId);
-        const rememberedToken = window.localStorage.getItem(claimKey);
-        if (rememberedToken) {
-          try {
-            const recognition = await recognizeRememberedDevice(result.code, rememberedToken);
-            setRecognizedDevice(recognition);
-            setDeviceToken(rememberedToken);
-          } catch {
-            window.localStorage.removeItem(claimKey);
-          }
-        }
-      }
-      if (!embedded) window.history.replaceState(null, "", `/join?code=${encodeURIComponent(result.code)}`);
+      const result = await readJoinEntry(normalized, isCurrent);
+      if (result && isCurrent()) applyJoinEntry(result);
     } catch (caught) {
-      setSession(null);
-      setAccess(null);
-      setError(messageOf(caught));
+      if (isCurrent()) entryFailure(caught);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }
 
-  async function recoverParticipantAccess(message: string) {
+  const acceptInitialEntry = useEffectEvent((entry: JoinEntry) => applyJoinEntry(entry));
+  const rejectInitialEntry = useEffectEvent((caught: unknown) => entryFailure(caught));
+  const routeJourney = useEffectEvent((normalized: string) => router.push(`/learn/journeys?redeem=${encodeURIComponent(normalized)}`));
+
+  async function recoverParticipantAccess(message: string, isCurrent: () => boolean) {
+    if (!isCurrent()) return;
     if (memberMode) { onMemberExit?.(message); return; }
     if (!session) {
       setAccess(null);
@@ -147,11 +217,13 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     setSocketState("connecting");
     try {
       const nextAccess = await joinRememberedDevice(session.code, rememberedToken);
+      if (!isCurrent()) return;
       window.sessionStorage.setItem(studentAccessStorageKey(session.code), JSON.stringify(nextAccess));
       setDeviceToken(rememberedToken);
       setAccess(nextAccess);
       setError("");
     } catch {
+      if (!isCurrent()) return;
       window.localStorage.removeItem(deviceClaimStorageKey(session.classroomId));
       setDeviceToken(null);
       setAccess(null);
@@ -161,17 +233,14 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
 
   useEffect(() => {
     const onOffline = () => {
-      setBrowserOnline(false);
       setSocketState("offline");
       // A formerly connected socket cannot be considered authoritative while offline.
       socketRef.current?.close();
     };
     const onOnline = () => {
-      setBrowserOnline(true);
       reconnectAttemptRef.current = 0;
       setReconnectVersion((value) => value + 1);
     };
-    setBrowserOnline(navigator.onLine);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     return () => {
@@ -180,19 +249,23 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     };
   }, []);
 
-  // Return-path shortcut uses the existing revocable device claim, not
-  // an unverified name/email as a password.
   useEffect(() => {
-    if (embedded) return;
-    setHasRememberedClassroom(studyDeviceClaims().length > 0);
-  }, [embedded]);
+    if (!browser || memberMode || !entryCode) return;
+    if (entryCode.startsWith("J-")) {
+      routeJourney(entryCode);
+      return;
+    }
+    let active = true;
+    const revision = ++lookupRevision.current;
+    const isCurrent = () => active && revision === lookupRevision.current;
+    void readJoinEntry(entryCode, isCurrent)
+      .then(entry => { if (entry && isCurrent()) acceptInitialEntry(entry); })
+      .catch(caught => { if (isCurrent()) rejectInitialEntry(caught); })
+      .finally(() => { if (isCurrent()) setLoading(false); });
+    return () => { active = false; };
+  }, [browser, memberMode, entryCode]);
 
-  useEffect(() => {
-    if (memberMode) return;
-    const queryCode = new URLSearchParams(window.location.search).get("code");
-    const entryCode = queryCode || initialCode;
-    if (entryCode) void resolveCode(entryCode);
-  }, [initialCode, memberMode]);
+  const recoverCurrentAccess = useEffectEvent((message: string, isCurrent: () => boolean) => recoverParticipantAccess(message, isCurrent));
 
   useEffect(() => {
     if (!access || sessionFinished) return;
@@ -206,8 +279,6 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     let authenticated = false;
     let snapshotSeen = false;
     let pendingTeam: OwnTeamState | null = null;
-    setOwnTeam(null);
-    setSocketState("connecting");
 
     function applyTeam(state: OwnTeamState | null) {
       setOwnTeam(state?.sessionId === access!.sessionId ? { owner: access!, state } : null);
@@ -230,7 +301,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
     }
 
     const socket = connectSessionSocket(access.sessionId, (event: SessionRealtimeEvent) => {
-      if (!active) return;
+      if (!active || event.sessionId !== access.sessionId) return;
       if (event.type === "AUTH_OK") {
         authenticated = true;
         if (snapshotSeen) {
@@ -238,7 +309,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
           else applyTeam(pendingTeam);
         }
         reconnectAttemptRef.current = 0;
-        setSocketState("online");
+        if (snapshotSeen) setSocketState("online");
         setError("");
       }
       setLiveStage((shown) => stageFromEvent(shown, event));
@@ -262,6 +333,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
         setQuizParticipant(runtime.quizParticipant);
         setLearningCheckParticipant(runtime.learningCheckParticipant ?? emptyLearningCheckParticipantState());
         setBoss(runtime.boss ?? null);
+        if (authenticated) setSocketState("online");
       }
       if (event.type === "SESSION_TEAM_CHANGED" && event.sessionId === access.sessionId) {
         teamDirty = true;
@@ -310,8 +382,8 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
         const signal = event.payload as LearningCheckParticipantSignal;
         if (signal?.runId) {
           void fetchParticipantLearningCheck(access.code, access.token)
-            .then(setLearningCheckParticipant)
-            .catch((caught) => setError(messageOf(caught)));
+            .then(next => { if (active) setLearningCheckParticipant(next); })
+            .catch(caught => { if (active) setError(messageOf(caught)); });
         }
       }
       if (event.type === "QUIZ_STATE") {
@@ -352,7 +424,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
         authFailed = true;
         setSocketState("offline");
         const payload = event.payload as { message?: string };
-        void recoverParticipantAccess(payload?.message || "Sua identificação temporária expirou.");
+        void recoverCurrentAccess(payload?.message || "Sua identificação temporária expirou.", () => active);
       }
       if (event.type === "ERROR") {
         const payload = event.payload as { message?: string };
@@ -367,7 +439,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
       if (event.code === 1008) {
         authFailed = true;
         setSocketState("offline");
-        void recoverParticipantAccess(event.reason || "Sua identificação temporária expirou.");
+        void recoverCurrentAccess(event.reason || "Sua identificação temporária expirou.", () => active);
         return;
       }
       if (!navigator.onLine) {
@@ -387,7 +459,7 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
       socketRef.current = null;
       socket.close();
     };
-  }, [access?.sessionId, access?.token, sessionFinished, reconnectVersion]);
+  }, [access, memberMode, sessionFinished, reconnectVersion]);
 
   async function submitCode(event: FormEvent) {
     event.preventDefault();
@@ -561,9 +633,11 @@ export default function StudentJoinFlow({ embedded = false, initialCode = "", me
   const activeQuizRound = quiz.round;
   const activeQuizQuestion = activeQuizRound?.question ?? null;
 
-  useEffect(() => {
+  const [previousQuizRound, setPreviousQuizRound] = useState(activeQuizRound?.id);
+  if (previousQuizRound !== activeQuizRound?.id) {
+    setPreviousQuizRound(activeQuizRound?.id);
     setQuizDraftAnswer(null);
-  }, [activeQuizRound?.id]);
+  }
 
   const Shell = embedded ? "div" : "main";
   return (

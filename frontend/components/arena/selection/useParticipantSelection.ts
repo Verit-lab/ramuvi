@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { drawStudent } from "@/lib/mechanics-api";
 import type { SessionRuntimeState } from "@/lib/types";
 import type {
@@ -34,15 +34,14 @@ export function useParticipantSelection({
   const [phase, setPhase] = useState<ParticipantSelectionPhase>("ready");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  const [previousSessionId, setPreviousSessionId] = useState(sessionId);
+  if (previousSessionId !== sessionId) {
+    setPreviousSessionId(sessionId);
     setSelectedStudentId(initialSelectedStudentId);
     setSpotlightStudentId(undefined);
     setPhase("ready");
     setBusy(false);
-  // A troca de sessão redefine o contexto. Mudanças no lastDrawn dentro da mesma
-  // sessão são produzidas por draw() e não devem fechar o Spotlight recém-aberto.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
+  }
 
   async function draw() {
     if (!sessionId || busy) return;

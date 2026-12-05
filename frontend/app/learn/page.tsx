@@ -125,7 +125,7 @@ function LearnEntry() {
   const [signedOut, setSignedOut] = useState(false);
   const [sessionError, setSessionError] = useState("");
   const [showAccountAfterClaim, setShowAccountAfterClaim] = useState(false);
-  const [hasPendingJoinLink, setHasPendingJoinLink] = useState(false);
+  const [pendingJoinLink, setPendingJoinLink] = useState<string | null>(null);
   const [joinNotice, setJoinNotice] = useState("");
   // A late response from a request started before logout must never reauthenticate
   // this tab or silently open another student's cached study identity.
@@ -148,8 +148,8 @@ function LearnEntry() {
         // Preserve classroom invitations received before the Google redirect.
         // Existing linked students should return straight to Learn, not get stuck
         // on the account-management card simply because OAuth appended connected=1.
-        const pendingJoin = current ? captureJoinLinkFromLocation() : null;
-        setHasPendingJoinLink(Boolean(pendingJoin));
+        const pendingJoin = captureJoinLinkFromLocation();
+        setPendingJoinLink(pendingJoin);
         if (current?.studentId && !pendingJoin && query.get("connected") === "1") {
           router.replace("/learn");
         } else if (current?.studentId && !pendingJoin && query.get("account") === "1") {
@@ -169,6 +169,7 @@ function LearnEntry() {
         setSessionUnavailable(error instanceof StudentAccountSessionUnavailable);
         setSignedOut(error instanceof StudentAccountSessionUnavailable && studentAccountWasSignedOut());
         if (!(error instanceof StudentAccountSessionUnavailable)) setSessionError("Não foi possível verificar a sessão. Confira sua conexão e tente novamente.");
+        setPendingJoinLink(captureJoinLinkFromLocation());
         setStatus("guest"); // Never silently fall back to a remembered device token.
       });
     return () => { active = false; };
@@ -178,24 +179,25 @@ function LearnEntry() {
     return <main role="status" aria-live="polite" className={styles.entryLoading}>Verificando seu acesso...</main>;
   }
 
-  const accountRequested = hasPendingJoinLink || searchParams.get("account") === "1"
+  const accountRequested = Boolean(pendingJoinLink) || searchParams.get("account") === "1"
     || (searchParams.get("connected") === "1" && !session?.studentId);
   if (status === "guest" || accountRequested || !session?.studentId || showAccountAfterClaim) {
     return <StudentAccountAccess
       session={session}
+      initialPendingJoinLink={pendingJoinLink}
       sessionUnavailable={sessionUnavailable}
       signedOut={signedOut}
       sessionError={sessionError}
       oidcError={searchParams.get("error") === "oidc"}
       onBackToStudies={() => {
-        setHasPendingJoinLink(false);
+        setPendingJoinLink(null);
         setShowAccountAfterClaim(false);
         router.replace("/learn");
       }}
       onSessionChange={(updated) => {
         if (logoutInThisVisit.current) return;
         setSession(updated);
-        setHasPendingJoinLink(Boolean(updated && captureJoinLinkFromLocation()));
+        setPendingJoinLink(updated ? captureJoinLinkFromLocation() : null);
         setSignedOut(false);
         setStatus(updated ? "authenticated" : "guest");
         setShowAccountAfterClaim(true);
@@ -207,7 +209,7 @@ function LearnEntry() {
         setSession(updated);
         setSignedOut(false);
         setStatus("authenticated");
-        setHasPendingJoinLink(false);
+        setPendingJoinLink(null);
         setShowAccountAfterClaim(false);
         setJoinNotice(message);
         router.replace("/learn");
@@ -215,6 +217,7 @@ function LearnEntry() {
       onLogout={() => {
         logoutInThisVisit.current = true;
         setJoinNotice("");
+        setPendingJoinLink(null);
         setSession(null);
         setSessionError("");
         setSessionUnavailable(true); // Keep device-token fallback blocked until explicit selection.

@@ -13,7 +13,11 @@ type Props = {
   notify: Notify;
 };
 
-export default function LearningErrorClinicPanel({ sessionId, runId, notify }: Props) {
+export default function LearningErrorClinicPanel(props: Props) {
+  return <ErrorClinic key={JSON.stringify([props.sessionId, props.runId])} {...props} />;
+}
+
+function ErrorClinic({ sessionId, runId, notify }: Props) {
   const [clinic, setClinic] = useState<ErrorClinicView | null>(null);
   const [option, setOption] = useState("");
   const [note, setNote] = useState("");
@@ -23,11 +27,6 @@ export default function LearningErrorClinicPanel({ sessionId, runId, notify }: P
 
   useEffect(() => {
     let active = true;
-    setClinic(null);
-    setOption("");
-    setNote("");
-    setCommandId(secureId());
-    setError(null);
     void fetchErrorClinic(sessionId, runId)
       .then((next) => { if (active) setClinic(next); })
       .catch((cause) => {

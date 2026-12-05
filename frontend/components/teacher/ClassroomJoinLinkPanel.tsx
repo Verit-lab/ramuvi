@@ -24,14 +24,18 @@ import { errorMessage } from "./format";
  * for links issued with recovery ON; legacy hash-only links require a new link. The current
  * tab may share it from the classroom header until reload or logout, with no browser persistence.
  */
-export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, shareUrl, onShareLinkIssued, onShareLinkRevoked }: {
+type Props = {
   classroomId: string;
   classroomActive: boolean;
   notify: Notify;
   shareUrl: string | null;
   onShareLinkIssued: (url: string, expiresAt: string) => void;
   onShareLinkRevoked: () => void;
-}) {
+};
+export function ClassroomJoinLinkPanel(props: Props) {
+  return <JoinLinkPanel key={props.classroomId} {...props} />;
+}
+function JoinLinkPanel({ classroomId, classroomActive, notify, shareUrl, onShareLinkIssued, onShareLinkRevoked }: Props) {
   const [capabilities, setCapabilities] = useState<JoinLinkCapabilities | null>(null);
   const [status, setStatus] = useState<JoinLinkStatus | null>(null);
   const [freshUrl, setFreshUrl] = useState<string | null>(shareUrl);
@@ -55,21 +59,19 @@ export function ClassroomJoinLinkPanel({ classroomId, classroomActive, notify, s
   useEffect(() => { notifyRef.current = notify; }, [notify]);
   useEffect(() => {
     let active = true;
-    setFreshUrl(shareUrl);
-    setRecoveredUrl(null);
-    setQrImage(null);
-    setQrError("");
     void fetchJoinLinkCapabilities()
       .then((value) => {
         if (!active) return;
         setCapabilities(value);
-        if (value.classroomJoinLinksEnabled) void refresh().catch((error) => {
+        if (value.classroomJoinLinksEnabled) void fetchJoinLinkStatus(classroomId).then(next => {
+          if (active) setStatus(next);
+        }).catch((error) => {
           if (active) notifyRef.current(errorMessage(error), "error");
         });
       })
       .catch((error) => { if (active) notifyRef.current(errorMessage(error), "error"); });
     return () => { active = false; };
-  }, [classroomId, refresh]);
+  }, [classroomId]);
 
   // A settings navigation item must never point to an empty section when the
   // installation has not enabled classroom join links.

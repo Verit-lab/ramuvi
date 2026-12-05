@@ -89,17 +89,16 @@ test("the teacher corrects a published Journey's text and title without unpublis
     await search.fill(fixture.journey.title);
     await status.click();
     await catalog.getByRole("menuitemradio", { name: "Publicadas" }).click();
-    await card.click();
-    await expect(card).toHaveAttribute("aria-pressed", "true");
+    // The approved editor takes the full workspace: exercise the filters in the
+    // catalogue, then open the editor rather than expecting both views at once.
     await status.click();
     await catalog.getByRole("menuitemradio", { name: "Rascunhos" }).click();
     await expect(catalog.getByText("Nenhuma jornada corresponde aos filtros.")).toBeVisible();
     await expect(card).toHaveCount(0);
-    await expect(page.getByLabel("Título", { exact: true })).toHaveValue(fixture.journey.title);
     await catalog.getByRole("button", { name: "Limpar filtros" }).click();
     await expect(status).toHaveAttribute("data-filter-active", "false");
     await expect(search).toHaveValue("");
-    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toBeVisible();
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const geometry = await search.evaluate((input) => {
@@ -109,15 +108,21 @@ test("the teacher corrects a published Journey's text and title without unpublis
       expect(geometry.height).toBeGreaterThanOrEqual(44);
       expect(geometry.right).toBeLessThanOrEqual(width + 1);
       expect(geometry.overflow, `overflow em ${width}px`).toBeLessThanOrEqual(1);
+    }
+    await card.click();
+    await expect(page.getByLabel("Título", { exact: true })).toHaveValue(fixture.journey.title);
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
       const addContent = page.getByRole("button", { name: "+ Adicionar conteúdo", exact: true });
       await expect(addContent).toBeVisible();
       const control = await addContent.evaluate(el => {
         const rect = el.getBoundingClientRect();
-        return { height: rect.height, left: rect.left, right: rect.right };
+        return { height: rect.height, left: rect.left, right: rect.right, overflow: document.documentElement.scrollWidth - innerWidth };
       });
       expect(control.height).toBeGreaterThanOrEqual(44);
       expect(control.left).toBeGreaterThanOrEqual(0);
       expect(control.right).toBeLessThanOrEqual(width + 1);
+      expect(control.overflow).toBeLessThanOrEqual(1);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByText("Publicada e editável.", { exact: false })).toBeVisible();
@@ -134,7 +139,12 @@ test("the teacher corrects a published Journey's text and title without unpublis
     const renamed = `${fixture.journey.title} revisada`;
     await page.getByLabel("Título", { exact: true }).fill(renamed);
     await page.getByRole("button", { name: "Salvar alterações" }).click();
-    await expect(catalog.getByRole("button", { name: new RegExp(renamed) })).toBeVisible();
+    await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const response = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
+      await expectOk(response, "Consultar título salvo");
+      return ((await response.json()) as { title: string }).title;
+    }).toBe(renamed);
 
     const journey = await fixture.api.get(`/api/journeys/${fixture.journey.id}`);
     await expectOk(journey, "Leitura da jornada");

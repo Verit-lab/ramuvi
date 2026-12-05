@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,7 +9,6 @@ import {
   fetchStudentOidcSession,
   fetchStudentClassrooms,
   acceptClassroomLink,
-  captureJoinLinkFromLocation,
   clearPendingJoinLink,
   ClassroomLinkError,
   fetchOwnJoinRequests,
@@ -37,6 +36,7 @@ import { IndividualInviteForm, JoinLinkEntryForm } from "./StudentJoinForms";
 
 type Props = {
   session: StudentOidcSession | null;
+  initialPendingJoinLink: string | null;
   sessionUnavailable: boolean;
   signedOut: boolean;
   sessionError: string;
@@ -63,7 +63,7 @@ const TITLES: Record<StudentAccessView["kind"], string> = {
  * classroom, follow a pending request, or paste a link. Account details, classrooms and
  * preferences live in /learn/conta. This component never grants study access by itself.
  */
-export default function StudentAccountAccess({ session, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
+export default function StudentAccountAccess({ session, initialPendingJoinLink, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
   const router = useRouter();
   const hasDeviceClaim = studyDeviceClaims().length > 0;
   const accountKey = session?.accountId ?? null;
@@ -82,7 +82,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   }, []);
   const [claimSuccess, setClaimSuccess] = useState("");
   // ADR-0074: a join link is shown for explicit confirmation; never accepted silently.
-  const [pendingLink, setPendingLink] = useState<string | null>(null);
+  // LearnEntry captures the fragment during its asynchronous session check,
+  // outside render. Local confirmation state never writes history during render.
+  const [pendingLink, setPendingLink] = useState<string | null>(initialPendingJoinLink);
   const [linkPreview, setLinkPreview] = useState<ClassroomLinkPreview | null>(null);
   const [linkError, setLinkError] = useState<LinkFailure | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
@@ -123,10 +125,6 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     headingRef.current?.focus();
   }, [view.kind]);
 
-  useEffect(() => {
-    setPendingLink(captureJoinLinkFromLocation());
-  }, []);
-
   // R-25: provider list only matters before sign-in; it is not requested for a session.
   const needsProviders = !session;
   const providersLoading = needsProviders && !providersLoaded;
@@ -150,11 +148,19 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     return () => { active = false; };
   }, [accountKey]);
 
-  useEffect(() => {
-    if (!session || !pendingLink) return;
-    void loadPreview(pendingLink);
-    return invalidatePreview;
-  }, [accountKey, pendingLink, invalidatePreview]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The preview (which reveals the classroom) requires a session and runs once per account and
+  // link, not on every session object refresh. Its "checking" state starts in the same render
+  // that observes a new account/link pair, so the previous preview or error is never shown.
+  const previewKey = accountKey && pendingLink ? `${accountKey}\n${pendingLink}` : null;
+  const [previewStartedFor, setPreviewStartedFor] = useState<string | null>(null);
+  if (previewStartedFor !== previewKey) {
+    setPreviewStartedFor(previewKey);
+    if (previewKey) {
+      setLinkBusy(true);
+      setLinkError(null);
+      setLinkPreview(null);
+    }
+  }
 
   function linkFailure(caught: unknown) {
     setLinkError(caught instanceof ClassroomLinkError
@@ -162,6 +168,40 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
       : { message: "Não foi possível usar o link de ingresso.", retryable: true, kind: "network" });
   }
 
+  function previewLoaded(preview: ClassroomLinkPreview) {
+    setLinkBusy(false);
+    // A verified existing membership is a read-only reentry, not a new enrollment.
+    if (preview.alreadyMember && session?.studentId) {
+      discardLink();
+      onJoinedStudy(session, "");
+      return;
+    }
+    setLinkPreview(preview);
+  }
+
+  function previewFailed(caught: unknown) {
+    setLinkBusy(false);
+    linkFailure(caught);
+    // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
+    if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
+  }
+
+  // Effect callbacks read the current session and parent callbacks without restarting the preview.
+  const onPreviewLoaded = useEffectEvent((preview: ClassroomLinkPreview) => previewLoaded(preview));
+  const onPreviewFailed = useEffectEvent((caught: unknown) => previewFailed(caught));
+
+  useEffect(() => {
+    if (!accountKey || !pendingLink) return;
+    const request = ++previewRequest.current;
+    const isCurrent = () => previewRequest.current === request && accountRef.current === accountKey;
+    void previewClassroomLink(pendingLink).then(
+      (preview) => { if (isCurrent()) onPreviewLoaded(preview); },
+      (caught: unknown) => { if (isCurrent()) onPreviewFailed(caught); },
+    );
+    return invalidatePreview;
+  }, [accountKey, pendingLink, invalidatePreview]);
+
+  /** Explicit retry from the error state (same request rules as the automatic preview). */
   async function loadPreview(token: string) {
     const owner = session?.accountId;
     if (!owner) return;
@@ -172,22 +212,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     setLinkPreview(null);
     try {
       const preview = await previewClassroomLink(token);
-      if (!isCurrent()) return;
-      // A verified existing membership is a read-only reentry, not a new enrollment.
-      if (preview.alreadyMember && session?.studentId) {
-        setLinkBusy(false);
-        discardLink();
-        onJoinedStudy(session, "");
-        return;
-      }
-      setLinkPreview(preview);
+      if (isCurrent()) previewLoaded(preview);
     } catch (caught) {
-      if (!isCurrent()) return;
-      linkFailure(caught);
-      // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
-      if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
-    } finally {
-      if (isCurrent()) setLinkBusy(false);
+      if (isCurrent()) previewFailed(caught);
     }
   }
 

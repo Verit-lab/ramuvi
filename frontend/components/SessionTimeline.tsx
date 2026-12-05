@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Button from "@/components/ui/Button";
 import {
   fetchSessionEvents,
@@ -37,26 +37,23 @@ function formatDateTime(value: string) {
 }
 
 export default function SessionTimeline({ classroomId }: { classroomId: string }) {
-  const [events, setEvents] = useState<SessionEvent[]>([]);
   const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    setBusy(true);
-    setError("");
-    try {
-      setEvents(await fetchSessionEvents(classroomId));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível carregar a linha do tempo.");
-    } finally {
-      setBusy(false);
-    }
-  }, [classroomId]);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{classroomId: string; revision: number; events: SessionEvent[]; error: string} | null>(null);
+  const current = result?.classroomId === classroomId && result.revision === revision ? result : null;
+  const events = useMemo(() => current?.events ?? [], [current]);
+  const busy = !current;
+  const error = current?.error ?? "";
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void fetchSessionEvents(classroomId).then(rows => {
+      if (active) setResult({classroomId, revision, events: rows.filter(row => row.classroomId === classroomId), error: ""});
+    }).catch(reason => {
+      if (active) setResult({classroomId, revision, events: [], error: reason instanceof Error ? reason.message : "Não foi possível carregar a linha do tempo."});
+    });
+    return () => { active = false; };
+  }, [classroomId, revision]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -79,7 +76,7 @@ export default function SessionTimeline({ classroomId }: { classroomId: string }
           placeholder="Buscar evento, sessão ou dinâmica..."
           aria-label="Buscar na linha do tempo da aula"
         />
-        <Button variant="secondary" size="sm" loading={busy} loadingLabel="Atualizando..." onClick={() => { void load(); }}>
+        <Button variant="secondary" size="sm" loading={busy} loadingLabel="Atualizando..." onClick={() => setRevision(value => value + 1)}>
           Atualizar
         </Button>
       </div>

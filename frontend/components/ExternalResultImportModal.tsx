@@ -38,16 +38,33 @@ export default function ExternalResultImportModal({ open, activity, students, on
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
 
+  // Each opening for an activity starts a clean import: no file, preview, overrides or
+  // history from a previous opening or another activity is shown or reused.
+  const activityId = activity?.id;
+  const importKey = open && activityId ? activityId : null;
+  const [preparedFor, setPreparedFor] = useState<string | null>(null);
+  if (preparedFor !== importKey) {
+    setPreparedFor(importKey);
+    if (importKey) {
+      setFileName("");
+      setReport(undefined);
+      setPlatform(activity?.resource?.platform ? "AUTO" : "GENERIC_CSV");
+      setFallbackMaxScore(undefined);
+      setOverrides({});
+      setPreview(undefined);
+      setHistory([]);
+    }
+  }
+
   useEffect(() => {
-    if (!open || !activity) return;
-    setFileName("");
-    setReport(undefined);
-    setPlatform(activity.resource?.platform ? "AUTO" : "GENERIC_CSV");
-    setFallbackMaxScore(undefined);
-    setOverrides({});
-    setPreview(undefined);
-    void fetchExternalResultImports(activity.id).then(setHistory).catch(() => setHistory([]));
-  }, [open, activity?.id]);
+    if (!open || !activityId) return;
+    let active = true;
+    void fetchExternalResultImports(activityId).then(
+      (rows) => { if (active) setHistory(rows); },
+      () => { if (active) setHistory([]); },
+    );
+    return () => { active = false; };
+  }, [open, activityId]);
 
   // Keep the latest onClose without re-running the focus effect on each parent render.
   const onCloseRef = useRef(onClose);

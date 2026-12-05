@@ -4,7 +4,7 @@ import RamuviMark from "@/components/brand/RamuviMark";
 
 import { secureId } from "@/lib/secure-id";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { StudentJoinAccess } from "@/lib/realtime-api";
 import {
   type ParticipantActivity,
@@ -96,8 +96,18 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [genericKind, setGenericKind] = useState<ParticipantSubmissionKind>("TEXT");
-  const [busy, setBusy] = useState(false);
+  const [operationBusy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The list is (re)loaded whenever the runner becomes visible or its client changes. That load
+  // starts during the same render that observes the change, so actions stay blocked until it ends.
+  const [listLoading, setListLoading] = useState(visible);
+  const [listRequest, setListRequest] = useState({ client, visible });
+  if (listRequest.client !== client || listRequest.visible !== visible) {
+    setListRequest({ client, visible });
+    setListLoading(visible);
+    if (visible) setError("");
+  }
+  const busy = operationBusy || listLoading;
   const [savedAt, setSavedAt] = useState<string>("");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -190,21 +200,37 @@ export function ActivityRunner({ client, classroomName, disabled, visible = true
     } finally { setBusy(false); }
   }
 
+  function receiveActivities(loaded: ParticipantActivity[]) {
+    const current = activeActivityRef.current;
+    if (current && current.submissionStatus !== "IN_PROGRESS") {
+      activeActivityRef.current = loaded.find(activity => activity.id === current.id) ?? null;
+    }
+    setActivities(loaded);
+  }
+
+  function listFailed(caught: unknown) {
+    if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Não foi possível carregar as atividades.");
+  }
+
   async function load() {
     setBusy(true); setError("");
-    try {
-      const loaded = await client.list();
-      const current = activeActivityRef.current;
-      if (current && current.submissionStatus !== "IN_PROGRESS") {
-        activeActivityRef.current = loaded.find(activity => activity.id === current.id) ?? null;
-      }
-      setActivities(loaded);
-    }
-    catch (caught) { if (!accountFailure(caught)) setError(caught instanceof Error ? caught.message : "Não foi possível carregar as atividades."); }
+    try { receiveActivities(await client.list()); }
+    catch (caught) { listFailed(caught); }
     finally { setBusy(false); }
   }
 
-  useEffect(() => { if (visible) void load(); }, [client, visible]);
+  // Effect callbacks read the current account context without restarting the list request.
+  const onVisibleListLoaded = useEffectEvent((loaded: ParticipantActivity[]) => receiveActivities(loaded));
+  const onVisibleListFailed = useEffectEvent((caught: unknown) => listFailed(caught));
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    void client.list()
+      .then((loaded) => { if (active) onVisibleListLoaded(loaded); }, (caught: unknown) => { if (active) onVisibleListFailed(caught); })
+      .finally(() => { if (active) setListLoading(false); });
+    return () => { active = false; };
+  }, [client, visible]);
 
   const isAccount = !!account;
   const refreshAfterDeadline = useCallback(async () => {

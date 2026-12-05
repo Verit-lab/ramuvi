@@ -22,15 +22,27 @@ function uncertainTransport(error: unknown) {
 export function useDrawSession(sessionId?: string) {
   const [state, setState] = useState<DrawState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(sessionId));
   const [error, setError] = useState<unknown>(null);
   const [needsReconciliation, setNeedsReconciliation] = useState(false);
   const commandInFlightRef = useRef(false);
   const needsReconciliationRef = useRef(false);
+  const scopeRef = useRef<{sessionId: string | undefined} | null>(null);
+  const [previousSessionId, setPreviousSessionId] = useState(sessionId);
+  if (previousSessionId !== sessionId) {
+    setPreviousSessionId(sessionId);
+    setState(null);
+    setError(null);
+    setNeedsReconciliation(false);
+    setBusy(false);
+    setLoading(Boolean(sessionId));
+  }
 
   const refresh = useCallback(async () => {
-    if (!sessionId) return;
+    const scope = scopeRef.current;
+    if (!sessionId || scope?.sessionId !== sessionId) return;
     const authoritative = await getDrawState(sessionId);
+    if (scopeRef.current !== scope || authoritative.sessionId !== sessionId) return;
     setState(authoritative);
     setError(null);
     needsReconciliationRef.current = false;
@@ -38,24 +50,22 @@ export function useDrawSession(sessionId?: string) {
   }, [sessionId]);
 
   useEffect(() => {
-    let active = true;
-    setState(null);
-    setError(null);
-    setNeedsReconciliation(false);
+    const scope = { sessionId };
+    scopeRef.current = scope;
+    commandInFlightRef.current = false;
     needsReconciliationRef.current = false;
-    if (!sessionId) return;
-    setLoading(true);
-    void getDrawState(sessionId)
-      .then((value) => {
-        if (active) setState(value);
+    const active = () => scopeRef.current === scope;
+    if (sessionId) void getDrawState(sessionId)
+      .then(value => {
+        if (active() && value.sessionId === sessionId) setState(value);
       })
-      .catch((reason) => {
-        if (active) setError(reason);
+      .catch(reason => {
+        if (active()) setError(reason);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active()) setLoading(false);
       });
-    return () => { active = false; };
+    return () => { if (active()) scopeRef.current = null; };
   }, [sessionId]);
 
   useEffect(() => {
@@ -73,7 +83,8 @@ export function useDrawSession(sessionId?: string) {
 
   async function mutate<T>(action: (id: string) => Promise<T>): Promise<T | undefined> {
     // The ref closes the rapid double-click window before React re-renders.
-    if (!sessionId || commandInFlightRef.current || needsReconciliationRef.current) return;
+    const scope = scopeRef.current;
+    if (!sessionId || scope?.sessionId !== sessionId || commandInFlightRef.current || needsReconciliationRef.current) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       needsReconciliationRef.current = true;
       setNeedsReconciliation(true);
@@ -84,9 +95,12 @@ export function useDrawSession(sessionId?: string) {
     setError(null);
     try {
       const result = await action(sessionId);
+      if (scopeRef.current !== scope) return;
       await refresh();
+      if (scopeRef.current !== scope) return;
       return result;
     } catch (reason) {
+      if (scopeRef.current !== scope) return;
       setError(reason);
       if (uncertainTransport(reason)) {
         // Do not assume failure, and never generate another request UUID
@@ -96,8 +110,10 @@ export function useDrawSession(sessionId?: string) {
       }
       throw reason;
     } finally {
-      commandInFlightRef.current = false;
-      setBusy(false);
+      if (scopeRef.current === scope) {
+        commandInFlightRef.current = false;
+        setBusy(false);
+      }
     }
   }
 

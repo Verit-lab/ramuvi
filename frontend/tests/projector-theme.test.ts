@@ -18,7 +18,7 @@ test("preferência do projetor: escura salvo escolha explícita da clara", () =>
 test("projetor aplica o próprio tema nas duas telas e oferece o controle reversível", () => {
   const view = read("components/ProjectorView.tsx");
   assert.equal(view.match(/data-projector-theme=\{projectorTheme\}/g)?.length, 2);
-  assert.match(view, /useState<ProjectorTheme>\("dark"\)/);
+  assert.match(view, /useState<ProjectorTheme>\(\(\) => normalizeProjectorTheme\(storedProjectorPreference\(browser, PROJECTOR_THEME_KEY\)\)\)/);
   assert.match(view, /aria-pressed=\{projectorTheme === "light"\}/);
   assert.match(view, /"Usar projeção clara"/);
   assert.match(view, /"Voltar à projeção escura"/);

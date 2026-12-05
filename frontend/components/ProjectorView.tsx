@@ -1,7 +1,7 @@
 "use client";
 
 import RamuviMark from "@/components/brand/RamuviMark";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { normalizeJoinCode } from "@/lib/app-state";
 import { reconcileStageVersion, stageFromEvent } from "@/lib/material-section-sync";
 import ProjectedMaterialReader from "@/components/ProjectedMaterialReader";
@@ -76,12 +76,29 @@ function slideLines(content: string) {
     .filter(Boolean);
 }
 
+const subscribeBrowser = () => () => {};
+const browserSnapshot = () => true;
+const serverSnapshot = () => false;
+function initialProjectorCode(browser: boolean) {
+  return browser ? normalizeJoinCode(new URLSearchParams(window.location.search).get("code") ?? "") : "";
+}
+function storedProjectorPreference(browser: boolean, key: string) {
+  if (!browser) return null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
 export default function ProjectorView() {
-  const [code, setCode] = useState("");
+  const browser = useSyncExternalStore(subscribeBrowser, browserSnapshot, serverSnapshot);
+  // The SSR shell uses defaults. Mount the actual device workspace once the
+  // browser is available, so URL/storage initialization never needs an effect.
+  return <ProjectorRuntime key={browser ? "browser" : "server"} browser={browser} />;
+}
+
+function ProjectorRuntime({browser}: {browser: boolean}) {
+  const [code, setCode] = useState(() => initialProjectorCode(browser));
   const projectorMedia = useMemo(() => projectorAssets(code), [code]);
-  const [draftCode, setDraftCode] = useState("");
-  // Address the devices already reach this projector on; read after mount.
-  const [origin, setOrigin] = useState("");
+  const [draftCode, setDraftCode] = useState(code);
+  const [origin] = useState(() => browser ? window.location.origin : "");
   const [snapshot, setSnapshot] = useState<ProjectorSnapshot | null>(null);
   const [timerState, setTimerState] = useState<TimerState>({ timer: null });
   const [wordCloudState, setWordCloudState] = useState<WordCloudState>({ round: null });
@@ -93,22 +110,20 @@ export default function ProjectorView() {
   const [bossState, setBossState] = useState<PublicBossState | null>(null);
   const [rankingState, setRankingState] = useState<PublicRankingState>(() => emptyPublicRankingState());
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [connection, setConnection] = useState<"offline" | "connecting" | "reconnecting" | "online">("offline");
+  const [connection, setConnection] = useState<"offline" | "connecting" | "reconnecting" | "online">(code ? "connecting" : "offline");
   const [realtimeVersion, setRealtimeVersion] = useState(0);
-  const [presentedMaterial, setPresentedMaterial] = useState<PublicPresentedMaterial | null>(null);
-  const [materialLoading, setMaterialLoading] = useState(false);
-  const [materialError, setMaterialError] = useState("");
+  const [materialResult, setMaterialResult] = useState<{key: string; value: PublicPresentedMaterial | null; error: string} | null>(null);
   const [error, setError] = useState("");
   const [sessionFinished, setSessionFinished] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const reconnectAttemptRef = useRef(0);
   // Presentation chrome: local, per-device preferences only.
-  const [chromePinned, setChromePinned] = useState(false);
+  const [chromePinned, setChromePinned] = useState(() => storedProjectorPreference(browser, PROJECTOR_PIN_KEY) === "true");
   const [joinEnabled, setJoinEnabled] = useState(true);
-  const [fontScale, setFontScale] = useState(1);
-  const [projectorTheme, setProjectorTheme] = useState<ProjectorTheme>("dark");
-  const [fullscreen, setFullscreen] = useState(false);
-  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [fontScale, setFontScale] = useState(() => normalizeProjectorFontScale(storedProjectorPreference(browser, PROJECTOR_FONT_SCALE_KEY)));
+  const [projectorTheme, setProjectorTheme] = useState<ProjectorTheme>(() => normalizeProjectorTheme(storedProjectorPreference(browser, PROJECTOR_THEME_KEY)));
+  const [fullscreen, setFullscreen] = useState(() => browser && Boolean(document.fullscreenElement));
+  const [fullscreenSupported] = useState(() => browser && Boolean(document.fullscreenEnabled));
   // Each bar is revealed independently: pointer in its edge hot zone (or over
   // it) or keyboard focus inside it. Reading never brings either one back.
   const [chromeEngaged, setChromeEngaged] = useState<Record<ProjectorChromeBar, boolean>>({ header: true, footer: true });
@@ -121,25 +136,9 @@ export default function ProjectorView() {
   const headerFocusPending = useRef<"first" | "last" | null>(null);
 
   useEffect(() => {
-    try {
-      setChromePinned(window.localStorage.getItem(PROJECTOR_PIN_KEY) === "true");
-      setFontScale(normalizeProjectorFontScale(window.localStorage.getItem(PROJECTOR_FONT_SCALE_KEY)));
-      setProjectorTheme(normalizeProjectorTheme(window.localStorage.getItem(PROJECTOR_THEME_KEY)));
-    } catch { /* Storage blocked: defaults remain in memory for this tab. */ }
-    setFullscreenSupported(Boolean(document.fullscreenEnabled));
     const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
-    syncFullscreen();
     document.addEventListener("fullscreenchange", syncFullscreen);
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
-
-  useEffect(() => {
-    const initial = normalizeJoinCode(
-      new URLSearchParams(window.location.search).get("code") ?? "",
-    );
-    setCode(initial);
-    setDraftCode(initial);
-    setOrigin(window.location.origin);
   }, []);
 
   // Only the actual projector tab may acknowledge activation. The teacher
@@ -192,26 +191,8 @@ export default function ProjectorView() {
   }, [code]);
 
   useEffect(() => {
-    if (!code) {
-      setSnapshot(null);
-      setTimerState({ timer: null });
-      setWordCloudState({ round: null });
-      setPollState({ round: null });
-      setQuizState({ round: null });
-      setLearningCheckState(emptyLearningCheckProjectorState());
-      setLiveStage(emptyLiveStageState());
-      setBuzzerState({ status: "IDLE", presses: [] });
-      setBossState(null);
-      setRankingState(emptyPublicRankingState());
-      setConnection("offline");
-      return;
-    }
-
+    if (!code) return;
     let active = true;
-    setError("");
-    setSessionFinished(false);
-    setConnection("connecting");
-
     void fetchProjectorSnapshot(code)
       .then((next) => {
         if (!active) return;
@@ -243,8 +224,9 @@ export default function ProjectorView() {
     };
   }, [code, loadAttempt]);
 
+  const snapshotSessionId = snapshot?.sessionId;
   useEffect(() => {
-    if (!snapshot || !code || sessionFinished) return;
+    if (!snapshotSessionId || !code || sessionFinished) return;
 
     let active = true;
     let finished = false;
@@ -255,16 +237,16 @@ export default function ProjectorView() {
     let reconnectTimer: number | undefined;
 
     const socket = connectProjectorSocket(
-      snapshot.sessionId,
+      snapshotSessionId,
       code,
       (event: SessionRealtimeEvent) => {
-        if (!active || networkLost || !navigator.onLine) return;
+        if (!active || networkLost || !navigator.onLine || event.sessionId !== snapshotSessionId) return;
 
         if (event.type === "AUTH_OK") {
           // Do not show previously delivered material until server authorization
           // and a fresh runtime snapshot have been checked after reconnection.
           authenticated = true;
-          setPresentedMaterial(null);
+          setMaterialResult(null);
           reconnectAttemptRef.current = 0;
           setError("");
           if (receivedSnapshot) setConnection("online");
@@ -286,7 +268,7 @@ export default function ProjectorView() {
           setQuizState(runtime.quiz);
           setLearningCheckState(runtime.learningCheck ?? emptyLearningCheckProjectorState());
           setBossState(runtime.boss ?? null);
-          setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshot.sessionId));
+          setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshotSessionId));
           if (authenticated) setConnection("online");
           return;
         }
@@ -338,7 +320,7 @@ export default function ProjectorView() {
         if (event.type === "PUBLIC_RANKING_STATE") {
           if (authenticated && receivedSnapshot) {
             const incoming = event.payload as PublicRankingState;
-            if (incoming.sessionId === snapshot.sessionId) setRankingState(previous => reconcileRankingState(previous, incoming));
+            if (incoming.sessionId === snapshotSessionId) setRankingState(previous => reconcileRankingState(previous, incoming));
           }
           return;
         }
@@ -368,12 +350,12 @@ export default function ProjectorView() {
     );
 
     socket.onerror = () => {
-      if (active && !networkLost) { setPresentedMaterial(null); setConnection("offline"); }
+      if (active && !networkLost) { setMaterialResult(null); setConnection("offline"); }
     };
 
     socket.onclose = () => {
       if (!active || finished || authFailed || networkLost) return;
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       if (!navigator.onLine) {
         setConnection("offline");
         return;
@@ -391,14 +373,14 @@ export default function ProjectorView() {
       networkLost = true;
       authenticated = false;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       setConnection("offline");
       socket.close();
     };
     const onOnline = () => {
       if (!active || finished || authFailed) return;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       setConnection("connecting");
       reconnectAttemptRef.current = 0;
       setRealtimeVersion(value => value + 1);
@@ -414,44 +396,39 @@ export default function ProjectorView() {
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
       socket.close();
     };
-  }, [snapshot?.sessionId, code, realtimeVersion, sessionFinished]);
+  }, [snapshotSessionId, code, realtimeVersion, sessionFinished]);
 
+  const publicationId = liveStage.primary.type === "MATERIAL" ? liveStage.primary.sourceId : undefined;
+  const materialKey = code && snapshotSessionId && !sessionFinished && publicationId && connection === "online"
+    ? JSON.stringify([code, snapshotSessionId, publicationId, realtimeVersion, loadAttempt]) : null;
+  const [previousMaterialKey, setPreviousMaterialKey] = useState(materialKey);
+  if (previousMaterialKey !== materialKey) {
+    setPreviousMaterialKey(materialKey);
+    setMaterialResult(null);
+  }
+  // The render itself fails closed, not a later cleanup. A cached response
+  // cannot be displayed while disconnected or for another publication.
+  const currentMaterial = materialKey && materialResult?.key === materialKey ? materialResult : null;
+  const presentedMaterial = currentMaterial?.value ?? null;
+  const materialLoading = Boolean(materialKey && !currentMaterial);
+  const materialError = currentMaterial?.error ?? "";
   useEffect(() => {
-    const id = liveStage.primary.sourceId;
-    if (!code || !snapshot?.sessionId || sessionFinished
-        || liveStage.primary.type !== "MATERIAL" || !id || connection !== "online") {
-      // Fail closed: an inactive/revoked or disconnected projector never
-      // continues displaying a cached copy.
-      setPresentedMaterial(null);
-      setMaterialLoading(false);
-      setMaterialError("");
-      return;
-    }
-
+    if (!materialKey || !publicationId) return;
     let active = true;
     const controller = new AbortController();
-    setPresentedMaterial(null);
-    setMaterialError("");
-    setMaterialLoading(true);
     void fetchPublicPresentedMaterial(code, controller.signal)
-      .then((resource) => {
+      .then(resource => {
         if (!active) return;
-        if (resource.publicationId !== id) {
-          setMaterialError("A publicação mudou. Aguardando a versão atual do palco.");
-          return;
-        }
-        setPresentedMaterial(resource);
+        setMaterialResult(resource.publicationId === publicationId
+          ? {key: materialKey, value: resource, error: ""}
+          : {key: materialKey, value: null, error: "A publicação mudou. Aguardando a versão atual do palco."});
       })
       .catch((cause: unknown) => {
-        if (!active) return;
-        setMaterialError(cause instanceof Error
-          ? cause.message : "O material não está disponível para esta sessão.");
-      })
-      .finally(() => { if (active) setMaterialLoading(false); });
-
+        if (active) setMaterialResult({key: materialKey, value: null,
+          error: cause instanceof Error ? cause.message : "O material não está disponível para esta sessão."});
+      });
     return () => { active = false; controller.abort(); };
-  }, [code, snapshot?.sessionId, liveStage.primary.type, liveStage.primary.sourceId,
-    connection, sessionFinished, realtimeVersion]);
+  }, [code, materialKey, publicationId]);
 
   useEffect(() => {
     if (timerState.timer?.status !== "RUNNING") return;
@@ -678,6 +655,22 @@ export default function ProjectorView() {
       "",
       `/projector?code=${encodeURIComponent(normalized)}`,
     );
+    // Explicit submission is the context boundary, including same-code retry.
+    setSnapshot(null);
+    setTimerState({timer: null});
+    setWordCloudState({round: null});
+    setPollState({round: null});
+    setQuizState({round: null});
+    setLearningCheckState(emptyLearningCheckProjectorState());
+    setLiveStage(emptyLiveStageState());
+    setBuzzerState({status: "IDLE", presses: []});
+    setBossState(null);
+    setRankingState(emptyPublicRankingState());
+    setMaterialResult(null);
+    setError("");
+    setSessionFinished(false);
+    setConnection("connecting");
+    reconnectAttemptRef.current = 0;
     setCode(normalized);
     setDraftCode(normalized);
     setLoadAttempt((attempt) => attempt + 1);

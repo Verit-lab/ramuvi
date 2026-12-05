@@ -34,6 +34,31 @@ function providerName(session: StudentOidcSession) {
   return session.provider === "google" ? "Google" : session.provider === "microsoft" ? "Microsoft" : "provedor de acesso";
 }
 
+type ClassroomLoad =
+  | { kind: "stale" }
+  | { kind: "ready"; items: StudentActiveClassroom[] | null }
+  | { kind: "failed" }
+  | { kind: "revoked" };
+
+/**
+ * Reads the classrooms of `owner` and revalidates the session afterwards (it could have changed
+ * in another tab while the list was loading). Never touches component state: the caller applies
+ * the outcome only while the same account and request are still current.
+ */
+async function readOwnedClassrooms(owner: string, isCurrent: () => boolean): Promise<ClassroomLoad> {
+  try {
+    const items = await fetchStudentClassrooms();
+    if (!isCurrent()) return { kind: "stale" };
+    const current = await fetchStudentOidcSession();
+    if (!isCurrent()) return { kind: "stale" };
+    if (!current || current.accountId !== owner) return { kind: "revoked" };
+    return { kind: "ready", items };
+  } catch (caught) {
+    if (!isCurrent()) return { kind: "stale" };
+    return caught instanceof StudentAccountSessionUnavailable ? { kind: "revoked" } : { kind: "failed" };
+  }
+}
+
 /**
  * R-19/R-20: one account page inside the study shell. The provider identity (who signs in)
  * is shown apart from the academic record of each classroom (how the teacher registered the
@@ -75,26 +100,19 @@ export default function StudentAccountPage() {
     return () => { active = false; };
   }, []);
 
-  const loadClassrooms = useCallback(async (owner: string) => {
+  const loadClassrooms = useCallback((owner: string) => {
     const revision = ++classroomRevision.current;
     const isCurrent = () => accountRef.current === owner && classroomRevision.current === revision;
-    try {
-      const items = await fetchStudentClassrooms();
-      if (!isCurrent()) return;
-      // The session could have changed in another tab while the list was loading.
-      const current = await fetchStudentOidcSession();
-      if (!isCurrent()) return;
-      if (!current || current.accountId !== owner) throw new StudentAccountSessionUnavailable();
-      setClassroomState({ owner, items, failed: false });
-    } catch (caught) {
-      if (!isCurrent()) return;
-      if (caught instanceof StudentAccountSessionUnavailable) {
+    return readOwnedClassrooms(owner, isCurrent).then((result) => {
+      if (result.kind === "stale" || !isCurrent()) return;
+      if (result.kind === "revoked") {
         accountRef.current = null;
         setClassroomState(null);
         setStatus("");
         setAccount({ kind: "revoked" });
-      } else setClassroomState({ owner, items: null, failed: true });
-    }
+      } else if (result.kind === "failed") setClassroomState({ owner, items: null, failed: true });
+      else setClassroomState({ owner, items: result.items, failed: false });
+    });
   }, []);
 
   useEffect(() => {

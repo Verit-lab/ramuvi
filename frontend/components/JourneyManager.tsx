@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
 import JourneyCompositionDialog from "./JourneyCompositionDialog";
@@ -111,7 +111,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [releaseInput, setReleaseInput] = useState("auto");
-  const [redemption, setRedemption] = useState<JourneyRedemptionCode | null>(null);
+  const [redemptionState, setRedemptionState] = useState<{ journeyId: string; value: JourneyRedemptionCode | null } | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const libraryDialogRef = useRef<HTMLElement>(null);
   const libraryCloseRef = useRef<HTMLButtonElement>(null);
@@ -134,35 +134,54 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   useBodyScrollLock(Boolean(textEditor));
   useModalKeyboard(Boolean(textEditor), () => setTextEditor(null), textDialogRef, textCloseRef);
 
+  // The redemption code belongs to one published Journey; it is never shown for another draft.
+  const redemptionJourneyId = draft?.status === "PUBLISHED" ? draft.id : undefined;
+  const redemption = redemptionState && redemptionJourneyId && redemptionState.journeyId === redemptionJourneyId ? redemptionState.value : null;
+  function setRedemption(journeyId: string, value: JourneyRedemptionCode | null) {
+    setRedemptionState({ journeyId, value });
+  }
   useEffect(() => {
-    if (!draft?.id || draft.status !== "PUBLISHED") { setRedemption(null); return; }
+    if (!redemptionJourneyId) return;
     let active = true;
-    void fetchJourneyRedemption(draft.id).then((value) => { if (active) setRedemption(value); }).catch(() => { if (active) setRedemption(null); });
+    void fetchJourneyRedemption(redemptionJourneyId).then(
+      (value) => { if (active) setRedemptionState({ journeyId: redemptionJourneyId, value }); },
+      () => { if (active) setRedemptionState({ journeyId: redemptionJourneyId, value: null }); },
+    );
     return () => { active = false; };
-  }, [draft?.id, draft?.status]);
+  }, [redemptionJourneyId]);
 
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogStatus, setCatalogStatus] = useState<"ALL" | Journey["status"]>("ALL");
   const [listError, setListError] = useState<string | null>(null);
   const [listReload, setListReload] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  // Never keep another classroom's (or a failed load's) catalogue on screen: a new classroom or
+  // retry resets the list in the same render that observes it, before the request starts.
+  const listRequestKey = `${classroomId}\n${listReload}`;
+  const [listRequestedFor, setListRequestedFor] = useState(listRequestKey);
+  if (listRequestedFor !== listRequestKey) {
+    setListRequestedFor(listRequestKey);
     setLoading(true);
     setListError(null);
-    // Never keep another classroom's (or a failed load's) catalogue on screen.
     setJourneys([]);
+  }
+
+  // Reads the current notifier without reloading the catalogue when its identity changes.
+  const reportListFailure = useEffectEvent((message: string) => notify(message, "error"));
+
+  useEffect(() => {
+    let active = true;
     void fetchJourneys(classroomId)
       .then((rows) => { if (active) setJourneys(rows); })
       .catch((error) => {
         if (!active) return;
         const message = error instanceof Error ? error.message : "Não foi possível carregar as jornadas.";
         setListError(message);
-        notify(message, "error");
+        reportListFailure(message);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [classroomId, notify, listReload]);
+  }, [classroomId, listReload]);
 
   const visibleJourneys = useMemo(() => {
     const query = catalogQuery.trim().toLocaleLowerCase("pt-BR");
@@ -173,15 +192,20 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   const filtersActive = catalogQuery.trim() !== "" || catalogStatus !== "ALL";
   function clearCatalogFilters() { setCatalogQuery(""); setCatalogStatus("ALL"); }
 
-  const selected = useMemo(() => draft?.id ? journeys.find((journey) => journey.id === draft.id) : undefined, [draft?.id, journeys]);
+  const draftId = draft?.id;
+  const selected = useMemo(() => draftId ? journeys.find((journey) => journey.id === draftId) : undefined, [draftId, journeys]);
   // Drafts and published Journeys are editable; the server refuses removing a
   // stage students already started. Only an archived Journey is read-only.
   const structuralLocked = draft?.status === "ARCHIVED";
   const published = draft?.status === "PUBLISHED";
   const chapterCount = new Set((draft?.stages ?? []).map(stage => stage.sectionId || stage.sectionTitle || "__default")).size;
-  useEffect(() => {
+  // The release field follows the draft's saved value whenever the draft or that value changes.
+  const releaseSource = `${draft?.id}\n${draft?.releasedChapterCount}`;
+  const [releaseInputFor, setReleaseInputFor] = useState(releaseSource);
+  if (releaseInputFor !== releaseSource) {
+    setReleaseInputFor(releaseSource);
     setReleaseInput(draft?.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount));
-  }, [draft?.id, draft?.releasedChapterCount]);
+  }
   const stageGroups = useMemo(() => {
     if (!draft) return [];
     const groups = new Map<string, { key: string; title: string; entries: Array<{ stage: DraftStage; index: number }> }>();
@@ -228,14 +252,15 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     }
   }, [activeDraftId, hasDraft, creating]);
 
-  const openedInitialRef = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!initialJourneyId || openedInitialRef.current === initialJourneyId) return;
+  // Deep link: opened once per requested Journey, as soon as it is present in the loaded list.
+  const [openedInitialJourneyId, setOpenedInitialJourneyId] = useState<string | undefined>(undefined);
+  if (initialJourneyId && openedInitialJourneyId !== initialJourneyId) {
     const target = journeys.find((journey) => journey.id === initialJourneyId);
-    if (!target) return;
-    openedInitialRef.current = initialJourneyId;
-    setDraft(toDraft(target));
-  }, [initialJourneyId, journeys]);
+    if (target) {
+      setOpenedInitialJourneyId(initialJourneyId);
+      setDraft(toDraft(target));
+    }
+  }
   function newJourney() { if (canLeaveDraft()) onCreate(); }
 
   function startBlankJourney() {
@@ -714,8 +739,8 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                       <div className={styles.redemptionBox}>
                         <div><span>ACESSO POR CÓDIGO</span><strong>{redemption?.active && redemption.code ? redemption.code : "Não disponibilizado"}</strong><small>{redemption?.redeemedCount ?? 0} resgate(s) · o código adiciona a Jornada ao perfil do aluno.</small></div>
                         <div className={styles.redemptionActions}>
-                          {!redemption?.active && <button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id)return;setBusy(true);try{setRedemption(await enableJourneyRedemption(draft.id));notify("Código da Jornada disponibilizado.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível gerar o código.", "error");}finally{setBusy(false);}}}>Gerar código</button>}
-                          {redemption?.active && <><button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id||!window.confirm("Gerar um novo código? O anterior deixará de aceitar novos resgates."))return;setBusy(true);try{setRedemption(await regenerateJourneyRedemption(draft.id));notify("Código regenerado. Acessos existentes foram preservados.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível regenerar o código.", "error");}finally{setBusy(false);}}}>Regenerar</button><button type="button" className={styles.ghost} disabled={busy} onClick={async()=>{if(!draft.id)return;setBusy(true);try{await disableJourneyRedemption(draft.id);setRedemption(redemption?{...redemption,active:false}:null);notify("Novos resgates foram desativados. Acessos existentes permanecem.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível desativar o código.", "error");}finally{setBusy(false);}}}>Desativar</button></>}
+                          {!redemption?.active && <button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await enableJourneyRedemption(journeyId));notify("Código da Jornada disponibilizado.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível gerar o código.", "error");}finally{setBusy(false);}}}>Gerar código</button>}
+                          {redemption?.active && <><button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id||!window.confirm("Gerar um novo código? O anterior deixará de aceitar novos resgates."))return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await regenerateJourneyRedemption(journeyId));notify("Código regenerado. Acessos existentes foram preservados.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível regenerar o código.", "error");}finally{setBusy(false);}}}>Regenerar</button><button type="button" className={styles.ghost} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{await disableJourneyRedemption(journeyId);setRedemption(journeyId,redemption?{...redemption,active:false}:null);notify("Novos resgates foram desativados. Acessos existentes permanecem.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível desativar o código.", "error");}finally{setBusy(false);}}}>Desativar</button></>}
                         </div>
                       </div>
                     </div>

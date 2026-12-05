@@ -192,25 +192,30 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [targetJourneyId, setTargetJourneyId] = useState("");
   const [targetModule, setTargetModule] = useState("");
 
-  const loadLibrary = useCallback(async () => {
+  const loadLibrary = useCallback(async (isActive: () => boolean = () => true) => {
     const requestId = ++libraryRequestId.current;
+    const isCurrent = () => requestId === libraryRequestId.current && isActive();
     setLoading(true);
     setListError(false);
     try {
       const rows = await fetchContentLibrary({ query, archived, subject, tag, language, sort });
-      if (requestId === libraryRequestId.current) setResources(rows);
+      if (isCurrent()) setResources(rows);
     } catch (error) {
-      if (requestId !== libraryRequestId.current) return;
+      if (!isCurrent()) return;
       setListError(true);
       notify(error instanceof Error ? error.message : "Não foi possível carregar a Biblioteca.", "error");
     } finally {
-      if (requestId === libraryRequestId.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [archived, language, notify, query, sort, subject, tag]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadLibrary(); }, 220);
-    return () => { window.clearTimeout(timer); libraryRequestId.current++; };
+    // New filters supersede any list request still in flight, including explicit reloads.
+    libraryRequestId.current += 1;
+    let active = true;
+    const timer = window.setTimeout(() => { void loadLibrary(() => active); }, 220);
+    // Unmount or a newer filter set: the pending timer is cleared and a late answer is ignored.
+    return () => { active = false; window.clearTimeout(timer); };
   }, [loadLibrary]);
 
   useEffect(() => {

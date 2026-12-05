@@ -124,7 +124,9 @@ test("R-18: visitante com convite capturado vê aviso curto sem nome da turma ne
   assert.match(guest, /Você recebeu um convite\. Entre com sua conta para continuar\./);
   assert.doesNotMatch(guest, /classroomName|linkPreview|\{pendingLink\}/);
   // Preview (which reveals the classroom) still requires a session.
-  assert.match(student, /if \(!session \|\| !pendingLink\) return;\s*void loadPreview/);
+  assert.match(student, /const accountKey = session\?\.accountId \?\? null/);
+  assert.match(student, /if \(!accountKey \|\| !pendingLink\) return;[\s\S]*?void previewClassroomLink\(pendingLink\)/);
+  assert.match(student, /previewRequest\.current === request && accountRef\.current === accountKey/);
 });
 
 

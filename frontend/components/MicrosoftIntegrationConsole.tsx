@@ -191,10 +191,7 @@ export default function MicrosoftIntegrationConsole({
   }, []);
 
   useEffect(() => {
-    if (!connectionId) {
-      setLinks([]);
-      return;
-    }
+    if (!connectionId) return;
 
     let active = true;
     fetchClassroomLinks(connectionId)
@@ -209,12 +206,7 @@ export default function MicrosoftIntegrationConsole({
   }, [connectionId]);
 
   useEffect(() => {
-    if (!connectionId) {
-      setObservability(null);
-      return;
-    }
-
-    setObservability(null);
+    if (!connectionId) return;
     let active = true;
 
     fetchIntegrationObservability(connectionId)
@@ -786,14 +778,23 @@ export default function MicrosoftIntegrationConsole({
           {microsoftConnections.length > 0 && (
             <label className={styles.field}>
               <span>Conexão existente</span>
-              <select value={connectionId} onChange={(event) => {
+              <select value={connectionId} disabled={Boolean(busy)} onChange={(event) => {
                 setConnectionId(event.target.value);
                 setDiscovery(null);
+                setLinks([]);
+                setObservability(null);
+                setInspectedLinkId("");
+                setLocalSelection({});
                 setRoster(null);
                 setPreview(null);
                 setReconciliation(null);
                 setActivityMapping(null);
                 setSubmissionTracking(null);
+                setOutcomePreview(null);
+                setActivitySelection({});
+                setExplicitStudent({});
+                setError("");
+                setNotice("");
               }}>
                 {microsoftConnections.map((connection) => (
                   <option key={connection.id} value={connection.id}>

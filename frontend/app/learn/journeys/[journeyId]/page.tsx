@@ -74,14 +74,30 @@ export default function JourneyStudyPage() {
 
 const JOURNEY_VIEW_KEY = "ramuvi.learn.journeyView";
 
+/**
+ * Presentation-only preference (no academic data); default Lista. Safe as a lazy initializer:
+ * the first (server and hydration) render only shows the loading state, which does not depend
+ * on the view mode, and the parent remounts this content per journey/preview/retry.
+ */
+function storedViewMode(teacherPreview: boolean): "list" | "trail" {
+  if (teacherPreview || typeof window === "undefined") return "list";
+  try { return window.localStorage.getItem(JOURNEY_VIEW_KEY) === "trail" ? "trail" : "list"; } catch { return "list"; }
+}
+
+/** Learners start with fully completed chapters collapsed; the teacher preview starts expanded. */
+function initiallyCollapsedModules(journey: JourneyStudyView, teacherPreview: boolean) {
+  if (teacherPreview) return new Set<string>();
+  return new Set(journey.modules
+    .map((journeyModule, index) => ({ key: journeyModule.id || `module-${index}`, contents: journeyModule.contents }))
+    .filter(({ contents }) => contents.length > 0 && contents.every((content) => content.state === "COMPLETED"))
+    .map(({ key }) => key));
+}
+
 function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId: string; teacherPreview: boolean; onRetry: () => void }) {
   const [journey, setJourney] = useState<JourneyStudyView | null>(null);
   const [error, setError] = useState("");
   const [collapsedModules, setCollapsedModules] = useState<Set<string>>(new Set());
-  const [collapseInitialized, setCollapseInitialized] = useState(false);
-  // Presentation-only preference (no academic data); default Lista.
-  const [viewMode, setViewMode] = useState<"list" | "trail">("list");
-  useEffect(() => { try { if (!teacherPreview && window.localStorage.getItem(JOURNEY_VIEW_KEY) === "trail") setViewMode("trail"); } catch {} }, [teacherPreview]);
+  const [viewMode, setViewMode] = useState<"list" | "trail">(() => storedViewMode(teacherPreview));
   function chooseView(mode: "list" | "trail") {
     setViewMode(mode);
     // The teacher preview never touches the learner's stored preference.
@@ -89,9 +105,15 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
     try { window.localStorage.setItem(JOURNEY_VIEW_KEY, mode); } catch {}
   }
   const showTrail = viewMode === "trail";
-  useEffect(() => { let active = true; (async () => {
+  useEffect(() => { let active = true;
+    // The journey arrives once per mount (keyed parent), so the initial collapse is set with it.
+    const receive = (data: JourneyStudyView) => {
+      setCollapsedModules(initiallyCollapsedModules(data, teacherPreview));
+      setJourney(data);
+    };
+    (async () => {
     if (teacherPreview) {
-      try { const data = await fetchTeacherStudyPreview(journeyId); if (active) setJourney(data); }
+      try { const data = await fetchTeacherStudyPreview(journeyId); if (active) receive(data); }
       catch { if (active) setError("Não foi possível abrir a prévia desta jornada."); }
       return;
     }
@@ -101,29 +123,19 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
       if (access.mode === "ACCOUNT") {
         // A verified session must not fall back to device tokens if access is denied.
         const data = await fetchVerifiedJourney(journeyId);
-        if (active) setJourney(data);
+        if (active) receive(data);
         return;
       }
     } catch (caught) {
       if (active) setError(caught instanceof Error ? caught.message : "Não foi possível validar seu acesso.");
       return;
     }
-    for (const claim of studyDeviceClaims()) { if (!active) return; try { const data = await fetchStudyJourney(journeyId, claim.token); if (active) setJourney(data); return; } catch {} }
+    for (const claim of studyDeviceClaims()) { if (!active) return; try { const data = await fetchStudyJourney(journeyId, claim.token); if (active) receive(data); return; } catch {} }
     if (active) setError("Não foi possível abrir esta jornada.");
   })(); return () => { active = false; }; }, [journeyId, teacherPreview]);
 
   // Fallback keys use the original module index, computed before any filtering.
   const moduleKeys = journey ? journey.modules.map((journeyModule, index) => journeyModule.id || `module-${index}`) : [];
-  useEffect(() => {
-    if (!journey || collapseInitialized || teacherPreview) return;
-    const keys = journey.modules.map((journeyModule, index) => journeyModule.id || `module-${index}`);
-    const completed = keys.filter((_, index) => {
-      const contents = journey.modules[index].contents;
-      return contents.length > 0 && contents.every((content) => content.state === "COMPLETED");
-    });
-    setCollapsedModules(new Set(completed));
-    setCollapseInitialized(true);
-  }, [journey, collapseInitialized, teacherPreview]);
 
   const backHref = teacherPreview ? "/teach" : "/learn/journeys";
   const backLink = <Link prefetch={false} href={backHref} className={styles.studyBack}>← Voltar para Jornadas</Link>;

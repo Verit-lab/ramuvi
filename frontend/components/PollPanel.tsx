@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import SessionAccessCard from "@/components/SessionAccessCard";
 import type { JoinCode } from "@/lib/realtime-api";
 import { closePoll, createPoll, revealPoll, type PollState } from "@/lib/poll-api";
@@ -35,9 +35,11 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
   const [creating, setCreating] = useState(!state.round);
   const round = state.round;
 
-  useEffect(() => {
-    if (!round) setCreating(true);
-  }, [round?.id]);
+  const [previousRoundId, setPreviousRoundId] = useState(round?.id);
+  if (previousRoundId !== round?.id) {
+    setPreviousRoundId(round?.id);
+    setCreating(!round);
+  }
 
   const validOptions = options.map((item) => item.trim()).filter(Boolean);
   const pending = Math.max(0, presentCount - (round?.totalVotes ?? 0));

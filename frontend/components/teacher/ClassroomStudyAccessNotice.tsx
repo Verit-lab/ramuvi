@@ -11,15 +11,19 @@ import { errorMessage } from "./format";
 import styles from "./ClassroomStudyAccessNotice.module.css";
 
 /** R-03: published is not visible until classroom study access is explicitly enabled. */
-export function ClassroomStudyAccessNotice({
-  classroom,
-  notify,
-  onUpdated,
-}: {
+type Props = {
   classroom: Classroom;
   notify: Notify;
   onUpdated: () => Promise<void>;
-}) {
+};
+
+export function ClassroomStudyAccessNotice(props: Props) {
+  const {classroom} = props;
+  if (classroom.active === false || classroom.studentStudyAccessEnabled === true) return null;
+  return <StudyAccessNotice key={classroom.id} {...props} />;
+}
+
+function StudyAccessNotice({classroom, notify, onUpdated}: Props) {
   const [journeys, setJourneys] = useState<Journey[] | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,16 +31,11 @@ export function ClassroomStudyAccessNotice({
 
   useEffect(() => {
     let mounted = true;
-    setJourneys(null);
-    setError("");
-    if (classroom.active === false || classroom.studentStudyAccessEnabled === true) {
-      return () => { mounted = false; };
-    }
     void fetchJourneys(classroom.id)
       .then((items) => { if (mounted) setJourneys(items); })
       .catch(() => { if (mounted) setError("Não foi possível consultar a visibilidade das Jornadas."); });
     return () => { mounted = false; };
-  }, [classroom.id, classroom.active, classroom.studentStudyAccessEnabled]);
+  }, [classroom.id]);
 
   const warning = journeys ? teacherStudyVisibilityWarning(classroom, journeys) : null;
   if (!warning && !error) return null;
