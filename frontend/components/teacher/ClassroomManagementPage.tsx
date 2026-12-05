@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
@@ -21,6 +21,20 @@ const SETTINGS_SECTIONS: readonly {id: ManagementTab; label: string; description
   { id: "administration", label: "Gerenciamento", description: "Status, arquivamento e exclusão", group: "Administração", icon: "settings" },
 ];
 type ManagementSection = ManagementTab | "home";
+
+// Wide viewports expose the full document; narrow ones keep routed drill-down.
+const WIDE_MANAGEMENT = "(min-width: 1200px)";
+const sectionAnchor = (id: ManagementTab) => "classroom-settings-" + (
+  id === "identification" ? "general" : id === "administration" ? "status" : id
+);
+function subscribeWide(callback: () => void) {
+  const media = window.matchMedia(WIDE_MANAGEMENT);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const readWide = () => window.matchMedia(WIDE_MANAGEMENT).matches;
+const serverWide = () => false;
+
 
 /** Native button radios also support conventional arrow-key navigation. */
 function navigateAppearanceRadios(event: KeyboardEvent<HTMLDivElement>) {
@@ -73,7 +87,8 @@ export function ClassroomManagementPage({
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const previousSection = useRef<ManagementSection | null>(null);
+  const wide = useSyncExternalStore(subscribeWide, readWide, serverWide);
+  const [visibleSection, setVisibleSection] = useState<ManagementTab>("students");
   const [lastSection, setLastSection] = useState(section);
   const [name, setName] = useState(classroom.name);
   const [code, setCode] = useState(classroom.code);
@@ -86,12 +101,49 @@ export function ClassroomManagementPage({
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
 
   useEffect(() => {
-    if (previousSection.current !== section) {
-      previousSection.current = section;
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      heading.current?.focus({ preventScroll: true });
-    }
-  }, [section]);
+    const frame = requestAnimationFrame(() => {
+      if (wide && section !== "home") {
+        const target = document.getElementById(sectionAnchor(section));
+        target?.scrollIntoView({ block: "start", behavior: "instant" });
+        target?.setAttribute("tabindex", "-1");
+        target?.focus({ preventScroll: true });
+      } else {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        heading.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [section, wide]);
+
+  useEffect(() => {
+    if (!wide) return;
+    let frame = 0;
+    const update = () => {
+      const offset = (document.querySelector(".app-topbar")?.getBoundingClientRect().height ?? 72) + 24;
+      let current: ManagementTab = "students";
+      for (const item of SETTINGS_SECTIONS) {
+        const target = document.getElementById(sectionAnchor(item.id));
+        if (target && target.getBoundingClientRect().top <= offset + 8) current = item.id;
+      }
+      const scroller = document.scrollingElement;
+      if (scroller && scroller.scrollTop > 0 && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3) current = "administration";
+      setVisibleSection(current);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    const observer = new ResizeObserver(schedule);
+    const content = document.getElementById("classroom-settings-content");
+    if (content) observer.observe(content);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
+  }, [wide]);
+
+  function selectSection(id: ManagementTab) {
+    if (wide && section === id) {
+      document.getElementById(sectionAnchor(id))?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else onSectionChange(id);
+  }
 
   const hasActiveSession = Boolean(
     currentSession && currentSession.status === "ACTIVE" && !currentSession.endedAt,
@@ -227,43 +279,19 @@ export function ClassroomManagementPage({
     }
   }
 
-  return (
-    <div className="classroom-settings-page classroom-management-page stack-lg" data-management-section={section}>
-      <header className="management-heading">
-        <button type="button" className="management-back" onClick={section === "home" ? backToClassroom : () => onSectionChange("home")}>
-          <InterfaceSymbol icon="back" /> {section === "home" ? "Voltar para a turma" : "Voltar ao gerenciamento"}
-        </button>
-        <h2 ref={heading} tabIndex={-1}>{section === "home" ? "Gerenciar turma" : SETTINGS_SECTIONS.find(item => item.id === section)?.label}</h2>
-        <p>{classroom.name}</p>
-        {(section === "identification" || section === "appearance" || hasUnsavedChanges) &&
-          <button className="button primary management-save" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
-            {busy ? "Salvando..." : "Salvar alterações"}
-          </button>}
-      </header>
-      <div className="management-layout">
-        <nav className="management-navigation" aria-label="Seções das configurações da turma">
-          {[...new Set(SETTINGS_SECTIONS.map(item => item.group))].map(group => (
-            <div className="management-nav-group" key={group}>
-              <p>{group}</p>
-              {SETTINGS_SECTIONS.filter(item => item.group === group).map(item => (
-                <button type="button" key={item.id} aria-label={item.label}
-                  aria-current={section === item.id ? "page" : undefined} onClick={() => onSectionChange(item.id)}>
-                  <InterfaceSymbol icon={item.icon} />
-                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
-                  <InterfaceSymbol icon="chevron" size={16} />
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-        {section !== "home" && <div className="classroom-settings-main management-main" id="classroom-settings-content">
-          {section === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{studentsContent}</div>
-            : section === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{historyContent}</div>
-            : section === "integrations" ? <section id="classroom-settings-integrations" className="management-data-section stack-lg">
+  const saveControl = <button className="button primary management-save" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
+    {busy ? "Salvando..." : "Salvar alterações"}
+  </button>;
+
+  function renderSection(target: ManagementTab) {
+    return (
+      target === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{wide && <h3 className="management-section-title">Alunos</h3>}{studentsContent}</div>
+            : target === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{wide && <h3 className="management-section-title">Histórico</h3>}{historyContent}</div>
+            : target === "integrations" ? <section id="classroom-settings-integrations" className="management-data-section stack-lg">
                 <div className="classroom-settings-section-heading"><h3>Integrações</h3><p>Plataformas vinculadas a esta turma. Contas e sincronização são gerenciadas na central de integrações.</p></div>
                 {integrationsContent}
               </section>
-            : section === "identification" ? <section id="classroom-settings-general" className="classroom-settings-card">
+            : target === "identification" ? <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
               <h3>Dados da turma</h3>
@@ -282,7 +310,8 @@ export function ClassroomManagementPage({
               </label>
             </div>
           </section>
-          : section === "appearance" ? <section id="classroom-settings-appearance" className="classroom-settings-card">
+          : target === "appearance" ? <section id="classroom-settings-appearance" className="classroom-settings-card">
+            {wide && <h3 className="management-section-title">Aparência</h3>}
             <div className="classroom-settings-appearance">
               <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
                 <span className="classroom-appearance-preview-icon" aria-hidden><ClassroomSymbol icon={appearancePreview.icon} size={28} /></span>
@@ -340,12 +369,12 @@ export function ClassroomManagementPage({
 
             </div>
           </section>
-          : section === "entry" ? <div id="classroom-settings-entry" className="classroom-settings-join">
+          : target === "entry" ? <div id="classroom-settings-entry" className="classroom-settings-join">
             <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
               notify={notify} shareUrl={shareUrl}
               onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
           </div>
-          : section === "study" ? <section id="classroom-settings-study" className="classroom-settings-card">
+          : target === "study" ? <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
@@ -495,7 +524,41 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-          </>}
+          </>
+    );
+  }
+
+  return (
+    <div className="classroom-settings-page classroom-management-page stack-lg" data-management-section={section} data-management-layout={wide ? "wide" : "compact"}>
+      <header className="management-heading">
+        <button type="button" className="management-back" onClick={section === "home" ? backToClassroom : () => onSectionChange("home")}>
+          <InterfaceSymbol icon="back" /> {section === "home" ? "Voltar para a turma" : "Voltar ao gerenciamento"}
+        </button>
+        <h2 ref={heading} tabIndex={-1}>{wide || section === "home" ? "Gerenciar turma" : SETTINGS_SECTIONS.find(item => item.id === section)?.label}</h2>
+        <p>{classroom.name}</p>
+        {!wide && (section === "identification" || section === "appearance" || hasUnsavedChanges) && saveControl}
+      </header>
+      <div className="management-layout">
+        <aside className="management-sidebar">
+        <nav className="management-navigation" aria-label="Seções das configurações da turma">
+          {[...new Set(SETTINGS_SECTIONS.map(item => item.group))].map(group => (
+            <div className="management-nav-group" key={group}>
+              <p>{group}</p>
+              {SETTINGS_SECTIONS.filter(item => item.group === group).map(item => (
+                <button type="button" key={item.id} aria-label={item.label}
+                  aria-current={wide ? (visibleSection === item.id ? "location" : undefined) : (section === item.id ? "page" : undefined)} aria-controls={wide || section === item.id ? sectionAnchor(item.id) : undefined} onClick={() => selectSection(item.id)}>
+                  <InterfaceSymbol icon={item.icon} />
+                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                  <InterfaceSymbol icon="chevron" size={16} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        {wide && saveControl}
+        </aside>
+        {(wide || section !== "home") && <div className="classroom-settings-main management-main" id="classroom-settings-content">
+          {wide ? SETTINGS_SECTIONS.map(item => <Fragment key={item.id}>{renderSection(item.id)}</Fragment>) : section !== "home" ? renderSection(section) : null}
         </div>}
       </div>
     </div>

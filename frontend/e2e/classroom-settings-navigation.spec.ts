@@ -64,14 +64,18 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
       await expect(page.getByText("Identificador administrativo. Não serve para ingresso de alunos.")).toBeVisible();
       const content=page.locator("#classroom-settings-content");
       expect(await content.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
-      if(width<=980) await expect(nav).toBeHidden();
-      else await expect(nav.getByRole("button",{name:"Identificação"})).toHaveAttribute("aria-current","page");
+      if(width<1200) await expect(nav).toBeHidden();
+      else {
+        await expect(nav).toBeVisible();
+        await expect(page.locator("#classroom-settings-appearance")).toBeVisible();
+        await expect(page.locator("#classroom-settings-general")).toBeInViewport();
+      }
       await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
       await expect(nav).toBeVisible();
     }
     await nav.getByRole("button",{name:"Ingresso",exact:true}).click();
     await expect(page.locator("#classroom-settings-entry")).toContainText("Ingresso de alunos");
-    await expect(page.locator("#classroom-settings-general")).toHaveCount(0);
+    await expect(page.locator("#classroom-settings-general")).toBeVisible();
     await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
     await nav.getByRole("button",{name:"Gerenciamento",exact:true}).click();
     await expect(page.locator("#classroom-settings-danger")).toBeVisible();

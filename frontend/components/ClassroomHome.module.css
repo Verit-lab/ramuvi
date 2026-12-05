@@ -472,3 +472,15 @@
   .ingressCard { border-radius: 0; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; padding: 12px 0; }
   .ingressCard[data-tone="info"], .ingressCard[data-tone="warning"], .ingressCard[data-tone="danger"] { border-left: 0; background: transparent; }
 }
+
+/* Desktop operational shortcut; compact/tablet keeps the final full-width action. */
+.managementDesktop { display:none; }
+@media (min-width:1200px) {
+  .heroHeader { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .managementDesktop { display:flex; justify-content:flex-end; }
+  .managementFooter { display:none; }
+}
+@media (min-width:641px) and (max-width:1199.98px) {
+  .managementFooter { width:100%; }
+  .managementFooter .manageButton { width:100%; min-height:44px; }
+}

@@ -12,6 +12,7 @@ async function mockTeacher(page: Page, { classroomHub = false, active = true } =
   await page.route("**/api/student-account-invitations/capabilities", route => route.fulfill({ json: { classroomJoinLinksEnabled: false } }));
   await page.route("**/api/integrations/classrooms/*/summary", route => route.fulfill({ json: { integrations: [] } }));
   await page.route("**/api/journeys?**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/session-events?*", route => route.fulfill({ json: [] }));
   await page.route("**/api/integrations/connections", route => route.fulfill({ json: [] }));
   return classroom;
 }
@@ -156,7 +157,7 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
       expect(geometry.pointer).toBe("none");
       expect(geometry.contained).toBe(true);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
-      await expect(hero.getByRole("button", {name:"Gerenciar turma"})).toHaveCount(0);
+      await expect(hero.getByRole("button", {name:"Gerenciar turma"})).toHaveCount(width >= 1200 ? 1 : 0);
       if(width>1024){
         await expect(switcher).toBeVisible();
         await expect(switcher.locator("svg[data-classroom-symbol]")).toHaveAttribute("data-classroom-symbol","security");
@@ -591,13 +592,14 @@ test("Home fidelity: full-width management at end, compact Arena and unified des
       await expect(panel.getByTestId("classroom-session-action")).toBeVisible();
       if(width<=640) await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeHidden();
       else await expect(panel.getByText("Sem sessão ativa",{exact:true})).toBeVisible();
-      const h=await hero.boundingBox(), m=await manage.boundingBox(), p=await panel.boundingBox();
+      const h=await hero.boundingBox(), m=await page.getByRole("button",{name:"Gerenciar turma",exact:true}).boundingBox(), p=await panel.boundingBox();
       expect(m!.height).toBeGreaterThanOrEqual(44);
-      await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
+      await expect(hero.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(width >= 1200 ? 1 : 0);
       await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(1);
       expect(await footer.evaluate(el=>el.parentElement!.lastElementChild===el)).toBe(true);
       const integration=await page.getByTestId("classroom-integration-workspace").boundingBox();
-      expect(m!.y).toBeGreaterThanOrEqual(integration!.y+integration!.height);
+      if(width < 1200) expect(m!.y).toBeGreaterThanOrEqual(integration!.y+integration!.height);
+      else expect(m!.y).toBeLessThan(p!.y);
       expect(await page.getByRole("navigation",{name:"Navegação da turma"}).evaluate(el=>getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
       if(width<=640){
         expect(Math.abs(m!.width-h!.width)).toBeLessThanOrEqual(1);
@@ -770,10 +772,10 @@ test("Management: index, isolated sections, long roster, draft and safe administ
   await expect(page.locator("#classroom-settings-danger")).toBeVisible();
   await page.setViewportSize({width:1440,height:900});
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("button",{name:"Gerenciamento"})).toHaveAttribute("aria-current","page");
+  await expect(nav.getByRole("button",{name:"Gerenciamento"})).toHaveAttribute("aria-current","location");
   await nav.getByRole("button",{name:"Aparência",exact:true}).click();
   await expect(page.locator("#classroom-settings-appearance")).toBeVisible();
-  await expect(page.locator("#classroom-settings-danger")).toHaveCount(0);
+  await expect(page.locator("#classroom-settings-danger")).toBeVisible();
 });
 
 
@@ -837,11 +839,13 @@ test("Management refinement: single headings, compact controls, optional roster 
   await expect(save).toBeDisabled();
   for(const width of [320,390,430,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:900});
+    await expect(page.locator(".classroom-management-page")).toHaveAttribute("data-management-layout",width>=1200?"wide":"compact");
+    await expect(symbols).toBeVisible();
     for(const theme of ["light","dark"]) {
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-      const geometry=await symbols.evaluate(el=>({overflow:document.documentElement.scrollWidth-innerWidth,cols:getComputedStyle(el).gridTemplateColumns.split(" ").length,items:[...el.querySelectorAll("button")].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,overflow:b.scrollWidth-b.clientWidth};})}));
+      const geometry=await symbols.evaluate(el=>{const items=[...el.querySelectorAll("button")].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,y:r.y,overflow:b.scrollWidth-b.clientWidth};});return {overflow:document.documentElement.scrollWidth-innerWidth,cols:items.filter(i=>Math.abs(i.y-items[0].y)<1).length,items};});
       expect(geometry.overflow,width+" "+theme).toBeLessThanOrEqual(1);
-      expect(geometry.cols).toBe(width<360?3:4);
+      expect(geometry.cols).toBe(width<360?3:width<1200?4:8);
       expect(geometry.items.every(b=>b.w>=44 && b.h>=44 && b.overflow<=1)).toBe(true);
       const a=await preview.boundingBox(), b=await colors.boundingBox();
       expect(a!.y+a!.height).toBeLessThanOrEqual(b!.y+1);
@@ -1462,4 +1466,52 @@ test("Library reader: wide imported tables and code never shrink the mobile page
   const code=page.getByRole("region",{name:"Bloco de código"});
   await expect(code).toBeVisible();
   expect(await code.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+});
+
+test("Management adaptive: continuous desktop, compact tablet/mobile, shared drafts and deep links", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  const nav=page.getByRole("navigation",{name:"Seções das configurações da turma"});
+  const layout=page.locator(".classroom-management-page");
+  const ids=["students","entry","history","general","appearance","study","integrations","status","lifecycle","danger"];
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/teach?tela=gerenciar-turma&turma="+classroom.id);
+  await expect(layout).toHaveAttribute("data-management-layout","wide");
+  for (const id of ids) await expect(page.locator("#classroom-settings-"+id)).toBeVisible();
+  const geometry=await layout.evaluate(el=>{
+    const sidebar=el.querySelector(".management-sidebar")!, main=el.querySelector(".management-main")!;
+    const s=sidebar.getBoundingClientRect(),m=main.getBoundingClientRect();
+    return {sideBySide:s.right<m.left,sticky:getComputedStyle(sidebar).position,overflow:document.documentElement.scrollWidth-innerWidth};
+  });
+  expect(geometry.sideBySide).toBe(true);
+  expect(geometry.sticky).toBe("sticky");
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  await nav.getByRole("button",{name:"Identificação",exact:true}).click();
+  await expect(page).toHaveURL(/aba=identificacao/);
+  await expect(page.locator("#classroom-settings-general")).toBeInViewport();
+  await page.getByRole("textbox",{name:"Nome da turma",exact:true}).fill("Rascunho adaptativo");
+  await expect(page.getByRole("button",{name:"Salvar alterações"})).toBeEnabled();
+  for (const width of [1024,768,390,320]) {
+    await page.setViewportSize({width,height:900});
+    await expect(layout).toHaveAttribute("data-management-layout","compact");
+    await expect(nav).toBeHidden();
+    await expect(page.locator("#classroom-settings-general")).toBeVisible();
+    await expect(page.locator("#classroom-settings-danger")).toHaveCount(0);
+    await expect(page.getByRole("textbox",{name:"Nome da turma",exact:true})).toHaveValue("Rascunho adaptativo");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
+  await expect(nav).toBeVisible();
+  await expect(page.locator("#classroom-settings-content")).toHaveCount(0);
+  await page.setViewportSize({width:1280,height:900});
+  await expect(layout).toHaveAttribute("data-management-layout","wide");
+  await expect(page.getByRole("textbox",{name:"Nome da turma",exact:true})).toHaveValue("Rascunho adaptativo");
+  for(const theme of ["light","dark"]) {
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await nav.getByRole("button",{name:"Aparência",exact:true}).click();
+  await expect(page.locator("#classroom-settings-appearance")).toBeInViewport();
+  await page.reload();
+  await expect(layout).toHaveAttribute("data-management-layout","wide");
+  await expect(page.locator("#classroom-settings-appearance")).toBeInViewport();
 });

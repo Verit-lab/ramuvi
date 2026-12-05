@@ -250,3 +250,7 @@ Arena mobile até 48rem: nome completo da turma clicável, sem seta ou texto de 
 ### Ampliação operacional v0.14 · 05/12/2026
 
 48 IDs/SVGs no Ramuvi Interface, incluindo play, pause, stop, resume, home, eye, eye-off e live; os 16 símbolos Classroom e lockups permanecem. A ação do card continua acessar a turma; estado de sessão é independente. Pausa existe exclusivamente no cronômetro. Navegação pública de login: logo clicável e Página inicial no rodapé, alternância de ambiente sem alterar autenticação. Controles mantêm nome acessível e feedback discreto.
+
+### Layout adaptativo de Gerenciar turma · 05/12/2026
+
+A partir de 1200px CSS, usar documento contínuo com navegação lateral sticky e seções completas, ação Gerenciar turma no cabeçalho da Home. Abaixo desse limite, manter índice e detalhe por rota, ação Gerenciar turma no final. Preservar um único contrato de dados, estados e permissões. Não universalizar regras de compactação mobile; homologar também desktop, temas e transição de breakpoint. Ver `docs/v0.14/I7_HOMOLOGACAO_LAYOUT_ADAPTATIVO.md`.

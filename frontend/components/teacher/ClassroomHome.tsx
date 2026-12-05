@@ -182,7 +182,12 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
             <h2>{classroom.name}</h2>
             {classroom.code && <p className={classroomHomeStyles.internalCode}>Identificação interna da turma: <strong>{classroom.code}</strong> <small>(não é código de ingresso)</small></p>}
           </div>
-
+          <div className={classroomHomeStyles.managementDesktop}>
+            <button className={`button ghost ${classroomHomeStyles.manageButton}`}
+              type="button" onClick={onManageClassroom}>
+              <ArenaGlyph name="settings" /> Gerenciar turma
+            </button>
+          </div>
         </div>
       </section>
 
