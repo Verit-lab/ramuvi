@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   connectSessionSocket,
   fetchBuzzerState,
@@ -20,6 +20,17 @@ import { reconnectDelayMs } from "@/lib/runtime-snapshot";
 import type { Notify } from "@/components/ui";
 
 type ArenaRealtimeStatus = "offline" | "connecting" | "online";
+
+function subscribeOnline(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+const readOnline = () => navigator.onLine;
+const serverOnline = () => true;
 
 type UseArenaRealtimeInput = {
   sessionId?: string;
@@ -48,8 +59,27 @@ export function useArenaRealtime({
   const [quizState, setQuizState] = useState<QuizState>({ round: null });
   const [learningCheckState, setLearningCheckState] = useState<LearningCheckState>(emptyLearningCheckState());
   const [rankingState, setRankingState] = useState<SessionRankingState | null>(null);
-  const [status, setStatus] = useState<ArenaRealtimeStatus>("offline");
   const [reconnectVersion, setReconnectVersion] = useState(0);
+  const [stateSession, setStateSession] = useState(sessionId);
+  const connectionKey = JSON.stringify([sessionId, reconnectVersion]);
+  const [connection, setConnection] = useState<{key: string; status: ArenaRealtimeStatus} | null>(null);
+  const online = useSyncExternalStore(subscribeOnline, readOnline, serverOnline);
+  const status = !sessionId || !online ? "offline"
+    : connection?.key === connectionKey ? connection.status : "connecting";
+  // Reset scoped state before committing the first render for another session.
+  // Reconnect within the same session deliberately retains the last snapshot.
+  if (stateSession !== sessionId) {
+    setStateSession(sessionId);
+    setJoinCode(null);
+    setBuzzerState({ status: "IDLE", presses: [] });
+    setTimerState({ timer: null });
+    setWordCloudState({ round: null });
+    setPollState({ round: null });
+    setQuizState({ round: null });
+    setLearningCheckState(emptyLearningCheckState());
+    setRankingState(null);
+    setConnection(null);
+  }
   const reconnectAttemptRef = useRef(0);
   const previousSessionRef = useRef<string | undefined>(undefined);
   const notifyRef = useRef(notify);
@@ -69,23 +99,13 @@ export function useArenaRealtime({
       previousSessionRef.current = sessionId;
       reconnectAttemptRef.current = 0;
     }
-    if (!sessionId) {
-      setJoinCode(null);
-      setBuzzerState({ status: "IDLE", presses: [] });
-      setTimerState({ timer: null });
-      setWordCloudState({ round: null });
-      setPollState({ round: null });
-      setQuizState({ round: null });
-      setLearningCheckState(emptyLearningCheckState());
-      setRankingState(null);
-      setStatus("offline");
-      return;
-    }
+    if (!sessionId) return;
 
     let active = true;
     let reconnectTimer: number | undefined;
     const socketHolder: { current?: WebSocket } = {};
     const reconnect = () => setReconnectVersion((version) => version + 1);
+    const setStatus = (status: ArenaRealtimeStatus) => setConnection({key: connectionKey, status});
     const onOffline = () => {
       if (!active) return;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
@@ -104,17 +124,15 @@ export function useArenaRealtime({
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
     if (!navigator.onLine) {
-      setStatus("offline");
       return () => {
         active = false;
         window.removeEventListener("offline", onOffline);
         window.removeEventListener("online", onOnline);
       };
     }
-    setStatus("connecting");
     // Catch up when a disconnected teacher missed the authoritative finish event.
     void fetchSessionStatus(sessionId).then((session) => {
-      if (active && session.status === "FINISHED") sessionFinishedRef.current(session);
+      if (active && session.id === sessionId && session.status === "FINISHED") sessionFinishedRef.current(session);
     }).catch(() => { /* The realtime reconnect path will retry. */ });
 
     void Promise.all([
@@ -148,7 +166,7 @@ export function useArenaRealtime({
       });
 
     const socket = connectSessionSocket(sessionId, (event: SessionRealtimeEvent) => {
-      if (!active) return;
+      if (!active || event.sessionId !== sessionId) return;
 
       if (event.type === "BUZZER_STATE") {
         const state = event.payload as BuzzerState;
@@ -203,7 +221,7 @@ export function useArenaRealtime({
       window.removeEventListener("online", onOnline);
       socketHolder.current?.close();
     };
-  }, [sessionId, reconnectVersion]);
+  }, [sessionId, connectionKey]);
 
   return {
     joinCode,

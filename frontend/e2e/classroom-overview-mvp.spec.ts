@@ -322,7 +322,7 @@ test.describe("Classroom overview MVP contract", () => {
           const visual = await card.evaluate(el => {
             const rect = (s: string) => el.querySelector(s)!.getBoundingClientRect();
             const arc = rect(".overview-class-card-arcs"), outer = el.getBoundingClientRect();
-            const title = rect(".overview-class-title"), arrow = rect(".overview-class-card-arrow");
+            const arrow = rect(".overview-class-card-arrow");
             const footer = el.querySelector(".overview-class-card-foot")!;
             return { arcCoverage: arc.width / outer.width, titleSize: parseFloat(getComputedStyle(el.querySelector(".overview-class-title")!).fontSize),
               arrow: arrow.width, lateral: Math.abs(outer.right-arrow.right)<=2 && Math.abs(outer.bottom-arrow.bottom)<=2, footerBackground: getComputedStyle(footer).backgroundColor, height: outer.height };

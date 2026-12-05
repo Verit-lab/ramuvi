@@ -450,6 +450,45 @@ test("I5.6: Teams ON relabels only Equipes and Placar; the catalogue stays at se
   expect(await i56Catalogue(page.locator(".arena-nav-scroll"))).toEqual({ primary: I56_PRIMARY_ON, sections: ["tools","legacy"], tools: ["Timer","Pontuação rápida","Buzzer"] });
 });
 
+test("I7.2: Arena ignores a foreign-session realtime event and retains its own score context", async ({page}) => {
+  const classroom = await mockLiveGestureSession(page);
+  const id = "22222222-2222-4222-8222-222222222222";
+  const foreign = "99999999-9999-4999-8999-999999999999";
+  // Override the socket mock and keep the current connection available.
+  let emit: ((payload: unknown) => void) | undefined;
+  await page.routeWebSocket(/\/ws\/sessions?\//, socket => {
+    emit = payload => socket.send(JSON.stringify(payload));
+    socket.onMessage(raw => {
+      if (JSON.parse(String(raw)).type === "PING") socket.send(JSON.stringify({type:"PONG"}));
+    });
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
+  await trigger.click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Buzzer",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Abrir Buzzer",exact:true})).toBeVisible();
+  await expect.poll(()=>Boolean(emit)).toBe(true);
+  const send = (sessionId: string, name: string, status: "OPEN"|"CLOSED") => emit!({
+    type:"BUZZER_STATE", sessionId, occurredAt:"2026-12-04T12:00:00Z",
+    payload:{status,presses:[{id:"press-"+name,participantId:"44444444-4444-4444-8444-444444444444",
+      studentId:"33333333-3333-4333-8333-333333333333",name,displayName:name,position:1,receivedAt:"2026-12-04T12:00:00Z"}]}
+  });
+  send(id,"Aluno legítimo da sessão","OPEN");
+  await expect(page.locator(".buzzer-podium-list")).toContainText("Aluno legítimo da sessão");
+  send(foreign,"IDENTIDADE DE OUTRA SESSÃO","CLOSED");
+  // A matching follow-up event proves the socket remained active and delivered
+  // after the foreign frame; do not merely assert before the message is processed.
+  await expect.poll(()=>page.locator(".buzzer-orb").getAttribute("class")).toContain("open");
+  await page.waitForTimeout(100);
+  await expect(page.locator(".buzzer-podium-list")).toContainText("Aluno legítimo da sessão");
+  await expect(page.getByText("IDENTIDADE DE OUTRA SESSÃO",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Nova rodada",exact:true})).toBeVisible();
+  send(id,"Aluno legítimo atualizado","CLOSED");
+  await expect(page.locator(".buzzer-podium-list")).toContainText("Aluno legítimo atualizado");
+  await expect(page.locator(".buzzer-orb")).toHaveClass(/closed/);
+});
+
 test("Teach management relocates roster and history, with old URLs, Home ranking and Back preserved", async ({page}) => {
   const classroom=await mockTeacher(page);
   let historyReads=0;

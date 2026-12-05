@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/http/client";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 
@@ -10,7 +10,7 @@ export function SystemReadiness({ apiError, refreshClassroomDomain }: {
   const [result, setResult] = useState<Readiness | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [checked, setChecked] = useState("");
-  const request = useRef<AbortController | null>(null);
+  const [revision, setRevision] = useState(0);
   const [refreshingData, setRefreshingData] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   async function refreshData() {
@@ -21,35 +21,31 @@ export function SystemReadiness({ apiError, refreshClassroomDomain }: {
     catch { setRefreshFailed(true); }
     finally { setRefreshingData(false); }
   }
-  const verify = useCallback(async () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 10000);
-    try {
-      const response = await apiRequest<Readiness>("/api/health/ready", { cache: "no-store", signal: controller.signal });
-      if (request.current !== controller) return;
-      if (!response || !["UP", "DOWN"].includes(response.status)
-        || !["UP", "DOWN"].includes(response.database)
-        || typeof response.buildSha !== "string" || typeof response.version !== "string") throw new Error("Estado inválido");
-      setResult(response);
-      setState("ready");
-    } catch {
-      if (request.current === controller) setState("error");
-    } finally {
-      clearTimeout(timeout);
-      if (request.current === controller) setChecked(new Date().toLocaleString("pt-BR"));
-    }
-  }, []);
   useEffect(() => {
-    void verify();
-    return () => { const current = request.current; request.current = null; current?.abort(); };
-  }, [verify]);
+    const controller = new AbortController();
+    let active = true;
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    void apiRequest<Readiness>("/api/health/ready", { cache: "no-store", signal: controller.signal })
+      .then(response => {
+        if (!active) return;
+        if (!response || !["UP", "DOWN"].includes(response.status)
+          || !["UP", "DOWN"].includes(response.database)
+          || typeof response.buildSha !== "string" || typeof response.version !== "string") throw new Error("Estado inválido");
+        setResult(response);
+        setState("ready");
+      })
+      .catch(() => { if (active) setState("error"); })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (active) setChecked(new Date().toLocaleString("pt-BR"));
+      });
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, [revision]);
   return <div className="panel settings-content-panel">
     <div className="settings-health-heading">
       <div role="status"><strong>{state === "loading" ? "Verificando disponibilidade…" : state === "error" ? "Não foi possível verificar os serviços" : result?.status === "UP" && result.database === "UP" ? "Serviços disponíveis" : "Serviços com indisponibilidade"}</strong>
         {state !== "loading" && checked && <small>Última verificação: {checked}</small>}</div>
-      <button type="button" className="button ghost" disabled={state === "loading"} onClick={() => { setState("loading"); setResult(null); void verify(); }}><InterfaceSymbol icon="refresh" size={18}/> {state === "loading" ? "Verificando…" : "Verificar novamente"}</button>
+      <button type="button" className="button ghost" disabled={state === "loading"} onClick={() => { setState("loading"); setResult(null); setRevision(value => value + 1); }}><InterfaceSymbol icon="refresh" size={18}/> {state === "loading" ? "Verificando…" : "Verificar novamente"}</button>
     </div>
     <dl className="settings-health-grid">
       <div><dt>Backend</dt><dd>{result ? result.status === "UP" ? "Disponível" : "Indisponível" : "Não verificado"}</dd></div>

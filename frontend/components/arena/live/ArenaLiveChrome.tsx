@@ -157,12 +157,13 @@ export function ArenaSidebar({
     const active = arenaNavEntryActive(item, activeDynamic, activeTool);
     const label = arenaNavEntryLabel(item, teamsEnabled);
     return <button key={item.id} type="button" className={[active ? "active" : "", item.wide ? "arena-nav-wide" : ""].filter(Boolean).join(" ")}
-      aria-current={active ? "page" : undefined} aria-label={label} aria-description={item.hint} title={item.hint ? `${label} — ${item.hint}` : label}
+      aria-current={active ? "page" : undefined} aria-label={label} aria-describedby={item.hint ? `arena-nav-hint-${item.id}` : undefined} title={item.hint ? `${label} — ${item.hint}` : label}
       onClick={() => item.kind === "dynamic"
         ? pickDynamic(item.target)
         : pickTool(item.target)}>
       <span aria-hidden="true"><ArenaGlyph name={item.icon} /></span>
       <strong>{label}</strong>
+      {item.hint && <span id={`arena-nav-hint-${item.id}`} hidden style={{display:"none"}}>{item.hint}</span>}
     </button>;
   };
   // I5.6: compact secondary block. A disclosure toggles in place (no nested menu or
@@ -177,11 +178,12 @@ export function ArenaSidebar({
       {section.disclosure && <button type="button" className="arena-nav-disclosure arena-nav-wide"
         aria-expanded={expanded} aria-controls={sectionId} aria-label={section.disclosure.label}
         aria-disabled={pinned || undefined}
-        aria-description={pinned ? "Permanece aberta enquanto uma dinâmica legada está em uso." : undefined}
+        aria-describedby={pinned ? `${sectionId}-hint` : undefined}
         title={pinned ? "Dinâmica legada em uso" : section.disclosure.label}
         onClick={() => { if (!pinned) setOpenSections((current) => ({ ...current, [section.id]: !current[section.id] })); }}>
         <span aria-hidden="true"><InterfaceSymbol icon={expanded ? "collapse" : "expand"} size={18} /></span>
         <strong>{section.disclosure.label}</strong>
+        {pinned && <span id={`${sectionId}-hint`} hidden style={{display:"none"}}>Permanece aberta enquanto uma dinâmica legada está em uso.</span>}
       </button>}
       {expanded && section.entries.map(renderEntry)}
     </div>;

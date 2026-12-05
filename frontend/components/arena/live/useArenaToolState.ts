@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { ArenaDynamic, ArenaTool } from "./arena-types";
 
 export function useArenaToolState() {
@@ -27,6 +27,7 @@ export function useArenaToolState() {
     setActiveTool(null);
   }
 
+  const closeSessionQr = useCallback(() => setSessionQrOpen(false), []);
   return {
     activeDynamic,
     activeTool,
@@ -39,6 +40,6 @@ export function useArenaToolState() {
     openDrawSettings: () => setDrawSettingsOpen(true),
     closeDrawSettings: () => setDrawSettingsOpen(false),
     openSessionQr: () => setSessionQrOpen(true),
-    closeSessionQr: () => setSessionQrOpen(false),
+    closeSessionQr,
   };
 }

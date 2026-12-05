@@ -101,6 +101,8 @@ async function openArena(page: Page, classroomName: string, _sessionTitle: strin
 }
 
 async function openMobileArenaMenuIfNeeded(page: Page) {
+  // After F5 the client cockpit must be hydrated before deciding which layout to use.
+  await expect(page.locator(".arena-cockpit-nav")).toBeVisible();
   const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
   if (await trigger.isVisible() && await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
@@ -750,6 +752,7 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     await expectOk(created, "Material da Biblioteca");
     const resource = (await created.json()) as { id: string; revision: number };
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
+    await openMobileArenaMenuIfNeeded(page);
     const open = page.getByRole("button", { name: "Selecionar material" });
     await expect(open).toBeVisible();
     await open.click();
@@ -788,7 +791,9 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     console.log("A11Y_CONTEXT_MATERIAL_LIGHT", JSON.stringify(lightIssues));
     expect(lightIssues.filter((issue) => ["critical", "serious"].includes(issue.impact))).toEqual([]);
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-    await expect(page.getByRole("button", { name: "Abrir material" })).toBeVisible();
+    // In mobile the navigation sheet closes when the material dialog opens.
+    // The persisted reference is checked below after reopening the sheet.
+    await expect(dialog.getByRole("heading", { name: title })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     if (await page.getByRole("button", { name: "Dinâmicas da Arena" }).isVisible()) {
@@ -803,6 +808,7 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     expect(await linked.json()).toMatchObject({ resourceId: resource.id, revision: resource.revision, available: true });
     await page.reload();
     // rc.8: F5 keeps the teacher in the same Arena (the screen lives in the URL).
+    await openMobileArenaMenuIfNeeded(page);
     await expect(page.getByRole("button", { name: "Abrir material" })).toBeVisible();
     await openArenaMaterial(page);
     await expect(page.getByRole("dialog", { name: "Biblioteca nesta sessão" })
@@ -1041,6 +1047,12 @@ test("sorteio não envia comando offline e só é liberado após sincronizar ao 
   try {
     const fixture = await createArenaFixture(api, csrfHeaders, 2);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online");
+    // Complete the initial QR request before intentionally disconnecting.
+    await expect.poll(() => page.locator('img[src*="/join-code/qr"]').evaluateAll(images =>
+      images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)
+    )).toBe(true);
+    page.on("requestfailed", request => console.log("OFFLINE_REQUEST_FAILED", new URL(request.url()).pathname, request.failure()?.errorText));
     await context.setOffline(true);
     await page.getByRole("button", { name: "Sortear participante" }).click();
     const warning = page.getByTestId("draw-reconciliation-warning");
@@ -1071,6 +1083,12 @@ test("professor não repete consultas em loop offline e retoma snapshot ao recon
     page.on("request", (req) => {
       if (req.method() === "GET" && new URL(req.url()).pathname === joinCodeApi) seenQueries.push(req.url());
     });
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online");
+    // Complete the initial QR request before intentionally disconnecting.
+    await expect.poll(() => page.locator('img[src*="/join-code/qr"]').evaluateAll(images =>
+      images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)
+    )).toBe(true);
+    page.on("requestfailed", request => console.log("OFFLINE_REQUEST_FAILED", new URL(request.url()).pathname, request.failure()?.errorText));
     await context.setOffline(true);
     await page.waitForTimeout(3400); // Exceeds two of the old fixed 1500ms WS retry cycles.
     expect(seenQueries).toHaveLength(0);

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Image from "next/image";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
 import TimerPanel from "@/components/TimerPanel";
 import { useTimerSound } from "@/components/arena/live/useTimerSound";
@@ -42,6 +43,11 @@ import { reconcileRankingState, updateRankingPresentation, type RankingPresentat
 import { dateTime, errorMessage, formatSessionElapsed, todayTitle } from "./format";
 import { Avatar, MiniEmpty, Panel, Step } from "./ui";
 import type { ArenaData, ScoreCategory, SessionParticipant, Student } from "@/lib/types";
+
+// The browser origin is immutable for the lifetime of this document.
+const subscribeOrigin = () => () => {};
+const readOrigin = () => window.location.origin;
+const serverOrigin = () => "";
 
 const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[] = [
   { points: 5, label: "Parcial / complemento", category: "QUESTION" },
@@ -98,29 +104,49 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   const finishedSessionRef = useRef<string | undefined>(undefined);
   const [presenceBusyId, setPresenceBusyId] = useState<string | undefined>();
   const [mechanicsBusy, setMechanicsBusy] = useState(false);
-  const [publicBaseUrl, setPublicBaseUrl] = useState("");
+  const publicBaseUrl = useSyncExternalStore(subscribeOrigin, readOrigin, serverOrigin);
   const [realtimeBusy, setRealtimeBusy] = useState(false);
   const [rankingBusy, setRankingBusy] = useState(false);
-  const [liveFlowState, setLiveFlowState] = useState<LiveFlowState | null>(null);
+  const [loadedLiveFlow, setLiveFlowState] = useState<LiveFlowState | null>(null);
+  const sessionId = currentSession?.id;
+  const sessionActivityId = currentSession?.activityId;
+  const liveFlowState = loadedLiveFlow && loadedLiveFlow.sessionId === sessionId
+    && loadedLiveFlow.activityId === sessionActivityId ? loadedLiveFlow : null;
   const [liveFlowBusy, setLiveFlowBusy] = useState(false);
-  const [sessionEvents, setSessionEvents] = useState<SessionEvent[]>([]);
+  const [loadedSessionEvents, setSessionEvents] = useState<SessionEvent[]>([]);
+  const sessionEvents = loadedSessionEvents.filter(event => event.sessionId === sessionId);
   const [sessionNow, setSessionNow] = useState(() => Date.now());
   const classroom = data.classrooms.find((item) => item.id === classroomId);
   const classActivities = useMemo(
     () => data.activities.filter((activity) => activity.classroomId === classroomId),
     [data.activities, classroomId],
   );
-  const [activityId, setActivityId] = useState<string>(currentSession?.activityId ?? preferredActivityId ?? "");
+  const [setupActivityId, setActivityId] = useState<string>(preferredActivityId ?? "");
+  const [previousPreferred, setPreviousPreferred] = useState(preferredActivityId);
+  if (previousPreferred !== preferredActivityId) {
+    setPreviousPreferred(preferredActivityId);
+    if (preferredActivityId && !sessionId) setActivityId(preferredActivityId);
+  }
+  const activityId = sessionId ? sessionActivityId ?? "" : setupActivityId;
   const selectorMode = presentationToSelectorMode(currentSession?.selectorPresentation);
-  const [selectedId, setSelectedId] = useState<string | undefined>();
+  // Reset a local selection in the same render as a new authoritative draw/session,
+  // rather than briefly offering the preceding session's selection for scoring.
+  const selectionAnchor = JSON.stringify([sessionId, currentSession?.lastDrawnStudentId]);
+  const [previousSelectionAnchor, setPreviousSelectionAnchor] = useState(selectionAnchor);
+  const [selectedId, setSelectedId] = useState<string | undefined>(currentSession?.lastDrawnStudentId);
+  if (previousSelectionAnchor !== selectionAnchor) {
+    setPreviousSelectionAnchor(selectionAnchor);
+    setSelectedId(currentSession?.lastDrawnStudentId);
+  }
+  const rosterAnchor = JSON.stringify([classroomId, sessionId, students.map(student => student.id)]);
+  const [previousRosterAnchor, setPreviousRosterAnchor] = useState(rosterAnchor);
+  if (previousRosterAnchor !== rosterAnchor) {
+    setPreviousRosterAnchor(rosterAnchor);
+    if (!sessionId) setPresentIds(students.map(student => student.id));
+  }
   const drawSession = useDrawSession(currentSession?.id);
   const drawBusy = drawSession.busy || drawSession.loading || drawSession.needsReconciliation;
   const currentDrawAttempt = drawSession.state?.currentAttempt;
-  useEffect(() => {
-    setSelectedId(undefined);
-  // A identidade da sessão define o contexto da seleção do professor.
-  }, [currentSession?.id]);
-
   const {
     reason,
     setReason,
@@ -174,10 +200,6 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   const projectorControl = useProjectorControl(joinCode?.code, notify);
 
   useEffect(() => {
-    if (typeof window !== "undefined") setPublicBaseUrl(window.location.origin);
-  }, []);
-
-  useEffect(() => {
     if (!sessionQrOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -186,72 +208,50 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sessionQrOpen]);
+  }, [sessionQrOpen, closeSessionQr]);
 
   useEffect(() => {
-    if (!currentSession) return;
-    setSessionNow(Date.now());
+    // Keep the existing clock current even during session setup, without resetting it in an effect.
     const intervalId = window.setInterval(() => setSessionNow(Date.now()), 1000);
     return () => window.clearInterval(intervalId);
-  }, [currentSession?.id]);
+  }, []);
 
-  // The dashboard loads only session summaries. Hydrate authoritative mechanics for the
-  // single session actually opened by the teacher, never for hundreds of historical runs.
+  const applyHydratedMechanics = useEffectEvent((runtime: import("@/lib/types").SessionRuntimeState) => {
+    patch(current => ({
+      ...current,
+      sessions: current.sessions.map(session => session.id === runtime.sessionId
+        ? mergeSessionMechanics(session, runtime) : session),
+    }));
+  });
+  const reportHydrationFailure = useEffectEvent((error: unknown) => notify(errorMessage(error), "error"));
+
+  // Hydrate only the open session. Late responses cannot populate another session's view.
   useEffect(() => {
-    if (!currentSession) return;
+    if (!sessionId) return;
     let active = true;
-    void fetchSessionMechanics(currentSession.id)
-      .then((runtime) => {
-        if (!active) return;
-        patch((current) => ({
-          ...current,
-          sessions: current.sessions.map((session) => session.id === runtime.sessionId
-            ? mergeSessionMechanics(session, runtime) : session),
-        }));
-      })
-      .catch((error) => { if (active) notify(errorMessage(error), "error"); });
+    void fetchSessionMechanics(sessionId)
+      .then(runtime => { if (active && runtime.sessionId === sessionId) applyHydratedMechanics(runtime); })
+      .catch(error => { if (active) reportHydrationFailure(error); });
     return () => { active = false; };
-  }, [currentSession?.id]);
+  }, [sessionId]);
 
   useEffect(() => {
-    if (!currentSession) {
-      setSessionEvents([]);
-      return;
-    }
-
+    if (!sessionId) return;
     let active = true;
-    void fetchSessionEventsBySession(currentSession.id)
-      .then((events) => {
-        if (active) setSessionEvents(events);
-      })
-      .catch(() => {
-        if (active) setSessionEvents([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [currentSession?.id]);
+    void fetchSessionEventsBySession(sessionId)
+      .then(events => { if (active) setSessionEvents(events.filter(event => event.sessionId === sessionId)); })
+      .catch(() => { if (active) setSessionEvents([]); });
+    return () => { active = false; };
+  }, [sessionId]);
 
   useEffect(() => {
-    if (!currentSession) {
-      setLiveFlowState(null);
-      return;
-    }
-
+    if (!sessionId) return;
     let active = true;
-    void fetchLiveFlow(currentSession.id)
-      .then((flow) => {
-        if (active) setLiveFlowState(flow);
-      })
-      .catch((error) => {
-        if (active) notify(errorMessage(error), "error");
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [currentSession?.id, currentSession?.activityId]);
+    void fetchLiveFlow(sessionId)
+      .then(flow => { if (active && flow.sessionId === sessionId && flow.activityId === sessionActivityId) setLiveFlowState(flow); })
+      .catch(error => { if (active) reportHydrationFailure(error); });
+    return () => { active = false; };
+  }, [sessionId, sessionActivityId]);
 
   async function refreshRealtimeParticipants(sessionId: string) {
     try {
@@ -273,23 +273,13 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
 
+  const consumePreferredActivity = useEffectEvent((preferredId: string) => {
+    if (currentSession && currentSession.activityId !== preferredId) void changeArenaActivity(preferredId);
+    onPreferredActivityChange(undefined);
+  });
   useEffect(() => {
-    if (preferredActivityId) {
-      if (currentSession && currentSession.activityId !== preferredActivityId) void changeArenaActivity(preferredActivityId);
-      else if (!currentSession) setActivityId(preferredActivityId);
-      onPreferredActivityChange(undefined);
-      return;
-    }
-    if (currentSession?.activityId) setActivityId(currentSession.activityId);
-  }, [currentSession?.activityId, currentSession?.id, preferredActivityId]);
-
-  useEffect(() => {
-    if (!currentSession) setPresentIds(students.map((s) => s.id));
-  }, [students, currentSession]);
-
-  useEffect(() => {
-    setSelectedId(currentSession?.lastDrawnStudentId);
-  }, [currentSession?.id, currentSession?.lastDrawnStudentId]);
+    if (preferredActivityId) consumePreferredActivity(preferredActivityId);
+  }, [preferredActivityId]);
 
   // Every mechanics update builds a new groups array, so compare by value, and
   // never overwrite a composition the teacher has not saved yet (rc.6).
@@ -505,8 +495,8 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
   async function changeArenaActivity(nextActivityId: string) {
-    setActivityId(nextActivityId);
-    if (!currentSession || mechanicsBusy) return;
+    if (!currentSession) { setActivityId(nextActivityId); return; }
+    if (mechanicsBusy) return;
     setMechanicsBusy(true);
     try {
       const runtime = await setArenaActivityApi(
@@ -531,7 +521,6 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           : "Arena em modo livre.",
       );
     } catch (error) {
-      setActivityId(currentSession.activityId ?? "");
       notify(errorMessage(error), "error");
     } finally {
       setMechanicsBusy(false);
@@ -804,7 +793,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
   const selected = students.find((student) => student.id === (currentDrawAttempt?.studentId ?? selectedId));
   const selectedXp = selected ? xpForStudent(data.scoreEvents, classroomId, selected.id) : 0;
-  const activeActivity = data.activities.find((activity) => activity.id === (currentSession?.activityId ?? activityId));
+  const activeActivity = data.activities.find((activity) => activity.id === activityId);
   const currentQuestion = activeActivity?.questions?.find((question) => question.id === currentSession?.currentQuestionId);
   const recentDrawEvents = sessionEvents
     .filter((event) => event.eventType === "DRAW_COMPLETED")
@@ -1558,7 +1547,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
             <span className="arena-session-qr-eyebrow">ENTRE NA ARENA</span>
             <h2 id="arena-session-qr-title">Escaneie para participar</h2>
             <div className="arena-session-qr-large">
-              <img
+              <Image unoptimized loading="eager" width={720} height={720}
                 src={joinQrImageUrl(currentSession.id, publicBaseUrl, joinCode.code, 720)}
                 alt={`QR Code ampliado da sessão ${joinCode.code}`}
               />

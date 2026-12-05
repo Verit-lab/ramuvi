@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { joinQrImageUrl, type JoinCode } from "@/lib/realtime-api";
 import { isLoopbackBaseUrl, sessionJoinUrl } from "@/lib/session-access";
 import styles from "./SessionAccessCard.module.css";
@@ -157,7 +158,7 @@ export default function SessionAccessCard({
                 aria-label="Ampliar QR Code da sessão"
                 title="Ampliar QR Code"
               >
-                <img
+                <Image unoptimized loading="eager" width={drawer ? 240 : compact ? 260 : 380} height={drawer ? 240 : compact ? 260 : 380}
                   src={joinQrImageUrl(
                     sessionId,
                     publicBaseUrl,
@@ -169,7 +170,7 @@ export default function SessionAccessCard({
 
               </button>
             ) : (
-              <img
+              <Image unoptimized loading="eager" width={drawer ? 240 : compact ? 260 : 380} height={drawer ? 240 : compact ? 260 : 380}
                 src={joinQrImageUrl(
                   sessionId,
                   publicBaseUrl,

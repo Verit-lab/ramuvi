@@ -228,12 +228,6 @@ export default function MicrosoftIntegrationConsole({
     return () => { active = false; };
   }, [connectionId]);
 
-  async function refreshConnections(preferredId?: string) {
-    const all = await fetchIntegrationConnections();
-    setConnections(all);
-    if (preferredId) setConnectionId(preferredId);
-  }
-
   async function refreshLinks(preferredId?: string) {
     if (!connectionId) return;
     const result = await fetchClassroomLinks(connectionId);

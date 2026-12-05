@@ -63,7 +63,7 @@ test.describe.serial("Gerenciar turma — navegação de configurações", () =>
       await nav.getByRole("button",{name:"Identificação",exact:true}).click();
       await expect(page.getByText("Identificador administrativo. Não serve para ingresso de alunos.")).toBeVisible();
       const content=page.locator("#classroom-settings-content");
-      expect(await content.evaluate(el=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+      expect(await content.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
       if(width<=980) await expect(nav).toBeHidden();
       else await expect(nav.getByRole("button",{name:"Identificação"})).toHaveAttribute("aria-current","page");
       await page.getByRole("button",{name:"Voltar ao gerenciamento"}).click();
