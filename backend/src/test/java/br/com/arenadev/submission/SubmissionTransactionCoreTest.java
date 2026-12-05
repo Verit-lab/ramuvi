@@ -2,6 +2,7 @@ package br.com.arenadev.submission;
 
 import br.com.arenadev.activity.Activity;
 import br.com.arenadev.activity.ActivityQuestionRepository;
+import br.com.arenadev.activity.ActivityQuestion;
 import br.com.arenadev.classroom.Enrollment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,8 +25,9 @@ class SubmissionTransactionCoreTest {
     private final SubmissionProcessEvidenceService evidence = mock(SubmissionProcessEvidenceService.class);
     private final SubmissionDeadlineService deadlines = mock(SubmissionDeadlineService.class);
     private final ObjectiveGradingService grading = mock(ObjectiveGradingService.class);
+    private final ActivityQuestionRepository questions = mock(ActivityQuestionRepository.class);
     private final SubmissionItemService service = new SubmissionItemService(submissions, items,
-            mock(ActivityQuestionRepository.class), evidence, deadlines, grading, JsonMapper.builder().build());
+            questions, evidence, deadlines, grading, JsonMapper.builder().build());
 
     private final UUID activityId = UUID.randomUUID();
     private final UUID enrollmentId = UUID.randomUUID();
@@ -75,6 +77,28 @@ class SubmissionTransactionCoreTest {
                 submissionId, itemId, new SubmissionItemService.SaveItem(SubmissionItemKind.TEXT, null, 0, "x")));
 
         verify(items, never()).save(any());
+        verifyNoInteractions(evidence);
+    }
+
+    @Test
+    void confirmedQuestionItemCannotBeMovedOrConvertedToComplementaryContent() {
+        UUID itemId = UUID.randomUUID(), first = UUID.randomUUID(), second = UUID.randomUUID();
+        ActivityQuestion original = mock(ActivityQuestion.class), different = mock(ActivityQuestion.class);
+        when(original.getId()).thenReturn(first);
+        when(different.getId()).thenReturn(second);
+        Activity activity = submission.getActivity();
+        when(different.getActivity()).thenReturn(activity);
+        when(questions.findById(second)).thenReturn(Optional.of(different));
+        SubmissionItem item = new SubmissionItem(itemId, submission, SubmissionItemKind.QUESTION_RESPONSE, original, 0, "confirmed");
+        when(items.findByIdAndSubmissionId(itemId, submissionId)).thenReturn(Optional.of(item));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.saveItemUnderAuthorization(activityId, enrollmentId,
+                submissionId, itemId, new SubmissionItemService.SaveItem(SubmissionItemKind.QUESTION_RESPONSE, second, 1, "changed")));
+        assertStatus(HttpStatus.CONFLICT, () -> service.saveItemUnderAuthorization(activityId, enrollmentId,
+                submissionId, itemId, new SubmissionItemService.SaveItem(SubmissionItemKind.TEXT, null, 1, "changed")));
+        assertEquals(first, item.getQuestion().getId());
+        assertEquals("confirmed", item.getContentJson());
+        verify(items, never()).flush();
         verifyNoInteractions(evidence);
     }
 

@@ -388,6 +388,48 @@ class AsyncActivityAvailabilityHttpIT extends OidcHttpSupport {
         sessions.finish(ownSession.id());
     }
 
+    @Test void confirmedQuestionAssociationSurvivesConflictingSaveAndCanonicalRetry() throws Exception {
+        var activity=activity(true,true);
+        UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);
+        UUID first=jdbc.queryForObject("select id from activity_questions where activity_id=?",UUID.class,id);
+        UUID second=UUID.randomUUID();
+        jdbc.update("insert into activity_questions(id,activity_id,type,statement,difficulty,position) values (?,?,'OPEN','Segunda questão','EASY',1)",second,id);
+        var learner=runnerLearner(room);
+        assertThat(post(teacher(),"/api/activities/"+id+"/availability/publish","{}").statusCode()).isEqualTo(200);
+        UUID attempt=runner.start(learner.principal(),id).submissionId();
+        UUID item=UUID.randomUUID();
+        var questionKind=br.com.arenadev.submission.SubmissionItemKind.QUESTION_RESPONSE;
+        var textKind=br.com.arenadev.submission.SubmissionItemKind.TEXT;
+        var request=new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(questionKind,first,0,Map.of("value","Confirmada"));
+        runner.save(learner.principal(),id,attempt,item,request);
+        long version=jdbc.queryForObject("select version from submission_items where id=?",Long.class,item);
+        int events=jdbc.queryForObject("select count(*) from submission_process_events where submission_id=?",Integer.class,attempt);
+        assertStatus(409,()->runner.save(learner.principal(),id,attempt,item,
+                new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(questionKind,second,1,Map.of("value","Outra"))));
+        assertStatus(409,()->itemCore.saveItem(id,attempt,item,
+                new br.com.arenadev.submission.SubmissionItemService.SaveItem(textKind,null,0,Map.of("value","Mudança indevida"))));
+        assertThat(jdbc.queryForObject("select question_id from submission_items where id=?",UUID.class,item)).isEqualTo(first);
+        assertThat(jdbc.queryForObject("select version from submission_items where id=?",Long.class,item)).isEqualTo(version);
+        assertThat(jdbc.queryForObject("select content_json from submission_items where id=?",String.class,item)).contains("Confirmada");
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=?",Integer.class,attempt)).isEqualTo(events);
+        // A retry with a different client-generated ID for the same question
+        // must still find the canonical stored item instead of duplicating it.
+        runner.save(learner.principal(),id,attempt,UUID.randomUUID(),request);
+        assertThat(jdbc.queryForObject("select count(*) from submission_items where submission_id=? and question_id=?",Integer.class,attempt,first)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select id from submission_items where submission_id=? and question_id=?",UUID.class,attempt,first)).isEqualTo(item);
+        UUID complement=UUID.randomUUID();
+        runner.save(learner.principal(),id,attempt,complement,
+                new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(textKind,null,1000,Map.of("value","Texto")));
+        runner.save(learner.principal(),id,attempt,complement,
+                new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(
+                        br.com.arenadev.submission.SubmissionItemKind.CODE,null,1000,Map.of("value","Código")));
+        assertStatus(409,()->runner.save(learner.principal(),id,attempt,complement,
+                new br.com.arenadev.submission.ParticipantActivityProjection.SaveItemRequest(questionKind,second,1,Map.of("value","Inválida"))));
+        assertThat(jdbc.queryForObject("select kind from submission_items where id=?",String.class,complement)).isEqualTo("CODE");
+        runner.submit(learner.principal(),id,attempt);
+        assertThat(jdbc.queryForObject("select count(*) from submission_process_events where submission_id=? and event_type='SUBMITTED'",Integer.class,attempt)).isEqualTo(1);
+    }
+
     @Test void runnerRefusesConcurrentLockThenReusesLegacyAttemptAndSweepFinalizesOnce() throws Exception {
         var activity=activity(true,true);
         UUID id=activity.getId(), room=jdbc.queryForObject("select classroom_id from activities where id=?",UUID.class,id);

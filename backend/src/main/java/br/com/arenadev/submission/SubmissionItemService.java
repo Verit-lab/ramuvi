@@ -139,12 +139,13 @@ public class SubmissionItemService {
             // The PK constraint is the final guard against concurrent cross-attempt collisions.
             entityManager.persist(item);
         } else {
-            item.update(
-                    command.kind(),
-                    question,
-                    command.position(),
-                    contentJson
-            );
+            UUID existingQuestionId = item.getQuestion() == null ? null : item.getQuestion().getId();
+            UUID requestedQuestionId = question == null ? null : question.getId();
+            if (!java.util.Objects.equals(existingQuestionId, requestedQuestionId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "O item salvo pertence a outra questão ou entrega complementar. Atualize a atividade antes de tentar novamente.");
+            }
+            item.update(command.kind(), command.position(), contentJson);
         }
 
         // Flush within the same transaction; a duplicate id aborts the whole write.
