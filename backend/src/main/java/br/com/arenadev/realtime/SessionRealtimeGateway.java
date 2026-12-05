@@ -262,6 +262,12 @@ public class SessionRealtimeGateway {
             log.info("realtime closing slow socket session={} reason={}",
                     socket.getAttributes().get("arena.sessionId"), slow.getMessage());
             close(socket, CloseStatus.SESSION_NOT_RELIABLE);
+        } catch (IllegalStateException closedDuringSend) {
+            // Tomcat can close the native session between isOpen() and
+            // decoration/send. Never abort the rest of a class broadcast.
+            // Unexpected IllegalStateException on a live socket is not hidden.
+            if (socket.isOpen()) throw closedDuringSend;
+            release(socket);
         } catch (IOException ignored) {
             // A desconexão será tratada no ciclo do WebSocket.
         }

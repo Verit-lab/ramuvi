@@ -153,6 +153,29 @@ class SessionRealtimeGatewayResilienceTest {
                 .doesNotContain("do-not-send");
     }
 
+    @Test
+    void nativeSocketClosedDuringDecorationDoesNotAbortBroadcast() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        WebSocketSession closing = mock(WebSocketSession.class,
+                org.mockito.Mockito.withSettings().extraInterfaces(org.springframework.web.socket.adapter.NativeWebSocketSession.class));
+        WebSocketSession live = socket("remaining");
+        var nativeSession = mock(jakarta.websocket.Session.class);
+        var nativeSocket = (org.springframework.web.socket.adapter.NativeWebSocketSession) closing;
+        when(nativeSocket.getNativeSession()).thenReturn(nativeSession);
+        var open = new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(closing.isOpen()).thenAnswer(call -> open.get());
+        when(closing.getAttributes()).thenReturn(new HashMap<>());
+        when(nativeSession.getUserProperties()).thenAnswer(call -> {
+            open.set(false);
+            throw new IllegalStateException("closed native session");
+        });
+        gateway.registerTeacher(sessionId, closing);
+        gateway.registerTeacher(sessionId, live);
+        gateway.broadcastTeachers(sessionId, "TEST", Map.of("value", "synthetic"));
+        verify(closing, never()).sendMessage(any(TextMessage.class));
+        verify(live).sendMessage(any(TextMessage.class));
+    }
+
     // No id stubbed on purpose: the gateway must not depend on getId().
     private static WebSocketSession socket(String name) {
         WebSocketSession socket = mock(WebSocketSession.class, name);

@@ -158,6 +158,22 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(ints = {15, 30, 60})
     void integratedTeamFlowUnderConcurrentParticipantRefresh(int count) throws Exception {
+        exerciseTeamFlow(count, null);
+    }
+
+    @Test
+    void twoConcurrentClassroomsOfSixtyKeepPrivateAndPublicProjectionsIsolated() throws Exception {
+        var bothReady = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> { exerciseTeamFlow(60, bothReady); return null; });
+            var second = pool.submit(() -> { exerciseTeamFlow(60, bothReady); return null; });
+            first.get(120, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(120, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        System.out.println("TEAMS_CONCURRENT_PASS classrooms=2 participants=120 teachers=2 projectors=2");
+    }
+
+    private void exerciseTeamFlow(int count, java.util.concurrent.CyclicBarrier bothReady) throws Exception {
         var room = classrooms.create("Carga Teams "+UUID.randomUUID(), null);
         var ids = new java.util.ArrayList<UUID>();
         var names = new java.util.ArrayList<String>();
@@ -178,16 +194,24 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         var groupResponse = send(teacher.client(), "PUT", base+"/mechanics/groups",
                 json.writeValueAsString(java.util.Map.of("groups",groups)),teacher.csrf());
         assertThat(groupResponse.statusCode()).as(groupResponse.body()).isEqualTo(200);
+        var prefix = "Carga-" + id.toString().substring(0, 8) + "-";
         var formed = teams.list(id);
         assertThat(formed).hasSize(count/5);
+        for (int i = 0; i < formed.size(); i++) {
+            teams.update(id, formed.get(i).id(), prefix + i, null, null);
+        }
+        formed = teams.list(id);
+        final var expectedTeams = formed;
         String code=joinService.ensureCode(id).code();
         var accesses = new java.util.ArrayList<br.com.arenadev.session.SessionJoinService.JoinAccessView>();
         for (String name:names) accesses.add(joinService.join(code,name));
         var sockets = new java.util.ArrayList<TeamSocket>();
         try (var http = java.net.http.HttpClient.newHttpClient();
              var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
-             var projector = new TeamSocket(http,id,"projector","{\"type\":\"AUTH_PROJECTOR\",\"code\":\""+code+"\"}")) {
+             var projector = new TeamSocket(http,id,"projector","{\"type\":\"AUTH_PROJECTOR\",\"code\":\""+code+"\"}");
+             var teacherSocket = new TeamSocket(teacher.client(),id,"sessions","{\"type\":\"PING\"}")) {
             projector.await("RUNTIME_SNAPSHOT"); projector.await("AUTH_OK");
+            teacherSocket.await("LIVE_STAGE_STATE"); teacherSocket.await("PONG");
             try {
                 // Authenticate each participant and verify its actual private snapshot.
                 for(int i=0;i<count;i++){
@@ -198,7 +222,11 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                     assertThat(own.path("score").asInt()).isZero();
                     socket.await("AUTH_OK");
                 }
+                if (bothReady != null) bothReady.await(60, java.util.concurrent.TimeUnit.SECONDS);
                 var before=gateway.diagnostics(id);
+                assertThat(before.connectedParticipants()).isEqualTo(count);
+                assertThat(before.teacherSockets()).isEqualTo(1);
+                assertThat(before.projectorSockets()).isEqualTo(1);
                 assertThat(send(teacher.client(),"PUT",base+"/ranking/presentation","{\"mode\":\"TEAMS\",\"visible\":true}",teacher.csrf()).statusCode()).isEqualTo(200);
                 // No eligible scored team yet; empty collective board stays hidden.
                 assertThat(json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload").path("visible").asBoolean()).isFalse();
@@ -213,6 +241,9 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                 var publicView=json.readTree(projector.await("PUBLIC_RANKING_STATE")).path("payload");
                 assertThat(publicView.path("visible").asBoolean()).isTrue();
                 assertThat(publicView.path("teams").size()).isEqualTo(count/5);
+                for (var team : publicView.path("teams")) {
+                    assertThat(team.path("name").asText()).startsWith(prefix);
+                }
                 assertThat(publicView.path("entries").isEmpty()).isTrue();
                 assertThat(publicView.toString()).doesNotContain("studentIds","studentId","participantId","teamId","Aluno carga");
                 var reads=new java.util.ArrayList<java.util.concurrent.Future<Long>>();
@@ -225,7 +256,7 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                         long start=System.nanoTime();
                         socket.send("{\"type\":\"OWN_TEAM_REQUEST\"}");
                         var own=json.readTree(socket.await("OWN_TEAM_STATE")).path("payload").path("team");
-                        assertThat(own.path("name").asText()).isEqualTo(formed.get(index/5).name());
+                        assertThat(own.path("name").asText()).isEqualTo(expectedTeams.get(index/5).name());
                         assertThat(own.path("score").asLong()).isEqualTo(5L*(index/5+1));
                         assertThat(own.size()).isEqualTo(4);
                         return (System.nanoTime()-start)/1_000_000;
@@ -237,8 +268,12 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                 long p95=latencies.get((int)Math.ceil(count*.95)-1);
                 long endToEnd=(System.nanoTime()-begin)/1_000_000;
                 long frames=gateway.diagnostics(id).framesSentSinceStart()-before.framesSentSinceStart();
-                System.out.printf("TEAMS_LOAD count=%d batch_ms=%d refresh_p95_ms=%d refresh_max_ms=%d flow_ms=%d frames=%d%n",
-                        count,writeMs,p95,latencies.getLast(),endToEnd,frames);
+                long p50=latencies.get((int)Math.ceil(count*.50)-1);
+                long p99=latencies.get((int)Math.ceil(count*.99)-1);
+                System.out.printf("TEAMS_LOAD count=%d parallel=%s batch_ms=%d refresh_p50_ms=%d refresh_p95_ms=%d refresh_p99_ms=%d refresh_max_ms=%d flow_ms=%d global_frames_delta=%d%n",
+                        count,bothReady != null,writeMs,p50,p95,p99,latencies.getLast(),endToEnd,frames);
+                teacherSocket.send("{\"type\":\"PING\"}");
+                teacherSocket.await("PONG");
                 var teacherView=json.readTree(get(teacher,base+"/ranking").body());
                 assertThat(teacherView.path("entries").size()).isEqualTo(count);
                 assertThat(teacherView.path("teams").size()).isEqualTo(count/5);
