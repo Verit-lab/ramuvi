@@ -108,8 +108,19 @@ async function openMobileArenaMenuIfNeeded(page: Page) {
   }
 }
 
+// I5.6: Boss Battle lives behind the "Dinâmicas legadas" disclosure unless it is current or running.
+async function revealArenaNavigationEntry(page: Page, label: string) {
+  const nav = page.locator(".arena-nav-scroll");
+  if (await nav.getByRole("button", { name: label, exact: true }).count()) return;
+  const legacy = nav.getByRole("button", { name: "Dinâmicas legadas", exact: true });
+  await expect(legacy).toHaveAttribute("aria-expanded", "false");
+  await legacy.click();
+  await expect(legacy).toHaveAttribute("aria-expanded", "true");
+}
+
 async function selectArenaNavigation(page: Page, label: string) {
   await openMobileArenaMenuIfNeeded(page);
+  await revealArenaNavigationEntry(page, label);
   await page.locator(".arena-nav-scroll").getByRole("button", { name: label, exact: true }).click();
 }
 
@@ -1314,6 +1325,7 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
       for (const dynamic of dynamics) {
         const nav = page.locator('.arena-nav-scroll button').filter({ hasText: dynamic.navigation });
         await openMobileArenaMenuIfNeeded(page);
+        await revealArenaNavigationEntry(page, dynamic.navigation);
         await nav.click();
         if (dynamic.mode) await page.getByRole("tab", { name: new RegExp(`^${dynamic.mode}`) }).click();
         if (dynamic.mode) {

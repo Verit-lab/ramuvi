@@ -932,6 +932,11 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}
+          /* I5.6: secondary entries with a running round are never collapsed. */
+          inProgressDynamics={[
+            ...(buzzerState.status === "OPEN" ? ["buzzer" as const] : []),
+            ...(bossLifecycle === "EM ANDAMENTO" ? ["boss" as const] : []),
+          ]}
           teacherUsername={teacherUsername}
           sessionElapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
           sessionBusy={sessionBusy}

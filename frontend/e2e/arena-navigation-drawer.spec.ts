@@ -36,6 +36,8 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">INTERAÇÕES</span><button><strong>Quiz</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">CONDUÇÃO</span><button><strong>Presença e acesso</strong></button></div>
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">ACOMPANHAMENTO</span><button class="arena-nav-wide"><strong>Evidências da aprendizagem</strong></button></div>
+                <div class="arena-cockpit-nav-group arena-nav-secondary" data-nav-tier="secondary" data-nav-section="tools"><span class="arena-cockpit-nav-label">FERRAMENTAS</span><button aria-label="Timer"><span>T</span><strong>Timer</strong></button><button aria-label="Pontuação rápida"><span>P</span><strong>Pontuação rápida</strong></button><button aria-label="Buzzer"><span>B</span><strong>Buzzer</strong></button></div>
+                <div class="arena-cockpit-nav-group arena-nav-secondary" data-nav-tier="secondary" data-nav-section="legacy"><span class="arena-cockpit-nav-label">LEGADO</span><button class="arena-nav-disclosure arena-nav-wide" aria-expanded="false" aria-label="Dinâmicas legadas"><span>⌄</span><strong>Dinâmicas legadas</strong></button></div>
                 <div class="arena-cockpit-nav-group arena-nav-mobile-session"><button class="arena-nav-wide arena-nav-danger"><strong>Encerrar sessão da Arena</strong></button></div>
               </div>
               <div class="arena-nav-professor">Professor</div>
@@ -78,13 +80,21 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         codeHeight: rect(".arena-nav-access button").height,
         codeAtTop: rect(".arena-nav-access").top >= rect(".arena-nav-panel-head").bottom - 1 && rect(".arena-nav-access").bottom <= items[0].getBoundingClientRect().top + 1,
         codeContained: rect(".arena-nav-access button").left >= -1 && rect(".arena-nav-access button").right <= innerWidth + 1,
+        // I5.6: the compact secondary block keeps the shared targets and stays inside the sheet/rail.
+        secondary: Array.from(menu.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')).map((button) => {
+          const r = button.getBoundingClientRect();
+          return { height: r.height, inside: r.left >= -1 && r.right <= innerWidth + 1 };
+        }),
       };
     });
     expect(m.railVisible).toBe(true);
     expect(m.groupVisible).toBe(true);
     expect(m.within).toBe(true);
     expect(m.overflow).toBeLessThanOrEqual(1);
+    expect(m.secondary).toHaveLength(4);
+    for (const item of m.secondary) expect(item.inside).toBe(true);
     if (width <= 768) {
+      for (const item of m.secondary) expect(item.height).toBeGreaterThanOrEqual(44);
       expect(m.triggerVisible).toBe(true);
       expect(m.projectorVisible).toBe(true);
       expect(m.projectorBelowMenu).toBe(true);

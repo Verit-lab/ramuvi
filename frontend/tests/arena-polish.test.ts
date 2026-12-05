@@ -73,6 +73,10 @@ test("Professor Arena cockpit exposes dynamics and transversal tools together", 
   // v0.12.6: one canonical, grouped registry rendered by the single sidebar (desktop + mobile).
   assert.match(chrome, /ARENA_NAV_GROUPS\.flatMap\(\(group\)/);
   assert.match(chrome, /group\.entries\.map\(renderEntry\)/);
+  // I5.6: the secondary block comes from the same registry and reuses the same entry renderer.
+  assert.match(chrome, /ARENA_NAV_SECONDARY\.map\(renderSecondary\)/);
+  assert.match(chrome, /section\.entries\.map\(renderEntry\)/);
+  assert.doesNotMatch(chrome, /item\.id === "groups" \? "Equipes"/, "Teams labels live in the registry");
 
   for (const label of [
     "Sorteio",

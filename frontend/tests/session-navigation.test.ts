@@ -26,11 +26,17 @@ test("session navigation keeps presence as a contextual Arena tool instead of a 
   assert.match(arena, /arena-tool-roster/);
 });
 
-test("Boss Battle belongs to the primary Arena dynamics", () => {
-  assert.match(readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8"), /id: "boss", label: "Boss Battle"/);
+test("I5.6 Boss Battle leaves the primary catalogue but keeps its entry, workspace and running-state pin", () => {
+  const registry = readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8");
+  assert.match(registry, /id: "boss", label: "Boss Battle"/);
+  assert.match(registry, /id: "legacy",[\s\S]*?disclosure: \{ label: "Dinâmicas legadas" \}[\s\S]*?id: "boss"/);
   assert.match(arena, /activeDynamic === "buzzer"/);
   assert.doesNotMatch(arena, /arenaTab === "boss"/);
   assert.match(arena, /Dano manual nesta versão/);
+  // The teacher view reports running secondary rounds so the disclosure cannot hide them.
+  assert.match(arena, /inProgressDynamics=\{\[/);
+  assert.match(arena, /bossLifecycle === "EM ANDAMENTO" \? \["boss" as const\]/);
+  assert.match(arena, /buzzerState\.status === "OPEN" \? \["buzzer" as const\]/);
 });
 
 test("v0.14 Home uses sessão for the meeting, Arena for the module", () => {

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ARENA_NAV_GROUPS, arenaNavEntryActive, type ArenaNavEntry } from "./arena-navigation";
+import {
+  ARENA_NAV_GROUPS, ARENA_NAV_SECONDARY, arenaCurrentDynamicLabel, arenaNavEntryActive, arenaNavEntryLabel,
+  arenaNavSectionPinned, type ArenaNavEntry, type ArenaNavSecondaryId, type ArenaNavSecondarySection,
+} from "./arena-navigation";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { Button, Menu, MenuItem } from "@/components/ui";
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
@@ -64,6 +67,8 @@ type ArenaSidebarProps = {
   onBack: () => void;
   activeDynamic: ArenaDynamic;
   activeTool: ArenaTool;
+  /** Dynamics still running server-side; a secondary disclosure never hides them. */
+  inProgressDynamics?: readonly ArenaDynamic[];
   teacherUsername: string;
   sessionElapsed: string;
   sessionBusy: boolean;
@@ -81,13 +86,17 @@ type ArenaSidebarProps = {
   onSelectTool: (tool: ArenaTool) => void;
 };
 
+const NO_DYNAMICS: readonly ArenaDynamic[] = [];
+
 export function ArenaSidebar({
-  classroomName, teamsEnabled = false, gestureEnabled = false, onBack, activeDynamic, activeTool, teacherUsername, sessionElapsed, sessionBusy,
+  classroomName, teamsEnabled = false, gestureEnabled = false, onBack, activeDynamic, activeTool, inProgressDynamics = NO_DYNAMICS,
+  teacherUsername, sessionElapsed, sessionBusy,
   materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
 }: ArenaSidebarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openSections, setOpenSections] = useState<Partial<Record<ArenaNavSecondaryId, boolean>>>({});
   useBodyScrollLock(menuOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -139,24 +148,43 @@ export function ArenaSidebar({
     };
   }, [menuOpen]);
 
-  const currentEntry = ARENA_NAV_GROUPS.flatMap(group => group.entries)
-    .find(entry => entry.kind === "dynamic" && arenaNavEntryActive(entry, activeDynamic, null));
-  const currentLabel = activeDynamic === "runbook" ? "Roteiro da Arena"
-    : activeDynamic === "learning-check" ? "Verificação de aprendizagem" : currentEntry?.label ?? "Sorteio";
+  // Primary and secondary entries share the registry, so Buzzer/Boss Battle are still named correctly.
+  const currentLabel = arenaCurrentDynamicLabel(activeDynamic);
 
   const pickDynamic = (id: ArenaDynamic) => { closeMenu(); onSelectDynamic(id); };
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
   const renderEntry = (item: ArenaNavEntry) => {
     const active = arenaNavEntryActive(item, activeDynamic, activeTool);
-    const label = teamsEnabled && item.id === "groups" ? "Equipes" : teamsEnabled && item.id === "ranking" ? "Placar" : item.label;
+    const label = arenaNavEntryLabel(item, teamsEnabled);
     return <button key={item.id} type="button" className={[active ? "active" : "", item.wide ? "arena-nav-wide" : ""].filter(Boolean).join(" ")}
-      aria-current={active ? "page" : undefined} aria-label={label} title={label}
+      aria-current={active ? "page" : undefined} aria-label={label} aria-description={item.hint} title={item.hint ? `${label} — ${item.hint}` : label}
       onClick={() => item.kind === "dynamic"
         ? pickDynamic(item.target)
         : pickTool(item.target)}>
       <span aria-hidden="true"><ArenaGlyph name={item.icon} /></span>
       <strong>{label}</strong>
     </button>;
+  };
+  // I5.6: compact secondary block. A disclosure toggles in place (no nested menu or
+  // modal). Keep the disclosure mounted/focusable when pinned by live state.
+  const renderSecondary = (section: ArenaNavSecondarySection) => {
+    const pinned = arenaNavSectionPinned(section, activeDynamic, activeTool, inProgressDynamics);
+    const expanded = !section.disclosure || pinned || Boolean(openSections[section.id]);
+    const sectionId = `arena-nav-section-${section.id}`;
+    return <div key={section.id} id={sectionId} className="arena-cockpit-nav-group arena-nav-secondary"
+      data-nav-tier="secondary" data-nav-section={section.id}>
+      <span className="arena-cockpit-nav-label">{section.label}</span>
+      {section.disclosure && <button type="button" className="arena-nav-disclosure arena-nav-wide"
+        aria-expanded={expanded} aria-controls={sectionId} aria-label={section.disclosure.label}
+        aria-disabled={pinned || undefined}
+        aria-description={pinned ? "Permanece aberta enquanto uma dinâmica legada está em uso." : undefined}
+        title={pinned ? "Dinâmica legada em uso" : section.disclosure.label}
+        onClick={() => { if (!pinned) setOpenSections((current) => ({ ...current, [section.id]: !current[section.id] })); }}>
+        <span aria-hidden="true"><InterfaceSymbol icon={expanded ? "collapse" : "expand"} size={18} /></span>
+        <strong>{section.disclosure.label}</strong>
+      </button>}
+      {expanded && section.entries.map(renderEntry)}
+    </div>;
   };
 
   return (
@@ -226,6 +254,7 @@ export function ArenaSidebar({
               {group.id === "followup" && <div className="arena-nav-slot arena-nav-wide" onClick={closeMenu}>{evidenceAction}</div>}
             </div>
           ])}
+          {ARENA_NAV_SECONDARY.map(renderSecondary)}
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
             <span className="arena-cockpit-nav-label">GERENCIAMENTO</span>
             <button className="arena-nav-wide" type="button" onClick={() => { closeMenu(); onBack(); }}>

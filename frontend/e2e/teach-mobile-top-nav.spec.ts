@@ -289,6 +289,167 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
 });
 
+// I5.6: exactly seven primary entries; Timer, Pontuação rápida and Buzzer in a compact
+// secondary block; Boss Battle behind an accessible legacy disclosure, still reachable.
+const I56_PRIMARY_OFF = ["Presença e acesso","Sorteio","Organizar turma","Quiz","Enquete","Nuvem de Palavras","Ranking"];
+const I56_PRIMARY_ON = ["Presença e acesso","Sorteio","Equipes","Quiz","Enquete","Nuvem de Palavras","Placar"];
+const I56_PRIMARY_SELECTOR = ['conduct','interactions','followup'].map(group=>`[data-nav-group="${group}"] > button`).join(",");
+
+async function i56Catalogue(root: ReturnType<Page["locator"]>) {
+  return root.evaluate((el, selector) => ({
+    primary: [...el.querySelectorAll<HTMLElement>(selector)].map(button=>button.getAttribute("aria-label")),
+    sections: [...el.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"]')].map(section=>section.getAttribute("data-nav-section")),
+    tools: [...el.querySelectorAll<HTMLElement>('[data-nav-section="tools"] > button')].map(button=>button.getAttribute("aria-label")),
+  }), I56_PRIMARY_SELECTOR);
+}
+
+test("I5.6: seven primary entries, reachable secondary tools and legacy Boss Battle preserve context and keyboard", async ({ page }) => {
+  const classroom = await mockLiveGestureSession(page);
+  const id = "22222222-2222-4222-8222-222222222222";
+  let timerReads = 0;
+  await page.route("**/api/sessions/"+id+"/timers", route => { timerReads++; return route.fulfill({json:[]}); });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const trigger = page.getByRole("button",{name:"Dinâmicas da Arena"});
+  await expect(trigger).toContainText("Sorteio");
+  const sheet = page.getByRole("dialog",{name:"Menu da Arena"});
+
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844});
+    for (const theme of ["light","dark"]) {
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      await trigger.click();
+      await expect(sheet).toBeVisible();
+      expect(await i56Catalogue(sheet)).toEqual({ primary: I56_PRIMARY_OFF, sections: ["tools","legacy"], tools: ["Timer","Pontuação rápida","Buzzer"] });
+      // Option D groups are unchanged: secondary sections use their own attribute.
+      await expect(sheet.locator("[data-nav-group]")).toHaveCount(4);
+      const legacy = sheet.getByRole("button",{name:"Dinâmicas legadas",exact:true});
+      await expect(legacy).toHaveAttribute("aria-expanded","false");
+      await expect(legacy).toHaveAttribute("aria-controls","arena-nav-section-legacy");
+      await expect(sheet.getByRole("button",{name:"Boss Battle",exact:true})).toHaveCount(0);
+      const geometry = await sheet.evaluate(el => ({
+        heights: [...el.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')].map(button=>button.getBoundingClientRect().height),
+        contained: [...el.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')].every(button=>{const r=button.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;}),
+        overflow: document.documentElement.scrollWidth-innerWidth,
+        nestedDialogs: el.querySelectorAll('[data-nav-tier="secondary"] [role="dialog"],[data-nav-tier="secondary"] [role="menu"],[data-nav-tier="secondary"] [aria-haspopup]').length,
+        bodyLocked: document.body.style.overflow,
+      }));
+      expect(geometry.heights).toHaveLength(4);
+      for (const height of geometry.heights) expect(height).toBeGreaterThanOrEqual(43.9);
+      expect(geometry.contained).toBe(true);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      expect(geometry.nestedDialogs, "no nested menu/modal inside the sheet").toBe(0);
+      expect(geometry.bodyLocked).toBe("hidden");
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  }
+
+  // Keyboard: the disclosure toggles in place, keeps focus, and its entry follows in tab order.
+  await page.setViewportSize({width:390,height:844});
+  await trigger.click();
+  const legacy = sheet.getByRole("button",{name:"Dinâmicas legadas",exact:true});
+  await legacy.focus();
+  await page.keyboard.press("Enter");
+  await expect(legacy).toHaveAttribute("aria-expanded","true");
+  await expect(legacy).toBeFocused();
+  await expect(page.locator(".arena-session-workspace")).toHaveAttribute("inert","");
+  expect(await page.evaluate(()=>document.body.style.overflow)).toBe("hidden");
+  await page.keyboard.press("Tab");
+  const boss = sheet.getByRole("button",{name:"Boss Battle",exact:true});
+  await expect(boss).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId("dynamic-header").getByRole("heading",{name:"Boss Battle",exact:true})).toBeVisible();
+  await expect(trigger).toContainText("Boss Battle");
+  await expect(trigger).toBeFocused();
+  await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert","");
+  expect(await page.evaluate(()=>document.body.style.overflow)).not.toBe("hidden");
+
+  // A current legacy dynamic is never hidden; the disclosure stays mounted and
+  // keyboard-focusable but cannot collapse a dynamic in use.
+  await trigger.click();
+  const pinnedLegacy = sheet.getByRole("button",{name:"Dinâmicas legadas",exact:true});
+  await expect(pinnedLegacy).toHaveAttribute("aria-expanded","true");
+  await expect(pinnedLegacy).toHaveAttribute("aria-disabled","true");
+  await pinnedLegacy.focus();
+  await page.keyboard.press("Enter");
+  await expect(pinnedLegacy).toBeFocused();
+  await expect(pinnedLegacy).toHaveAttribute("aria-expanded","true");
+  await expect(sheet.getByRole("button",{name:"Boss Battle",exact:true})).toHaveAttribute("aria-current","page");
+  // Timer opens over Boss Battle without replacing it.
+  await sheet.getByRole("button",{name:"Timer",exact:true}).click();
+  const timer = page.getByRole("dialog",{name:"Timer"});
+  await expect(timer).toBeVisible();
+  await expect.poll(()=>timerReads).toBeGreaterThan(0);
+  await expect(trigger).toContainText("Boss Battle");
+  await expect(page.getByTestId("dynamic-header")).toHaveAttribute("data-dynamic","boss");
+  await page.keyboard.press("Escape");
+  await expect(timer).toHaveCount(0);
+  await expect(page.getByTestId("dynamic-header")).toHaveAttribute("data-dynamic","boss");
+
+  // Quick score opens the existing drawer and preserves the underlying screen.
+  await trigger.click();
+  await sheet.getByRole("button",{name:"Pontuação rápida",exact:true}).click();
+  const quickScore = page.getByRole("dialog",{name:"Pontuação rápida"});
+  await expect(quickScore).toBeVisible();
+  await expect(page.getByTestId("dynamic-header")).toHaveAttribute("data-dynamic","boss");
+  await page.keyboard.press("Escape");
+  await expect(quickScore).toHaveCount(0);
+  await expect(page.getByTestId("dynamic-header")).toHaveAttribute("data-dynamic","boss");
+
+  // Buzzer keeps its existing action: it opens its own screen in the main area.
+  await trigger.click();
+  await sheet.getByRole("button",{name:"Buzzer",exact:true}).click();
+  await expect(page.getByTestId("dynamic-header")).toHaveAttribute("data-dynamic","buzzer");
+  await expect(trigger).toContainText("Buzzer");
+  await trigger.click();
+  await expect(sheet.getByRole("button",{name:"Buzzer",exact:true})).toHaveAttribute("aria-current","page");
+  // Boss is no longer current: the disclosure comes back with the state the teacher left.
+  await expect(sheet.getByRole("button",{name:"Dinâmicas legadas",exact:true})).toHaveAttribute("aria-expanded","true");
+  await expect(sheet.getByRole("button",{name:"Dinâmicas legadas",exact:true})).not.toHaveAttribute("aria-disabled","true");
+  await page.keyboard.press("Escape");
+
+  // Desktop and tablet rail: same registry, no selector, secondary targets match the primary ones.
+  for (const width of [1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    await expect(trigger).toBeHidden();
+    const rail = page.locator(".arena-nav-scroll");
+    await expect(rail).toBeVisible();
+    expect(await i56Catalogue(rail)).toEqual({ primary: I56_PRIMARY_OFF, sections: ["tools","legacy"], tools: ["Timer","Pontuação rápida","Buzzer"] });
+    const parity = await rail.evaluate(el => {
+      const primary = el.querySelector<HTMLElement>('[data-nav-group="conduct"] > button')!.getBoundingClientRect();
+      return [...el.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')]
+        .map(button=>Math.abs(button.getBoundingClientRect().height-primary.height));
+    });
+    for (const delta of parity) expect(delta).toBeLessThanOrEqual(1);
+    const toggle = rail.getByRole("button",{name:"Dinâmicas legadas",exact:true});
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded","false");
+    await expect(rail.getByRole("button",{name:"Boss Battle",exact:true})).toHaveCount(0);
+    await toggle.click();
+    await expect(rail.getByRole("button",{name:"Boss Battle",exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("I5.6: Teams ON relabels only Equipes and Placar; the catalogue stays at seven primary entries", async ({ page }) => {
+  const classroom = await mockLiveGestureSession(page);
+  await page.route("**/api/teacher/capabilities",route=>route.fulfill({json:{sessionTeams:true}}));
+  await page.route("**/api/auth/csrf",route=>route.fulfill({json:{token:"qa-csrf"}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  const sheet = page.getByRole("dialog",{name:"Menu da Arena"});
+  expect(await i56Catalogue(sheet)).toEqual({ primary: I56_PRIMARY_ON, sections: ["tools","legacy"], tools: ["Timer","Pontuação rápida","Buzzer"] });
+  await expect(sheet.getByRole("button",{name:"Organizar turma",exact:true})).toHaveCount(0);
+  await expect(sheet.getByRole("button",{name:"Ranking",exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width:1440,height:900});
+  expect(await i56Catalogue(page.locator(".arena-nav-scroll"))).toEqual({ primary: I56_PRIMARY_ON, sections: ["tools","legacy"], tools: ["Timer","Pontuação rápida","Buzzer"] });
+});
+
 test("Teach management relocates roster and history, with old URLs, Home ranking and Back preserved", async ({page}) => {
   const classroom=await mockTeacher(page);
   let historyReads=0;
