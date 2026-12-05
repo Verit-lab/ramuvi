@@ -254,3 +254,7 @@ Arena mobile até 48rem: nome completo da turma clicável, sem seta ou texto de 
 ### Layout adaptativo de Gerenciar turma · 05/12/2026
 
 A partir de 1200px CSS, usar documento contínuo com navegação lateral sticky e seções completas. Ação Gerenciar turma na extremidade direita da navegação contextual, separada do tablist, disponível em Início, Jornadas e Atividades; sem interferência na Arena. Abaixo desse limite, manter índice e detalhe por rota, ação Gerenciar turma no final da Home em largura integral. Preservar um único contrato de dados, estados e permissões. Não universalizar regras de compactação mobile; homologar também desktop, temas e transição de breakpoint. Ver `docs/v0.14/I7_HOMOLOGACAO_LAYOUT_ADAPTATIVO.md`.
+
+### Open Workspace / Ambient — Teach desktop (05/12/2026)
+
+A partir de 1200px CSS, o workspace contextual de Início, Jornadas e Atividades permanece estruturalmente no DOM, sem borda, raio, sombra ou superfície opaca. O conteúdo e a navegação usam somente o gutter externo do main. Gradiente ambiental radial no main, com os tokens oficiais C4.3 `--theme-accent` (petróleo #075f60 em claro e #3cc7bf em escuro), intensidade inicial de 8% e 11%, respectivamente, desvanecendo até transparência. Ouro reservado ao Marco; sem cor nova na paleta. Símbolo da turma mantém geometria, cor configurada, opacidade de 7% e caráter decorativo. Preservar cards funcionais, separadores, navegação contextual e ação Gerenciar turma. Abaixo de 1200px, manter layout anterior. Não alterar Arena imersiva, Biblioteca global, Learn ou regras de negócio.

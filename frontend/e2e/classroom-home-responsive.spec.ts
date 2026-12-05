@@ -124,14 +124,16 @@ async function assertClassroomGutter(page: Page, view: string) {
       viewport: window.innerWidth,
     };
   });
-  expect(inset.left, `padding à esquerda em ${view}`).toBeGreaterThanOrEqual(15);
-  expect(inset.right, `padding à direita em ${view}`).toBeGreaterThanOrEqual(15);
+  if (inset.viewport >= 1200) {
+    expect(inset.left, `sem margem interna duplicada em ${view}`).toBe(0);
+    expect(inset.right, `sem margem interna duplicada em ${view}`).toBe(0);
+  } else {
+    expect(inset.left, `padding à esquerda em ${view}`).toBeGreaterThanOrEqual(15);
+    expect(inset.right, `padding à direita em ${view}`).toBeGreaterThanOrEqual(15);
+  }
   expect(Math.abs(inset.left - inset.right), `padding simétrico em ${view}`).toBeLessThanOrEqual(1);
   expect(inset.top, `respiro superior em ${view}`).toBeGreaterThanOrEqual(15);
   expect(inset.bottom, `respiro inferior em ${view}`).toBeGreaterThanOrEqual(19);
-  if (inset.viewport >= 1366) {
-    expect(inset.left, `padding desktop em ${view}`).toBeGreaterThanOrEqual(30);
-  }
   if (inset.viewport >= 1920) {
     expect(inset.width, `workspace ampliado em ${view}`).toBeGreaterThan(1700);
     expect(inset.width).toBeLessThanOrEqual(2880);

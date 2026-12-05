@@ -1563,3 +1563,60 @@ test("Contextual management action: desktop on every pedagogical tab, compact Ho
     await expect(page.getByRole("button",{name:"Gerenciar turma",exact:true})).toHaveCount(0);
   }
 });
+
+test("Open Workspace: desktop ambient uses C4.3, one gutter and intact compact layout", async ({page},testInfo) => {
+  const classroom=await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const workspace=page.locator(".classroom-workspace");
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  await expect(workspace).toBeVisible();
+  for(const tab of ["Início","Jornadas","Atividades"]){
+    await nav.getByRole("tab",{name:new RegExp(tab)}).click();
+    for(const width of [320,390,768,1024,1199,1200,1440,1920,2560,3440]){
+      await page.setViewportSize({width,height:900});
+      for(const theme of ["light","dark"]){
+        await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+        const measured=await workspace.evaluate(el=>{
+          const main=el.parentElement!;
+          const nav=el.querySelector(".classroom-section-nav")!;
+          const child=el.querySelector(":scope > :not(.classroom-section-nav)")!;
+          const w=getComputedStyle(el),m=getComputedStyle(main),n=getComputedStyle(nav),c=getComputedStyle(child);
+          return {border:w.borderTopWidth,radius:w.borderTopLeftRadius,bg:w.backgroundColor,image:w.backgroundImage,shadow:w.boxShadow,overflow:w.overflow,mainImage:m.backgroundImage,mainSize:m.backgroundSize,mainPad:parseFloat(m.paddingInlineStart),navPad:parseFloat(n.paddingInlineStart),contentPad:parseFloat(c.paddingInlineStart),pageOverflow:document.documentElement.scrollWidth-innerWidth,accent:m.getPropertyValue("--theme-accent").trim()};
+        });
+        expect(measured.pageOverflow,width+" "+theme+" "+tab).toBeLessThanOrEqual(1);
+        if(width>=1200){
+          expect(measured.border).toBe("0px");
+          expect(measured.radius).toBe("0px");
+          expect(measured.bg).toBe("rgba(0, 0, 0, 0)");
+          expect(measured.image).toBe("none");
+          expect(measured.shadow).toBe("none");
+          expect(measured.overflow).toBe("visible");
+          expect(measured.mainImage).toContain("radial-gradient");
+          expect(measured.accent).toBe(theme==="light"?"#075f60":"#3cc7bf");
+          expect(measured.mainSize).toBe("100% 544px");
+          expect(measured.mainPad).toBeGreaterThanOrEqual(16);
+          expect(measured.navPad).toBe(0);
+          expect(measured.contentPad).toBe(0);
+          await expect(nav.getByRole("button",{name:"Gerenciar turma"})).toBeVisible();
+        }else{
+          expect(measured.mainImage).toBe("none");
+          expect(measured.contentPad).toBeGreaterThanOrEqual(15);
+          expect(measured.border).toBe(width<1024?"0px":"1px");
+          await expect(nav.getByRole("button",{name:"Gerenciar turma"})).toHaveCount(0);
+        }
+        if(tab==="Início"){
+          const hero=page.getByTestId("classroom-home-hero");
+          const glyph=hero.getByTestId("classroom-home-glyph");
+          await expect(glyph.locator("svg")).toHaveAttribute("data-classroom-symbol","security");
+          expect(await glyph.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeCloseTo(.07,2);
+          const panel=page.getByTestId("classroom-session-panel");
+          expect(await panel.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe(width<=640?"0px":"1px");
+          if(width===1440||width===390) await page.screenshot({path:testInfo.outputPath("open-workspace-"+width+"-"+theme+".png"),fullPage:true});
+        }
+      }
+    }
+  }
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Turmas"}).click();
+  await expect(workspace).toHaveCount(0);
+  expect(await page.locator(".app-shell-no-sidebar .content").evaluate(el=>getComputedStyle(el).backgroundImage)).toBe("none");
+});

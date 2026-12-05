@@ -339,3 +339,32 @@
   .classroom-section-manage:active { background:var(--ds-selected-surface); }
 }
 @media (prefers-reduced-motion:reduce) { .classroom-section-manage { transition:none; } }
+
+/* C4.3 Open Workspace — desktop only. One gutter, no decorative outer card.
+   The ambient field belongs to the page, not to an opaque nested surface. */
+@media (min-width:1200px) {
+  .app-shell-no-sidebar .content:has(> .classroom-workspace) {
+    padding-block-start:var(--space-2);
+    background-image:radial-gradient(ellipse 56% 100% at 28% 0%,
+      color-mix(in srgb,var(--theme-accent) 8%,transparent) 0%,
+      color-mix(in srgb,var(--theme-accent) 3%,transparent) 30%,
+      transparent 65%);
+    background-repeat:no-repeat;
+    background-size:100% 34rem;
+  }
+  html[data-theme="dark"] .app-shell-no-sidebar .content:has(> .classroom-workspace) {
+    background-image:radial-gradient(ellipse 56% 100% at 28% 0%,
+      color-mix(in srgb,var(--theme-accent) 11%,transparent) 0%,
+      color-mix(in srgb,var(--theme-accent) 4%,transparent) 30%,
+      transparent 65%);
+  }
+  .app-shell-no-sidebar .content > .classroom-workspace {
+    --classroom-content-gutter:0px;
+    --classroom-content-gutter-block:var(--space-5);
+    border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible;
+  }
+  .classroom-workspace .classroom-section-nav {
+    margin:0; padding-inline:var(--classroom-content-gutter);
+    border-bottom:1px solid var(--ds-border-subtle);
+  }
+}
