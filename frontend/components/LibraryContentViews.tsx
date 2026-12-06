@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import ReaderTable from "@/components/study/ReaderTable";
 import type { ContentOutlineNode } from "@/lib/learning-resource-api";
 import { splitNotionAsides } from "@/lib/notion-callout";
 import { planHeadingAnchors } from "@/lib/content-anchors";
@@ -14,11 +15,12 @@ type Navigate = (anchor: string) => void;
  * Library/Arena reader. Heading ids are the backend's canonical anchors (ADR-0080);
  * without an outline (e.g. an unsaved draft preview) headings simply have no id.
  */
-export function AnchoredMarkdown({ children, outline, resolveAsset, interactive }: {
+export function AnchoredMarkdown({ children, outline, resolveAsset, interactive, expandTables = false }: {
   children: string;
   outline?: ContentOutlineNode[] | null;
   resolveAsset?: AssetResolver;
   interactive?: ReadonlyMap<string,string>;
+  expandTables?: boolean;
 }) {
   const segments = useMemo(() => splitNotionAsides(children), [children]);
   const plan = useMemo(
@@ -31,7 +33,9 @@ export function AnchoredMarkdown({ children, outline, resolveAsset, interactive 
         const formatted = (
           <SafeMarkdown headingIds={plan[index]} resolveAsset={resolveAsset} interactive={interactive}
             focusCodeBlocks components={{
-              table: ({ children }) => <div className={styles.tableScroll} role="region"
+              table: ({ children }) => expandTables
+                ? <ReaderTable classes={{readerTableFrame:styles.tableFrame,readerTableActions:styles.tableActions,readerTableHint:styles.tableHint,readerTableScroll:styles.tableScroll,readerTableDialog:styles.tableDialog}}>{children}</ReaderTable>
+                : <div className={styles.tableScroll} role="region"
                 aria-label="Tabela do material com rolagem horizontal" tabIndex={0}><table>{children}</table></div>,
             }}>
             {segment.content}
@@ -48,7 +52,7 @@ export function AnchoredMarkdown({ children, outline, resolveAsset, interactive 
 function defaultNavigate(anchor: string) {
   const target = document.getElementById(anchor);
   if (!target) return;
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   if (target instanceof HTMLElement) {
     target.tabIndex = -1;
     target.focus({ preventScroll: true });

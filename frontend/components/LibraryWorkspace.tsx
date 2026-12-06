@@ -49,6 +49,8 @@ import type { Notify } from "@/components/ui";
 
 type Props = { classrooms: Classroom[]; notify: Notify; sharingEnabled?: boolean; interactiveEnabled?: boolean };
 type ViewMode = "reading" | "structure" | "map";
+type UsageState = { key: string; status: "loading" | "error" } | { key: string; status: "ready"; value: LibraryResourceUsage };
+function resourceKey(resource: LearningResource) { return resource.id + ":" + resource.revision; }
 type Editor = {
   id?: string;
   title: string;
@@ -132,11 +134,19 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   const [sort, setSort] = useState<LibrarySort>("RECENT");
   const [filterDraft, setFilterDraft] = useState<{ archived: boolean; subject: string; tag: string; language: string } | null>(null);
   const [listError, setListError] = useState(false);
+  const [loadedListKey, setLoadedListKey] = useState("");
+  const listKey = JSON.stringify([query.trim(), archived, subject, tag, language, sort]);
+  const [facetsError, setFacetsError] = useState(false);
   const libraryRequestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<LearningResource | null>(null);
-  const [usage, setUsage] = useState<LibraryResourceUsage | null>(null);
+  const [usageState, setUsageState] = useState<UsageState | null>(null);
+  const usageRequest = useRef(0);
+  const usageSelection = useRef("");
+  const selectedKey = selected ? resourceKey(selected) : "";
+  const usage = usageState?.key === selectedKey && usageState.status === "ready" ? usageState.value : null;
+  const usageStatus = usageState?.key === selectedKey ? usageState.status : "loading";
   const [editor, setEditor] = useState<Editor | null>(null);
   const bodyField = useRef<HTMLTextAreaElement>(null);
   const [imageDraft, setImageDraft] = useState<ImageDraft | null>(null);
@@ -185,6 +195,8 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     try { window.localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch { /* preference only */ }
   }
   const [reuseOpen, setReuseOpen] = useState(false);
+  const [reuseStatus, setReuseStatus] = useState<"loading" | "ready" | "error">("loading");
+  const reuseRequest = useRef(0);
   const [usageOpen, setUsageOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [journeyBuilderOpen, setJourneyBuilderOpen] = useState(false);
@@ -205,9 +217,9 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       setListError(true);
       notify(error instanceof Error ? error.message : "Não foi possível carregar a Biblioteca.", "error");
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (isCurrent()) { setLoadedListKey(listKey); setLoading(false); }
     }
-  }, [archived, language, notify, query, sort, subject, tag]);
+  }, [archived, language, listKey, notify, query, sort, subject, tag]);
 
   useEffect(() => {
     // New filters supersede any list request still in flight, including explicit reloads.
@@ -218,22 +230,39 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     return () => { active = false; window.clearTimeout(timer); };
   }, [loadLibrary]);
 
-  useEffect(() => {
-    let alive = true;
-    void fetchLibraryFacets()
-      .then((value) => { if (alive) setFacets(value); })
-      .catch(() => { if (alive) setFacets(EMPTY_FACETS); });
-    return () => { alive = false; };
+  const refreshFacets = useCallback(async (isActive: () => boolean = () => true) => {
+    try {
+      const value = await fetchLibraryFacets();
+      if (isActive()) { setFacets(value); setFacetsError(false); }
+    } catch {
+      if (isActive()) setFacetsError(true);
+    }
   }, []);
-
   useEffect(() => {
-    if (!selected) return;
     let alive = true;
-    void fetchLibraryResourceUsage(selected.id)
-      .then((value) => { if (alive) setUsage(value); })
-      .catch(() => { if (alive) setUsage(null); });
+    queueMicrotask(() => { if (alive) void refreshFacets(() => alive); });
     return () => { alive = false; };
-  }, [selected]);
+  }, [refreshFacets]);
+
+  const loadUsage = useCallback(async (resource: LearningResource) => {
+    const key = resourceKey(resource);
+    if (usageSelection.current !== key) return;
+    const request = ++usageRequest.current;
+    const isCurrent = () => usageRequest.current === request && usageSelection.current === key;
+    setUsageState({ key, status: "loading" });
+    try {
+      const value = await fetchLibraryResourceUsage(resource.id);
+      if (isCurrent()) setUsageState({ key, status: "ready", value });
+    } catch {
+      if (isCurrent()) setUsageState({ key, status: "error" });
+    }
+  }, []);
+  useEffect(() => {
+    usageSelection.current = selected ? resourceKey(selected) : "";
+    let alive = true;
+    queueMicrotask(() => { if (alive && selected) void loadUsage(selected); });
+    return () => { alive = false; usageSelection.current = ""; usageRequest.current += 1; };
+  }, [selected, loadUsage]);
 
   const hybrid = selected?.format === "MARKDOWN" && Boolean(selected.body?.includes("ramuvi-interactive"));
   const previewKey = selected ? selected.id + ":" + selected.revision : "";
@@ -262,6 +291,8 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     [targetJourney],
   );
   const filtersActive = Boolean(query.trim() || subject || tag || language);
+  const catalogPending = loading || loadedListKey !== listKey;
+  const visibleViewMode = selected?.format === "MARKDOWN" ? viewMode : "reading";
   const filterCount = Number(archived) + Number(Boolean(subject)) + Number(Boolean(tag)) + Number(Boolean(language));
   function clearFilters() { setQuery(""); setArchived(false); setSubject(""); setTag(""); setLanguage(""); }
   function applyFilters() {
@@ -316,8 +347,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       setSelected(saved);
       setEditor(null);
       setViewMode("reading");
-      const [, nextFacets] = await Promise.all([loadLibrary(), fetchLibraryFacets()]);
-      setFacets(nextFacets);
+      await Promise.all([loadLibrary(), refreshFacets()]);
       notify(
         editor.id && previousRevision === saved.revision
           ? "Metadados atualizados sem criar nova revisão de conteúdo."
@@ -336,7 +366,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     try {
       await archiveLibraryResource(resource.id);
       setSelected(null);
-      await loadLibrary();
+      await Promise.all([loadLibrary(), refreshFacets()]);
       notify("Material arquivado. Snapshots existentes foram preservados.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível arquivar.", "error");
@@ -349,7 +379,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     try {
       await restoreLibraryResource(resource.id);
       setSelected(null);
-      await loadLibrary();
+      await Promise.all([loadLibrary(), refreshFacets()]);
       notify("Material restaurado.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível restaurar.", "error");
@@ -358,7 +388,10 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
 
   async function openReuse() {
     if (!selected) return;
+    const request = ++reuseRequest.current;
     setReuseOpen(true);
+    setReuseStatus("loading");
+    setJourneys([]);
     setTargetJourneyId("");
     setTargetModule("");
     try {
@@ -369,14 +402,16 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
         return rows.filter((row) => row.status !== "ARCHIVED")
           .map((row) => ({ ...row, classroomName: classroom.name }));
       }));
-      setJourneys(groups.flat());
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Não foi possível carregar as Jornadas.", "error");
+      if (request === reuseRequest.current) { setJourneys(groups.flat()); setReuseStatus("ready"); }
+    } catch {
+      if (request === reuseRequest.current) setReuseStatus("error");
     }
   }
 
+  function closeReuse() { reuseRequest.current += 1; setReuseOpen(false); }
+
   async function addToJourney() {
-    if (!selected || !targetJourney || busy) return;
+    if (!selected || !targetJourney || reuseStatus !== "ready" || busy) return;
     setBusy(true);
     try {
       const sectionTitle = targetModule || targetJourney.stages.at(-1)?.sectionTitle || "Módulo 1";
@@ -410,8 +445,8 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       setJourneys((current) => current.map((row) =>
         row.id === saved.id ? { ...saved, classroomName: row.classroomName } : row,
       ));
-      setReuseOpen(false);
-      setUsage(await fetchLibraryResourceUsage(selected.id));
+      closeReuse();
+      await loadUsage(selected);
       notify(`Material adicionado como snapshot da revisão ${selected.revision}.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível adicionar à Jornada.", "error");
@@ -424,7 +459,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     setBusy(true);
     try {
       await refreshJourneyStageResource(row.journeyId, row.stageId, row.currentRevision);
-      setUsage(await fetchLibraryResourceUsage(selected.id));
+      await loadUsage(selected);
       notify(`Snapshot atualizado para a revisão ${selected.revision}.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível atualizar o snapshot.", "error");
@@ -436,7 +471,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     window.setTimeout(() => {
       const target = document.getElementById(anchor);
       if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       if (target instanceof HTMLElement) {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
@@ -450,7 +485,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
       const saved = await materializeContentDraft(classroomId, draft);
       const classroomName = classrooms.find((item) => item.id === classroomId)?.name ?? "turma";
       setJourneyBuilderOpen(false);
-      if (selected) setUsage(await fetchLibraryResourceUsage(selected.id));
+      if (selected) await loadUsage(selected);
       notify(`Jornada “${saved.title}” criada como rascunho em ${classroomName}. Revise e publique pela turma.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível criar a Jornada.", "error");
@@ -478,7 +513,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
         setImportOpen(false);
         setSelected(resource);
         setViewMode("reading");
-        void Promise.all([loadLibrary(), fetchLibraryFacets().then(setFacets)]);
+        void Promise.all([loadLibrary(), refreshFacets()]);
       }}
     />;
   }
@@ -582,21 +617,20 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
     const updateCount = usage?.journeys.filter((row) => row.updateAvailable).length ?? 0;
     return (
       <section className={`${styles.workspace} ${styles.materialPage}`}>
-        <header className={styles.materialBar}>
+        <header className={styles.materialBar} data-structured={selected.format === "MARKDOWN"}>
           <IconButton label="Voltar à Biblioteca" className={styles.barIcon} onClick={() => setSelected(null)}><InterfaceSymbol icon="back" /></IconButton>
-          {/* Truncated visually; the full title stays in the heading text and its tooltip. */}
           <h2 className={styles.materialTitle} title={selected.title}>{selected.title}</h2>
-          <nav className={styles.viewSwitch} aria-label="Visualizações do material">
+          {selected.format === "MARKDOWN" && <nav className={styles.viewSwitch} aria-label="Visualizações do material">
             {([["reading", "Leitura"], ["structure", "Estrutura"], ["map", "Mapa"]] as const).map(([value, label]) =>
               <button key={value} type="button" className={viewMode === value ? styles.viewSwitchActive : ""} aria-current={viewMode === value ? "page" : undefined} onClick={() => chooseView(value)}>{label}</button>
             )}
-          </nav>
+          </nav>}
           <Menu trigger={(props) => (
             <IconButton {...props} label={updateCount > 0 ? `Ações do material (${updateCount} ${updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"})` : "Ações do material"} className={styles.barIcon}>
               <MoreIcon />{updateCount > 0 && <span className={styles.barDot} aria-hidden="true" />}
             </IconButton>
           )}>
-            {!archived ? <>
+            {!selected.archivedAt ? <>
               <MenuItem icon={<EditIcon />} onSelect={() => openEditor(selected)}>Editar material</MenuItem>
               {interactiveEnabled && selected.format === "MARKDOWN" && <MenuItem icon={<EditIcon />} onSelect={() => setCompositionOpen(true)}>Compor simuladores</MenuItem>}
               <MenuSeparator />
@@ -619,24 +653,26 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
           </Menu>
         </header>
 
-        {viewMode === "reading" && <article className={styles.reader}>
+        {visibleViewMode === "reading" && <article className={styles.reader}>
           {hybrid && (!interactiveEnabled || previewError === previewKey) && <p role="status">Simuladores indisponíveis nesta visualização.</p>}
           {selected.format === "LINK" && selected.sourceUrl
             ? <div className={styles.externalResource}><strong>Recurso externo</strong><p>O conteúdo permanece na fonte original.</p>{safeExternalUrl(selected.sourceUrl)
               ? <a href={safeExternalUrl(selected.sourceUrl)!} target="_blank" rel="noopener noreferrer">Abrir fonte ↗</a>
               : <span>Endereço da fonte inválido.</span>}</div>
             : selected.body
-              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown outline={selected.outline} resolveAsset={teacherAssets} interactive={materialPreview?.key === previewKey && interactiveEnabled ? materialPreview.documents : undefined}>{selected.body}</AnchoredMarkdown>
+              ? selected.format === "PLAIN_TEXT" ? <div className={styles.plainText}>{selected.body}</div> : <AnchoredMarkdown expandTables outline={selected.outline} resolveAsset={teacherAssets} interactive={materialPreview?.key === previewKey && interactiveEnabled ? materialPreview.documents : undefined}>{selected.body}</AnchoredMarkdown>
               : <p>Este material ainda não possui conteúdo.</p>}
         </article>}
-        {viewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}
-        <div hidden={viewMode !== "map"} className={styles.explorerHost}><ContentExplorer key={`${selected.id}:${selected.revision}`} active={viewMode === "map"} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} /></div>
+        {visibleViewMode === "structure" && <ContentOutlineView outline={selected.outline} onNavigate={navigateToContent} />}
+        {selected.format === "MARKDOWN" && <div hidden={viewMode !== "map"} className={styles.explorerHost}><ContentExplorer key={`${selected.id}:${selected.revision}`} active={viewMode === "map"} outline={selected.format === "MARKDOWN" ? selected.outline : []} title={selected.title} body={selected.body ?? ""} resolveAsset={teacherAssets} /></div>}
 
         {compositionOpen && <JourneyCompositionDialog key={selected.id} materialId={selected.id} title={selected.title} onClose={() => setCompositionOpen(false)} onSaved={async () => { const updated = await fetchLibraryResource(selected.id); setSelected(updated); await loadLibrary(); }}/>}
         {usageOpen && <LibraryDialog eyebrow="REUTILIZAÇÃO" title="Uso em Jornadas" wide closeLabel="Fechar uso em Jornadas" onClose={() => setUsageOpen(false)}
           description="Snapshots só mudam quando o professor solicita explicitamente.">
           {updateCount > 0 && <strong className={styles.updateBadge}>{updateCount} {updateCount === 1 ? "atualização disponível" : "atualizações disponíveis"}</strong>}
-          {!usage || usage.journeys.length === 0
+          {usageStatus === "loading" ? <p role="status">Consultando uso em Jornadas...</p>
+            : usageStatus === "error" ? <div role="alert" className={styles.usageEmpty}><p>Não foi possível consultar o uso deste material.</p><button className={styles.clearFilters} type="button" onClick={(event) => { event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus(); void loadUsage(selected); }}>Tentar novamente</button></div>
+            : !usage || usage.journeys.length === 0
             ? <div className={styles.usageEmpty}>Este material ainda não foi usado em nenhuma Jornada.</div>
             : <div className={styles.usageList}>{usage.journeys.map((row) =>
               <article key={`${row.journeyId}:${row.stageId}`} className={styles.usageRow}>
@@ -661,15 +697,17 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
             {selected.tags.length > 0 && <div><dt>Tags</dt><dd className={styles.tagList}>{selected.tags.map((value) => <span key={value}>{value}</span>)}</dd></div>}
             {selected.language && <div><dt>Idioma</dt><dd>{selected.language}</dd></div>}
             <div><dt>Cópia</dt><dd>{selected.copyProtected ? "Protegida: alunos não copiam o conteúdo" : "Permitida"}</dd></div>
-            {archived && <div><dt>Situação</dt><dd>Arquivado</dd></div>}
+            {selected.archivedAt && <div><dt>Situação</dt><dd>Arquivado</dd></div>}
           </dl>
         </LibraryDialog>}
 
         {shareOpen && sharingEnabled && <LibrarySharePanel resourceId={selected.id} resourceTitle={selected.title} notify={notify} onClose={() => setShareOpen(false)} />}
 
-        {reuseOpen && <LibraryDialog eyebrow="REUTILIZAR MATERIAL" title="Adicionar a uma Jornada" closeLabel="Fechar reutilização de material" onClose={() => setReuseOpen(false)}
+        {reuseOpen && <LibraryDialog eyebrow="REUTILIZAR MATERIAL" title="Adicionar a uma Jornada" closeLabel="Fechar reutilização de material" onClose={closeReuse}
           description="Somente Jornadas em rascunho podem receber novos conteúdos.">
-            {journeys.some((journey) => journey.status === "DRAFT") ? (
+            {reuseStatus === "loading" ? <p role="status">Carregando Jornadas...</p>
+              : reuseStatus === "error" ? <div role="alert"><p>Não foi possível carregar as Jornadas.</p><button className={styles.clearFilters} type="button" onClick={(event) => { event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus(); void openReuse(); }}>Tentar novamente</button></div>
+              : journeys.some((journey) => journey.status === "DRAFT") ? (
               <label><span>Jornada</span><select value={targetJourneyId} onChange={(e) => { setTargetJourneyId(e.target.value); setTargetModule(""); }}>
                 <option value="">Selecionar Jornada...</option>
                 {classrooms.filter((classroom) => journeys.some((journey) => journey.classroomId === classroom.id)).map((classroom) =>
@@ -682,7 +720,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
               <p className={styles.reuseEmpty} role="status">Nenhuma Jornada em rascunho. Crie uma Jornada na turma (ela começa como rascunho) e volte para adicionar este material.</p>
             )}
             {targetJourney && <label><span>Módulo</span><select value={targetModule} onChange={(e) => setTargetModule(e.target.value)}><option value="">Adicionar ao módulo final</option>{modules.map((module) => <option key={module} value={module}>{module}</option>)}</select></label>}
-            <div className={styles.editorActions}><button type="button" onClick={() => setReuseOpen(false)}>Cancelar</button><button className={styles.primary} type="button" disabled={!targetJourneyId || busy} onClick={() => void addToJourney()}>Adicionar snapshot</button></div>
+            <div className={styles.editorActions}><button type="button" onClick={closeReuse}>Cancelar</button><button className={styles.primary} type="button" disabled={reuseStatus !== "ready" || !targetJourneyId || busy} onClick={() => void addToJourney()}>Adicionar snapshot</button></div>
         </LibraryDialog>}
       </section>
     );
@@ -691,11 +729,11 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
   if (interactiveEnabled && interactiveOpen) return <InteractiveLibraryPanel onBack={() => setInteractiveOpen(false)} />;
 
   return (
-    <section className={styles.workspace}>
+    <section className={`${styles.workspace} ${styles.catalogPage}`}>
       <header className={styles.catalogHeading}>
         <h1>Biblioteca</h1>
         <div className={styles.catalogActions}>
-          <button className={styles.primary} type="button" onClick={() => openEditor()}>+ Novo material</button>
+          <button className={styles.primary} type="button" onClick={() => openEditor()}><InterfaceSymbol icon="add" size={18} /> Novo material</button>
           <button type="button" aria-label="Importar material" onClick={() => setImportOpen(true)}><InterfaceSymbol icon="upload" size={18} /> Importar</button>
           {interactiveEnabled && <button type="button" onClick={() => setInteractiveOpen(true)}>Recursos interativos</button>}
         </div>
@@ -705,20 +743,21 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
         <IconButton label={filterCount ? `Filtrar materiais (${filterCount} ativos)` : "Filtrar materiais"} className={styles.filterTrigger} aria-haspopup="dialog" aria-expanded={Boolean(filterDraft)} data-filter-active={filterCount > 0} onClick={() => setFilterDraft({ archived, subject, tag, language })}><InterfaceSymbol icon="filter" />{filterCount > 0 && <span className={styles.filterDot} aria-hidden="true"/>}</IconButton>
         <StatusFilter icon="sort" label="Ordenar materiais" groupLabel="Ordenar por" value={sort} defaultValue="RECENT" options={[{value:"RECENT",label:"Recentes"},{value:"TITLE_ASC",label:"Título A–Z"},{value:"TITLE_DESC",label:"Título Z–A"}]} onChange={setSort}/>
       </div>
-      {!loading && !listError && <div className={styles.catalogSummary}><span role="status">{resources.length} {resources.length === 1 ? "material" : "materiais"}{archived ? resources.length === 1 ? " arquivado" : " arquivados" : ""}</span>{(filtersActive || archived) && <button className={styles.clearFilters} type="button" onClick={clearFilters}>Limpar filtros</button>}</div>}
+      {!catalogPending && !listError && <div className={styles.catalogSummary}><span role="status">{resources.length} {resources.length === 1 ? "material" : "materiais"}{archived ? resources.length === 1 ? " arquivado" : " arquivados" : ""}</span>{(filtersActive || archived) && <button className={styles.clearFilters} type="button" onClick={clearFilters}>Limpar filtros</button>}</div>}
       {filterDraft && <LibraryDialog eyebrow="" title="Filtrar materiais" closeLabel="Fechar filtros de materiais" onClose={() => setFilterDraft(null)}>
+        {facetsError && <div role="alert"><p>Não foi possível carregar as opções de assunto, tag e idioma.</p><button type="button" className={styles.clearFilters} onClick={(event) => { event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus(); void refreshFacets(); }}>Tentar novamente</button></div>}
         <div className={styles.compoundFilters}>
           <label><span>Situação</span><select value={filterDraft.archived ? "archived" : "active"} onChange={e => setFilterDraft({...filterDraft, archived:e.target.value === "archived"})}><option value="active">Ativos</option><option value="archived">Arquivados</option></select></label>
           {([{key:"subject",label:"Assunto",values:facets.subjects},{key:"tag",label:"Tag",values:facets.tags},{key:"language",label:"Idioma",values:facets.languages}] as const).map(({key,label,values}) => <label key={key}><span>{label}</span><select value={filterDraft[key]} onChange={e => setFilterDraft({...filterDraft,[key]:e.target.value})}><option value="">{key === "tag" ? "Todas" : "Todos"}</option>{[...new Set([...values,...(filterDraft[key] ? [filterDraft[key]] : [])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
         </div>
         <div className={styles.editorActions}><button type="button" onClick={() => setFilterDraft({archived:false,subject:"",tag:"",language:""})}>Limpar</button><button className={styles.primary} type="button" onClick={applyFilters}>Aplicar filtros</button></div>
       </LibraryDialog>}
-      {loading ? <div className={styles.catalogEmpty} role="status">Carregando Biblioteca...</div> : listError ? <div className={styles.catalogEmpty} role="alert"><strong>Não foi possível carregar a Biblioteca.</strong><button className={styles.clearFilters} type="button" onClick={() => void loadLibrary()}>Tentar novamente</button></div> : resources.length === 0
+      {catalogPending ? <div className={styles.catalogEmpty} role="status">Carregando Biblioteca...</div> : listError ? <div className={styles.catalogEmpty} role="alert"><strong>Não foi possível carregar a Biblioteca.</strong><button className={styles.clearFilters} type="button" onClick={() => void loadLibrary()}>Tentar novamente</button></div> : resources.length === 0
         ? <div className={styles.catalogEmpty}><span className={styles.emptyIcon}><InterfaceSymbol icon={filtersActive ? "search" : "study"} size={30}/></span><strong>{filtersActive ? "Nenhum material corresponde aos filtros." : archived ? "Nenhum material arquivado." : "Sua Biblioteca ainda está vazia"}</strong><p>{filtersActive ? "Ajuste a busca ou os filtros." : archived ? "Os materiais arquivados aparecerão aqui." : "Crie ou importe materiais para reutilizar nas suas jornadas."}</p></div>
         : <div className={styles.list}>{resources.map((resource) =>
-          <button className={styles.row} type="button" key={resource.id} onClick={() => setSelected(resource)}>
+          <button className={styles.row} type="button" key={resource.id} onClick={() => { setUsageState(null); setSelected(resource); }}>
             <span className={styles.rowMain}><strong>{resource.title}</strong>{resource.summary && <small>{resource.summary}</small>}<span className={styles.rowTags}>{resource.subject && <b>{resource.subject}</b>}{resource.tags.slice(0, 3).map((value) => <i key={value}>{value}</i>)}{resource.tags.length > 3 && <i>+{resource.tags.length - 3}</i>}</span></span>
-            <span className={styles.meta}><span>{sourceName(resource)}</span><span aria-hidden="true">·</span><b title={`Revisão ${resource.revision} do material`}>Revisão {resource.revision}</b><span aria-hidden="true">·</span><small>{new Date(resource.updatedAt).toLocaleDateString("pt-BR")}</small></span><span aria-hidden="true">→</span>
+            <span className={styles.meta}><span>{sourceName(resource)}</span><span aria-hidden="true">·</span><b title={`Revisão ${resource.revision} do material`}>Revisão {resource.revision}</b><span aria-hidden="true">·</span><small>{new Date(resource.updatedAt).toLocaleDateString("pt-BR")}</small></span><InterfaceSymbol icon="forward" size={20} />
           </button>
         )}</div>}
     </section>

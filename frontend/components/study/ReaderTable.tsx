@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import styles from "./study.module.css";
+import studyStyles from "./study.module.css";
 
-export default function ReaderTable({ children }: { children?: ReactNode }) {
+type TableStyles = Partial<Record<"readerTableFrame" | "readerTableActions" | "readerTableHint" | "readerTableScroll" | "readerTableDialog", string>>;
+
+export default function ReaderTable({ children, classes }: { children?: ReactNode; classes?: TableStyles }) {
+  const styles = { ...studyStyles, ...classes };
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
