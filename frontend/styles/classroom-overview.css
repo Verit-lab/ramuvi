@@ -551,7 +551,9 @@
   align-items:stretch; grid-template-columns:repeat(2,minmax(0,42rem));
 }
 @media (max-width:72rem) {
-  .overview-page .classroom-card-grid { grid-template-columns:minmax(0,42rem); }
+  /* A single-column catalog does not need equal row heights. WebKit can retain
+     a stale stretched row height after resize while wrapping the card text. */
+  .overview-page .classroom-card-grid { grid-template-columns:minmax(0,42rem); align-items:start; }
 }
 .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) {
   grid-template-columns:minmax(0,42rem);
@@ -563,9 +565,6 @@
   --signature-live: var(--ds-live-text);
   --signature-accent: var(--classroom-accent);
   container-type: inline-size;
-  /* A stretched grid item sizes the action from its content, including WebKit. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   overflow: visible;
   isolation: isolate;
   min-height: 0;
@@ -601,12 +600,12 @@
 :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: start;
   min-height: 9rem;
-  height: auto;
+  height: 100%;
   gap: 12px 14px;
   padding: 16px;
   color: var(--signature-ink);
@@ -625,15 +624,14 @@
   font-size: 1.6rem;
 }
 :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity {
-  /* Real in-flow wrapper: avoid display:contents / intrinsic grid sizing on buttons in WebKit. */
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  align-items: start;
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   min-width: 0;
-  gap: 5px 14px;
+  gap: 5px;
 }
-:is(.overview-page,.classroom-create-preview) .overview-class-identity > :not(.classroom-monogram) { grid-column: 2; }
-:is(.overview-page,.classroom-create-preview) .overview-class-identity > .overview-class-title { grid-row: 1; }
 .overview-class-title {
   display: block;
   min-width: 0;
@@ -699,9 +697,16 @@
 /* The entire card is one keyboard-accessible action. */
 :is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--ds-focus); outline-offset: -5px; border-radius: inherit; }
 
+/* Single-column cards size the clickable action from its content. */
+@media (max-width:72rem) {
+  .overview-page .overview-class-card > .overview-class-card-open { height:auto; }
+}
+
 /* A card-width query keeps the same layout even with a narrower content area. */
 @container (max-width: 34rem) {
   :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     gap: 12px;
     padding: 17px;
     min-height: 0;
@@ -714,9 +719,11 @@
     font-size: 1.25rem;
     border-radius: 13px;
   }
-  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity { gap: 12px; }
-  :is(.overview-page,.classroom-create-preview) .overview-class-identity > :is(.overview-class-meta,.classroom-integration-badges) { grid-column: 1 / -1; }
-  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta { margin: 0; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity { display: contents; }
+  .overview-class-title { grid-column: 2 / -1; grid-row: 1; align-self: start; font-size: 1.125rem; }
+  .overview-class-code { grid-column: 2 / -1; grid-row: auto; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta { grid-column: 1 / -1; grid-row: auto; margin: 0; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges { grid-column: 1 / -1; grid-row: auto; }
   :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
     grid-column: 1 / -1;
     grid-row: auto;
@@ -826,6 +833,9 @@
     border-inline-start: 1px solid var(--ds-border-subtle);
   }
   @container (max-width: 34rem) {
+    :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+      grid-template-columns: 48px minmax(0, 1fr);
+    }
     :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
       width: 48px; height: 48px; font-size: 1.25rem;
     }

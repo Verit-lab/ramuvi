@@ -12,8 +12,8 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
   const theme = classroomThemePresentation(classroom);
   const statusId = useId();
   const body = <>
+                  <span className="classroom-monogram" aria-hidden="true"><ClassroomSymbol icon={theme.icon} size="1.4em" /></span>
                   <span className="overview-class-identity">
-                    <span className="classroom-monogram" aria-hidden="true"><ClassroomSymbol icon={theme.icon} size="1.4em" /></span>
                     <span className="overview-class-title">{classroom.name}</span>
                     {classroom.code ? <span className="overview-class-code">{classroom.code}</span> : null}
                     <span className="overview-class-meta">
