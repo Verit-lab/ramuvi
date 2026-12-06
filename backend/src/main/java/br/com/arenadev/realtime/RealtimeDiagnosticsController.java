@@ -29,7 +29,8 @@ public class RealtimeDiagnosticsController {
                 sessionId,
                 Instant.now(),
                 liveStageService.state(sessionId).stageVersion(),
-                gateway.diagnostics(sessionId)
+                gateway.diagnostics(sessionId),
+                "PROCESS_SINCE_START"
         );
     }
 
@@ -37,6 +38,7 @@ public class RealtimeDiagnosticsController {
             UUID sessionId,
             Instant at,
             long stageVersion,
-            SessionRealtimeGateway.Diagnostics realtime
+            SessionRealtimeGateway.Diagnostics realtime,
+            String cumulativeCounterScope
     ) {}
 }

@@ -176,6 +176,41 @@ class SessionRealtimeGatewayResilienceTest {
         verify(live).sendMessage(any(TextMessage.class));
     }
 
+    @Test
+    void sharedParticipantEventIsEncodedOnceButEverySocketIsAuthorized() throws Exception {
+        var mapper = org.mockito.Mockito.spy(tools.jackson.databind.json.JsonMapper.builder().build());
+        var local = new SessionRealtimeGateway(mapper);
+        UUID id = UUID.randomUUID();
+        UUID participant = UUID.randomUUID();
+        var first = socket("first");
+        var second = socket("second-device");
+        var third = socket("third");
+        var revoked = socket("revoked");
+        var foreign = socket("foreign");
+        var checks = new java.util.concurrent.atomic.AtomicInteger();
+        for (var allowed : java.util.List.of(first, second, third)) {
+            allowed.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                    (java.util.function.BooleanSupplier) () -> { checks.incrementAndGet(); return true; });
+        }
+        revoked.getAttributes().put(SessionRealtimeGateway.ATTR_PARTICIPANT_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> { checks.incrementAndGet(); return false; });
+        local.registerParticipant(id, participant, first);
+        local.registerParticipant(id, participant, second);
+        local.registerParticipant(id, UUID.randomUUID(), third);
+        local.registerParticipant(id, UUID.randomUUID(), revoked);
+        local.registerParticipant(UUID.randomUUID(), UUID.randomUUID(), foreign);
+        local.broadcastParticipants(id, "SHARED_TEST", Map.of("value", "synthetic"));
+        verify(mapper, org.mockito.Mockito.times(1)).writeValueAsString(any(SessionRealtimeGateway.RealtimeEvent.class));
+        assertThat(checks.get()).isEqualTo(4);
+        var a = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        var b = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        var c = org.mockito.ArgumentCaptor.forClass(TextMessage.class);
+        verify(first).sendMessage(a.capture()); verify(second).sendMessage(b.capture()); verify(third).sendMessage(c.capture());
+        assertThat(a.getValue().getPayload()).isEqualTo(b.getValue().getPayload()).isEqualTo(c.getValue().getPayload());
+        verify(revoked, never()).sendMessage(any(TextMessage.class));
+        verify(foreign, never()).sendMessage(any(TextMessage.class));
+    }
+
     // No id stubbed on purpose: the gateway must not depend on getId().
     private static WebSocketSession socket(String name) {
         WebSocketSession socket = mock(WebSocketSession.class, name);

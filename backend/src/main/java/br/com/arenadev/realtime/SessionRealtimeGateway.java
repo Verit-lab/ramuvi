@@ -134,13 +134,7 @@ public class SessionRealtimeGateway {
     }
 
     public void broadcast(UUID sessionId, String type, Object payload) {
-        RealtimeEvent event = new RealtimeEvent(type, sessionId, java.time.Instant.now().toString(), payload);
-        String body;
-        try {
-            body = json.writeValueAsString(event);
-        } catch (Exception error) {
-            throw new IllegalStateException("Falha ao serializar evento em tempo real.", error);
-        }
+        String body = encode(sessionId, type, payload);
 
         Set<WebSocketSession> sockets = sessions.getOrDefault(sessionId, Set.of());
         for (WebSocketSession socket : sockets) {
@@ -172,8 +166,11 @@ public class SessionRealtimeGateway {
     public void broadcastParticipants(UUID sessionId, String type, Object payload) {
         Map<UUID, Set<WebSocketSession>> byParticipant = participantSockets.get(sessionId);
         if (byParticipant == null) return;
+        // The audience shares the same event, but authorization remains per socket.
+        // Encode once, independent of the number of participants/devices.
+        String body = encode(sessionId, type, payload);
         for (Set<WebSocketSession> sockets : byParticipant.values()) {
-            broadcastTo(sockets, sessionId, type, payload);
+            broadcastEncoded(sockets, sessionId, type, body);
         }
     }
 
@@ -189,14 +186,20 @@ public class SessionRealtimeGateway {
         afterCommit(() -> broadcastProjectors(sessionId, type, payload));
     }
 
-    private void broadcastTo(Set<WebSocketSession> sockets, UUID sessionId, String type, Object payload) {
-        RealtimeEvent event = new RealtimeEvent(type, sessionId, java.time.Instant.now().toString(), payload);
-        String body;
+    private String encode(UUID sessionId, String type, Object payload) {
+        RealtimeEvent event = new RealtimeEvent(type, sessionId, Instant.now().toString(), payload);
         try {
-            body = json.writeValueAsString(event);
+            return json.writeValueAsString(event);
         } catch (Exception error) {
             throw new IllegalStateException("Falha ao serializar evento em tempo real.", error);
         }
+    }
+
+    private void broadcastTo(Set<WebSocketSession> sockets, UUID sessionId, String type, Object payload) {
+        broadcastEncoded(sockets, sessionId, type, encode(sessionId, type, payload));
+    }
+
+    private void broadcastEncoded(Set<WebSocketSession> sockets, UUID sessionId, String type, String body) {
         for (WebSocketSession socket : sockets) {
             // Terminal notification is intentionally minimal, including on a
             // projector whose code is no longer valid after session finish.
