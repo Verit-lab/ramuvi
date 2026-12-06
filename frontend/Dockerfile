@@ -26,7 +26,13 @@ LABEL org.opencontainers.image.revision="${RAMUVI_BUILD_SHA}"
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
-RUN addgroup -S arena && adduser -S arena -G arena
+# Standalone executes node directly; npm/npx/yarn are build tools, not runtime dependencies.
+# Refresh signed Alpine packages and remove unused global package managers from the final filesystem.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules /opt/yarn* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+    && node --version \
+    && addgroup -S arena && adduser -S arena -G arena
 COPY --from=build --chown=arena:arena /app/.next/standalone ./
 COPY --from=build --chown=arena:arena /app/.next/static ./.next/static
 # Next standalone does not bundle public/. PWA worker, offline fallback, manifest icons

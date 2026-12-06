@@ -154,3 +154,5 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0102 — Disponibilização assíncrona e autorização contextual](ADR-0102-async-activity-authorization.md)
 
 - [ADR-0103 — Proveniência das credenciais e autorização transacional assíncrona](ADR-0103-participant-credential-provenance-and-async-locks.md)
+
+- [ADR-0104 — Identidade docente, propriedade e isolamento institucional (proposto)](ADR-0104-teacher-ownership-and-institutional-isolation.md)

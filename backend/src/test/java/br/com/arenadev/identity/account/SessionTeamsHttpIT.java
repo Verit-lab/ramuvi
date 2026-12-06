@@ -272,6 +272,42 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                 long p99=latencies.get((int)Math.ceil(count*.99)-1);
                 System.out.printf("TEAMS_LOAD count=%d parallel=%s batch_ms=%d refresh_p50_ms=%d refresh_p95_ms=%d refresh_p99_ms=%d refresh_max_ms=%d flow_ms=%d global_frames_delta=%d%n",
                         count,bothReady != null,writeMs,p50,p95,p99,latencies.getLast(),endToEnd,frames);
+                // Additional opt-in repeated waves on the very same authenticated connections.
+                // These measure process-level resource usage, not per-classroom CPU attribution.
+                String roundsSetting = System.getenv().getOrDefault("RAMUVI_TEAMS_BENCH_ROUNDS", "1");
+                if (!roundsSetting.matches("(?:[1-9]|1[0-9]|20)")) throw new IllegalArgumentException("Benchmark rounds must be 1..20");
+                int rounds = Integer.parseInt(roundsSetting);
+                if (rounds > 1) {
+                    var os = (com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+                    var memory = java.lang.management.ManagementFactory.getMemoryMXBean();
+                    long cpuStart = os.getProcessCpuTime(), heapStart = memory.getHeapMemoryUsage().getUsed();
+                    long gcStart = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
+                    long elapsedStart = System.nanoTime(), heapMax = heapStart;
+                    var samples = new java.util.ArrayList<Long>();
+                    for (int wave = 0; wave < rounds; wave++) {
+                        var tasks = new java.util.ArrayList<java.util.concurrent.Future<Long>>();
+                        for (int i = 0; i < count; i++) {
+                            final int index = i;
+                            tasks.add(pool.submit(() -> {
+                                var socket = sockets.get(index);
+                                long start = System.nanoTime();
+                                socket.send("{\"type\":\"OWN_TEAM_REQUEST\"}");
+                                var own = json.readTree(socket.await("OWN_TEAM_STATE")).path("payload").path("team");
+                                assertThat(own.path("name").asText()).isEqualTo(expectedTeams.get(index/5).name());
+                                assertThat(own.path("score").asLong()).isEqualTo(5L*(index/5+1));
+                                assertThat(own.size()).isEqualTo(4);
+                                return (System.nanoTime()-start)/1_000_000;
+                            }));
+                        }
+                        for (var task : tasks) samples.add(task.get(15, java.util.concurrent.TimeUnit.SECONDS));
+                        heapMax = Math.max(heapMax, memory.getHeapMemoryUsage().getUsed());
+                        teacherSocket.send("{\"type\":\"PING\"}"); teacherSocket.await("PONG");
+                    }
+                    samples.sort(Long::compareTo);
+                    long gcEnd = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
+                    System.out.printf("TEAMS_WAVES count=%d parallel=%s rounds=%d samples=%d p50_ms=%d p95_ms=%d p99_ms=%d wall_ms=%d process_cpu_ms=%d heap_start_bytes=%d heap_sample_max_bytes=%d gc_count_delta=%d%n",
+                            count, bothReady != null, rounds, samples.size(), samples.get((int)Math.ceil(samples.size()*.50)-1), samples.get((int)Math.ceil(samples.size()*.95)-1), samples.get((int)Math.ceil(samples.size()*.99)-1), (System.nanoTime()-elapsedStart)/1_000_000, (os.getProcessCpuTime()-cpuStart)/1_000_000, heapStart, heapMax, gcEnd-gcStart);
+                }
                 teacherSocket.send("{\"type\":\"PING\"}");
                 teacherSocket.await("PONG");
                 var teacherView=json.readTree(get(teacher,base+"/ranking").body());
