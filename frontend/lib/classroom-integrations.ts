@@ -1,3 +1,4 @@
+import { apiRequest } from "./http/client";
 import {
   fetchClassroomLinks,
   fetchIntegrationConnections,
@@ -65,15 +66,11 @@ export type ClassroomIntegrationSummary = {
 export async function fetchClassroomIntegrationSummary(
   classroomId: string,
 ): Promise<ClassroomIntegrationSummary> {
-  const response = await fetch(`/api/integrations/classrooms/${classroomId}/summary`, {
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Falha ao consultar integração da turma (${response.status}).`);
-  }
-
-  return (await response.json()) as ClassroomIntegrationSummary;
+  return apiRequest<ClassroomIntegrationSummary>(
+    `/api/integrations/classrooms/${encodeURIComponent(classroomId)}/summary`,
+    undefined,
+    { errorMessage: (status) => `Falha ao consultar integração da turma (${status}).` },
+  );
 }
 
 
