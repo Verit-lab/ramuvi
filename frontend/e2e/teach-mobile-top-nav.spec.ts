@@ -1961,3 +1961,81 @@ test("Library I05: catalog loading, error and stale usage isolation; full title 
   await rowB.click();
   await expect(page.getByRole("button",{name:"Mapa",exact:true})).toHaveAttribute("aria-current","page");
 });
+
+test("Journey I05.2: chapter insertion preserves identity and order; saved structure gates independent writes", async ({page,allowedBrowserErrors}) => {
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  const classroom=await mockTeacher(page);
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  const stamp="2026-12-05T00:00:00Z";
+  const sectionA="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", sectionB="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const stage=(id:string,title:string,position:number,sectionId:string,sectionTitle:string)=>({id,title,position,sectionId,sectionTitle,description:null,activityId:null,learningResourceId:null,itemType:"CONTENT",unlockRule:position===0?"IMMEDIATE":"PREVIOUS_STAGE_COMPLETED",completionRule:"MANUAL"});
+  let journey={id:"j-qa",classroomId:classroom.id,title:"Jornada QA",description:null,status:"PUBLISHED",stages:[stage("s1","Primeiro conteúdo",0,sectionA,"Fundamentos"),stage("s2","Segundo conteúdo",1,sectionB,"Prática")],createdAt:stamp,updatedAt:stamp,copyProtected:false,offlineAllowed:true,releasedChapterCount:null as number|null};
+  const resource={id:"r-qa",title:"Material reutilizável",summary:"Descrição de teste",revision:3};
+  let libraryError=true, redemptionError=true, writes=0, releaseWrites=0, sent:Record<string,unknown>|null=null;
+  await page.route("**/api/journeys?**",r=>r.fulfill({json:[journey]}));
+  await page.route("**/api/journeys/j-qa/redemption",r=>r.fulfill(redemptionError?{status:503,json:{message:"Indisponível"}}:{json:{code:"J-123456",active:true,redeemedCount:2}}));
+  await page.route(/\/api\/library\/resources(?:\?|$)/,r=>r.fulfill(libraryError?{status:503,json:{message:"Indisponível"}}:{json:[resource]}));
+  await page.route("**/api/journeys/j-qa",async r=>{
+    if(r.request().method()!=="PUT") return r.fulfill({json:journey});
+    const input=r.request().postDataJSON(); sent=input; writes++;
+    const stages=input.stages?input.stages.map((row:typeof journey.stages[number],position:number)=>({...row,id:row.id??"new-"+position,position,description:row.description??null,activityId:row.activityId??null,learningResourceId:row.learningResourceId??null})):journey.stages;
+    journey={...journey,...input,stages};
+    return r.fulfill({json:journey});
+  });
+  await page.route("**/api/journeys/j-qa/release",r=>{releaseWrites++;journey={...journey,releasedChapterCount:r.request().postDataJSON().releasedChapterCount};return r.fulfill({json:journey});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=jornadas");
+  await page.getByRole("button",{name:/Jornada QA/}).click();
+  const editor=page.getByRole("region",{name:"Editor de jornada"});
+  await expect(editor.getByText("Código não verificado")).toBeVisible();
+  await expect(editor.getByRole("button",{name:"Gerar código"})).toHaveCount(0);
+  redemptionError=false;
+  await editor.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(editor.getByText("J-123456")).toBeVisible();
+  const moduleA=editor.locator("section").filter({has:page.getByRole("textbox",{name:"Título do módulo 1",exact:true})});
+  await moduleA.getByRole("button",{name:"Biblioteca",exact:true}).click();
+  const picker=page.getByRole("dialog",{name:"Adicionar material"});
+  await expect(picker.getByRole("alert")).toContainText("Não foi possível carregar a Biblioteca.");
+  libraryError=false;
+  await picker.getByRole("button",{name:"Tentar novamente"}).click();
+  const search=picker.getByRole("searchbox",{name:"Buscar materiais na Biblioteca"});
+  await search.fill("inexistente");
+  await expect(picker.getByText("Nenhum material corresponde à busca.")).toBeVisible();
+  await picker.getByRole("button",{name:"Limpar busca"}).click();
+  await picker.getByRole("button",{name:/Material reutilizável/}).click();
+  await expect(editor.getByRole("textbox",{name:"Título do conteúdo 2",exact:true})).toHaveValue(resource.title);
+  await expect(editor.getByRole("textbox",{name:"Título do conteúdo 3",exact:true})).toHaveValue("Segundo conteúdo");
+  await expect(editor.getByText(/Alterações da estrutura não salvas/)).toBeVisible();
+  await expect(editor.getByRole("checkbox",{name:/Permitir acesso offline/})).toBeDisabled();
+  await expect(editor.getByRole("checkbox",{name:/Permitir copiar e colar conteúdo/})).toBeDisabled();
+  await editor.getByLabel("Modo de liberação").selectOption("teacher");
+  await expect(editor.getByRole("button",{name:"Aplicar liberação"})).toBeDisabled();
+  expect(writes).toBe(0);expect(releaseWrites).toBe(0);
+  await editor.getByRole("button",{name:"Salvar alterações"}).click();
+  await expect(editor.getByText(/Alterações da estrutura não salvas/)).toHaveCount(0);
+  expect(writes).toBe(1);
+  expect(sent).toMatchObject({stages:[{id:"s1",sectionId:sectionA,title:"Primeiro conteúdo"},{sectionId:sectionA,title:resource.title,learningResourceId:resource.id},{id:"s2",sectionId:sectionB,title:"Segundo conteúdo"}]});
+  await expect(editor.getByRole("checkbox",{name:/Permitir acesso offline/})).toBeEnabled();
+  await expect(editor.getByRole("button",{name:"Aplicar liberação"})).toBeEnabled();
+  page.once("dialog",dialog=>dialog.accept());
+  await editor.getByRole("button",{name:"Aplicar liberação"}).click();
+  await expect(editor.getByText("Liberação de capítulos ainda não aplicada.")).toHaveCount(0);
+  expect(releaseWrites).toBe(1);
+  await editor.getByRole("button",{name:"+ Adicionar módulo",exact:true}).click();
+  const newModule=editor.getByRole("textbox",{name:"Título do módulo 3"});
+  await newModule.fill("");
+  await newModule.pressSequentially("Novo módulo");
+  await expect(newModule).toHaveValue("Novo módulo");
+  await expect(newModule).toBeFocused();
+  for(const width of [320,390,768,1024,1200,1440,1920,2560,3440]) {
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]) {
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),width+" "+theme).toBeLessThanOrEqual(1);
+    }
+  }
+  await editor.getByRole("button",{name:"Salvar alterações"}).click();
+  await expect(editor.getByText(/Alterações da estrutura não salvas/)).toHaveCount(0);
+  expect(writes).toBe(2);
+  expect(sent).toMatchObject({stages:[{sectionId:sectionA},{sectionId:sectionA},{sectionId:sectionB},{sectionTitle:"Novo módulo",sectionId:expect.stringMatching(/^[0-9a-f-]{36}$/)}]});
+});

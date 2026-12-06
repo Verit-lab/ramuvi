@@ -582,3 +582,20 @@
  .mobileBack:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
  .catalog { grid-template-columns:minmax(0,1fr); }
 }
+
+/* I05.2: actual order, not a draggable affordance; explicit pending operations. */
+.contentHandle { cursor:default; font-size:var(--font-size-xs); font-variant-numeric:tabular-nums; }
+.unsavedNotice { margin:0 0 var(--space-3); padding:var(--space-2) var(--space-3); border-inline-start:2px solid var(--ds-warning-text); color:var(--ds-text-secondary); font-size:var(--font-size-sm); }
+.libraryBackdrop { z-index:var(--z-modal); }
+.libraryPicker { box-sizing:border-box; min-width:0; max-height:calc(100dvh - 48px); overscroll-behavior-y:contain; grid-auto-rows:max-content; align-content:start; background:var(--ds-surface-raised); overflow-wrap:anywhere; }
+.libraryPicker header > div, .libraryResults > button > span { min-width:0; }
+.libraryResults > button { flex-wrap:wrap; gap:var(--space-2); }
+.libraryResults > button:focus-visible,.libraryPicker header>button:focus-visible,.librarySearch:focus-visible { outline:2px solid var(--ds-focus); }
+.libraryEmpty > button { min-height:44px; margin-top:var(--space-2); }
+.moduleControls, .itemActions { flex-wrap:wrap; }
+.itemActions button, .moduleControls button { min-width:44px; min-height:44px; }
+@media(max-width:42rem) {
+ .libraryBackdrop { padding:8px; }
+ .libraryPicker { max-height:calc(100dvh - 16px); padding:var(--space-4); gap:var(--space-3); }
+ .itemActions button.editText { min-width:44px; }
+}

@@ -111,32 +111,37 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [releaseInput, setReleaseInput] = useState("auto");
-  const [redemptionState, setRedemptionState] = useState<{ journeyId: string; value: JourneyRedemptionCode | null } | null>(null);
+  const [redemptionState, setRedemptionState] = useState<{ journeyId: string; value: JourneyRedemptionCode | null; failed?: boolean } | null>(null);
+  const [redemptionReload, setRedemptionReload] = useState(0);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const libraryDialogRef = useRef<HTMLElement>(null);
   const libraryCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(libraryOpen);
-  useModalKeyboard(libraryOpen, () => setLibraryOpen(false), libraryDialogRef, libraryCloseRef);
+  useModalKeyboard(libraryOpen, closeLibrary, libraryDialogRef, libraryCloseRef);
   const [libraryResources, setLibraryResources] = useState<LearningResource[]>([]);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryTargetModule, setLibraryTargetModule] = useState<string | undefined>();
+  const [libraryStatus, setLibraryStatus] = useState<"loading" | "ready" | "error">("loading");
+  const libraryRequest = useRef(0);
   const [markdownEditor, setMarkdownEditor] = useState<{ body: string; original: string; updatedAt: string } | null>(null);
   const [rebuildPreview, setRebuildPreview] = useState<{ source: string; preview: JourneyOverwritePreview } | null>(null);
   const [overwriteConfirmation, setOverwriteConfirmation] = useState("");
   const markdownDialogRef = useRef<HTMLElement>(null);
   const markdownCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(Boolean(markdownEditor));
-  useModalKeyboard(Boolean(markdownEditor), () => setMarkdownEditor(null), markdownDialogRef, markdownCloseRef);
+  useModalKeyboard(Boolean(markdownEditor), closeMarkdown, markdownDialogRef, markdownCloseRef);
   const [compositionStage, setCompositionStage] = useState<{ id: string; title: string } | null>(null);
   const [textEditor, setTextEditor] = useState<{ content: JourneyStageContent; body: string } | null>(null);
   const textDialogRef = useRef<HTMLElement>(null);
   const textCloseRef = useRef<HTMLButtonElement>(null);
   useBodyScrollLock(Boolean(textEditor));
-  useModalKeyboard(Boolean(textEditor), () => setTextEditor(null), textDialogRef, textCloseRef);
+  useModalKeyboard(Boolean(textEditor), closeText, textDialogRef, textCloseRef);
 
   // The redemption code belongs to one published Journey; it is never shown for another draft.
   const redemptionJourneyId = draft?.status === "PUBLISHED" ? draft.id : undefined;
   const redemption = redemptionState && redemptionJourneyId && redemptionState.journeyId === redemptionJourneyId ? redemptionState.value : null;
+  const redemptionStatus = redemptionState?.journeyId === redemptionJourneyId && redemptionState
+    ? redemptionState.failed ? "error" : "ready" : "loading";
   function setRedemption(journeyId: string, value: JourneyRedemptionCode | null) {
     setRedemptionState({ journeyId, value });
   }
@@ -145,10 +150,10 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     let active = true;
     void fetchJourneyRedemption(redemptionJourneyId).then(
       (value) => { if (active) setRedemptionState({ journeyId: redemptionJourneyId, value }); },
-      () => { if (active) setRedemptionState({ journeyId: redemptionJourneyId, value: null }); },
+      () => { if (active) setRedemptionState({ journeyId: redemptionJourneyId, value: null, failed: true }); },
     );
     return () => { active = false; };
-  }, [redemptionJourneyId]);
+  }, [redemptionJourneyId, redemptionReload]);
 
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogStatus, setCatalogStatus] = useState<"ALL" | Journey["status"]>("ALL");
@@ -190,6 +195,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       && (!query || `${journey.title} ${journey.description ?? ""}`.toLocaleLowerCase("pt-BR").includes(query)));
   }, [journeys, catalogQuery, catalogStatus]);
   const filtersActive = catalogQuery.trim() !== "" || catalogStatus !== "ALL";
+  const visibleLibraryResources = libraryResources.filter(resource => [resource.title,resource.summary??""].join(" ").toLocaleLowerCase("pt-BR").includes(libraryQuery.trim().toLocaleLowerCase("pt-BR")));
   function clearCatalogFilters() { setCatalogQuery(""); setCatalogStatus("ALL"); }
 
   const draftId = draft?.id;
@@ -211,7 +217,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     const groups = new Map<string, { key: string; title: string; entries: Array<{ stage: DraftStage; index: number }> }>();
     draft.stages.forEach((stage, index) => {
       const key = stage.sectionId || stage.sectionTitle || "default";
-      const title = stage.sectionTitle || "Jornada principal";
+      const title = stage.sectionTitle ?? "Jornada principal";
       const group = groups.get(key) ?? { key, title, entries: [] };
       group.entries.push({ stage, index });
       groups.set(key, group);
@@ -219,8 +225,20 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     return [...groups.values()];
   }, [draft]);
 
-  const draftDirty = Boolean(draft && (JSON.stringify(draft) !== JSON.stringify(selected ? toDraft(selected) : emptyDraft()) ||
-    (draft.status === "PUBLISHED" && releaseInput !== (draft.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount)))));
+  const structureDirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(selected ? toDraft(selected) : emptyDraft()));
+  const releaseDirty = Boolean(published && releaseInput !== (draft?.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount)));
+  const draftDirty = structureDirty || releaseDirty;
+  function requireSavedStructure() {
+    if (!structureDirty) return true;
+    notify("Salve as alterações da estrutura antes de aplicar esta ação.", "error");
+    return false;
+  }
+  function closeMarkdown() {
+    if (!busy && (!markdownEditor || markdownEditor.body === markdownEditor.original || window.confirm("Descartar alterações não salvas no Markdown?"))) setMarkdownEditor(null);
+  }
+  function closeText() {
+    if (!busy && (!textEditor || textEditor.body === (textEditor.content.body ?? "") || window.confirm("Descartar alterações não salvas no texto?"))) setTextEditor(null);
+  }
   function canLeaveDraft() {
     if (busy) return false;
     return !draftDirty || window.confirm("Existem alterações não salvas nesta jornada. Deseja descartá-las?");
@@ -230,12 +248,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     if (!canLeaveDraft()) return;
     catalogScroll.current = window.scrollY;
     lastCard.current = journey.id;
-    setDraft(toDraft(journey)); setMoreOpen(false);
+    setRedemptionState(null); setDraft(toDraft(journey)); setMoreOpen(false);
   }
   function closeDraft() {
     if (!canLeaveDraft()) return;
     restoreCatalogFocus.current = true;
-    setDraft(null); setMoreOpen(false);
+    setRedemptionState(null); setDraft(null); setMoreOpen(false);
   }
   const hasDraft = Boolean(draft);
   const activeDraftId = draft?.id;
@@ -283,65 +301,73 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     }
   }
 
-  function addStage(sectionTitle?: string, sectionId?: string) {
-    if (!draft || structuralLocked) return;
-    const first = draft.stages.length === 0;
-    setDraft({
-      ...draft,
-      stages: [...draft.stages, {
-        title: "Novo conteúdo",
-        description: "",
-        unlockRule: first ? "IMMEDIATE" : "PREVIOUS_STAGE_COMPLETED",
-        completionRule: "MANUAL",
-        itemType: "CONTENT",
-        sectionId,
-        sectionTitle: sectionTitle ?? draft.stages.at(-1)?.sectionTitle ?? "Módulo 1",
-      }],
+  function insertContent(groupKey?: string, resource?: LearningResource, newTitle?: string) {
+    if (!draft || structuralLocked || busy) return;
+    const group = groupKey ? stageGroups.find(item => item.key === groupKey) : undefined;
+    if (groupKey && !group) return;
+    const target = group ?? (!newTitle ? stageGroups.at(-1) : undefined);
+    const sectionId = target ? target.entries[0].stage.sectionId : crypto.randomUUID();
+    const sectionTitle = target ? target.entries[0].stage.sectionTitle : newTitle ?? "Módulo 1";
+    const position = target ? target.entries.at(-1)!.index + 1 : draft.stages.length;
+    const stages = [...draft.stages];
+    stages.splice(position, 0, {
+      title: resource?.title ?? "Novo conteúdo",
+      description: resource?.summary ?? "",
+      unlockRule: position === 0 ? "IMMEDIATE" : "PREVIOUS_STAGE_COMPLETED",
+      completionRule: "MANUAL",
+      itemType: "CONTENT",
+      sectionId,
+      sectionTitle,
+      ...(resource ? { learningResourceId: resource.id } : {}),
     });
+    setDraft({ ...draft, stages });
   }
 
-  async function openLibrary(sectionTitle?: string) {
-    if (!draft || structuralLocked) return;
-    setLibraryTargetModule(sectionTitle);
+  function closeLibrary() {
+    libraryRequest.current += 1;
+    setLibraryOpen(false);
+  }
+
+  async function openLibrary(groupKey?: string) {
+    if (!draft || structuralLocked || busy) return;
+    const request = ++libraryRequest.current;
+    setLibraryTargetModule(groupKey);
+    setLibraryQuery("");
+    setLibraryResources([]);
+    setLibraryStatus("loading");
     setLibraryOpen(true);
-    try { setLibraryResources(await fetchContentLibrary()); }
-    catch (error) { notify(error instanceof Error ? error.message : "Não foi possível carregar a Biblioteca.", "error"); }
+    try {
+      const resources = await fetchContentLibrary();
+      if (request === libraryRequest.current) { setLibraryResources(resources); setLibraryStatus("ready"); }
+    } catch {
+      if (request === libraryRequest.current) setLibraryStatus("error");
+    }
   }
 
   function addFromLibrary(resource: LearningResource) {
-    if (!draft || structuralLocked) return;
-    const first = draft.stages.length === 0;
-    setDraft({
-      ...draft,
-      stages: [...draft.stages, {
-        title: resource.title,
-        description: resource.summary ?? "",
-        unlockRule: first ? "IMMEDIATE" : "PREVIOUS_STAGE_COMPLETED",
-        completionRule: "MANUAL",
-        itemType: "CONTENT",
-        sectionTitle: libraryTargetModule ?? draft.stages.at(-1)?.sectionTitle ?? "Módulo 1",
-        learningResourceId: resource.id,
-      }],
-    });
-    setLibraryOpen(false);
+    if (!draft || structuralLocked || busy || libraryStatus !== "ready") return;
+    insertContent(libraryTargetModule, resource);
+    closeLibrary();
     notify(`${resource.title} foi adicionado ao rascunho. O snapshot será criado ao salvar a Jornada.`);
   }
 
   function addModule() {
-    if (!draft || structuralLocked) return;
-    const moduleCount = new Set(draft.stages.map((stage) => stage.sectionTitle).filter(Boolean)).size;
-    addStage(`Módulo ${moduleCount + 1}`);
+    if (!draft || structuralLocked || busy) return;
+    const titles = new Set(stageGroups.map(group => group.title.trim().toLocaleLowerCase("pt-BR")));
+    let number = stageGroups.length + 1;
+    while (titles.has(`módulo ${number}`)) number += 1;
+    insertContent(undefined, undefined, `Módulo ${number}`);
   }
 
   function patchStage(index: number, patch: Partial<DraftStage>) {
-    if (!draft || structuralLocked) return;
+    if (!draft || structuralLocked || busy) return;
     const stages = draft.stages.map((stage, current) => current === index ? { ...stage, ...patch } : stage);
     if (stages[0]) stages[0] = { ...stages[0], unlockRule: "IMMEDIATE" };
     setDraft({ ...draft, stages });
   }
 
   function moveStageTo(index: number, targetIndex: number) {
-    if (!draft || structuralLocked || index === targetIndex || targetIndex < 0 || targetIndex >= draft.stages.length) return;
+    if (!draft || structuralLocked || busy || index === targetIndex || targetIndex < 0 || targetIndex >= draft.stages.length) return;
     const stages = [...draft.stages];
     const [moved] = stages.splice(index, 1);
     stages.splice(targetIndex, 0, moved);
@@ -350,7 +376,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   function moveModule(groupIndex: number, delta: number) {
-    if (!draft || structuralLocked) return;
+    if (!draft || structuralLocked || busy) return;
     const next = groupIndex + delta;
     if (next < 0 || next >= stageGroups.length) return;
     const groups = stageGroups.map((group) => group.entries.map(({ stage }) => stage));
@@ -361,14 +387,14 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   function removeStage(index: number) {
-    if (!draft || structuralLocked) return;
+    if (!draft || structuralLocked || busy) return;
     const stages = draft.stages.filter((_, current) => current !== index);
     if (stages[0]) stages[0] = { ...stages[0], unlockRule: "IMMEDIATE" };
     setDraft({ ...draft, stages });
   }
 
   function renameModule(groupKey: string, title: string) {
-    if (!draft || structuralLocked) return;
+    if (!draft || structuralLocked || busy) return;
     const stages = draft.stages.map((stage) => {
       const key = stage.sectionId || stage.sectionTitle || "default";
       return key === groupKey ? { ...stage, sectionTitle: title } : stage;
@@ -383,6 +409,10 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
     }
     if (draft.stages.some((stage) => !stage.title.trim())) {
       notify("Todos os conteúdos precisam de título.");
+      return null;
+    }
+    if (draft.stages.some(stage => stage.sectionTitle !== undefined && !stage.sectionTitle.trim())) {
+      notify("Todos os módulos precisam de título.", "error");
       return null;
     }
     return {
@@ -421,7 +451,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   async function saveToLibrary() {
-    if (!draft?.id || busy) return;
+    if (!draft?.id || busy || !requireSavedStructure()) return;
     setBusy(true);
     try {
       const result = await saveJourneyToLibrary(draft.id);
@@ -438,7 +468,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
 
   // A setting, not structure: it also changes after publishing, saved at once.
   async function changeCopyProtection(copyProtected: boolean) {
-    if (!draft?.id || busy) return;
+    if (!draft?.id || busy || !requireSavedStructure()) return;
     setBusy(true);
     try {
       const saved = await updateJourney(draft.id, {
@@ -453,7 +483,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   async function changeOfflineAccess(offlineAllowed: boolean) {
-    if (!draft?.id || busy || draft.status !== "PUBLISHED") return;
+    if (!draft?.id || busy || draft.status !== "PUBLISHED" || !requireSavedStructure()) return;
     if (!offlineAllowed && !window.confirm(
       "Novos downloads serão bloqueados. Cópias já baixadas serão removidas quando o dispositivo se reconectar; não é possível apagá-las imediatamente sem rede. Continuar?"
     )) return;
@@ -471,7 +501,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   async function saveRelease() {
-    if (!draft?.id || !published || busy) return;
+    if (!draft?.id || !published || busy || !requireSavedStructure()) return;
     const requested = releaseInput === "auto" ? null : releaseInput.trim() === "" ? NaN : Number(releaseInput);
     if (requested !== null && (!Number.isInteger(requested) || requested < 0 || requested > chapterCount)) {
       notify("Informe uma quantidade entre 0 e " + chapterCount + " capítulos.", "error");
@@ -498,7 +528,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   async function openMarkdownEditor() {
-    if (!draft?.id || busy) return;
+    if (!draft?.id || busy || !requireSavedStructure()) return;
     setBusy(true);
     try {
       const document = await fetchJourneyMarkdown(draft.id);
@@ -589,7 +619,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
   }
 
   async function archive() {
-    if (!draft?.id || draft.status === "ARCHIVED" || busy) return;
+    if (!draft?.id || draft.status === "ARCHIVED" || busy || !requireSavedStructure() || releaseDirty) return;
     if (!window.confirm("Arquivar esta jornada? Ela deixará de aparecer entre as jornadas publicadas para alunos. Os registros de progresso permanecem armazenados, mas esta versão ficará somente leitura.")) return;
     setBusy(true);
     try {
@@ -688,17 +718,18 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                 <div className={styles.actions}>
                   {draft.id && <a className={styles.secondary} href={`/learn/journeys/${draft.id}?preview=teacher`}>Ver jornada</a>}
                   {draft.status !== "ARCHIVED" && <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>{busy ? "Salvando..." : published ? "Salvar alterações" : "Salvar"}</button>}
-                  {draft.id && draft.status === "DRAFT" && <button className={styles.ghost} type="button" disabled={busy || draft.stages.length === 0} onClick={() => void publish()}>Publicar</button>}
-                  <div className={styles.moreActions}><button className={styles.secondary} type="button" aria-label="Mais ações" aria-expanded={moreOpen} onClick={() => setMoreOpen((value) => !value)}>•••</button>{moreOpen && <div className={styles.moreMenu}>{draft.id && draft.status !== "ARCHIVED" && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void openMarkdownEditor(); }}>Sobrescrever jornada (Markdown)</button>}<button type="button" disabled={busy} onClick={closeDraft}>Fechar painel</button>{draft.id && draft.stages.length > 0 && <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); void saveToLibrary(); }}>Salvar jornada na Biblioteca</button>}{draft.id && draft.status !== "ARCHIVED" && <button className={styles.moreDanger} type="button" disabled={busy} onClick={() => { setMoreOpen(false); void archive(); }}>Arquivar jornada</button>}</div>}</div>
+                  {draft.id && draft.status === "DRAFT" && <button className={styles.ghost} type="button" disabled={busy || structureDirty || draft.stages.length === 0} onClick={() => void publish()}>Publicar</button>}
+                  <div className={styles.moreActions}><button className={styles.secondary} type="button" aria-label="Mais ações" aria-expanded={moreOpen} onClick={() => setMoreOpen((value) => !value)}>•••</button>{moreOpen && <div className={styles.moreMenu}>{draft.id && draft.status !== "ARCHIVED" && <button type="button" disabled={busy || draftDirty} onClick={() => { setMoreOpen(false); void openMarkdownEditor(); }}>Sobrescrever jornada (Markdown)</button>}<button type="button" disabled={busy} onClick={closeDraft}>Fechar painel</button>{draft.id && draft.stages.length > 0 && <button type="button" disabled={busy || structureDirty} onClick={() => { setMoreOpen(false); void saveToLibrary(); }}>Salvar jornada na Biblioteca</button>}{draft.id && draft.status !== "ARCHIVED" && <button className={styles.moreDanger} type="button" disabled={busy || draftDirty} onClick={() => { setMoreOpen(false); void archive(); }}>Arquivar jornada</button>}</div>}</div>
                 </div>
               </div>
 
+              {draftDirty && <p className={styles.unsavedNotice} role="status">{structureDirty ? "Alterações da estrutura não salvas. Salve antes de publicar, exportar ou aplicar configurações." : "Liberação de capítulos ainda não aplicada."}</p>}
               {draft.status !== "DRAFT" ? (
                     <div className={styles.publishedSummary}>
                       {published ? (
                         <div className={styles.fields}>
-                          <label className={styles.field}><span>Título</span><input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
-                          <label className={`${styles.field} ${styles.full}`}><span>Descrição</span><textarea value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Objetivo e contexto da jornada." /></label>
+                          <label className={styles.field}><span>Título</span><input disabled={busy} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+                          <label className={`${styles.field} ${styles.full}`}><span>Descrição</span><textarea disabled={busy} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Objetivo e contexto da jornada." /></label>
                         </div>
                       ) : (
                         <>
@@ -708,13 +739,13 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                       )}
                       {published && <div className={styles.fields}>
                         <label className={[styles.field, styles.full, styles.copyToggle].join(" ")}>
-                          <input type="checkbox" checked={draft.offlineAllowed} disabled={busy} onChange={(event) => void changeOfflineAccess(event.target.checked)} />
+                          <input type="checkbox" checked={draft.offlineAllowed} disabled={busy || structureDirty} onChange={(event) => void changeOfflineAccess(event.target.checked)} />
                           <span>Permitir acesso offline
                             <small>O aluno pode escolher baixar conteúdos já liberados. Recursos externos podem exigir internet.</small>
                           </span>
                         </label>
                         <label className={[styles.field, styles.full, styles.copyToggle].join(" ")}>
-                          <input type="checkbox" checked={!draft.copyProtected} disabled={busy} onChange={(event) => void changeCopyProtection(!event.target.checked)} />
+                          <input type="checkbox" checked={!draft.copyProtected} disabled={busy || structureDirty} onChange={(event) => void changeCopyProtection(!event.target.checked)} />
                           <span>Permitir copiar e colar conteúdo
                             <small>Materiais da Biblioteca com proteção própria continuam restritos. Não impede capturas de tela.</small>
                           </span>
@@ -732,30 +763,31 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                             <input id="journey-released-amount" type="number" inputMode="numeric" min={0} max={chapterCount} step={1} value={releaseInput} disabled={busy} onChange={event => setReleaseInput(event.target.value)} />
                             <span>de {chapterCount} capítulos</span>
                           </label>}
-                          <button className={styles.secondary} type="button" disabled={busy || releaseInput === (draft.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount))} onClick={() => void saveRelease()}>Aplicar liberação</button>
+                          <button className={styles.secondary} type="button" disabled={busy || structureDirty || releaseInput === (draft.releasedChapterCount == null ? "auto" : String(draft.releasedChapterCount))} onClick={() => void saveRelease()}>Aplicar liberação</button>
                         </div>
                       </section>}
                       <div className={styles.publishedMeta}><span>{stageGroups.length} {stageGroups.length === 1 ? "módulo" : "módulos"}</span><span>{draft.stages.length} {draft.stages.length === 1 ? "conteúdo" : "conteúdos"}</span></div>
-                      <div className={styles.redemptionBox}>
-                        <div><span>ACESSO POR CÓDIGO</span><strong>{redemption?.active && redemption.code ? redemption.code : "Não disponibilizado"}</strong><small>{redemption?.redeemedCount ?? 0} resgate(s) · o código adiciona a Jornada ao perfil do aluno.</small></div>
+                      {published && <div className={styles.redemptionBox}>
+                        <div><span>ACESSO POR CÓDIGO</span><strong>{redemptionStatus === "loading" ? "Consultando código..." : redemptionStatus === "error" ? "Código não verificado" : redemption?.active ? redemption.code ?? "Código ativo" : "Não disponibilizado"}</strong>{redemptionStatus === "ready" && <small>{redemption?.redeemedCount ?? 0} resgate(s) · o código adiciona a Jornada ao perfil do aluno.</small>}{redemptionStatus === "error" && <p role="alert">Não foi possível verificar o acesso por código.</p>}</div>
                         <div className={styles.redemptionActions}>
-                          {!redemption?.active && <button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await enableJourneyRedemption(journeyId));notify("Código da Jornada disponibilizado.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível gerar o código.", "error");}finally{setBusy(false);}}}>Gerar código</button>}
-                          {redemption?.active && <><button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id||!window.confirm("Gerar um novo código? O anterior deixará de aceitar novos resgates."))return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await regenerateJourneyRedemption(journeyId));notify("Código regenerado. Acessos existentes foram preservados.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível regenerar o código.", "error");}finally{setBusy(false);}}}>Regenerar</button><button type="button" className={styles.ghost} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{await disableJourneyRedemption(journeyId);setRedemption(journeyId,redemption?{...redemption,active:false}:null);notify("Novos resgates foram desativados. Acessos existentes permanecem.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível desativar o código.", "error");}finally{setBusy(false);}}}>Desativar</button></>}
+                          {redemptionStatus === "error" && <button type="button" className={styles.secondary} onClick={() => { setRedemptionState(null); setRedemptionReload(value => value + 1); }}>Tentar novamente</button>}
+                          {redemptionStatus === "ready" && !redemption?.active && <button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await enableJourneyRedemption(journeyId));notify("Código da Jornada disponibilizado.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível gerar o código.", "error");}finally{setBusy(false);}}}>Gerar código</button>}
+                          {redemptionStatus === "ready" && redemption?.active && <><button type="button" className={styles.secondary} disabled={busy} onClick={async()=>{if(!draft.id||!window.confirm("Gerar um novo código? O anterior deixará de aceitar novos resgates."))return;const journeyId=draft.id;setBusy(true);try{setRedemption(journeyId,await regenerateJourneyRedemption(journeyId));notify("Código regenerado. Acessos existentes foram preservados.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível regenerar o código.", "error");}finally{setBusy(false);}}}>Regenerar</button><button type="button" className={styles.ghost} disabled={busy} onClick={async()=>{if(!draft.id)return;const journeyId=draft.id;setBusy(true);try{await disableJourneyRedemption(journeyId);setRedemption(journeyId,redemption?{...redemption,active:false}:null);notify("Novos resgates foram desativados. Acessos existentes permanecem.");}catch(e){notify(e instanceof Error?e.message:"Não foi possível desativar o código.", "error");}finally{setBusy(false);}}}>Desativar</button></>}
                         </div>
-                      </div>
+                      </div>}
                     </div>
                   ) : (
                     <div className={styles.fields}>
-                      <label className={styles.field}><span>Título</span><input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Ex.: Fundamentos de Backend" /></label>
-                      <label className={`${styles.field} ${styles.full}`}><span>Descrição</span><textarea value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Objetivo e contexto da jornada." /></label>
+                      <label className={styles.field}><span>Título</span><input disabled={busy} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Ex.: Fundamentos de Backend" /></label>
+                      <label className={`${styles.field} ${styles.full}`}><span>Descrição</span><textarea disabled={busy} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Objetivo e contexto da jornada." /></label>
                       <label className={[styles.field, styles.full, styles.copyToggle].join(" ")}>
-                        <input type="checkbox" checked={draft.offlineAllowed} onChange={(event) => setDraft({ ...draft, offlineAllowed: event.target.checked })} />
+                        <input type="checkbox" disabled={busy} checked={draft.offlineAllowed} onChange={(event) => setDraft({ ...draft, offlineAllowed: event.target.checked })} />
                         <span>Permitir acesso offline
                           <small>O aluno pode baixar materiais liberados por escolha própria. Nenhum download automático.</small>
                         </span>
                       </label>
                       <label className={[styles.field, styles.full, styles.copyToggle].join(" ")}>
-                        <input type="checkbox" checked={!draft.copyProtected} onChange={(event) => setDraft({ ...draft, copyProtected: !event.target.checked })} />
+                        <input type="checkbox" disabled={busy} checked={!draft.copyProtected} onChange={(event) => setDraft({ ...draft, copyProtected: !event.target.checked })} />
                         <span>Permitir copiar e colar conteúdo
                           <small>Materiais da Biblioteca com proteção própria permanecem restritos. Não impede extração técnica.</small>
                         </span>
@@ -771,7 +803,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                       </div>
                       {!structuralLocked && (
                         <div className={styles.builderActions}>
-                          <button className={styles.secondary} type="button" onClick={()=>void openLibrary()}>Biblioteca</button><button className={styles.secondary} type="button" onClick={addModule}>+ Adicionar módulo</button>
+                          <button className={styles.secondary} type="button" disabled={busy} onClick={()=>void openLibrary()}>Biblioteca</button><button className={styles.secondary} type="button" disabled={busy} onClick={addModule}>+ Adicionar módulo</button>
                         </div>
                       )}
                     </div>
@@ -782,11 +814,12 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                           <header className={styles.moduleHeader}>
                             <div className={styles.moduleNumber}>{String(groupIndex + 1).padStart(2, "0")}</div>
                             <div className={styles.moduleIdentity}>
-                              <span>MÓDULO {String(groupIndex + 1).padStart(2, "0")}</span>
+                              <span>MÓDULO</span>
                               {structuralLocked ? (
                                 <h4>{group.title}</h4>
                               ) : (
                                 <input
+                                  disabled={busy}
                                   value={group.title}
                                   aria-label={`Título do módulo ${groupIndex + 1}`}
                                   onChange={(event) => renameModule(group.key, event.target.value)}
@@ -797,9 +830,9 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                               <span>{group.entries.length} {group.entries.length === 1 ? "conteúdo" : "conteúdos"}</span>
                               {!structuralLocked && (
                                 <div className={styles.moduleControls}>
-                                  <button type="button" title="Mover módulo para cima" disabled={groupIndex === 0} onClick={() => moveModule(groupIndex, -1)}>↑</button>
-                                  <button type="button" title="Mover módulo para baixo" disabled={groupIndex === stageGroups.length - 1} onClick={() => moveModule(groupIndex, 1)}>↓</button>
-                                  <button type="button" onClick={() => void openLibrary(group.title)}>Biblioteca</button><button type="button" onClick={() => addStage(group.title, group.entries[0]?.stage.sectionId)}>+ Adicionar conteúdo</button>
+                                  <button type="button" title="Mover módulo para cima" disabled={busy || groupIndex === 0} onClick={() => moveModule(groupIndex, -1)}>↑</button>
+                                  <button type="button" title="Mover módulo para baixo" disabled={busy || groupIndex === stageGroups.length - 1} onClick={() => moveModule(groupIndex, 1)}>↓</button>
+                                  <button type="button" disabled={busy} onClick={() => void openLibrary(group.key)}>Biblioteca</button><button type="button" disabled={busy} onClick={() => insertContent(group.key)}>+ Adicionar conteúdo</button>
                                 </div>
                               )}
                             </div>
@@ -809,7 +842,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                             {group.entries.map(({ stage, index }, entryIndex) => (
                               structuralLocked ? (
                                 <article className={styles.builderItemReadOnly} key={stage.id ?? `new-${index}`}>
-                                  <div className={styles.contentHandle} aria-hidden="true">≡</div>
+                                  <div className={styles.contentHandle} aria-hidden="true">{String(entryIndex + 1).padStart(2, "0")}</div>
                                   <div className={styles.itemMain}>
                                     <strong>{stage.title}</strong>
                                     {stage.description && <p>{stage.description}</p>}
@@ -817,10 +850,11 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                                 </article>
                               ) : (
                                 <article className={styles.builderItem} key={stage.id ?? `new-${index}`}>
-                                  <div className={styles.contentHandle} aria-hidden="true">≡</div>
+                                  <div className={styles.contentHandle} aria-hidden="true">{String(entryIndex + 1).padStart(2, "0")}</div>
                                   <div className={styles.itemMain}>
                                     <input
                                       className={styles.itemTitleInput}
+                                      disabled={busy}
                                       value={stage.title}
                                       aria-label={`Título do conteúdo ${index + 1}`}
                                       onChange={(event) => patchStage(index, { title: event.target.value })}
@@ -828,6 +862,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                                     />
                                     <input
                                       className={styles.itemDescriptionInput}
+                                      disabled={busy}
                                       value={stage.description ?? ""}
                                       aria-label={`Descrição do conteúdo ${index + 1}`}
                                       onChange={(event) => patchStage(index, { description: event.target.value })}
@@ -844,9 +879,9 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                                     {stage.id && stage.learningResourceId && (
                                       <button type="button" className={styles.editText} disabled={busy} onClick={() => void openTextEditor(stage.id!)}>Editar texto</button>
                                     )}
-                                    <button type="button" title="Mover para cima" disabled={entryIndex === 0} onClick={() => moveStageTo(index, group.entries[entryIndex - 1]?.index ?? index)}>↑</button>
-                                    <button type="button" title="Mover para baixo" disabled={entryIndex === group.entries.length - 1} onClick={() => moveStageTo(index, group.entries[entryIndex + 1]?.index ?? index)}>↓</button>
-                                    <button type="button" title="Remover conteúdo" onClick={() => removeStage(index)}>×</button>
+                                    <button type="button" title="Mover para cima" disabled={busy || entryIndex === 0} onClick={() => moveStageTo(index, group.entries[entryIndex - 1]?.index ?? index)}>↑</button>
+                                    <button type="button" title="Mover para baixo" disabled={busy || entryIndex === group.entries.length - 1} onClick={() => moveStageTo(index, group.entries[entryIndex + 1]?.index ?? index)}>↓</button>
+                                    <button type="button" title="Remover conteúdo" disabled={busy} onClick={() => removeStage(index)}>×</button>
                                   </div>
                                 </article>
                               )
@@ -859,7 +894,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                         <div className={styles.builderEmpty}>
                           <strong>Sua jornada ainda está vazia.</strong>
                           <span>Comece criando o primeiro módulo da jornada.</span>
-                          {!structuralLocked && <button className={styles.primary} type="button" onClick={addModule}>Criar primeiro módulo</button>}
+                          {!structuralLocked && <button className={styles.primary} type="button" disabled={busy} onClick={addModule}>Criar primeiro módulo</button>}
                         </div>
                       )}
                     </div>
@@ -871,16 +906,19 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       {libraryOpen && (
         <div className={styles.libraryBackdrop}>
           <section ref={libraryDialogRef} tabIndex={-1} className={styles.libraryPicker} role="dialog" aria-modal="true" aria-labelledby="library-picker-title">
-            <header><div><span>BIBLIOTECA</span><h3 id="library-picker-title">Adicionar material</h3><p>Escolha um material reutilizável. A Journey receberá um snapshot ao ser salva.</p></div><DialogCloseButton ref={libraryCloseRef} label="Fechar biblioteca" onClick={() => setLibraryOpen(false)} /></header>
-            <input className={styles.librarySearch} value={libraryQuery} onChange={(event)=>setLibraryQuery(event.target.value)} placeholder="Buscar materiais..." aria-label="Buscar materiais na Biblioteca"/>
+            <header><div><span>BIBLIOTECA</span><h3 id="library-picker-title">Adicionar material</h3><p>Escolha um material reutilizável. A Jornada receberá um snapshot ao ser salva.</p></div><DialogCloseButton ref={libraryCloseRef} label="Fechar biblioteca" onClick={closeLibrary} /></header>
+            <input type="search" disabled={libraryStatus !== "ready"} className={styles.librarySearch} value={libraryQuery} onChange={(event)=>setLibraryQuery(event.target.value)} placeholder="Buscar materiais..." aria-label="Buscar materiais na Biblioteca"/>
             <div className={styles.libraryResults}>
-              {libraryResources.filter((resource)=>[resource.title,resource.summary??""].join(" ").toLowerCase().includes(libraryQuery.toLowerCase())).map((resource)=>(
-                <button type="button" key={resource.id} onClick={()=>addFromLibrary(resource)}>
-                  <span><strong>{resource.title}</strong><small>{resource.summary || "Sem descrição."}</small></span>
-                  <em>Revisão {resource.revision}</em>
-                </button>
-              ))}
-              {libraryResources.length===0 && <p className={styles.libraryEmpty}>Sua Biblioteca ainda está vazia.</p>}
+              {libraryStatus === "loading" ? <p role="status" className={styles.libraryEmpty}>Carregando materiais...</p>
+                : libraryStatus === "error" ? <div className={styles.libraryEmpty} role="alert"><p>Não foi possível carregar a Biblioteca.</p><button type="button" className={styles.secondary} onClick={() => { libraryCloseRef.current?.focus(); void openLibrary(libraryTargetModule); }}>Tentar novamente</button></div>
+                : libraryResources.length === 0 ? <p className={styles.libraryEmpty}>Sua Biblioteca ainda está vazia.</p>
+                : visibleLibraryResources.length === 0
+                  ? <div className={styles.libraryEmpty}><p>Nenhum material corresponde à busca.</p><button type="button" className={styles.secondary} onClick={() => setLibraryQuery("")}>Limpar busca</button></div>
+                  : visibleLibraryResources.map(resource => (
+                    <button type="button" key={resource.id} onClick={() => addFromLibrary(resource)}>
+                      <span><strong>{resource.title}</strong><small>{resource.summary || "Sem descrição."}</small></span><em>Revisão {resource.revision}</em>
+                    </button>
+                  ))}
             </div>
           </section>
         </div>
@@ -888,9 +926,9 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       {markdownEditor && (
         <div className={styles.libraryBackdrop}>
           <section ref={markdownDialogRef} tabIndex={-1} className={`${styles.libraryPicker} ${styles.markdownEditor}`} role="dialog" aria-modal="true" aria-labelledby="journey-markdown-title">
-            <header><div><span>JORNADA · MARKDOWN</span><h3 id="journey-markdown-title">Sobrescrever jornada</h3><p>Substitua a estrutura completa utilizando Markdown. Para editar um módulo ou conteúdo isoladamente, use o editor da jornada.</p></div><DialogCloseButton ref={markdownCloseRef} label="Fechar Markdown" onClick={() => setMarkdownEditor(null)} /></header>
+            <header><div><span>JORNADA · MARKDOWN</span><h3 id="journey-markdown-title">Sobrescrever jornada</h3><p>Substitua a estrutura completa utilizando Markdown. Para editar um módulo ou conteúdo isoladamente, use o editor da jornada.</p></div><DialogCloseButton ref={markdownCloseRef} label="Fechar Markdown" onClick={closeMarkdown} /></header>
             <p className={styles.markdownModeHint}>A substituição mantém o ID, a turma e a publicação da jornada, mas reinicia o progresso dos alunos. O histórico anterior será armazenado em uma cópia de segurança.</p>
-            <textarea className={styles.markdownEditorBody} aria-label="Markdown completo" spellCheck={false} value={markdownEditor.body} onChange={event => { setRebuildPreview(null); setOverwriteConfirmation(""); setMarkdownEditor(current => current ? { ...current, body: event.target.value } : current); }} />
+            <textarea className={styles.markdownEditorBody} aria-label="Markdown completo" spellCheck={false} disabled={busy} value={markdownEditor.body} onChange={event => { setRebuildPreview(null); setOverwriteConfirmation(""); setMarkdownEditor(current => current ? { ...current, body: event.target.value } : current); }} />
             {rebuildPreview && (
               <div className={styles.markdownRebuildPreview} aria-label="Prévia da substituição completa">
                 <h4>Prévia da substituição completa</h4>
@@ -926,7 +964,7 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
             <div className={styles.textEditorActions}>
               <button className={styles.secondary} type="button" onClick={() => navigator.clipboard.writeText(markdownEditor.original).then(() => notify("Versão original copiada para backup.")).catch(() => notify("Não foi possível copiar o original.", "error"))}>Copiar versão original</button>
               <button className={styles.secondary} type="button" onClick={() => navigator.clipboard.writeText(markdownEditor.body).then(() => notify("Markdown copiado.")).catch(() => notify("Não foi possível copiar.", "error"))}>Copiar Markdown</button>
-              <button className={styles.secondary} type="button" onClick={() => setMarkdownEditor(null)}>Cancelar</button>
+              <button className={styles.secondary} type="button" onClick={closeMarkdown}>Cancelar</button>
               {rebuildPreview ? (
                 <button className={styles.markdownOverwriteButton} type="button" disabled={busy || rebuildPreview.source !== markdownEditor.body || overwriteConfirmation !== rebuildPreview.preview.confirmationTitle} onClick={() => void overwriteExistingJourney()}>{busy ? "Substituindo..." : "Sobrescrever jornada original"}</button>
               ) : (
@@ -942,10 +980,10 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       {textEditor && (
         <div className={styles.libraryBackdrop}>
           <section ref={textDialogRef} tabIndex={-1} className={`${styles.libraryPicker} ${styles.textEditor}`} role="dialog" aria-modal="true" aria-labelledby="stage-text-title">
-            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.readOnly ? "Conteúdo protegido. Para etapas com simuladores em rascunho, use o editor de composição." : "As alterações afetam apenas esta etapa. O original da Biblioteca e o progresso dos alunos são preservados."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={() => setTextEditor(null)} /></header>
-            <textarea className={styles.textEditorBody} value={textEditor.body} readOnly={textEditor.content.readOnly} aria-label="Texto do conteúdo" onChange={(event) => setTextEditor((current) => current ? { ...current, body: event.target.value } : current)} />
+            <header><div><span>CONTEÚDO DA ETAPA</span><h3 id="stage-text-title">{textEditor.content.title}</h3><p>{textEditor.content.readOnly ? "Conteúdo protegido. Para etapas com simuladores em rascunho, use o editor de composição." : "As alterações afetam apenas esta etapa. O original da Biblioteca e o progresso dos alunos são preservados."}</p></div><DialogCloseButton ref={textCloseRef} label="Fechar editor de texto" onClick={closeText} /></header>
+            <textarea className={styles.textEditorBody} value={textEditor.body} disabled={busy} readOnly={textEditor.content.readOnly} aria-label="Texto do conteúdo" onChange={(event) => setTextEditor((current) => current ? { ...current, body: event.target.value } : current)} />
             <div className={styles.textEditorActions}>
-              <button className={styles.secondary} type="button" onClick={() => setTextEditor(null)}>Cancelar</button>
+              <button className={styles.secondary} type="button" onClick={closeText}>Cancelar</button>
               {!textEditor.content.readOnly && <button className={styles.primary} type="button" disabled={busy || !textEditor.body.trim()} onClick={() => void saveText()}>{busy ? "Salvando..." : "Salvar texto"}</button>}
             </div>
           </section>
