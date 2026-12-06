@@ -5,7 +5,7 @@ import { errorMessage } from "./format";
 const labels = {DRAFT:"Não publicada",SCHEDULED:"Agendada",AVAILABLE:"Janela aberta",CLOSED:"Encerrada",REVOKED:"Retirada"};
 const dateLabel = (v: string | null, fallback: string) => v ? new Date(v).toLocaleString("pt-BR") : fallback;
 
-export default function ActivityAvailabilityPanel({activityId, dirty}: {activityId:string;dirty:boolean}) {
+export default function ActivityAvailabilityPanel({activityId, dirty, onBusyChange}: {activityId:string;dirty:boolean;onBusyChange?:(busy:boolean)=>void}) {
   const [value,setValue]=useState<ActivityAvailability|null>(null);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
@@ -47,7 +47,7 @@ export default function ActivityAvailabilityPanel({activityId, dirty}: {activity
     const controller=new AbortController();
     active.current?.abort();
     active.current=controller;
-    inFlight.current=true;setBusy(true);setError("");
+    inFlight.current=true;setBusy(true);onBusyChange?.(true);setError("");
     try{
       const data = revoke
         ? await revokeAvailability(activityId,value.version!,controller.signal)
@@ -57,7 +57,7 @@ export default function ActivityAvailabilityPanel({activityId, dirty}: {activity
       if(!controller.signal.aborted){setError(errorMessage(e));setValue(null);}
     }finally{
       inFlight.current=false;
-      if(!controller.signal.aborted)setBusy(false);
+      if(!controller.signal.aborted){setBusy(false);onBusyChange?.(false);}
     }
   }
   // Cancel a command response on navigation (server may already have committed).

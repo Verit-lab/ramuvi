@@ -2039,3 +2039,114 @@ test("Journey I05.2: chapter insertion preserves identity and order; saved struc
   expect(writes).toBe(2);
   expect(sent).toMatchObject({stages:[{sectionId:sectionA},{sectionId:sectionA},{sectionId:sectionB},{sectionTitle:"Novo módulo",sectionId:expect.stringMatching(/^[0-9a-f-]{36}$/)}]});
 });
+
+test("Activity I05.3: pending questions and failed flow reads cannot be silently persisted", async ({page,allowedBrowserErrors}) => {
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  const classroom=await mockTeacher(page);
+  const id="44444444-4444-4444-8444-444444444444";
+  const stamp="2026-12-06T00:00:00Z";
+  const activity={id,classroomId:classroom.id,title:"Atividade QA",topic:null,points:10,onTimeBonus:5,timeLimitMinutes:null,resource:{kind:"INTERNAL"},questions:[],createdAt:stamp,updatedAt:stamp};
+  const persisted={id:"saved-slide",position:0,type:"SLIDE",title:"Slide persistido",slideContent:"Material inicial",instructions:null,questionId:null,wordCloud:null,poll:null};
+  let reads=0,writes=0,stepWrites=0,failFlow=true;
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms:[classroom],students:[],enrollments:[],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[activity]}}));
+  await page.route("**/api/activities/"+id,r=>{if(r.request().method()==="PUT")writes++;return r.fulfill({json:activity});});
+  await page.route("**/api/activities/"+id+"/steps",r=>{
+    if(r.request().method()==="PUT"){stepWrites++;return r.fulfill({json:[persisted]});}
+    reads++;return r.fulfill(failFlow?{status:503,json:{message:"Indisponível"}}:{json:[persisted]});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=atividades");
+  await page.getByRole("button",{name:"Abrir / editar",exact:true}).click();
+  const editor=page.getByRole("region",{name:"Editor de atividade"});
+  const nav=editor.getByRole("navigation",{name:"Etapas do cadastro"});
+  const review=nav.getByRole("button",{name:/Conferir e salvar/});
+  await nav.getByRole("button",{name:/Preparar questões/}).click();
+  await editor.getByRole("textbox",{name:"Enunciado",exact:true}).fill("Questão não concluída");
+  await review.click();
+  await expect(editor.getByRole("textbox",{name:"Enunciado",exact:true})).toBeVisible();
+  await editor.getByRole("button",{name:"Limpar questão"}).click();
+  await editor.getByRole("button",{name:/Adicionar via JSON/}).click();
+  await editor.getByLabel("JSON das questões").fill("{\"version\":\"1.0\"}");
+  await review.click();
+  await expect(editor.getByLabel("JSON das questões")).toBeVisible();
+  await editor.getByRole("button",{name:"Limpar JSON"}).click();
+  await review.click();
+  await editor.getByRole("button",{name:"Editar roteiro da Arena"}).click();
+  await expect(editor.getByRole("alert")).toContainText("Não foi possível carregar o roteiro");
+  await expect(editor.getByRole("button",{name:"Roteiro não carregado"})).toBeDisabled();
+  await expect(editor.getByText("Nenhum bloco no roteiro")).toHaveCount(0);
+  expect(writes).toBe(0);expect(stepWrites).toBe(0);
+  failFlow=false;
+  await editor.getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(editor.getByText("Slide persistido",{exact:true})).toBeVisible();
+  await editor.getByRole("button",{name:/\+ Slide/}).click();
+  await expect(editor.getByRole("button",{name:"Salvar roteiro"})).toBeEnabled();
+  page.once("dialog",d=>d.dismiss());
+  await editor.getByRole("button",{name:"Voltar à revisão"}).click();
+  await expect(editor.getByRole("button",{name:"Salvar roteiro"})).toBeEnabled();
+  page.once("dialog",d=>d.accept());
+  await editor.getByRole("button",{name:"Voltar à revisão"}).click();
+  await editor.getByRole("button",{name:"Editar roteiro da Arena"}).click();
+  await expect(editor.getByText("Slide persistido",{exact:true})).toBeVisible();
+  await expect(editor.getByRole("button",{name:"Roteiro salvo"})).toBeDisabled();
+  expect(reads).toBe(3);expect(writes).toBe(0);expect(stepWrites).toBe(0);
+  await editor.getByRole("button",{name:"Voltar à revisão"}).click();
+  await editor.getByLabel("XP da entrega").fill("1.5");
+  await editor.getByRole("button",{name:"Salvar atividade",exact:true}).click();
+  await expect(page.getByText("XP e bônus devem ser números inteiros não negativos.",{exact:true}).first()).toBeVisible();
+  expect(writes).toBe(0);
+});
+
+test("Activity I05.3: submission read failures hide stale correction actions and compact rows reflow", async ({page,allowedBrowserErrors}) => {
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  const classroom=await mockTeacher(page);
+  const id="55555555-5555-4555-8555-555555555555",stamp="2026-12-06T00:00:00Z";
+  const activity={id,classroomId:classroom.id,title:"Entregas QA",points:10,onTimeBonus:0,questions:[],resource:{kind:"INTERNAL"},createdAt:stamp};
+  const student={enrollmentId:"e1",studentId:"s1",studentName:"Estudante com nome extenso",displayName:"Estudante QA",registration:"QA1",status:"SUBMITTED",submissionId:"sub-1",source:"ARENA",attemptNumber:1,startedAt:stamp,submittedAt:stamp,updatedAt:stamp,itemCount:2};
+  let fail=true, batchWrites=0;
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/activities/"+id+"/assessment/batch/ai-suggestions",r=>{batchWrites++;expect(r.request().postDataJSON()).toEqual({submissionIds:["sub-1"]});return r.fulfill({json:{requested:1,succeeded:1,failed:0,items:[]}});});
+  await page.route("**/api/dashboard/bootstrap",r=>r.fulfill({json:{classrooms:[classroom],students:[],enrollments:[],sessions:[],sessionParticipants:[],scoreEvents:[],activities:[activity]}}));
+  await page.route("**/api/activities/"+id+"/submissions/dashboard",r=>r.fulfill(fail?{status:503,json:{message:"Falha temporária nas entregas"}}:{json:{activityId:id,activityTitle:activity.title,classroomId:classroom.id,summary:{total:1,notStarted:0,inProgress:0,submitted:1,underReview:0,graded:0,returned:0},students:[student]}}));
+  await page.route("**/api/activities/"+id+"/integrations",r=>r.fulfill({json:{activityId:id,activityTitle:activity.title,providers:[]}}));
+  await page.route("**/api/activities/"+id+"/assessment/batch/queue",r=>r.fulfill({json:{activityId:id,activityTitle:activity.title,total:1,waiting:1,inReview:0,items:[{...student,priority:1}]}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=atividades");
+  await page.getByRole("button",{name:"Entregas",exact:true}).click();
+  await expect(page.getByText("Falha temporária nas entregas",{exact:true})).toBeVisible();
+  await expect(page.getByText("Nenhum aluno neste filtro.")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Corrigir pendências (0)"})).toBeDisabled();
+  fail=false;
+  await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+  const action=page.getByRole("button",{name:"Corrigir",exact:true});
+  await expect(action).toBeVisible();
+  await expect(page.getByRole("button",{name:"Corrigir pendências (1)"})).toBeEnabled();
+  await page.getByRole("checkbox",{name:"Selecionar Estudante QA"}).check();
+  await expect(page.getByRole("button",{name:"Preparar IA (1)"})).toBeEnabled();
+  for(const width of [320,390,768,1024,1200,1440,1920,2560,3440]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const geometry=await action.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth};});
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      if(width<=768){expect(geometry.left).toBeGreaterThanOrEqual(-1);expect(geometry.right).toBeLessThanOrEqual(width+1);}
+    }
+  }
+  fail=true;
+  await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+  await expect(page.getByText("Falha temporária nas entregas",{exact:true})).toBeVisible();
+  await expect(action).toHaveCount(0);
+  await expect(page.getByText("Estudante QA",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Preparar IA (1)"})).toHaveCount(0);
+  fail=false;
+  await page.getByRole("button",{name:"Atualizar",exact:true}).click();
+  await expect(page.getByRole("checkbox",{name:"Selecionar Estudante QA"})).not.toBeChecked();
+  await expect(action).toBeVisible();
+  await page.getByRole("checkbox",{name:"Selecionar Estudante QA"}).check();
+  await page.getByRole("button",{name:"Preparar IA (1)"}).click();
+  await expect(page.getByText("1 sugestão(ões) preparada(s) · 0 falha(s). Nenhuma nota ou feedback foi publicado.",{exact:true})).toBeVisible();
+  await expect(action).toBeVisible();
+  await expect(page.getByRole("checkbox",{name:"Selecionar Estudante QA"})).not.toBeChecked();
+  expect(batchWrites).toBe(1);
+});

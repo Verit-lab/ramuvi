@@ -201,7 +201,7 @@ jobs:
 
       - name: Validate iOS-like WebKit mobile presentation and security
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|LEARN01:|LEARN03:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar|materiais da sessão: liberar|MAT03–05:|I4b.T:|I4.R2:|I4.R1:|I4.R3:|I4.R5:|I4.R5d:|I4.R5e:|I4b.3:|I4c:|I4a:|MOB07:|MOB14:|MOB16:|MOB20:|H06:|MOB: compact overview|I04:|Catalog I03|Library I05|Journey I05.2|Teach catalogs:|Library reader:|I7 reader:|Audit I0|Open Workspace|Contextual management action|Gesture pilot:|v0.14 / PUB:|projector: global toggle|v0.10 headers:|iOS mobile: a single drawer'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|LEARN01:|LEARN03:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar|materiais da sessão: liberar|MAT03–05:|I4b.T:|I4.R2:|I4.R1:|I4.R3:|I4.R5:|I4.R5d:|I4.R5e:|I4b.3:|I4c:|I4a:|MOB07:|MOB14:|MOB16:|MOB20:|H06:|MOB: compact overview|I04:|Catalog I03|Library I05|Journey I05.2|Activity I05.3|Activities empty state|Teach catalogs:|Library reader:|I7 reader:|Audit I0|Open Workspace|Contextual management action|Gesture pilot:|v0.14 / PUB:|projector: global toggle|v0.10 headers:|iOS mobile: a single drawer'
 
       - name: Run WebKit critical flows and PWA recovery
         run: |

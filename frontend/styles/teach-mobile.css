@@ -338,3 +338,9 @@
 .classroom-workspace > [role="tabpanel"]:focus-visible {
   outline:2px solid var(--ds-focus); outline-offset:2px;
 }
+
+/* I05.3: disabled native editor interaction while an independent write is pending. */
+.activity-editor-interaction{margin:0;min-inline-size:0}
+.activity-flow-error{display:grid;gap:var(--space-2);justify-items:start}
+.activity-flow-error .button{min-height:44px}
+.question-preview-card .icon-button{min-width:44px;min-height:44px;flex-shrink:0}

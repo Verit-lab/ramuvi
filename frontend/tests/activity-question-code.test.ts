@@ -336,3 +336,8 @@ test("rich clipboard JSON removes indentation entities and external trailing sla
   assert.ok(parseQuestionPackage(decorated.replace('"points": 1', '"points": nope')).errors.length);
   assert.ok(parseQuestionPackage(raw.replace("Texto &#x20; literal", "Texto\n&#x20; literal")).errors.length);
 });
+
+test("question XP fits the integer contract of the activity API", () => {
+  for (const points of [0, 1, 2147483647]) assert.ok(validateQuestionPackage({version:"1.0",questions:[base("TRUE_FALSE",{answer:true,points})]}).package);
+  for (const points of [-1, 0.5, 2147483648, Infinity]) assert.equal(validateQuestionPackage({version:"1.0",questions:[base("TRUE_FALSE",{answer:true,points})]}).package,undefined);
+});

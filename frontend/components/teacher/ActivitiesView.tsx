@@ -60,6 +60,8 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
   const [activitySteps, setActivitySteps] = useState<ActivityStep[]>([]);
   const [stepsActivityId, setStepsActivityId] = useState<string | undefined>();
   const [stepsLoading, setStepsLoading] = useState(false);
+  const [stepsError, setStepsError] = useState("");
+  const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [stepsDirty, setStepsDirty] = useState(false);
   const [deliveryActivityId, setDeliveryActivityId] = useState<string | undefined>();
   const [dashboardActivityId, setDashboardActivityId] = useState<string | undefined>();
@@ -74,6 +76,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
   const [sourceClassroomId, setSourceClassroomId] = useState("");
   const [sourceActivityId, setSourceActivityId] = useState("");
   const [activityBusy, setActivityBusy] = useState(false);
+  const editorBusy = activityBusy || stepsLoading || availabilityBusy;
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogKind, setCatalogKind] = useState<"all" | "internal" | "external">("all");
   const lastClassroomId = useRef(classroomId);
@@ -176,6 +179,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
     setActivitySteps([]);
     setStepsActivityId(undefined);
     setStepsLoading(false);
+    setStepsError("");
     setStepsDirty(false);
     setEditorTab("general");
     setImportNotice(null);
@@ -189,7 +193,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
   }
 
   function closeEditor() {
-    if (activityBusy || stepsLoading) return;
+    if (editorBusy) return;
     if ((JSON.stringify(draftInput()) !== editorBaseline.current || stepsDirty || pendingManualQuestion)
       && !window.confirm("Voltar às atividades? Alterações não salvas serão descartadas.")) return;
     setEditorOpen(false);
@@ -197,8 +201,12 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
   }
 
   function goToEditorStep(step: "general" | "questions" | "review") {
-    if (step === "review" && pendingManualQuestion) { notify("Conclua a edição clicando em Adicionar questão antes de conferir.", "error"); return; }
-    if (editorTab === "flow" && stepsDirty && !window.confirm("Descartar as alterações não salvas do roteiro?")) return;
+    if (editorBusy) return;
+    if (step === "review" && pendingManualQuestion) { notify("Conclua a questão ou a importação pendente antes de conferir.", "error"); return; }
+    if (editorTab === "flow" && stepsDirty) {
+      if (!window.confirm("Descartar as alterações não salvas do roteiro?")) return;
+      setActivitySteps([]); setStepsActivityId(undefined); setStepsDirty(false);
+    }
     setEditorTab(step);
   }
 
@@ -276,14 +284,24 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
     setActivitySteps([]);
     setStepsActivityId(undefined);
     setStepsLoading(false);
+    setStepsError("");
     setStepsDirty(false);
     setEditorTab(tab);
     setEditorOpen(true);
   }
 
   function validateDraft() {
+    if (pendingManualQuestion) {
+      notify("Conclua a questão ou a importação pendente antes de salvar.", "error");
+      setEditorTab("questions");
+      return false;
+    }
     if (!title.trim()) {
       notify("Informe o título da atividade.");
+      return false;
+    }
+    if (![points, bonus].every(value => Number.isInteger(value) && value >= 0 && value <= 2147483647)) {
+      notify("XP e bônus devem ser números inteiros não negativos.", "error");
       return false;
     }
     if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 0 || timeLimitMinutes > 480) {
@@ -292,7 +310,8 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
     }
     if (resourceKind === "EXTERNAL" && resourceUrl.trim()) {
       try {
-        new URL(resourceUrl.trim());
+        const url = new URL(resourceUrl.trim());
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Protocolo inválido");
       } catch {
         notify("Informe um link externo válido.", "error");
         return false;
@@ -302,10 +321,14 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
   }
 
   async function saveActivity(closeAfter = true): Promise<Activity | undefined> {
-    if (!validateDraft() || activityBusy) return undefined;
+    if (editorBusy || !validateDraft()) return undefined;
     setActivityBusy(true);
     try {
       const existing = activityId ? data.activities.find((activity) => activity.id === activityId) : undefined;
+      if (activityId && !existing) {
+        notify("A atividade não está mais disponível. Volte ao catálogo e atualize os dados.", "error");
+        return undefined;
+      }
       const saved = existing
         ? await updateActivityApi(existing.id, draftInput())
         : await createActivityApi(draftInput());
@@ -315,11 +338,9 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
           ? current.activities.map((item) => item.id === saved.id ? saved : item)
           : [...current.activities, saved],
       }));
-      setActivityId(saved.id);
-      setQuestions(saved.questions ?? []);
-      editorBaseline.current = JSON.stringify({ ...draftInput(), questions: saved.questions ?? [] });
+      openActivity(saved, editorTab);
       setImportNotice(null);
-      notify(existing ? "Atividade atualizada no PostgreSQL." : "Atividade criada no PostgreSQL.");
+      notify(existing ? "Atividade atualizada." : "Atividade criada.");
       if (closeAfter) setEditorOpen(false);
       return saved;
     } catch (error) {
@@ -332,33 +353,32 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
 
   async function loadFlow(activityIdToLoad: string) {
     setStepsLoading(true);
+    setStepsError("");
+    setActivitySteps([]);
+    setStepsActivityId(undefined);
+    setStepsDirty(false);
     try {
       const steps = await fetchActivitySteps(activityIdToLoad);
       setActivitySteps(steps);
       setStepsActivityId(activityIdToLoad);
-      setStepsDirty(false);
     } catch (error) {
-      notify(errorMessage(error), "error");
+      setStepsError(errorMessage(error));
     } finally {
       setStepsLoading(false);
     }
   }
 
   async function openFlowTab() {
-    if (activityBusy || stepsLoading) return;
-
-    const saved = await saveActivity(false);
-    if (!saved) return;
-
-    if (stepsActivityId !== saved.id) {
-      await loadFlow(saved.id);
-    }
-
+    if (editorBusy || !validateDraft()) return;
+    const unchanged = activityId && JSON.stringify(draftInput()) === editorBaseline.current;
+    const savedId = unchanged ? activityId : (await saveActivity(false))?.id;
+    if (!savedId) return;
     setEditorTab("flow");
+    await loadFlow(savedId);
   }
 
   async function saveFlow() {
-    if (!activityId || activityBusy || stepsLoading) return;
+    if (!activityId || editorBusy || stepsActivityId !== activityId || stepsError || !stepsDirty) return;
 
     const errors = validateActivitySteps(activitySteps, questions);
     if (errors.length) {
@@ -372,7 +392,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
       setActivitySteps(saved);
       setStepsActivityId(activityId);
       setStepsDirty(false);
-      notify("Roteiro da Arena salvo no PostgreSQL.");
+      notify("Roteiro da Arena salvo.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -495,7 +515,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
       const copy = await copyActivityApi(source.id, classroomId);
       patch((current) => ({ ...current, activities: [...current.activities, copy] }));
       setModal(null);
-      notify(`Atividade "${source.title}" copiada para ${classroomName} no PostgreSQL.`);
+      notify(`Atividade "${source.title}" copiada para ${classroomName}.`);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -571,7 +591,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
                   </div>
                   <div className="activity-card-stats">
                     <span>{activity.questions?.length ?? 0} questões</span>
-                    {activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min por tentativa</span>}
+                    {(activity.timeLimitMinutes ?? 0) > 0 && <span>{activity.timeLimitMinutes} min por tentativa</span>}
                     {activity.individualOptionOrder && <span>{individualOrderLabel(activity.individualQuestionOrder)}</span>}
                     <span title="Alunos com registro de entrega; não indica conclusão curricular">{submissionCount}/{students.length} com entrega registrada</span>
                     {activity.copiedFromClassroomId && <span>Cópia reutilizada</span>}
@@ -606,7 +626,7 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
           </div>
           <span className="activity-editor-count">{questions.length} questões</span>
         </header>
-        <div className="activity-editor-body">
+        <fieldset className="activity-editor-body activity-editor-interaction" disabled={editorBusy}>
         <nav className="activity-editor-steps" aria-label="Etapas do cadastro">
           {([
             ["general", "1", "Dados da atividade"],
@@ -695,18 +715,20 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
               </section>
             </div>
             {asyncActivities && activityId && <ActivityAvailabilityPanel key={activityId} activityId={activityId}
-              dirty={JSON.stringify(draftInput()) !== editorBaseline.current || pendingManualQuestion || activityBusy}/>}
+              dirty={JSON.stringify(draftInput()) !== editorBaseline.current || pendingManualQuestion || activityBusy} onBusyChange={setAvailabilityBusy}/>}
             {asyncActivities && !activityId && resourceKind === "INTERNAL" && <p className="activity-editor-warning">Salve a atividade antes de configurar a disponibilização assíncrona.</p>}
             <div className="activity-editor-optional">
               <div><strong>Roteiro da Arena (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
               <button type="button" className="button" disabled={activityBusy || stepsLoading} onClick={() => { void openFlowTab(); }}>
-                {activityId ? "Editar roteiro da Arena" : "Salvar dados e preparar roteiro"}
+                {activityId && JSON.stringify(draftInput()) === editorBaseline.current ? "Editar roteiro da Arena" : "Salvar dados e preparar roteiro"}
               </button>
             </div>
           </div>
         ) : editorTab === "flow" && stepsLoading ? (
           <div className="loading-screen compact">Carregando roteiro...</div>
-        ) : editorTab === "flow" ? (
+        ) : editorTab === "flow" && stepsError ? (
+          <div className="activity-flow-error" role="alert"><p>Não foi possível carregar o roteiro: {stepsError}</p><button type="button" className="button" disabled={editorBusy} onClick={() => activityId && void loadFlow(activityId)}>Tentar novamente</button></div>
+        ) : editorTab === "flow" && activityId && stepsActivityId === activityId ? (
           <ActivityStepEditor
             steps={activitySteps}
             questions={questions}
@@ -734,30 +756,28 @@ export function ActivitiesView({ asyncActivities, data, classroomId, classroomNa
           </>}
 
         </div>
-        </div>
+        </fieldset>
         <div className="modal-footer activity-editor-footer">
-          {editorTab !== "flow" && <button type="button" className="button ghost" onClick={closeEditor}>Cancelar</button>}
+          {editorTab !== "flow" && <button type="button" className="button ghost" disabled={editorBusy} onClick={closeEditor}>Cancelar</button>}
           {editorTab === "general" ? (
-            <button type="button" className="button primary" onClick={() => {
+            <button type="button" className="button primary" disabled={editorBusy} onClick={() => {
                 if (!title.trim()) { notify("Informe o título para continuar.", "error"); document.getElementById("activity-editor-title")?.focus(); return; }
-                setEditorTab(resourceKind === "EXTERNAL" ? "review" : "questions");
+                if (resourceKind === "EXTERNAL") goToEditorStep("review");
+                else goToEditorStep("questions");
               }}>{resourceKind === "EXTERNAL" ? "Conferir atividade" : "Continuar para questões"} <InterfaceSymbol icon="forward" /></button>
           ) : editorTab === "questions" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab("general")}><InterfaceSymbol icon="back" /> Dados</button>
-              <button type="button" className="button primary" onClick={() => goToEditorStep("review")}>Conferir atividade <InterfaceSymbol icon="forward" /></button></>
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep("general")}><InterfaceSymbol icon="back" /> Dados</button>
+              <button type="button" className="button primary" disabled={editorBusy} onClick={() => goToEditorStep("review")}>Conferir atividade <InterfaceSymbol icon="forward" /></button></>
           ) : editorTab === "review" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab(resourceKind === "EXTERNAL" ? "general" : "questions")}><InterfaceSymbol icon="back" /> {resourceKind === "EXTERNAL" ? "Dados" : "Questões"}</button>
-              <button type="button" className="button primary" disabled={activityBusy} onClick={() => {
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep(resourceKind === "EXTERNAL" ? "general" : "questions")}><InterfaceSymbol icon="back" /> {resourceKind === "EXTERNAL" ? "Dados" : "Questões"}</button>
+              <button type="button" className="button primary" disabled={editorBusy} onClick={() => {
                 if (!title.trim()) { setEditorTab("general"); notify("Informe o título da atividade para salvar.", "error"); return; }
                 void saveActivity(true);
               }}>{activityBusy ? "Salvando..." : title.trim() ? "Salvar atividade" : "Definir título e salvar"}</button></>
           ) : (
-            <><button type="button" className="button ghost" disabled={activityBusy || stepsLoading} onClick={() => {
-              if (stepsDirty && !window.confirm("Descartar alterações não salvas no roteiro?")) return;
-              setEditorTab("review");
-            }}><InterfaceSymbol icon="back" /> Voltar à revisão</button>
-              <button type="button" className="button primary" disabled={!activityId || activityBusy || stepsLoading || !stepsDirty} onClick={() => { void saveFlow(); }}>
-                {activityBusy ? "Salvando..." : stepsDirty ? "Salvar roteiro" : "Roteiro salvo"}
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep("review")}><InterfaceSymbol icon="back" /> Voltar à revisão</button>
+              <button type="button" className="button primary" disabled={!activityId || editorBusy || stepsActivityId !== activityId || Boolean(stepsError) || !stepsDirty} onClick={() => { void saveFlow(); }}>
+                {activityBusy ? "Salvando..." : stepsLoading ? "Carregando..." : stepsError ? "Roteiro não carregado" : stepsDirty ? "Salvar roteiro" : "Roteiro salvo"}
               </button></>
           )}
         </div>
