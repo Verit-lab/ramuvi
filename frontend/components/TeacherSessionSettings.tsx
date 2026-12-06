@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchTeacherPreferences,
   formatSessionTimeout,
@@ -14,6 +14,7 @@ export default function TeacherSessionSettings() {
   const [preferences, setPreferences] = useState<TeacherPreferences | null>(null);
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
   const [retry, setRetry] = useState(0);
   const [needsVerification, setNeedsVerification] = useState(false);
 
@@ -28,6 +29,8 @@ export default function TeacherSessionSettings() {
   }, [retry]);
 
   async function choose(minutes: number) {
+    if (pending.current || !preferences || needsVerification || preferences.sessionTimeoutMinutes === minutes) return;
+    pending.current = true;
     setSaving(true);
     setStatus(null);
     try {
@@ -38,6 +41,7 @@ export default function TeacherSessionSettings() {
       setNeedsVerification(true);
       setStatus({ tone: "error", text: "Não foi possível confirmar a alteração. Consulte a preferência atual antes de tentar novamente." });
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   }

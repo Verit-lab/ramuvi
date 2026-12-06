@@ -29,16 +29,16 @@ export default function Field({
   id?: string;
 }) {
   const generatedId = useId();
-  const controlId = id ?? `field-${generatedId}`;
+  const controlId = id ?? children.props.id ?? `field-${generatedId}`;
   const hintId = hint ? `${controlId}-hint` : undefined;
   const errorId = error ? `${controlId}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [...new Set([...(children.props["aria-describedby"]?.split(/\s+/) ?? []), hintId, errorId].filter(Boolean))].join(" ") || undefined;
 
   const control = isValidElement(children)
     ? cloneElement(children, {
         id: controlId,
         "aria-describedby": describedBy,
-        "aria-invalid": Boolean(error) || undefined,
+        "aria-invalid": Boolean(error) || children.props["aria-invalid"],
       })
     : children;
 

@@ -24,8 +24,10 @@ export default function Toast({ toast, onDismiss }: { toast: ToastMessage | null
 
   return (
     <>
-      <LiveRegion>{toast?.tone === "info" ? toast.text : ""}</LiveRegion>
-      <LiveRegion politeness="assertive">{toast?.tone === "error" ? toast.text : ""}</LiveRegion>
+      <div data-modal-announcement>
+        <LiveRegion>{toast?.tone === "info" ? toast.text : ""}</LiveRegion>
+        <LiveRegion politeness="assertive">{toast?.tone === "error" ? toast.text : ""}</LiveRegion>
+      </div>
       {toast && (
         <div className={`toast toast-${toast.tone}`} data-testid="toast">
           <span>{toast.text}</span>

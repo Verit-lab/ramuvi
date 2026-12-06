@@ -16,6 +16,7 @@ import {
   type TimerState,
 } from "@/lib/timer-api";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalKeyboard } from "@/lib/use-modal-keyboard";
 import {
   effectiveTimerStatus,
   formatTimer,
@@ -58,7 +59,8 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
   // Automatically compact finished timers; the professor can expand the preview.
   // Running/paused timers stay expanded by default, without changing timer state.
   const [previewChoice, setPreviewChoice] = useState<{ timerId: string; collapsed: boolean } | null>(null);
-  useBodyScrollLock(focusOpen);
+  const focusDialogRef = useRef<HTMLDivElement>(null);
+  const minimizeRef = useRef<HTMLButtonElement>(null);
   const [openFocusOnStart, setOpenFocusOnStart] = useState(true);
   const [alerts, setAlerts] = useState({ five: true, one: true, end: true });
   const previousSample = useRef<{id: string; remaining: number} | null>(null);
@@ -89,18 +91,9 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (!focusOpen) return;
-
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFocusOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [focusOpen]);
+  const focusVisible = focusOpen && Boolean(timer);
+  useBodyScrollLock(focusVisible);
+  useModalKeyboard(focusVisible, () => setFocusOpen(false), focusDialogRef, minimizeRef);
 
   const timerId = timer?.id;
   const timerStatus = timer?.status;
@@ -554,6 +547,8 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
 
       {focusOpen && timer && (
         <div
+          ref={focusDialogRef}
+          tabIndex={-1}
           className="timer-focus-overlay"
           role="dialog"
           aria-modal="true"
@@ -571,6 +566,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
               type="button"
               className="button ghost"
               onClick={() => setFocusOpen(false)}
+              ref={minimizeRef}
               aria-label="Minimizar temporizador"
             >
               Minimizar ×

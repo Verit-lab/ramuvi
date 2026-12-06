@@ -207,10 +207,14 @@ test("Arena tool drawer is modal, keyboard dismissible, focus-contained and mobi
 
   assert.match(drawer, /role="dialog"/);
   assert.match(drawer, /aria-modal="true"/);
-  assert.match(drawer, /event\.key === "Escape"/);
-  assert.match(drawer, /event\.key !== "Tab"/);
-  assert.match(drawer, /drawerRef\.current\?\.querySelectorAll<HTMLElement>/);
-  assert.match(drawer, /openerRef\.current\?\.focus\(\)/);
+  const keyboard = read("lib/use-modal-keyboard.ts");
+  assert.match(drawer, /useModalKeyboard\(open, .*drawerRef, closeButtonRef\)/);
+  assert.match(keyboard, /event\.key === "Escape"/);
+  assert.match(keyboard, /event\.key !== "Tab"/);
+  assert.match(keyboard, /focusableItems\(dialog\)/);
+  assert.match(keyboard, /opener\.focus/);
+  assert.match(keyboard, /topLayer\(\) === layer/);
+  assert.match(keyboard, /sibling\.setAttribute\("inert"/);
   assert.match(drawer, /ref=\{drawerRef\}/);
   assert.match(css, /@media \(max-width: 48rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);

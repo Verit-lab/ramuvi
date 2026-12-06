@@ -2279,3 +2279,157 @@ test("Arena I05.4: reconnect preserves an unpublished poll draft while blocking 
   await expect(question).toBeVisible();
   await expect(question).toHaveValue("Rascunho preservado na reconexão");
 });
+
+test("Transversal I05.6: menu keyboard exit, modal background isolation and mandatory reauthentication", async ({page})=>{
+  const classroom=await mockTeacher(page);
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/auth/login",r=>r.fulfill({json:{username:"Professor de teste",role:"TEACHER"}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=turma&turma="+classroom.id+"&aba=atividades");
+  const importer=page.getByRole("button",{name:"Importar",exact:true});
+  await importer.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem",{name:/Colar JSON/})).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Copiar de outra turma"})).toBeFocused();
+  await importer.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem",{name:/Importar arquivo/})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(importer).toBeFocused();
+  await importer.click();
+  await page.getByRole("menuitem",{name:/Colar JSON/}).click();
+  const modal=page.getByRole("dialog",{name:"Colar JSON da atividade"});
+  await expect(modal).toBeVisible();
+  expect(await importer.evaluate(el=>Boolean(el.closest('[inert]')))).toBe(true);
+  await modal.evaluate(el=>{(el as HTMLElement).focus();});
+  await page.keyboard.press("Shift+Tab");
+  expect(await modal.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  for(let i=0;i<8;i++){
+    await page.keyboard.press("Tab");
+    expect(await modal.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  }
+  const input=modal.getByRole("textbox");
+  await input.fill("{\"draft\":true}");
+  await page.evaluate(()=>window.dispatchEvent(new Event("arena-auth-required")));
+  const login=page.getByRole("dialog",{name:"Entre de novo para continuar"});
+  await expect(login).toBeVisible();
+  const username=login.getByLabel("Usuário");
+  await expect(username).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(login).toBeVisible();
+  expect(await modal.evaluate(el=>Boolean(el.closest('[inert]')))).toBe(true);
+  await username.fill("qa");
+  await login.getByLabel("Senha",{exact:true}).fill("senha-qa");
+  await login.getByRole("button",{name:"Entrar",exact:true}).click();
+  await expect(login).toHaveCount(0);
+  await expect(modal).toBeVisible();
+  await expect(input).toHaveValue("{\"draft\":true}");
+  expect(await modal.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(importer).toBeFocused();
+  expect(await importer.evaluate(el=>Boolean(el.closest('[inert]')))).toBe(false);
+});
+
+test("Transversal I05.6: Timer nested overlay owns Escape and preserves the drawer", async ({page})=>{
+  const classroom=await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222",stamp=new Date().toISOString();
+  await page.route("**/api/sessions/"+id+"/timers",r=>r.fulfill({json:[{id:"timer-qa",sessionId:id,title:"Timer QA",status:"READY",durationSeconds:600,remainingSeconds:600,createdAt:stamp,updatedAt:stamp}]}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Timer",exact:true}).click();
+  const drawer=page.getByRole("dialog",{name:"Timer",exact:true});
+  const full=drawer.getByRole("button",{name:/Tela cheia/});
+  await expect(full).toBeVisible();
+  await full.click();
+  const overlay=page.getByRole("dialog",{name:"Temporizador Timer QA"});
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole("button",{name:"Minimizar temporizador"})).toBeFocused();
+  for(let i=0;i<8;i++){
+    await page.keyboard.press("Tab");
+    expect(await overlay.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(overlay).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await expect(full).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  expect(await page.locator("body").evaluate(el=>el.style.overflow)).not.toBe("hidden");
+});
+
+test("Transversal I05.6: sharing cannot close or duplicate its one-time link while generation is pending",async({page,allowedBrowserErrors})=>{
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  await mockTeacher(page);
+  const stamp="2026-12-06T00:00:00Z";
+  const resource={id:"r-share-qa",title:"Material compartilhável QA",summary:"Descrição de teste",subject:"Tecnologia",tags:[],language:"pt-BR",sourceType:"MANUAL",format:"MARKDOWN",revision:1,updatedAt:stamp,createdAt:stamp,archivedAt:null,outline:[],body:"# Material QA"};
+  await page.route("**/api/teacher/capabilities",r=>r.fulfill({json:{classroomHub:false,librarySharing:true,interactive:false}}));
+  await page.route(/\/api\/library\/resources(?:\?|$)/,r=>r.fulfill({json:[resource]}));
+  await page.route("**/api/library/resources/facets",r=>r.fulfill({json:{subjects:[],tags:[],languages:[]}}));
+  await page.route("**/api/library/resources/r-share-qa/usage",r=>r.fulfill({json:{resourceId:resource.id,currentRevision:1,journeys:[]}}));
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  let writes=0,release:()=>void=()=>{};
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/api/library/resources/r-share-qa/shares",async r=>{
+    if(r.request().method()==="GET")return r.fulfill({json:[]});
+    writes++;await gate;
+    return r.fulfill({json:{id:"share-qa",permission:"VIEW",label:null,createdAt:stamp,expiresAt:"2026-12-20T00:00:00Z",revision:1,token:"qa-token",path:"/learn/library/shared#qa-token"}});
+  });
+  await page.route("**/api/library/shares/qr",r=>r.fulfill({status:503,json:{message:"QR indisponível"}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach");
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Biblioteca"}).click();
+  await page.getByRole("button",{name:/Material compartilhável QA.*Descrição de teste/}).click();
+  const opener=page.getByRole("button",{name:/Ações do material/});
+  await opener.click();await page.getByTestId("library-share-open").click();
+  const dialog=page.getByTestId("library-share-dialog");
+  await expect(dialog).toBeVisible();
+  const generate=dialog.getByRole("button",{name:"Gerar link"});
+  await generate.click();
+  await expect.poll(()=>writes).toBe(1);
+  await expect(dialog.getByRole("button",{name:"Fechar compartilhamento"})).toBeDisabled();
+  await expect(dialog.getByRole("button",{name:"Cancelar",exact:true})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  await expect(dialog.getByRole("button",{name:"Gerando..."})).toBeDisabled();
+  release();
+  await expect(dialog.getByTestId("library-share-link")).toHaveValue(/qa-token$/);
+  await expect(dialog.getByRole("button",{name:"Fechar compartilhamento"})).toBeEnabled();
+  expect(writes).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("Transversal I05.6: session preference waits for verification after an ambiguous write",async({page,allowedBrowserErrors})=>{
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  await mockTeacher(page);
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/integrations/microsoft/readiness",r=>r.fulfill({json:{delegatedOAuthConfigured:false,applicationCredentialsConfigured:false}}));
+  await page.route("**/api/integrations/notion/readiness",r=>r.fulfill({json:{configured:false}}));
+  await page.route("**/api/health/ready",r=>r.fulfill({json:{status:"UP",database:"UP",version:"0.14.0",buildSha:"qa"}}));
+  let reads=0,writes=0,minutes=60;
+  await page.route("**/api/teacher/preferences",r=>{
+    if(r.request().method()==="GET"){reads++;return r.fulfill({json:{sessionTimeoutMinutes:minutes,defaultSessionTimeoutMinutes:60}});}
+    writes++;minutes=r.request().postDataJSON().sessionTimeoutMinutes;
+    return r.fulfill({status:503,json:{message:"Resposta perdida"}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach");
+  await page.getByRole("button",{name:"Abrir menu do professor"}).click();
+  await page.getByRole("menuitem",{name:"Configurações",exact:true}).click();
+  const preference=page.getByLabel("Encerrar o acesso após inatividade");
+  await expect(preference).toHaveValue("60");
+  await preference.selectOption("120");
+  await expect(preference).toBeDisabled();
+  await expect(page.getByText("Não foi possível confirmar a alteração. Consulte a preferência atual antes de tentar novamente.",{exact:true})).toBeVisible();
+  expect(writes).toBe(1);expect(reads).toBe(1);
+  await page.getByRole("button",{name:"Consultar preferência novamente"}).click();
+  await expect(preference).toHaveValue("120");
+  await expect(preference).toBeEnabled();
+  expect(writes).toBe(1);expect(reads).toBe(2);
+});
