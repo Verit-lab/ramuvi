@@ -29,7 +29,9 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--lp-canvas);
+  background: radial-gradient(ellipse 58rem 42rem at 85% 0%,
+    color-mix(in srgb, var(--lp-petrol-tint) 42%, var(--lp-canvas)),
+    var(--lp-canvas) 100%);
   color: var(--lp-ink);
   font-size: 1rem;
   line-height: 1.6;
@@ -782,7 +784,8 @@
 .hero { align-items: start; gap: clamp(1.25rem, 3vw, 2.5rem); padding-block: clamp(1.75rem, 5vw, 4rem); }
 .heroCopy { min-width: 0; }
 .heroHint { margin-top: .75rem; }
-.quickJoin { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 1rem; min-width: 0; }
+/* Keep the session form distinct without making it another framed page section. */
+.quickJoin { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .9rem 0 0; min-width: 0; border: 0; border-top: 1px solid var(--lp-line); border-radius: 0; background: transparent; }
 .codeRow { min-width: 0; }
 .codeSubmit { flex: 1 1 auto; white-space: normal; }
 .productStory { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
@@ -795,7 +798,14 @@
 .storySteps { list-style: none; margin: .25rem 0; padding: 0; display: grid; gap: 0; }
 .storySteps li { display: flex; align-items: center; gap: .65rem; padding-block: .45rem; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); font-size: .875rem; }
 .storySteps li span { border: 0; padding: 0; color: var(--lp-navy-muted); font-variant-numeric: tabular-nums; }
-.storyConnector { min-height: 2rem; }
+/* Teach and Learn are consecutive stages of a single illustrated experience. */
+.storyCardTeach { border-radius: 1rem 1rem .375rem .375rem; }
+.storyCardLearn { border-radius: .375rem .375rem 1rem 1rem; }
+.storyConnector { min-height: 2.75rem; gap: .5rem; }
+.storyConnector::before, .storyConnector::after {
+  content: ""; flex: 1; max-width: 3.5rem; height: 1px;
+  background: var(--lp-line-strong);
+}
 .storyCaption { margin-top: .65rem; text-align: left; }
 .storyCardTeach .envLink, .storyCardLearn .envLink { min-height: 44px; width: fit-content; padding: 0 .85rem; margin-top: .25rem; font-size: .875rem; }
 .page .storyCardTeach .envLink { background: var(--lp-navy-ink); color: var(--lp-navy); }
@@ -817,13 +827,20 @@
 .trailText small { color: var(--lp-muted); font-size: .75rem; }
 .trailConnector { position: absolute; bottom: -1rem; left: 0; width: 100%; height: 1rem; stroke: var(--lp-line-strong); stroke-width: 1.5; pointer-events: none; }
 .trailStep:nth-child(even) .trailConnector { transform: scaleX(-1); }
-.flow { border-top: 1px solid var(--lp-line); padding-top: clamp(1.75rem, 4vw, 3rem); }
-.phases { margin-top: 1rem; }
-.phase { padding-block: .9rem; }
+/* One shared rhythm instead of separate bordered panels. */
+.flow { padding-top: clamp(1rem, 2.5vw, 2rem); }
+.phases { margin-top: 1.25rem; border-top: 1px solid var(--lp-line); gap: .5rem clamp(1rem, 3vw, 2rem); }
+.phase { padding: .9rem 0; border-bottom: 0; }
+@media (min-width: 52rem) {
+  .phase + .phase { border-left: 0; }
+}
+@media (max-width: 51.99rem) {
+  .phase + .phase { border-top: 1px solid var(--lp-line); }
+}
 .phaseName { margin-bottom: .35rem; font-size: 1.2rem; align-items: center; }
 .phaseIndex { transform: none; }
 .phaseDescription { font-size: .9375rem; }
-.faq { margin-top: clamp(1.75rem, 4vw, 3rem); padding-top: clamp(1.5rem, 3vw, 2rem); gap: 1rem 2rem; }
+.faq { margin-top: clamp(2rem, 5vw, 4rem); padding-top: 0; border-top: 0; gap: 1rem 2rem; }
 .faqItem summary { min-height: 44px; padding: .6rem 0; font-size: .95rem; line-height: 1.45; }
 .footerInner { padding-block: 1rem; gap: .25rem 1rem; font-size: .85rem; }
 .footerNav { gap: 0 .75rem; }

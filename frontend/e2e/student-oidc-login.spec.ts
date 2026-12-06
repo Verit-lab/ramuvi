@@ -38,6 +38,19 @@ test("v0.12 / I1: login OIDC usa apenas links de provedores conhecidos", async (
   await expect(page.getByRole("link", { name: "Continuar com Microsoft" })).toHaveCount(0);
 });
 
+test("Microsoft institucional: exibe somente o provedor configurado e mantém ingresso por código", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({ status: 401 }));
+  await page.route("**/api/student-account/providers", route => route.fulfill({
+    status: 200, json: [{ id: "microsoft", name: "Microsoft", path: "/api/student-oidc/authorization/microsoft" }],
+  }));
+  await page.goto("/learn");
+  await expect(page.getByRole("link", { name: "Continuar com Microsoft" }))
+    .toHaveAttribute("href", "/api/student-oidc/authorization/microsoft");
+  await expect(page.getByRole("link", { name: "Continuar com Google" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
+    .toHaveAttribute("href", "/join");
+});
+
 test("v0.12 / I1: conta verificada não libera matrícula sem convite", async ({ page }) => {
   await page.route("**/api/student-account/providers", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
