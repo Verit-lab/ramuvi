@@ -161,14 +161,43 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
         exerciseTeamFlow(count, null);
     }
 
+    // Opt-in only; duration is bounded and ordinary CI keeps its fast functional gate.
+    private static int soakSeconds() {
+        String setting = System.getenv().getOrDefault("RAMUVI_TEAMS_SOAK_SECONDS", "0");
+        if (!setting.matches("(?:0|[1-9][0-9]{0,4})")) throw new IllegalArgumentException("Soak seconds must be 0..14400");
+        int seconds = Integer.parseInt(setting);
+        if (seconds > 14400 || (seconds > 0 && seconds < 10)) throw new IllegalArgumentException("Soak seconds must be 0 or 10..14400");
+        return seconds;
+    }
+
+    // Aggregate counters for this class's isolated database, not per-classroom/query attribution.
+    private long[] databaseCounters() throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection(SharedPostgres.jdbcUrl(SessionTeamsHttpIT.class), SharedPostgres.username(), SharedPostgres.password());
+             var statement = connection.createStatement();
+             var result = statement.executeQuery("select xact_commit,xact_rollback,blks_read,blks_hit,tup_returned,tup_fetched,temp_bytes,deadlocks from pg_stat_database where datname=current_database()")) {
+            assertThat(result.next()).isTrue();
+            long[] counts = new long[8];
+            for (int i=0;i<counts.length;i++) counts[i]=result.getLong(i+1);
+            return counts;
+        }
+    }
+
     @Test
     void twoConcurrentClassroomsOfSixtyKeepPrivateAndPublicProjectionsIsolated() throws Exception {
+        int seconds = soakSeconds();
+        var before = seconds > 0 ? databaseCounters() : null;
         var bothReady = new java.util.concurrent.CyclicBarrier(2);
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var first = pool.submit(() -> { exerciseTeamFlow(60, bothReady); return null; });
             var second = pool.submit(() -> { exerciseTeamFlow(60, bothReady); return null; });
-            first.get(120, java.util.concurrent.TimeUnit.SECONDS);
-            second.get(120, java.util.concurrent.TimeUnit.SECONDS);
+            first.get(120L+seconds, java.util.concurrent.TimeUnit.SECONDS);
+            second.get(120L+seconds, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        if (before != null) {
+            long[] after=databaseCounters();
+            for(int i=0;i<after.length;i++) after[i]-=before[i];
+            System.out.printf("TEAMS_SOAK_DB_SCOPE=ISOLATED_TEST_DATABASE xact_commit=%d xact_rollback=%d blks_read=%d blks_hit=%d tup_returned=%d tup_fetched=%d temp_bytes=%d deadlocks=%d%n",after[0],after[1],after[2],after[3],after[4],after[5],after[6],after[7]);
+            assertThat(after[7]).isZero();
         }
         System.out.println("TEAMS_CONCURRENT_PASS classrooms=2 participants=120 teachers=2 projectors=2");
     }
@@ -277,14 +306,17 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                 String roundsSetting = System.getenv().getOrDefault("RAMUVI_TEAMS_BENCH_ROUNDS", "1");
                 if (!roundsSetting.matches("(?:[1-9]|1[0-9]|20)")) throw new IllegalArgumentException("Benchmark rounds must be 1..20");
                 int rounds = Integer.parseInt(roundsSetting);
-                if (rounds > 1) {
+                int duration = bothReady != null ? soakSeconds() : 0;
+                if (rounds > 1 || duration > 0) {
                     var os = (com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean();
                     var memory = java.lang.management.ManagementFactory.getMemoryMXBean();
                     long cpuStart = os.getProcessCpuTime(), heapStart = memory.getHeapMemoryUsage().getUsed();
                     long gcStart = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
                     long elapsedStart = System.nanoTime(), heapMax = heapStart;
                     var samples = new java.util.ArrayList<Long>();
-                    for (int wave = 0; wave < rounds; wave++) {
+                    long deadline = elapsedStart + java.util.concurrent.TimeUnit.SECONDS.toNanos(duration);
+                    int completed = 0;
+                    while (duration > 0 ? System.nanoTime() < deadline : completed < rounds) {
                         var tasks = new java.util.ArrayList<java.util.concurrent.Future<Long>>();
                         for (int i = 0; i < count; i++) {
                             final int index = i;
@@ -302,11 +334,17 @@ class SessionTeamsHttpIT extends OidcHttpSupport {
                         for (var task : tasks) samples.add(task.get(15, java.util.concurrent.TimeUnit.SECONDS));
                         heapMax = Math.max(heapMax, memory.getHeapMemoryUsage().getUsed());
                         teacherSocket.send("{\"type\":\"PING\"}"); teacherSocket.await("PONG");
+                        completed++;
+                        if (duration > 0) {
+                            long remaining = deadline-System.nanoTime();
+                            if (remaining > 0) java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(remaining,java.util.concurrent.TimeUnit.SECONDS.toNanos(5)));
+                        }
                     }
+                    assertThat(completed).isPositive();
                     samples.sort(Long::compareTo);
                     long gcEnd = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
-                    System.out.printf("TEAMS_WAVES count=%d parallel=%s rounds=%d samples=%d p50_ms=%d p95_ms=%d p99_ms=%d wall_ms=%d process_cpu_ms=%d heap_start_bytes=%d heap_sample_max_bytes=%d gc_count_delta=%d%n",
-                            count, bothReady != null, rounds, samples.size(), samples.get((int)Math.ceil(samples.size()*.50)-1), samples.get((int)Math.ceil(samples.size()*.95)-1), samples.get((int)Math.ceil(samples.size()*.99)-1), (System.nanoTime()-elapsedStart)/1_000_000, (os.getProcessCpuTime()-cpuStart)/1_000_000, heapStart, heapMax, gcEnd-gcStart);
+                    System.out.printf("TEAMS_WAVES count=%d parallel=%s rounds=%d soak_requested_seconds=%d samples=%d p50_ms=%d p95_ms=%d p99_ms=%d wall_ms=%d process_cpu_ms=%d heap_start_bytes=%d heap_sample_max_bytes=%d gc_count_delta=%d%n",
+                            count, bothReady != null, completed, duration, samples.size(), samples.get((int)Math.ceil(samples.size()*.50)-1), samples.get((int)Math.ceil(samples.size()*.95)-1), samples.get((int)Math.ceil(samples.size()*.99)-1), (System.nanoTime()-elapsedStart)/1_000_000, (os.getProcessCpuTime()-cpuStart)/1_000_000, heapStart, heapMax, gcEnd-gcStart);
                 }
                 teacherSocket.send("{\"type\":\"PING\"}");
                 teacherSocket.await("PONG");
