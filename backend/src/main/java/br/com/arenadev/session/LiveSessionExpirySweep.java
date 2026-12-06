@@ -1,5 +1,6 @@
 package br.com.arenadev.session;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -29,7 +30,7 @@ public class LiveSessionExpirySweep {
             try {
                 service.expireIfDue(id, now);
             } catch (RuntimeException error) {
-                log.warn("Não foi possível encerrar sessão ao vivo vencida {}", id, error);
+                InternalFailureLog.warn(log, "Não foi possível encerrar sessão ao vivo vencida " + id, error);
             }
         }
     }

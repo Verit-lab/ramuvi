@@ -1,5 +1,6 @@
 package br.com.arenadev.submission;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -28,7 +29,7 @@ public class SubmissionDeadlineSweep {
                 deadlines.expireIfDue(id);
             } catch (RuntimeException error) {
                 // Never abort the whole sweep because one attempt failed.
-                log.warn("Não foi possível finalizar tentativa vencida {}", id, error);
+                InternalFailureLog.warn(log, "Não foi possível finalizar tentativa vencida " + id, error);
             }
         }
     }

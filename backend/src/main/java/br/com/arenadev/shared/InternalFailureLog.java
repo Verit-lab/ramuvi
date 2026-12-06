@@ -9,6 +9,15 @@ public final class InternalFailureLog {
     private InternalFailureLog() {}
 
     public static void record(Logger log, Throwable failure) {
+        log.error("Falha interna não tratada {}", diagnostic(failure));
+    }
+
+    /** Operation must be a trusted description, never a request or exception payload. */
+    public static void warn(Logger log, String operation, Throwable failure) {
+        log.warn("{} {}", operation, diagnostic(failure));
+    }
+
+    private static String diagnostic(Throwable failure) {
         Throwable root = failure;
         // Bound traversal even for a malformed or cyclic cause chain.
         for (int i = 0; i < 16 && root.getCause() != null && root.getCause() != root; i++) {
@@ -21,7 +30,6 @@ public final class InternalFailureLog {
                 break;
             }
         }
-        log.error("Falha interna não tratada type={} cause={} location={}",
-                failure.getClass().getName(), root.getClass().getName(), location);
+        return "type=" + failure.getClass().getName() + " cause=" + root.getClass().getName() + " location=" + location;
     }
 }

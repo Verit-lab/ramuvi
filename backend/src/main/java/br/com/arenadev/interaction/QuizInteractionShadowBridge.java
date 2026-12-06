@@ -1,5 +1,6 @@
 package br.com.arenadev.interaction;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,11 +52,7 @@ public class QuizInteractionShadowBridge {
                 }
             } catch (RuntimeException error) {
                 recordFailure(quizRoundId, error);
-                log.warn(
-                        "Quiz shadow synchronization failed without affecting legacy Quiz. quizRoundId={}",
-                        quizRoundId,
-                        error
-                );
+                InternalFailureLog.warn(log, "Quiz shadow synchronization failed without affecting legacy Quiz. quizRoundId=" + quizRoundId, error);
             }
         };
 
@@ -86,11 +83,7 @@ public class QuizInteractionShadowBridge {
                     comparison.legacy().responseCount()
             );
         } catch (RuntimeException error) {
-            log.warn(
-                    "Quiz shadow observation could not be persisted. quizRoundId={}",
-                    quizRoundId,
-                    error
-            );
+            InternalFailureLog.warn(log, "Quiz shadow observation could not be persisted. quizRoundId=" + quizRoundId, error);
         }
     }
 
@@ -102,11 +95,7 @@ public class QuizInteractionShadowBridge {
                     shadowError
             );
         } catch (RuntimeException observationError) {
-            log.warn(
-                    "Quiz shadow failure observation could not be persisted. quizRoundId={}",
-                    quizRoundId,
-                    observationError
-            );
+            InternalFailureLog.warn(log, "Quiz shadow failure observation could not be persisted. quizRoundId=" + quizRoundId, observationError);
         }
     }
 

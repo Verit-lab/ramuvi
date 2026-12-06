@@ -4,6 +4,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,28 +34,37 @@ public class HealthController {
     }
 
     @GetMapping({"", "/ready"})
-    public Map<String, Object> readiness() {
-        Integer database = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-        return Map.of(
-                "status", "UP",
-                "application", "ramuvi-api",
-                "check", "readiness",
-                "database", database != null && database == 1 ? "UP" : "DOWN",
-                "buildSha", buildSha,
-                "version", version,
-                "timestamp", OffsetDateTime.now().toString()
-        );
+    public ResponseEntity<Map<String, Object>> readiness() {
+        boolean databaseUp;
+        try {
+            databaseUp = Integer.valueOf(1).equals(jdbcTemplate.queryForObject("SELECT 1", Integer.class));
+        } catch (DataAccessException unavailable) {
+            // Public probe: never expose connection strings, driver errors or query details.
+            databaseUp = false;
+        }
+        String status = databaseUp ? "UP" : "DOWN";
+        return ResponseEntity.status(databaseUp ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
+                .cacheControl(CacheControl.noStore())
+                .body(Map.of(
+                        "status", status,
+                        "application", "ramuvi-api",
+                        "check", "readiness",
+                        "database", status,
+                        "buildSha", buildSha,
+                        "version", version,
+                        "timestamp", OffsetDateTime.now().toString()
+                ));
     }
 
     @GetMapping("/live")
-    public Map<String, Object> liveness() {
-        return Map.of(
+    public ResponseEntity<Map<String, Object>> liveness() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
                 "status", "UP",
                 "application", "ramuvi-api",
                 "check", "liveness",
                 "buildSha", buildSha,
                 "version", version,
                 "timestamp", OffsetDateTime.now().toString()
-        );
+        ));
     }
 }

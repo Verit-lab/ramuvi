@@ -32,42 +32,23 @@ public class LoginRateLimitService {
     public Decision beforeAttempt(String key) {
         Instant now = clock.instant();
         cleanupIfNeeded(now);
-        AttemptBucket bucket = buckets.get(key);
-        if (bucket == null) return Decision.permit();
-
-        synchronized (bucket) {
-            if (bucket.blockedUntil != null && now.isBefore(bucket.blockedUntil)) {
-                return Decision.deny(secondsUntil(now, bucket.blockedUntil));
-            }
-            if (bucket.blockedUntil != null && !now.isBefore(bucket.blockedUntil)) {
-                buckets.remove(key, bucket);
-                return Decision.permit();
-            }
-            if (bucket.windowStartedAt != null && !now.isBefore(bucket.windowStartedAt.plus(window))) {
-                buckets.remove(key, bucket);
-                return Decision.permit();
-            }
-            return Decision.permit();
+        AttemptBucket bucket = buckets.computeIfPresent(key,
+                (ignored, current) -> expired(current, now) ? null : current);
+        if (bucket != null && bucket.blockedUntil() != null) {
+            return Decision.deny(secondsUntil(now, bucket.blockedUntil()));
         }
+        return Decision.permit();
     }
 
     public void recordFailure(String key) {
         Instant now = clock.instant();
-        buckets.compute(key, (ignored, existing) -> {
-            AttemptBucket bucket = existing == null ? new AttemptBucket() : existing;
-            synchronized (bucket) {
-                if (bucket.blockedUntil != null && now.isBefore(bucket.blockedUntil)) return bucket;
-                if (bucket.windowStartedAt == null || !now.isBefore(bucket.windowStartedAt.plus(window))) {
-                    bucket.windowStartedAt = now;
-                    bucket.failures = 0;
-                    bucket.blockedUntil = null;
-                }
-                bucket.failures += 1;
-                if (bucket.failures >= maxFailures) {
-                    bucket.blockedUntil = now.plus(blockDuration);
-                }
-                return bucket;
-            }
+        buckets.compute(key, (ignored, current) -> {
+            if (current != null && current.blockedUntil() != null && !expired(current, now)) return current;
+            boolean reset = current == null || expired(current, now);
+            Instant startedAt = reset ? now : current.windowStartedAt();
+            int failures = reset ? 1 : current.failures() + 1;
+            return new AttemptBucket(startedAt, failures,
+                    failures >= maxFailures ? now.plus(blockDuration) : null);
         });
     }
 
@@ -77,14 +58,16 @@ public class LoginRateLimitService {
 
     private void cleanupIfNeeded(Instant now) {
         if (buckets.size() < CLEANUP_THRESHOLD) return;
-        buckets.entrySet().removeIf(entry -> expired(entry.getValue(), now));
+        // Compare-and-remove the immutable snapshot; never delete a newer failure.
+        buckets.forEach((key, bucket) -> {
+            if (expired(bucket, now)) buckets.remove(key, bucket);
+        });
     }
 
     private boolean expired(AttemptBucket bucket, Instant now) {
-        synchronized (bucket) {
-            if (bucket.blockedUntil != null) return !now.isBefore(bucket.blockedUntil);
-            return bucket.windowStartedAt == null || !now.isBefore(bucket.windowStartedAt.plus(window));
-        }
+        return bucket.blockedUntil() != null
+                ? !now.isBefore(bucket.blockedUntil())
+                : !now.isBefore(bucket.windowStartedAt().plus(window));
     }
 
     private static long secondsUntil(Instant now, Instant until) {
@@ -92,11 +75,8 @@ public class LoginRateLimitService {
         return Math.max(1, seconds);
     }
 
-    private static final class AttemptBucket {
-        private Instant windowStartedAt;
-        private int failures;
-        private Instant blockedUntil;
-    }
+    // Immutable per-key state, changed only by the ConcurrentHashMap operation.
+    private record AttemptBucket(Instant windowStartedAt, int failures, Instant blockedUntil) {}
 
     public record Decision(boolean allowed, long retryAfterSeconds) {
         static Decision permit() { return new Decision(true, 0); }

@@ -1,5 +1,6 @@
 package br.com.arenadev.dynamic;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import br.com.arenadev.activity.Activity;
 import br.com.arenadev.draw.DrawProtocolGuard;
 import br.com.arenadev.activity.ActivityQuestion;
@@ -917,7 +918,7 @@ public class MechanicsService {
                 .map(json -> {
                     try { return objectMapper.readValue(json, klass); }
                     catch (RuntimeException ex) {
-                        log.warn("Unreadable {} state for session {}; using the empty state.", type, sessionId, ex);
+                        InternalFailureLog.warn(log, "Unreadable " + type + " state for session " + sessionId + "; using the empty state.", ex);
                         return fallback;
                     }
                 }).orElse(fallback);
@@ -938,7 +939,7 @@ public class MechanicsService {
     private <T> T readJson(String value, TypeReference<T> type, T fallback) {
         try { return objectMapper.readValue(value, type); }
         catch (RuntimeException ex) {
-            log.warn("Unreadable stored JSON ({}); using the default.", type.getType(), ex);
+            InternalFailureLog.warn(log, "Unreadable stored JSON; using the default.", ex);
             return fallback;
         }
     }

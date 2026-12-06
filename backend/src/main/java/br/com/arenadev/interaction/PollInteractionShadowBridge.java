@@ -1,5 +1,6 @@
 package br.com.arenadev.interaction;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,11 +53,7 @@ public class PollInteractionShadowBridge {
                 }
             } catch (RuntimeException error) {
                 recordFailure(pollRoundId, error);
-                log.warn(
-                        "Poll shadow synchronization failed without affecting legacy Poll. pollRoundId={}",
-                        pollRoundId,
-                        error
-                );
+                InternalFailureLog.warn(log, "Poll shadow synchronization failed without affecting legacy Poll. pollRoundId=" + pollRoundId, error);
             }
         };
 
@@ -89,11 +86,7 @@ public class PollInteractionShadowBridge {
                     comparison.legacy().responseCount()
             );
         } catch (RuntimeException error) {
-            log.warn(
-                    "Poll shadow observation could not be persisted. pollRoundId={}",
-                    pollRoundId,
-                    error
-            );
+            InternalFailureLog.warn(log, "Poll shadow observation could not be persisted. pollRoundId=" + pollRoundId, error);
         }
     }
 
@@ -105,11 +98,7 @@ public class PollInteractionShadowBridge {
                     shadowError
             );
         } catch (RuntimeException observationError) {
-            log.warn(
-                    "Poll shadow failure observation could not be persisted. pollRoundId={}",
-                    pollRoundId,
-                    observationError
-            );
+            InternalFailureLog.warn(log, "Poll shadow failure observation could not be persisted. pollRoundId=" + pollRoundId, observationError);
         }
     }
 

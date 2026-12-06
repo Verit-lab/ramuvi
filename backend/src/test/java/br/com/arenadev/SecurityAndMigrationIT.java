@@ -310,6 +310,8 @@ class SecurityAndMigrationIT {
         assertThat(live.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(live.headers().firstValue("Referrer-Policy")).contains("no-referrer");
         assertThat(ready.statusCode()).isEqualTo(200);
+        assertThat(ready.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(live.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(ready.body()).contains("\"check\":\"readiness\"");
         assertThat(ready.body()).contains("\"database\":\"UP\"");
         assertThat(classrooms.statusCode()).isEqualTo(401);
