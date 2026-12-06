@@ -10,11 +10,12 @@ type Props = {
   subtitle?: string;
   size?: "default" | "wide";
   hideScrollbar?: boolean;
+  closeDisabled?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
 
-export default function ArenaToolDrawer({ open, title, subtitle, size = "default", hideScrollbar = false, onClose, children }: Props) {
+export default function ArenaToolDrawer({ open, title, subtitle, size = "default", hideScrollbar = false, closeDisabled = false, onClose, children }: Props) {
   const drawerRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -23,8 +24,8 @@ export default function ArenaToolDrawer({ open, title, subtitle, size = "default
   // back to the close button while the teacher was typing.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+    onCloseRef.current = () => { if (!closeDisabled) onClose(); };
+  }, [onClose, closeDisabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -79,7 +80,7 @@ export default function ArenaToolDrawer({ open, title, subtitle, size = "default
       className={styles.backdrop}
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !closeDisabled) onClose();
       }}
     >
       <aside
@@ -95,7 +96,7 @@ export default function ArenaToolDrawer({ open, title, subtitle, size = "default
             <h2 id="arena-tool-title">{title}</h2>
             {subtitle ? <p>{subtitle}</p> : null}
           </div>
-          <DialogCloseButton ref={closeButtonRef} onClick={onClose} label="Fechar ferramenta" />
+          <DialogCloseButton ref={closeButtonRef} disabled={closeDisabled} onClick={onClose} label="Fechar ferramenta" />
         </header>
         <div
           className={`${styles.content} ${hideScrollbar ? styles.scrollbarHidden : ""}`}

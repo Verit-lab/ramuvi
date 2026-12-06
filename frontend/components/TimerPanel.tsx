@@ -3,12 +3,11 @@
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import RamuviMark from "@/components/brand/RamuviMark";
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelTimer,
   createTimer,
   extendTimer,
-  fetchTimerState,
   finishTimer,
   pauseTimer,
   resumeTimer,
@@ -33,6 +32,10 @@ type Props = {
   state: TimerState;
   onStateChange: (state: TimerState) => void;
   notify: Notify;
+  syncStatus: "loading" | "ready" | "error";
+  refreshTimer: () => Promise<void>;
+  canRetry: boolean;
+  onBusyChange: (busy:boolean) => void;
   sound: { enabled: boolean; toggle: () => void; unlock: (arm?: boolean) => void };
 };
 
@@ -42,11 +45,14 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação do Timer.";
 }
 
-export default function TimerPanel({ sessionId, state, onStateChange, notify, sound }: Props) {
+export default function TimerPanel({ sessionId, state, onStateChange, notify, sound, syncStatus, refreshTimer, canRetry, onBusyChange }: Props) {
   const [title, setTitle] = useState("Atividade cronometrada");
   const [instructions, setInstructions] = useState("");
   const [durationSeconds, setDurationSeconds] = useState(600);
   const [busy, setBusy] = useState(false);
+  const [commandError, setCommandError] = useState("");
+  const commandPending = useRef(false);
+  const blocked = busy || syncStatus !== "ready";
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [focusOpen, setFocusOpen] = useState(false);
   // Automatically compact finished timers; the professor can expand the preview.
@@ -75,26 +81,6 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
   const progress = timer?.durationSeconds
     ? Math.max(0, Math.min(100, (remaining / timer.durationSeconds) * 100))
     : 0;
-
-  const applyFetchedTimer = useEffectEvent((next: TimerState) => {
-    onStateChange(next);
-    setNowMs(Date.now());
-  });
-  const reportFetchError = useEffectEvent((error: unknown) => notify(message(error), "error"));
-
-  useEffect(() => {
-    let active = true;
-    void fetchTimerState(sessionId)
-      .then((next) => {
-        if (active && (!next.timer || next.timer.sessionId === sessionId)) applyFetchedTimer(next);
-      })
-      .catch((error) => {
-        if (active) reportFetchError(error);
-      });
-    return () => {
-      active = false;
-    };
-  }, [sessionId]);
 
   // Sample the clock while the drawer is mounted, including before starting a
   // timer, so a new RUNNING state never inherits a long-stale timestamp.
@@ -140,24 +126,30 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
     action: () => Promise<SessionTimer>,
     options: { openFocus?: boolean; closeFocus?: boolean } = {},
   ) {
-    if (busy) return;
+    if (blocked || commandPending.current) return;
+    commandPending.current = true;
     sound.unlock(true);
-    setBusy(true);
+    setCommandError("");
+    setBusy(true); onBusyChange(true);
     try {
       const next = await action();
       onStateChange({ timer: next });
       if (options.openFocus) setFocusOpen(true);
       if (options.closeFocus) setFocusOpen(false);
     } catch (error) {
-      notify(message(error), "error");
+      setCommandError(message(error));
+      await refreshTimer();
     } finally {
-      setBusy(false);
+      commandPending.current = false;
+      setBusy(false); onBusyChange(false);
     }
   }
 
   async function prepareTimer() {
-    if (busy || durationSeconds < 1) return;
-    setBusy(true);
+    if (blocked || commandPending.current || durationSeconds < 1) return;
+    commandPending.current = true;
+    setCommandError("");
+    setBusy(true); onBusyChange(true);
     try {
       const created = await createTimer(sessionId, {
         title: title.trim() || "Atividade cronometrada",
@@ -168,30 +160,38 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
       setNowMs(Date.now());
       notify(`Timer de ${formatTimer(durationSeconds)} preparado.`);
     } catch (error) {
-      notify(message(error), "error");
+      setCommandError(message(error));
+      await refreshTimer();
     } finally {
-      setBusy(false);
+      commandPending.current = false;
+      setBusy(false); onBusyChange(false);
     }
   }
 
   async function createAndStartTimer() {
-    if (busy || durationSeconds < 1) return;
+    if (blocked || commandPending.current || durationSeconds < 1) return;
+    commandPending.current = true;
     sound.unlock(true);
-    setBusy(true);
+    setCommandError("");
+    setBusy(true); onBusyChange(true);
     try {
       const created = await createTimer(sessionId, {
         title: title.trim() || "Atividade cronometrada",
         instructions: instructions.trim() || undefined,
         durationSeconds,
       });
+      // Creation is already committed even if the next command fails.
+      onStateChange({ timer: created });
       const running = await startTimer(sessionId, created.id);
       onStateChange({ timer: running });
       setNowMs(Date.now());
       if (openFocusOnStart) setFocusOpen(true);
     } catch (error) {
-      notify(message(error), "error");
+      setCommandError(message(error));
+      await refreshTimer();
     } finally {
-      setBusy(false);
+      commandPending.current = false;
+      setBusy(false); onBusyChange(false);
     }
   }
 
@@ -227,7 +227,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
         {timer.status === "READY" && (
           <button
             className="button primary"
-            disabled={busy}
+            disabled={blocked}
             onClick={() =>
               void execute(() => startTimer(sessionId, timer.id), {
                 openFocus: openFocusOnStart,
@@ -241,7 +241,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
         {timer.status === "RUNNING" && remaining > 0 && (
           <button
             className="button"
-            disabled={busy}
+            disabled={blocked}
             onClick={() => void execute(() => pauseTimer(sessionId, timer.id))}
           >
             <InterfaceSymbol icon="pause" size={18} /> Pausar
@@ -251,7 +251,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
         {timer.status === "PAUSED" && (
           <button
             className="button primary"
-            disabled={busy}
+            disabled={blocked}
             onClick={() => void execute(() => resumeTimer(sessionId, timer.id))}
           >
             <InterfaceSymbol icon="play" size={18} /> Retomar
@@ -262,28 +262,28 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
           <>
             <button
               className="button ghost"
-              disabled={busy}
+              disabled={blocked}
               onClick={() => void execute(() => extendTimer(sessionId, timer.id, 30))}
             >
               +30 s
             </button>
             <button
               className="button ghost"
-              disabled={busy}
+              disabled={blocked}
               onClick={() => void execute(() => extendTimer(sessionId, timer.id, 60))}
             >
               +1 min
             </button>
             <button
               className="button ghost"
-              disabled={busy}
+              disabled={blocked}
               onClick={() => void execute(() => extendTimer(sessionId, timer.id, 300))}
             >
               +5 min
             </button>
             <button
               className="button danger-outline"
-              disabled={busy}
+              disabled={blocked}
               onClick={() =>
                 void execute(() => finishTimer(sessionId, timer.id), {
                   closeFocus: inFocus,
@@ -298,7 +298,7 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
         {(timer.status === "READY" || timer.status === "PAUSED") && !inFocus && (
           <button
             className="button danger-outline"
-            disabled={busy}
+            disabled={blocked}
             onClick={() => void execute(() => cancelTimer(sessionId, timer.id))}
           >
             Cancelar
@@ -315,12 +315,15 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
   }
 
   const showCreate =
-    !timer ||
+    syncStatus === "ready" && (!timer ||
     effectiveStatus === "FINISHED" ||
-    effectiveStatus === "CANCELLED";
+    effectiveStatus === "CANCELLED");
 
   return (
     <div className="stack-lg arena-tab-content timer-workspace">
+      {commandError && <div role="alert" className="arena-sync-notice"><p>Operação não confirmada: {commandError}</p></div>}
+      {syncStatus === "loading" && <p role="status">Consultando temporizador...</p>}
+      {syncStatus === "error" && <div role="alert" className="arena-sync-notice"><p>Não foi possível confirmar o temporizador. Sincronize antes de alterar o estado.</p><button type="button" className="button" disabled={busy || !canRetry} onClick={() => void refreshTimer()}>Sincronizar Timer</button></div>}
       {timer && (
         <section className="timer-active-card">
           <div className="timer-active-toolbar">
@@ -532,14 +535,14 @@ export default function TimerPanel({ sessionId, state, onStateChange, notify, so
             <div className="timer-action-buttons">
               <button
                 className="button ghost"
-                disabled={busy || durationSeconds < 1}
+                disabled={blocked || durationSeconds < 1}
                 onClick={() => void prepareTimer()}
               >
                 Apenas preparar
               </button>
               <button
                 className="button primary large"
-                disabled={busy || durationSeconds < 1}
+                disabled={blocked || durationSeconds < 1}
                 onClick={() => void createAndStartTimer()}
               >
                 {busy ? "Iniciando..." : "Iniciar agora"}

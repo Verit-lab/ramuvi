@@ -107,6 +107,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   const [mechanicsBusy, setMechanicsBusy] = useState(false);
   const publicBaseUrl = useSyncExternalStore(subscribeOrigin, readOrigin, serverOrigin);
   const [realtimeBusy, setRealtimeBusy] = useState(false);
+  const [timerCommandBusy, setTimerCommandBusy] = useState(false);
   const [rankingBusy, setRankingBusy] = useState(false);
   const [loadedLiveFlow, setLiveFlowState] = useState<LiveFlowState | null>(null);
   const sessionId = currentSession?.id;
@@ -189,6 +190,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     rankingState,
     setRankingState,
     realtimeStatus,
+    syncFailures, retrySync, timerSyncStatus, refreshTimer, channels, canRetrySync,
   } = useArenaRealtime({
     sessionId: currentSession?.id,
     notify,
@@ -254,9 +256,12 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     return () => { active = false; };
   }, [sessionId, sessionActivityId]);
 
+  const participantReadRevision = useRef(0);
   async function refreshRealtimeParticipants(sessionId: string) {
+    const revision = ++participantReadRevision.current;
     try {
       const participants = await fetchSessionParticipants(sessionId);
+      if (revision !== participantReadRevision.current) return;
       patch((current) => ({
         ...current,
         sessionParticipants: [
@@ -396,9 +401,11 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
   async function changePresence(participant: SessionParticipant, present: boolean) {
     if (!currentSession || presenceBusyId) return;
+    participantReadRevision.current += 1;
     setPresenceBusyId(participant.id);
     try {
       const updated = await setParticipantPresence(currentSession.id, participant.id, present);
+      participantReadRevision.current += 1;
       patch((current) => ({
         ...current,
         sessionParticipants: current.sessionParticipants.map((item) => item.id === updated.id ? updated : item),
@@ -418,9 +425,11 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
   async function releaseDevice(participant: SessionParticipant) {
     if (!currentSession || presenceBusyId) return;
+    participantReadRevision.current += 1;
     setPresenceBusyId(participant.id);
     try {
       const updated = await releaseParticipantDevice(currentSession.id, participant.id);
+      participantReadRevision.current += 1;
       patch((current) => ({
         ...current,
         sessionParticipants: current.sessionParticipants.map((item) => item.id === updated.id ? updated : item),
@@ -497,7 +506,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
 
   async function changeArenaActivity(nextActivityId: string) {
     if (!currentSession) { setActivityId(nextActivityId); return; }
-    if (mechanicsBusy) return;
+    if (mechanicsBusy || liveFlowBusy) return;
     setMechanicsBusy(true);
     try {
       const runtime = await setArenaActivityApi(
@@ -512,9 +521,6 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
             : session
         ),
       }));
-
-      const flow = await fetchLiveFlow(currentSession.id);
-      setLiveFlowState(flow);
 
       notify(
         nextActivityId
@@ -546,7 +552,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
   async function startPreparedFlow() {
-    if (!currentSession || liveFlowBusy) return;
+    if (!currentSession || liveFlowBusy || mechanicsBusy) return;
     setLiveFlowBusy(true);
     try {
       applyLiveFlowResult(await startLiveFlow(currentSession.id));
@@ -559,7 +565,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
   async function movePreparedFlow(direction: "previous" | "next") {
-    if (!currentSession || liveFlowBusy) return;
+    if (!currentSession || liveFlowBusy || mechanicsBusy) return;
     setLiveFlowBusy(true);
     try {
       const result = direction === "next"
@@ -587,7 +593,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
   async function nextActivityQuestion() {
-    if (!currentSession?.activityId || mechanicsBusy) {
+    if (!currentSession?.activityId || mechanicsBusy || liveFlowBusy) {
       if (!currentSession?.activityId) notify("Selecione uma atividade com questões ou use o modo livre.");
       return;
     }
@@ -609,7 +615,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   }
 
   async function restartActivityQuestions() {
-    if (!currentSession || mechanicsBusy) return;
+    if (!currentSession || mechanicsBusy || liveFlowBusy) return;
     setMechanicsBusy(true);
     try {
       const runtime = await restartArenaQuestionsApi(currentSession.id);
@@ -847,6 +853,8 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
       {panel}
     </QuizModeSwitch>
   );
+  const dynamicUnconfirmed = !canRetrySync || ((activeDynamic === "wordcloud" && channels.wordCloud !== "ready") || (activeDynamic === "poll" && channels.poll !== "ready") || (activeDynamic === "buzzer" && channels.buzzer !== "ready") || (activeDynamic === "quiz" && (channels.quiz !== "ready" || channels.learningCheck !== "ready")) || (activeDynamic === "learning-check" && (channels.learningCheck !== "ready" || channels.quiz !== "ready")));
+  const needsDynamicSync = ["wordcloud","poll","buzzer","quiz","learning-check"].includes(activeDynamic) && dynamicUnconfirmed;
   if (!currentSession) {
     return (
       <div className="arena-setup">
@@ -918,7 +926,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           gestureEnabled={gestureEnabled && activeDynamic === "draw" && Boolean(drawSession.state) &&
             !activeTool && !drawSettingsOpen && !sessionQrOpen && !drawBusy && !currentDrawAttempt &&
             !groupsDirty && !sessionBusy && !scoreBusy && !drawPresentationBusy && !mechanicsBusy &&
-            !realtimeBusy && !rankingBusy && !liveFlowBusy && !presenceBusyId && !projectorControl.pending}
+            !realtimeBusy && !timerCommandBusy && !rankingBusy && !liveFlowBusy && !presenceBusyId && !projectorControl.pending}
           onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}
@@ -974,7 +982,13 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     >
       <div className="arena-cockpit" data-realtime-status={realtimeStatus}>
       <main className="arena-cockpit-main">
+      {!needsDynamicSync && (realtimeStatus !== "online" || syncFailures.length > 0) && <div className="arena-sync-notice" role="status">
+        <div><strong>{realtimeStatus === "online" ? "Sincronização parcial" : realtimeStatus === "connecting" ? "Conectando à sessão" : "Conexão em tempo real interrompida"}</strong>
+        <small>{syncFailures.length ? "Consultas não confirmadas: " + syncFailures.join(", ") + "." : "Os dados exibidos podem estar desatualizados."}</small></div>
+        <button className="button ghost" type="button" disabled={!canRetrySync} onClick={retrySync}>Sincronizar</button>
+      </div>}
 
+      {needsDynamicSync && <section className="arena-sync-notice" aria-label="Estado da dinâmica" role="status"><div><strong>Estado da dinâmica não confirmado</strong><small>Sincronize a sessão antes de iniciar ou alterar a dinâmica.</small></div><button type="button" className="button" disabled={!canRetrySync} onClick={retrySync}>Sincronizar dinâmica</button></section>}
       {activeDynamic === "runbook" && (
         <div className="stack-lg arena-tab-content">
           <div className="arena-activity-strip">
@@ -982,7 +996,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               <span className="eyebrow accent">FONTE DA ARENA</span>
               <strong>{activeActivity?.title ?? "Modo livre"}</strong>
             </div>
-            <select className="select" value={currentSession.activityId ?? ""} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
+            <select className="select" disabled={mechanicsBusy || liveFlowBusy} value={currentSession.activityId ?? ""} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
               <option value="">Modo livre</option>
               {classActivities.map((activity) => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
             </select>
@@ -994,7 +1008,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               <LiveFlowConductor
                 flow={liveFlowState}
                 currentQuestion={currentQuestion}
-                busy={liveFlowBusy}
+                busy={liveFlowBusy || mechanicsBusy}
                 onStart={() => { void startPreparedFlow(); }}
                 onPrevious={() => { void movePreparedFlow("previous"); }}
                 onNext={() => { void movePreparedFlow("next"); }}
@@ -1200,7 +1214,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
             {/* Manual XP lives in Tools → Pontuação rápida. Draw outcome XP is separate. */}
           </div>
           ) : activeDynamic === "wordcloud" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               <WordCloudPanel
                 sessionId={currentSession.id}
                 state={wordCloudState}
@@ -1215,7 +1229,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               />
             </div>
           ) : activeDynamic === "poll" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               <PollPanel
                 sessionId={currentSession.id}
                 state={pollState}
@@ -1230,7 +1244,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               />
             </div>
           ) : activeDynamic === "quiz" ? (
-            <div className="arena-quiz-workspace">
+            <div hidden={needsDynamicSync} className="arena-quiz-workspace">
               {quizModeSwitch(<QuizPanel
                 sessionId={currentSession.id}
                 state={quizState}
@@ -1244,7 +1258,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               />)}
             </div>
           ) : activeDynamic === "learning-check" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               {quizModeSwitch(<LearningCheckPanel
                 sessionId={currentSession.id}
                 state={learningCheckState}
@@ -1255,7 +1269,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
               />)}
             </div>
           ) : activeDynamic === "buzzer" ? (
-            <div className="arena-dynamic-workspace buzzer-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace buzzer-workspace">
                 <DynamicHeader dynamic="buzzer"
                   title="Buzzer"
                   description="Velocidade com ordem oficial definida pelo servidor."
@@ -1576,6 +1590,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
         subtitle="Controle o tempo sem sair da dinâmica atual."
         size="wide"
         hideScrollbar
+        closeDisabled={timerCommandBusy}
         onClose={closeTool}
       >
         <TimerPanel
@@ -1583,6 +1598,10 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           state={timerState}
           onStateChange={setTimerState}
           sound={timerSound}
+          syncStatus={timerSyncStatus}
+          canRetry={canRetrySync}
+          onBusyChange={setTimerCommandBusy}
+          refreshTimer={refreshTimer}
           notify={notify}
         />
       </ArenaToolDrawer>

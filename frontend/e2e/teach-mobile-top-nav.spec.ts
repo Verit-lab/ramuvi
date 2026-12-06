@@ -191,6 +191,7 @@ async function mockLiveGestureSession(page: Page) {
     if (suffix === "") return route.fulfill({json: session});
     if (suffix === "/join-code") return route.fulfill({json: {code:"QA1234",expiresAt:"2099-01-01T00:00:00Z"}});
     if (suffix === "/participants") return route.fulfill({json:[participant]});
+    if (suffix === "/timers") return route.fulfill({json:[]});
     if (suffix === "/buzzer") return route.fulfill({json:{status:"IDLE",presses:[]}});
     if (suffix === "/mechanics") return route.fulfill({json:{sessionId:id,drawCounts:{},answeredQuestionIds:[],groups:[],groupSize:2,selectorPresentation:"GRID_SPOTLIGHT"}});
     if (suffix === "/mechanics/arena/flow") return route.fulfill({json:{sessionId:id,steps:[],started:false,hasPrevious:false,hasNext:false}});
@@ -2149,4 +2150,132 @@ test("Activity I05.3: submission read failures hide stale correction actions and
   await expect(action).toBeVisible();
   await expect(page.getByRole("checkbox",{name:"Selecionar Estudante QA"})).not.toBeChecked();
   expect(batchWrites).toBe(1);
+});
+
+test("Arena I05.4: independent hydration, stale snapshot rejection and timer partial-write reconciliation", async ({page,allowedBrowserErrors}) => {
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  const classroom=await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222";
+  const stamp="2026-12-06T00:00:00Z";
+  let buzzerReads=0,timerReads=0,creates=0,starts=0,failTimerRead=true,allowStartFailure=true;
+  let persisted:Record<string,unknown>|null=null;
+  let releaseBuzzer:()=>void=()=>{};
+  const delayedBuzzer=new Promise<void>(resolve=>{releaseBuzzer=resolve;});
+  let emit:((payload:unknown)=>void)|undefined;
+  await page.routeWebSocket(/\/ws\/sessions?\//,socket=>{
+    emit=payload=>socket.send(JSON.stringify(payload));
+    socket.onMessage(raw=>{if(JSON.parse(String(raw)).type==="PING")socket.send(JSON.stringify({type:"PONG"}));});
+  });
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/sessions/"+id+"/buzzer",async r=>{
+    buzzerReads++;
+    if(buzzerReads===1) return r.fulfill({status:503,json:{message:"Buzzer indisponível"}});
+    await delayedBuzzer;
+    return r.fulfill({json:{status:"IDLE",presses:[]}});
+  });
+  await page.route("**/api/sessions/"+id+"/timers",r=>{
+    if(r.request().method()==="POST"){
+      creates++;
+      const input=r.request().postDataJSON();
+      persisted={id:"timer-qa",sessionId:id,title:input.title,status:"READY",durationSeconds:input.durationSeconds,remainingSeconds:input.durationSeconds,createdAt:stamp,updatedAt:stamp};
+      return r.fulfill({json:persisted});
+    }
+    timerReads++;
+    return r.fulfill(failTimerRead?{status:503,json:{message:"Timer indisponível"}}:{json:persisted?[persisted]:[]});
+  });
+  await page.route("**/api/sessions/"+id+"/timers/timer-qa/start",r=>{
+    starts++;
+    if(allowStartFailure)return r.fulfill({status:503,json:{message:"Início não confirmado"}});
+    persisted={...persisted,status:"RUNNING",startedAt:new Date().toISOString(),endsAt:new Date(Date.now()+600000).toISOString()};
+    return r.fulfill({json:persisted});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
+  async function tool(name:string){await trigger.click();await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name,exact:true}).click();}
+  await expect(page.getByRole("button",{name:/Ativar projetor/})).toBeEnabled();
+  await expect.poll(()=>timerReads).toBe(1);
+  await expect(page.getByText("Sincronização parcial",{exact:true})).toBeVisible();
+  await tool("Timer");
+  const timer=page.getByRole("dialog",{name:"Timer"});
+  await expect(timer.getByRole("alert")).toContainText("Não foi possível confirmar o temporizador");
+  await expect(timer.getByRole("button",{name:"Iniciar agora"})).toHaveCount(0);
+  failTimerRead=false;
+  await timer.getByRole("button",{name:"Sincronizar Timer"}).click();
+  await expect(timer.getByRole("button",{name:"Iniciar agora"})).toBeEnabled();
+  await timer.getByLabel("Abrir em tela cheia ao iniciar").uncheck();
+  await timer.getByRole("button",{name:"Iniciar agora"}).click();
+  await expect(timer.getByRole("button",{name:"Iniciar",exact:true})).toBeEnabled();
+  await expect(timer.getByRole("button",{name:"Iniciar agora"})).toHaveCount(0);
+  await expect(timer.getByRole("alert")).toContainText("Início não confirmado");
+  expect(creates).toBe(1);expect(starts).toBe(1);expect(timerReads).toBe(3);
+  allowStartFailure=false;
+  await timer.getByRole("button",{name:"Iniciar",exact:true}).click();
+  await expect(timer.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
+  expect(creates).toBe(1);expect(starts).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(timer).toHaveCount(0);
+  await tool("Buzzer");
+  await expect(page.getByText("Estado da dinâmica não confirmado",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Sincronizar dinâmica"}).click();
+  await expect.poll(()=>buzzerReads).toBe(2);
+  await expect.poll(()=>timerReads).toBe(4);
+  await expect.poll(()=>Boolean(emit)).toBe(true);
+  emit!({type:"BUZZER_STATE",sessionId:id,occurredAt:new Date().toISOString(),payload:{status:"OPEN",presses:[{id:"press-qa",studentId:"33333333-3333-4333-8333-333333333333",name:"Evento mais recente",displayName:"Evento mais recente",position:1,receivedAt:stamp}]}});
+  await expect(page.locator(".buzzer-podium-list")).toContainText("Evento mais recente");
+  const oldResponse=page.waitForResponse(r=>r.url().endsWith("/buzzer")&&r.status()===200);
+  releaseBuzzer();await oldResponse;
+  await expect(page.locator(".buzzer-orb")).toHaveClass(/open/);
+  await expect(page.locator(".buzzer-podium-list")).toContainText("Evento mais recente");
+  await expect(page.getByText("Sincronização parcial",{exact:true})).toHaveCount(0);
+  await tool("Timer");
+  await expect(timer.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
+  expect(timerReads).toBe(4);expect(creates).toBe(1);expect(starts).toBe(2);
+});
+
+test("Arena I05.4: projector pending is scoped to the current access code", async ({page})=>{
+  const classroom=await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222";
+  await page.addInitScript(()=>{window.open=(()=>null) as typeof window.open;});
+  await page.route("**/api/auth/csrf",r=>r.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/sessions/"+id+"/join-code/rotate",r=>r.fulfill({json:{code:"QA5678",expiresAt:"2099-01-01T00:00:00Z"}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const projector=page.getByRole("button",{name:/Ativar projetor/});
+  await expect(projector).toBeEnabled();await projector.click();
+  await expect(page.getByRole("button",{name:"Conectando projetor"})).toBeDisabled();
+  const trigger=page.getByRole("button",{name:"Dinâmicas da Arena"});
+  await trigger.click();await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Presença e acesso",exact:true}).click();
+  const access=page.getByRole("dialog",{name:"Presença e acesso"});
+  await access.getByRole("button",{name:"Gerar novo código"}).click();
+  await expect(access.getByText("QA5678",{exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(projector).toBeEnabled();
+});
+
+test("Arena I05.4: reconnect preserves an unpublished poll draft while blocking unconfirmed controls", async ({page,allowedBrowserErrors})=>{
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
+  const classroom=await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222";
+  let fail=false, reads=0, disconnect:(()=>void)|undefined;
+  await page.routeWebSocket(/\/ws\/sessions?\//,socket=>{
+    disconnect=()=>socket.close();
+    socket.onMessage(raw=>{if(JSON.parse(String(raw)).type==="PING")socket.send(JSON.stringify({type:"PONG"}));});
+  });
+  await page.route("**/api/sessions/"+id+"/poll",r=>{reads++;return r.fulfill(fail?{status:503,json:{message:"Enquete indisponível"}}:{json:{round:null}});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
+  const question=page.getByRole("textbox",{name:"Pergunta",exact:true});
+  await question.fill("Rascunho preservado na reconexão");
+  await expect.poll(()=>Boolean(disconnect)).toBe(true);
+  fail=true;disconnect!();
+  await expect.poll(()=>reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText("Estado da dinâmica não confirmado",{exact:true})).toBeVisible();
+  await expect(question).toBeHidden();
+  fail=false;
+  await page.getByRole("button",{name:"Sincronizar dinâmica"}).click();
+  await expect(question).toBeVisible();
+  await expect(question).toHaveValue("Rascunho preservado na reconexão");
 });

@@ -4452,3 +4452,12 @@ html[data-theme="dark"] [role="dialog"] select:focus {
 
 /* I5.2b: supplementary context, not a second groups surface. */
 .arena-team-help {color:var(--muted);font-size:.85rem;line-height:1.5;margin:0}
+
+
+/* I05.4 — only show degraded synchronization, preserve the immersive chrome. */
+.arena-sync-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2); padding:var(--space-3); border-inline-start:2px solid var(--ds-warning-text); background:var(--ds-surface-raised); color:var(--ds-text-primary); min-width:0; overflow-wrap:anywhere; }
+.arena-sync-notice > div { display:grid; flex:1 1 12rem; gap:var(--space-1); min-width:0; }
+.arena-sync-notice small { color:var(--ds-text-secondary); }
+.arena-sync-notice button { min-height:44px; }
+
+.arena-dynamic-workspace[hidden], .arena-quiz-workspace[hidden] { display:none; }

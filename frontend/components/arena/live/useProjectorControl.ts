@@ -19,8 +19,12 @@ type ProjectorControl = {
  * The teacher's control reflects a live acknowledgement from the projector,
  * never the unverified result of window.open() with noopener. */
 export function useProjectorControl(code: string | undefined, notify: Notify): ProjectorControl {
-  const [projecting, setProjecting] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [presence, setPresence] = useState<{code:string|undefined;alive:boolean} | null>(null);
+  const [pendingCode, setPendingCode] = useState<string|null>(null);
+  const [previousCode, setPreviousCode] = useState(code);
+  if (previousCode !== code) { setPreviousCode(code); setPendingCode(null); }
+  const projecting = Boolean(code && presence?.code === code && presence.alive);
+  const pending = Boolean(code && pendingCode === code);
   const pendingSinceRef = useRef<number | null>(null);
   const notifyRef = useRef(notify);
 
@@ -30,14 +34,14 @@ export function useProjectorControl(code: string | undefined, notify: Notify): P
     pendingSinceRef.current = null;
     const sync = () => {
       const alive = Boolean(code && readProjectorPresence(code));
-      setProjecting(alive);
+      setPresence({code,alive});
       if (pendingSinceRef.current === null) return;
       if (alive) {
         pendingSinceRef.current = null;
-        setPending(false);
+        setPendingCode(null);
       } else if (Date.now() - pendingSinceRef.current > 6000) {
         pendingSinceRef.current = null;
-        setPending(false);
+        setPendingCode(null);
         notifyRef.current("Não foi possível confirmar a janela do projetor. Verifique se o navegador bloqueou a abertura.");
       }
     };
@@ -66,7 +70,7 @@ export function useProjectorControl(code: string | undefined, notify: Notify): P
       return;
     }
     pendingSinceRef.current = Date.now();
-    setPending(true);
+    setPendingCode(code);
     window.open(`/projector?code=${encodeURIComponent(code)}`, "_blank", "noopener,noreferrer");
   }, [code, pending]);
 
