@@ -396,12 +396,21 @@ test.describe("Classroom overview MVP contract", () => {
       const geometry = await card.evaluate(el => {
         const r = (s: string) => el.querySelector(s)!.getBoundingClientRect();
         const title = r(".overview-class-title"), symbol = r(".classroom-monogram"), arrow = r(".overview-class-card-arrow"), meta = r(".overview-class-meta");
-        return { titleBeside: title.left >= symbol.right - 1 && Math.abs(title.top-symbol.top) <= 2, titleInside: title.right <= el.getBoundingClientRect().right, arrowBelow: arrow.top >= meta.bottom, arrowWidth: arrow.width };
+        const action = r(".overview-class-card-open"), footer = r(".overview-class-card-foot"), cardBox = el.getBoundingClientRect();
+        return { titleBeside: title.left >= symbol.right - 1 && Math.abs(title.top-symbol.top) <= 2, titleInside: title.right <= cardBox.right,
+          arrowBelow: arrow.top >= meta.bottom, arrowWidth: arrow.width,
+          footerContained: footer.bottom <= action.bottom && footer.top >= meta.bottom,
+          arrowContained: arrow.bottom <= action.bottom + 1 && arrow.right <= action.right + 1,
+          actionContained: action.bottom <= cardBox.bottom + 1,
+          footerOverflowPx: footer.bottom-action.bottom, arrowGapPx: arrow.top-meta.bottom };
       });
       expect(geometry.titleBeside).toBe(true);
       expect(geometry.titleInside).toBe(true);
       await expect(card.getByText("Turma ativa", { exact: true })).toHaveCount(0);
-      expect(geometry.arrowBelow).toBe(true);
+      expect(geometry.arrowBelow, JSON.stringify({width,...geometry})).toBe(true);
+      expect(geometry.footerContained, JSON.stringify({width,...geometry})).toBe(true);
+      expect(geometry.arrowContained).toBe(true);
+      expect(geometry.actionContained).toBe(true);
       expect(geometry.arrowWidth).toBeGreaterThanOrEqual(86);
       expect(geometry.arrowWidth).toBeLessThanOrEqual(90);
       if (width === 390) await card.screenshot({path: testInfo.outputPath("signature-v3-mobile.png"), scale: "css"});

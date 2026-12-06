@@ -563,6 +563,9 @@
   --signature-live: var(--ds-live-text);
   --signature-accent: var(--classroom-accent);
   container-type: inline-size;
+  /* A stretched grid item sizes the action from its content, including WebKit. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   overflow: visible;
   isolation: isolate;
   min-height: 0;
@@ -603,7 +606,7 @@
   grid-template-rows: 1fr auto;
   align-items: start;
   min-height: 9rem;
-  height: 100%;
+  height: auto;
   gap: 12px 14px;
   padding: 16px;
   color: var(--signature-ink);
