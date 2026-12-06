@@ -1,4 +1,10 @@
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page } from "./fixtures";
+import { emptyLiveStageState } from "../lib/live-stage-api";
+import { emptyPublicRankingState } from "../lib/ranking-api";
+import { emptyWordCloudParticipantState } from "../lib/word-cloud-api";
+import { emptyPollParticipantState } from "../lib/poll-api";
+import { emptyQuizParticipantState } from "../lib/quiz-api";
+import { emptyLearningCheckParticipantState } from "../lib/learning-check-api";
 
 /**
  * v0.12.2 (ADR-0076) against a REAL backend with APP_CLASSROOM_HUB_ENABLED and
@@ -146,7 +152,8 @@ test.describe("I3a — compartilhar e prévia pública", () => {
     await expect(page.getByRole("menuitem", { name: "Adicionar a uma Jornada" })).toBeVisible();
     await page.getByTestId("library-share-open").click();
     const dialog = page.getByTestId("library-share-dialog");
-    await expect(dialog).toContainText("Não adiciona à Jornada nem apresenta na aula");
+    await expect(dialog).toContainText("Não adiciona à Jornada nem libera na aba Materiais da Arena");
+    await expect(dialog).toContainText("Não revela quem abriu ou salvou");
     await dialog.getByLabel(/Somente visualizar/).check();
     await page.getByTestId("library-share-create").click();
     const link = await page.getByTestId("library-share-link").inputValue();
@@ -368,7 +375,15 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await page.route("**/api/join/ABC234/lesson-materials", route => route.fulfill({json:[]}));
     await page.routeWebSocket(/\/ws\/sessions?\//, ws => {
       ws.onMessage(raw => {
-        if (JSON.parse(String(raw)).type === "AUTH_PARTICIPANT") ws.send(JSON.stringify({type:"AUTH_OK",sessionId:"66666666-6666-4666-8666-666666666666",occurredAt:new Date().toISOString(),payload:{}}));
+        const msg=JSON.parse(String(raw));
+        const id="66666666-6666-4666-8666-666666666666";
+        const event=(type:string,payload:unknown={})=>JSON.stringify({type,sessionId:id,occurredAt:new Date().toISOString(),payload});
+        if (msg.type === "AUTH_PARTICIPANT") {
+          expect(msg.token).toBe("participant-token");
+          ws.send(event("RUNTIME_SNAPSHOT",{stage:emptyLiveStageState(id),buzzer:{status:"IDLE",presses:[]},timer:{timer:null},wordCloud:{round:null},poll:{round:null},quiz:{round:null},boss:null,ranking:emptyPublicRankingState(id),buzzerParticipant:{roundId:null,position:null},wordCloudParticipant:emptyWordCloudParticipantState(),pollParticipant:emptyPollParticipantState(),quizParticipant:emptyQuizParticipantState(),learningCheckParticipant:emptyLearningCheckParticipantState()}));
+          ws.send(event("AUTH_OK"));
+        }
+        if (msg.type === "PING") ws.send(JSON.stringify({type:"PONG"}));
       });
     });
     await page.route("**/api/auth/csrf", (route) => route.fulfill({ json: { token: "csrf-e2e" } }));
