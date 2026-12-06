@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
 // v0.14: C4.3 identity (Marco symbol); a new version invalidates the cached
 // pre-C4.3 icons and offline page.
-const VERSION = "v0.14.0-c43-2";
+const VERSION = "v0.14.0-c43-3";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.
@@ -50,7 +50,9 @@ self.addEventListener("install", (event) => {
 
 /** Static chunks referenced by the reader HTML, stored cache-first like any /_next/static asset. */
 async function precacheChunks(html) {
-  const chunks = new Set(html.match(/\/_next\/static\/[^"'\s)<>]+/g) || []);
+  // Next Flight hydration serializes quotes as escaped quotes (\\").
+  // The escape backslash is a delimiter, not part of the asset URL.
+  const chunks = new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || []);
   const cache = await caches.open(STATIC_CACHE);
   await Promise.all([...chunks].map(async (url) => {
     if (await cache.match(url)) return;

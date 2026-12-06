@@ -46,8 +46,28 @@ async function ok(response, label) {
   assert.ok(response.ok(), label + ": HTTP " + response.status());
   return response;
 }
+// Keep worker lifecycle failures bounded and report only non-sensitive state.
+async function controlledReader(page, label) {
+  const workerState = () => page.evaluate(async () => ({
+    controlled: Boolean(navigator.serviceWorker.controller),
+    registrations: (await navigator.serviceWorker.getRegistrations()).map(r => ({
+      active: r.active?.state ?? null, installing: r.installing?.state ?? null, waiting: r.waiting?.state ?? null,
+    })),
+    caches: await caches.keys(),
+  }));
+  try {
+    await expect.poll(async () => (await workerState()).controlled, { timeout: 15_000, message: label }).toBe(true);
+  } catch (error) {
+    console.log("WORKER_CONTROL_FAILED", label, JSON.stringify(await workerState()));
+    throw error;
+  }
+  console.log("WORKER_CONTROL_PASS", label);
+}
+
 try {
   const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.setDefaultNavigationTimeout(20_000);
   await page.goto("/api/student-oidc/authorization/google");
   await page.waitForURL("**/learn?connected=1");
   const session = await (await ok(await page.request.get("/api/student-account/session"), "OIDC session")).json();
@@ -67,11 +87,7 @@ try {
   assert.ok(!JSON.stringify(original).includes("JSON_NUNCA_OFFLINE"));
   assert.ok(!JSON.stringify(original).includes("CONTEUDO_PRIVADO_BLOQUEADO"));
   console.log("REAL_OIDC_JOIN_AND_MANIFEST_PASS");
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise(resolve =>
-      navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
-  });
+  await controlledReader(page, "initial OIDC page");
   const missingOnline = "/api/student-account/study/journeys/" + fixture.journeyId
     + "/contents/00000000-0000-4000-8000-000000000000/complete";
   const headers = await csrf(page.request);
@@ -98,11 +114,7 @@ try {
   await page.getByRole("button", { name: "Desbloquear" }).click();
   await page.locator("#unlock-secret").fill(secret);
   await page.getByRole("button", { name: "Abrir minha Jornada" }).click();
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise(resolve =>
-      navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
-  });
+  await controlledReader(page, "downloaded reader");
   await context.setOffline(true);
   await page.goto("/learn/offline");
   await page.getByRole("button", { name: "Desbloquear" }).click();
