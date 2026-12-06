@@ -147,6 +147,7 @@ function ContentReader({ journeyId, contentId, teacherPreview }: { journeyId: st
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (completingRef.current) return;
+      if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
       if (arrowKeysBelongToTarget(event.target)) return;
       const href = event.key === "ArrowLeft" ? previousHref : nextHref;
@@ -172,6 +173,8 @@ function ContentReader({ journeyId, contentId, teacherPreview }: { journeyId: st
         : await completeStudyContent(journeyId, contentId, data.token);
       if (!mountedRef.current) return;
       if (updated.id !== journeyId) throw new Error("A resposta não corresponde a esta jornada.");
+      const confirmed = updated.modules.flatMap(module => module.contents).find(content => content.id === contentId);
+      if (confirmed?.state !== "COMPLETED") throw new Error("O servidor ainda não confirmou este conteúdo como concluído. Verifique o progresso antes de continuar.");
       updated.newlyUnlockedAchievements.forEach((achievement) => window.dispatchEvent(new CustomEvent("arena:achievement-unlocked", { detail: { title: achievement.title, description: achievement.description } })));
       const next = updated.modules.flatMap(module => module.contents).find(content => content.state === "CURRENT");
       router.push(next && next.id !== contentId ? `/learn/journeys/${journeyId}/content/${next.id}` : `/learn/journeys/${journeyId}`);

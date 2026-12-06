@@ -110,6 +110,7 @@ function JourneyStudyContent({ journeyId, teacherPreview, onRetry }: { journeyId
   useEffect(() => { let active = true;
     // The journey arrives once per mount (keyed parent), so the initial collapse is set with it.
     const receive = (data: JourneyStudyView) => {
+      if (data.id !== journeyId) { setError("A resposta não corresponde a esta Jornada."); return; }
       setCollapsedModules(initiallyCollapsedModules(data, teacherPreview));
       setJourney(data);
     };

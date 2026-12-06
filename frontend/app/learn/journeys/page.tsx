@@ -11,6 +11,7 @@ import {
 import styles from "@/components/study/study.module.css";
 import { useShellStudentCapabilities } from "@/components/study/StudentCapabilitiesContext";
 import { apiFetch } from "@/lib/auth-api";
+import { supportsOfflineV3 } from "@/lib/offline-capabilities";
 import { fetchStudentClassrooms, type StudentActiveClassroom } from "@/lib/student-oidc-api";
 import { journeyStudyStatus, studyCatalogRecovery, learnEmptyState, JOURNEY_STATUS_LABELS, journeyCardDescription } from "@/lib/learn-home-state";
 import EmptyStudyState from "@/components/study/EmptyStudyState";
@@ -33,6 +34,7 @@ export default function JourneysPage() {
   const [redeemCode, setRedeemCode] = useState("");
   const [redeemMessage, setRedeemMessage] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+  const redemptionInFlight = useRef(false);
   // ADR-0075: a Journey code plus a typed name/registration never identifies a student.
   const [needsAccount, setNeedsAccount] = useState(false);
 
@@ -57,7 +59,8 @@ export default function JourneysPage() {
       }
       if (catalog.mode === "ACCOUNT") {
         void apiFetch("/api/student-account/study/offline/capabilities")
-          .then((response) => { if (current()) setOfflineFeatureEnabled(response.ok); })
+          .then(async response => response.ok && supportsOfflineV3(await response.json()))
+          .then(enabled => { if (current()) setOfflineFeatureEnabled(enabled); })
           .catch(() => { if (current()) setOfflineFeatureEnabled(false); });
       } else setOfflineFeatureEnabled(false);
       setJourneys(catalog.journeys);
@@ -99,7 +102,8 @@ export default function JourneysPage() {
 
   async function redeem(codeValue = redeemCode) {
     const code = codeValue.trim().toUpperCase();
-    if (!code) return;
+    if (!code || redemptionInFlight.current) return;
+    redemptionInFlight.current = true;
     setRedeeming(true);
     setRedeemMessage("");
     setNeedsAccount(false);
@@ -121,6 +125,7 @@ export default function JourneysPage() {
         setRedeemMessage(error instanceof Error ? error.message : "Não foi possível adicionar a Jornada.");
       }
     } finally {
+      redemptionInFlight.current = false;
       setRedeeming(false);
     }
   }
@@ -143,14 +148,14 @@ export default function JourneysPage() {
       const incoming = new URLSearchParams(window.location.search).get("redeem");
       if (incoming) redeemIncomingCode(incoming.toUpperCase());
     })();
-    return () => { active = false; };
+    return () => { active = false; requestRevision.current += 1; };
   }, []);
 
   return <>
     <h1 className={styles.title}>Seus percursos de estudo</h1>
     <div className={styles.journeyHeading}>
       <p className={styles.lead}>Encontre conteúdos das suas turmas e materiais adicionados ao seu perfil.</p>
-      {studyMode === "DEVICE" && state === "ready" && <button type="button" className={styles.redeemButton} onClick={() => {
+      {studyMode === "DEVICE" && state === "ready" && <button type="button" className={styles.redeemButton} disabled={redeeming} onClick={() => {
         setRedeemOpen((value) => !value);
         resetRedemption();
       }} aria-expanded={redeemOpen} aria-controls="journey-redeem-form">{redeemOpen ? "Fechar formulário" : "+ Adicionar com código"}</button>}
@@ -158,7 +163,8 @@ export default function JourneysPage() {
 
     {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.redeemButton} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
 
-    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. <Link href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
+    <div className={styles.journeyOfflineEntry}><a className={styles.sectionLink} href="/learn/offline">Jornadas baixadas neste dispositivo</a></div>
+    {studyMode === "ACCOUNT" && state === "ready" && <p role="status">Acesso pela sua conta verificada. <Link href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
     {studyMode === "DEVICE" && redeemOpen && !needsAccount && <form id="journey-redeem-form" className={styles.redeemPanel} onSubmit={(event) => {
       event.preventDefault();
       void redeem();
@@ -171,6 +177,7 @@ export default function JourneysPage() {
         <input
           aria-label="Código da Jornada"
           placeholder="J-ABC123"
+          disabled={redeeming}
           value={redeemCode}
           onChange={(event) => {
             setRedeemCode(event.target.value.toUpperCase());
@@ -227,7 +234,7 @@ export default function JourneysPage() {
       </div>}
     </div>}
 
-    {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
+    {state === "loading" && <div role="status" className={styles.empty}>Carregando jornadas…</div>}
     {state === "error" && <div className={styles.error} role="alert">
       <p>Não foi possível carregar suas Jornadas.</p>
       <p>{loadError}</p>
@@ -253,7 +260,7 @@ export default function JourneysPage() {
         </div>
       ))}</div>
     </section>)}
-    {state === "ready" && journeys.length > 0 && !filtered.length && <div className={styles.empty}>Nenhuma jornada corresponde aos filtros atuais.</div>}
+    {state === "ready" && journeys.length > 0 && !filtered.length && <div role="status" className={styles.empty}>Nenhuma jornada corresponde aos filtros atuais.</div>}
     {state === "ready" && journeys.length === 0 && (studyMode === "ACCOUNT"
       ? <EmptyStudyState state={learnEmptyState(accountClassrooms, classroomsFailed)} onRetry={() => void refreshJourneys()} />
       : <div className={styles.empty}>Nenhuma Jornada disponível neste dispositivo.</div>)}

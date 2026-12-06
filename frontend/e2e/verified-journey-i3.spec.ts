@@ -1228,3 +1228,114 @@ test("I4.R5h: history rejects a response after the authenticated identity change
   expect(reads).toBe(1);
   expect(state.legacy).toBe(0);
 });
+
+test("Learn I05.5: completion requires confirmed content and recovery never replays the command", async ({page})=>{
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let starts=0;
+  await page.route(`**/api/student-account/study/journeys/${journeyId}/contents/${contentId}/start`,r=>{starts++;return r.fulfill({json:journeyView(false)});});
+  await page.route(`**/api/student-account/study/journeys/${journeyId}/contents/${contentId}/complete`,r=>{
+    state.writes++;
+    return r.fulfill({json:{...journeyView(false),newlyUnlockedAchievements:[{code:"FIRST_CONTENT_COMPLETED",title:"Não confirmado",description:"Não exibir"}]}});
+  });
+  const path=`/learn/journeys/${journeyId}/content/${contentId}`;
+  await page.goto(path);
+  await page.getByRole("button",{name:"Concluir conteúdo",exact:true}).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("O servidor ainda não confirmou este conteúdo como concluído.");
+  await expect(page.getByRole("button",{name:"Concluir conteúdo",exact:true})).toBeDisabled();
+  await expect(page.getByRole("heading",{name:"Material da turma"})).toBeVisible();
+  await expect(page.getByText("Não confirmado",{exact:true})).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(path+"$"));
+  state.completed=true;
+  await page.getByRole("button",{name:"Verificar progresso"}).click();
+  await expect(page.getByRole("button",{name:"Concluir conteúdo",exact:true})).toHaveCount(0);
+  expect(starts).toBe(1);expect(state.writes).toBe(1);expect(state.legacy).toBe(0);
+  await page.route(`**/api/student-account/study/journeys/${journeyId}`,r=>r.fulfill({json:{...journeyView(true),id:"outra-jornada",title:"Material de outra Jornada"}}));
+  await page.goto(`/learn/journeys/${journeyId}`);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("A resposta não corresponde a esta Jornada.");
+  await expect(page.getByText("Material de outra Jornada",{exact:true})).toHaveCount(0);
+});
+
+test("Learn I05.5: modal reader arrows do not navigate and achievements keep their order",async({page})=>{
+  const state={completed:true,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  const nextId="77777777-7777-4777-8777-777777777777";
+  const view=journeyView(true);
+  view.modules[0].contents.push({...view.modules[0].contents[0],id:nextId,title:"Próxima leitura",state:"CURRENT"});
+  view.progress={completedContents:1,totalContents:2,percent:50};
+  await page.route(`**/api/student-account/study/journeys/${journeyId}`,r=>r.fulfill({json:view}));
+  await page.route(`**/api/student-account/study/journeys/${journeyId}/contents/${contentId}`,r=>r.fulfill({json:{id:contentId,title:"Consulta QA",description:null,state:"COMPLETED",resourceId:null,body:"| A | B |\n| --- | --- |\n| 1 | 2 |",format:"MARKDOWN",sourceUrl:null,sourceLabel:null,copyProtected:false}}));
+  const path=`/learn/journeys/${journeyId}/content/${contentId}`;
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(path);
+  await expect(page.getByRole("link",{name:"Próximo conteúdo"})).toBeVisible();
+  const trigger=page.getByRole("button",{name:"Ampliar tabela"});
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Tabela ampliada"});
+  await dialog.getByRole("button",{name:"Fechar",exact:true}).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(new RegExp(path+"$"));
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.evaluate(()=>{
+    for(const title of ["Conquista A","Conquista B"]){window.dispatchEvent(new CustomEvent("arena:achievement-unlocked",{detail:{title,description:"Marco confirmado"}}));}
+  });
+  await expect(page.getByText("Conquista A",{exact:true})).toBeVisible();
+  await expect(page.getByText("Conquista B",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Conquista B",{exact:true})).toBeVisible({timeout:7000});
+  await expect(page.getByText("Conquista A",{exact:true})).toHaveCount(0);
+  expect(state.writes).toBe(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(new RegExp(`/content/${nextId}$`));
+});
+
+test("Learn I05.5: offline downloads require explicit v3 capability, local reading stays reachable",async({page})=>{
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let reads=0,capabilities:unknown={enabled:false,schemaVersions:[3]};
+  await page.route("**/api/student-account/study/journeys",r=>r.fulfill({json:[{...summary(false),offlineAllowed:true}]}));
+  await page.route("**/api/student-account/study/offline/capabilities",r=>{reads++;return r.fulfill({json:capabilities});});
+  for(const [index,value] of [{enabled:false,schemaVersions:[3]},{enabled:true,schemaVersions:[2]},{enabled:true,schemaVersions:[2,3]}].entries()){
+    capabilities=value;
+    await page.goto("/learn/journeys");
+    await expect(page.getByText("Jornada entre dispositivos",{exact:true})).toBeVisible();
+    await expect.poll(()=>reads).toBe(index+1);
+    const download=page.getByRole("link",{name:"Disponibilizar offline"});
+    if(index===2) await expect(download).toBeVisible(); else await expect(download).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"Jornadas baixadas neste dispositivo"})).toHaveAttribute("href","/learn/offline");
+  }
+});
+
+test("Learn I05.5: activity deadline advances from server time without a new catalog request",async({page})=>{
+  const state={completed:false,writes:0,legacy:0};
+  await mockAccount(page.context(),state);
+  let reads=0;
+  await page.route("**/api/student-account/capabilities",r=>r.fulfill({json:{asyncActivityCatalog:true,submissionHistory:true}}));
+  await page.route("**/api/student-account/study/activities?*",r=>{reads++;return r.fulfill({json:{page:0,hasNext:false,serverNow:"2026-12-01T12:00:00Z",items:[{id:"a1",title:"Prazo QA",topic:null,classroomName:"Turma QA",timeLimitMinutes:15,closesAt:null,deadlineAt:"2026-12-01T12:00:03Z",submissionStatus:"IN_PROGRESS"}]}});});
+  await page.goto("/learn/activities");
+  await expect(page.getByRole("button",{name:"Continuar",exact:true})).toBeVisible();
+  await expect(page.getByText("Prazo individual encerrado",{exact:true})).toBeVisible({timeout:8000});
+  await expect(page.getByRole("button",{name:"Visualizar",exact:true})).toBeVisible();
+  expect(reads).toBe(1);expect(state.writes).toBe(0);
+});
+
+test("Learn I05.5: offline storage read failure is not an empty list and can be retried",async({page})=>{
+  await page.addInitScript(()=>{
+    const open=IDBFactory.prototype.open;
+    const flags=window as Window & {qaFailOfflineStorage?:boolean};
+    flags.qaFailOfflineStorage=true;
+    IDBFactory.prototype.open=function(name:string,version?:number){
+      if(name==="ramuvi-offline-v1"&&flags.qaFailOfflineStorage)throw new DOMException("Armazenamento temporariamente indisponível","UnknownError");
+      return version===undefined?open.call(this,name):open.call(this,name,version);
+    };
+  });
+  await page.goto("/learn/offline");
+  await expect(page.getByRole("alert").filter({hasText:"Não foi possível consultar os pacotes locais."})).toBeVisible();
+  await expect(page.getByText("Nenhuma Jornada foi baixada neste dispositivo.",{exact:true})).toHaveCount(0);
+  await page.evaluate(()=>{(window as Window & {qaFailOfflineStorage?:boolean}).qaFailOfflineStorage=false;});
+  await page.getByRole("button",{name:"Atualizar lista"}).click();
+  await expect(page.getByText("Nenhuma Jornada foi baixada neste dispositivo.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("alert").filter({hasText:"Não foi possível consultar os pacotes locais."})).toHaveCount(0);
+});

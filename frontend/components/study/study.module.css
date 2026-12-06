@@ -890,3 +890,9 @@
   .readerMarkdown .readerTableFrame>.readerTableScroll table:has(thead tr th:nth-child(2):last-child):not(:has(tbody tr td:nth-child(3))) :is(th,td):first-child{width:36%}
   .readerMarkdown .readerTableFrame>.readerTableScroll table:has(thead tr th:nth-child(2):last-child):not(:has(tbody tr td:nth-child(3))) code{white-space:normal;overflow-wrap:anywhere}
 }
+
+
+/* I05.5 — local reading entry is independent from new download eligibility. */
+.journeyOfflineEntry{margin:0 0 var(--space-2);min-width:0}
+.journeyOfflineEntry>.sectionLink{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.achievementToast{pointer-events:none;overflow-wrap:anywhere}

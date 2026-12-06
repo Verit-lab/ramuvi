@@ -55,17 +55,22 @@ export default function StudyShell({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
   const { scale: textScale, reducedMotion } = useStudentPreferences();
-  const [achievementToast, setAchievementToast] = useState<{ title: string; description: string } | null>(null);
+  const [achievementQueue, setAchievementQueue] = useState<{ title: string; description: string }[]>([]);
+  const achievementToast = achievementQueue[0] ?? null;
   useEffect(() => {
     function onAchievement(event: Event) {
       const detail = (event as CustomEvent<{ title: string; description: string }>).detail;
       if (!detail) return;
-      setAchievementToast(detail);
-      window.setTimeout(() => setAchievementToast(null), 5000);
+      setAchievementQueue(previous => [...previous, detail]);
     }
     window.addEventListener("arena:achievement-unlocked", onAchievement);
     return () => window.removeEventListener("arena:achievement-unlocked", onAchievement);
   }, []);
+  useEffect(() => {
+    if (!achievementToast) return;
+    const timer = window.setTimeout(() => setAchievementQueue(previous => previous.slice(1)), 5000);
+    return () => window.clearTimeout(timer);
+  }, [achievementToast]);
   // Server and hydration render the visible sidebar; the stored device preference applies right after.
   const sidebarHidden = useSyncExternalStore(subscribeSidebarPreference, readSidebarHidden, () => false);
   function toggleSidebar(hidden: boolean) {
@@ -82,7 +87,7 @@ export default function StudyShell({ children }: { children: ReactNode }) {
         <Link prefetch={false} href="/learn/journeys" className={journeysActive ? styles.activeNav : undefined} aria-current={journeysActive ? "page" : undefined}><JourneyIcon/><span>Jornadas</span></Link>
         <Link prefetch={false} href="/learn/live" className={liveActive ? styles.activeNav : undefined} aria-current={liveActive ? "page" : undefined}><LiveIcon/><span>Arena</span></Link>
         <Link prefetch={false} href="/learn/achievements" className={achievementsActive ? styles.activeNav : undefined} aria-current={achievementsActive ? "page" : undefined}><AchievementIcon/><span>Conquistas</span></Link>
-        {personalLibrary && <Link prefetch={false} href="/learn/library" className={libraryActive ? styles.activeNav : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
+        {personalLibrary && <Link prefetch={false} href="/learn/library" className={libraryActive ? styles.activeNav : undefined} aria-current={libraryActive ? "page" : undefined}><LibraryIcon/><span>Minha Biblioteca</span></Link>}
       </nav>
       <nav className={`${styles.nav} ${styles.navFoot}`} aria-label="Conta">
         <Link prefetch={false} href="/learn/conta" className={accountActive ? styles.activeNav : undefined} aria-current={accountActive ? "page" : undefined}><ProfileIcon/><span>Minha conta</span></Link>

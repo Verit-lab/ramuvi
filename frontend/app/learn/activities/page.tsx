@@ -15,15 +15,15 @@ const labels = {NOT_STARTED:"Não iniciada",IN_PROGRESS:"Em andamento",SUBMITTED
 type State = {kind:"loading"} | {kind:"ready";data:ActivityCatalogPage & {accountId:string}} | {kind:"error";message:string;accountRequired:boolean};
 const dateLabel = (value:string) => new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
-function statusLabel(item:CatalogActivity, serverNow:string) {
-  return item.submissionStatus==="IN_PROGRESS" && item.deadlineAt && Date.parse(item.deadlineAt)<=Date.parse(serverNow)
+function statusLabel(item:CatalogActivity, serverNow:number) {
+  return item.submissionStatus==="IN_PROGRESS" && item.deadlineAt && Date.parse(item.deadlineAt)<=serverNow
     ? "Prazo individual encerrado" : labels[item.submissionStatus];
 }
 
 /** Opening never starts an attempt: a new one still needs the runner's own start button. */
-function actionLabel(item:CatalogActivity, serverNow:string) {
+function actionLabel(item:CatalogActivity, serverNow:number) {
   if(item.submissionStatus==="NOT_STARTED") return "Abrir atividade";
-  const expired=!!item.deadlineAt && Date.parse(item.deadlineAt)<=Date.parse(serverNow);
+  const expired=!!item.deadlineAt && Date.parse(item.deadlineAt)<=serverNow;
   return item.submissionStatus==="IN_PROGRESS" && !expired ? "Continuar" : "Visualizar";
 }
 
@@ -31,12 +31,19 @@ function Catalog() {
   const [page,setPage]=useState(0);
   const [retry,setRetry]=useState(0);
   const [state,setState]=useState<State>({kind:"loading"});
+  const [serverNow,setServerNow]=useState(0);
+  const clockAnchor=useRef<{server:number;received:number}|null>(null);
   const [selected,setSelected]=useState<{item:CatalogActivity;accountId:string}|null>(null);
   const client=useMemo(()=>selected?accountActivityRunnerClient(selected.item.id,selected.accountId):null,[selected]);
   useEffect(()=>{
     const controller=new AbortController();
     void fetchStudentActivityCatalog(page,controller.signal).then(data=>{
-      if(!controller.signal.aborted)setState({kind:"ready",data});
+      if (!controller.signal.aborted) {
+        const server=Date.parse(data.serverNow);
+        clockAnchor.current=Number.isFinite(server)?{server,received:performance.now()}:null;
+        setServerNow(server);
+        setState({kind:"ready",data});
+      }
     }).catch(error=>{
       if(controller.signal.aborted)return;
       const accountRequired=error instanceof StudentAccountSessionUnavailable ||
@@ -47,6 +54,16 @@ function Catalog() {
     });
     return ()=>controller.abort();
   },[page,retry]);
+  useEffect(()=>{
+    if(state.kind!=="ready")return;
+    const tick=()=>{
+      const anchor=clockAnchor.current;
+      if(anchor) setServerNow(anchor.server+Math.max(0,performance.now()-anchor.received));
+    };
+    const interval=window.setInterval(tick,1000);
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{window.clearInterval(interval);document.removeEventListener("visibilitychange",tick);};
+  },[state]);
   function load(next:number){
     setState({kind:"loading"});
     if(next===page)setRetry(n=>n+1);else setPage(next);
@@ -71,14 +88,14 @@ function Catalog() {
         {state.data.items.map(item=><article key={item.id} className={styles.historyItem}>
           <div className={styles.historyHeading}><div><span className={styles.academicClassroom}>{item.classroomName}</span>
             <h2>{item.title}</h2>{item.topic && <p className={styles.academicTopic}>{item.topic}</p>}</div>
-            <span className={styles.academicStatus} data-status={statusLabel(item,state.data.serverNow)==="Prazo individual encerrado"?"EXPIRED":item.submissionStatus}>{statusLabel(item,state.data.serverNow)}</span></div>
+            <span className={styles.academicStatus} data-status={statusLabel(item,serverNow)==="Prazo individual encerrado"?"EXPIRED":item.submissionStatus}>{statusLabel(item,serverNow)}</span></div>
           <div className={styles.academicItemBody}>
             <dl className={styles.academicMetadata}>
               <div><dt>Prazo coletivo</dt><dd>{item.closesAt?<time dateTime={item.closesAt}>{dateLabel(item.closesAt)}</time>:"Sem prazo coletivo"}</dd></div>
               <div><dt>Tempo individual</dt><dd>{item.timeLimitMinutes===null?"Sem limite":`${item.timeLimitMinutes} min`}</dd></div>
               {item.submissionStatus==="IN_PROGRESS" && item.deadlineAt && <div><dt>Prazo da tentativa</dt><dd><time dateTime={item.deadlineAt}>{dateLabel(item.deadlineAt)}</time></dd></div>}
             </dl>
-            <button type="button" ref={element=>{if(element && returnFocusId.current===item.id){returnFocusId.current=null;element.focus();}}} className={item.submissionStatus==="NOT_STARTED" || actionLabel(item,state.data.serverNow)==="Continuar"?styles.academicPrimary:styles.academicSecondary} onClick={()=>setSelected({item,accountId:state.data.accountId})}>{actionLabel(item,state.data.serverNow)}</button>
+            <button type="button" ref={element=>{if(element && returnFocusId.current===item.id){returnFocusId.current=null;element.focus();}}} className={item.submissionStatus==="NOT_STARTED" || actionLabel(item,serverNow)==="Continuar"?styles.academicPrimary:styles.academicSecondary} onClick={()=>setSelected({item,accountId:state.data.accountId})}>{actionLabel(item,serverNow)}</button>
           </div>
         </article>)}
       </div>

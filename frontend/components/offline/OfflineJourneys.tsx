@@ -15,6 +15,7 @@ import {
   OfflinePackageConflict, samePackageVersion, withPackageWrite, type MediaRow, type OfflinePacket, type OfflineSnapshot, type PackageRow,
 } from "@/lib/offline-store";
 import styles from "./OfflineJourneys.module.css";
+import { supportsOfflineV3 } from "@/lib/offline-capabilities";
 
 type Active = { row: PackageRow; key: CryptoKey; packet: OfflinePacket };
 type HttpError = Error & { status?: number; manifest?: boolean };
@@ -43,7 +44,7 @@ const EMPTY_INTERACTIVE = new Map<string, string>();
 
 async function latestSnapshot(journeyId: string): Promise<OfflineSnapshot> {
   const capabilities = await fetchJson<{ enabled: boolean; schemaVersions?: number[] }>("/api/student-account/study/offline/capabilities");
-  if (!capabilities.enabled || !capabilities.schemaVersions?.includes(3)) {
+  if (!supportsOfflineV3(capabilities)) {
     throw new Error("Atualize a Ramuvi para baixar ou sincronizar com segurança. Pacotes anteriores continuam legíveis.");
   }
   const snapshot = await fetchJson<unknown>(`/api/student-account/study/offline/journeys/${encodeURIComponent(journeyId)}/v3`).catch((error: HttpError) => {
@@ -104,6 +105,8 @@ async function warmDiagrams(snapshot: OfflineSnapshot) {
 export default function OfflineJourneys() {
   const [status, setStatus] = useState<{ text: string; error: boolean }>({ text: "", error: false });
   const [rows, setRows] = useState<PackageRow[]>([]);
+  const [listStatus,setListStatus] = useState<"loading"|"ready"|"error">("loading");
+  const listRevision=useRef(0);
   const [hiddenOtherAccounts, setHiddenOtherAccounts] = useState(0);
   const [journeyParam, setJourneyParam] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ id: string; label: string } | null>(null);
@@ -144,15 +147,28 @@ export default function OfflineJourneys() {
 
 
   const refreshList = useCallback(async () => {
-    const all = await listPackages();
-    let prefix: string | null = null;
+    const revision=++listRevision.current;
+    setListStatus("loading");
     try {
-      // F-10: when the signed-in account is known, list only its packages on a shared device.
-      if (navigator.onLine) prefix = await accountPrefix((await currentAccount()).accountId);
-    } catch { prefix = null; }
-    const visible = prefix ? all.filter((row) => row.id.startsWith(`${prefix}:`)) : all;
-    setHiddenOtherAccounts(all.length - visible.length);
-    setRows(visible);
+      const all = await listPackages();
+      let prefix: string | null = null;
+      try {
+        // Only a verified account filters the encrypted local list; offline password access is preserved.
+        if (navigator.onLine) prefix = await accountPrefix((await currentAccount()).accountId);
+      } catch { prefix = null; }
+      if (revision !== listRevision.current) return;
+      const visible = prefix ? all.filter((row) => row.id.startsWith(`${prefix}:`)) : all;
+      setHiddenOtherAccounts(all.length - visible.length);
+      setRows(visible);
+      setSelected(previous => previous && visible.some(row => row.id === previous.id) ? previous : null);
+      setListStatus("ready");
+    } catch {
+      if (revision !== listRevision.current) return;
+      setRows([]);
+      setSelected(null);
+      setHiddenOtherAccounts(0);
+      setListStatus("error");
+    }
   }, []);
 
   useEffect(() => {
@@ -162,9 +178,10 @@ export default function OfflineJourneys() {
     queueMicrotask(() => {
       setJourneyParam(params.get("journey"));
       setSupported(ok);
-      if (!ok) { say("Seu navegador não oferece armazenamento criptografado compatível.", true); return; }
+      if (!ok) { setListStatus("error"); say("Seu navegador não oferece armazenamento criptografado compatível.", true); return; }
       refreshList().catch((error: Error) => say("Não foi possível ler pacotes locais: " + error.message, true));
     });
+    return () => { listRevision.current += 1; };
   }, [refreshList, say]);
 
   useEffect(() => {
@@ -524,12 +541,14 @@ export default function OfflineJourneys() {
           <div className={styles.head}>
             <h2 id="saved-title" tabIndex={-1}>Pacotes neste dispositivo</h2>
             <button type="button" className={styles.secondary} id="refresh"
-              disabled={busy} onClick={() => void refreshList().catch((error: Error) => say(error.message, true))}>Atualizar lista</button>
+              disabled={busy || listStatus === "loading" || !supported} onClick={() => void refreshList()}>Atualizar lista</button>
           </div>
           <p className={styles.muted}>Os nomes dos materiais permanecem criptografados até você informar a senha offline.</p>
-          {hiddenOtherAccounts > 0 && <p className={styles.muted}>Mostrando apenas os pacotes da conta conectada.</p>}
+          {listStatus === "ready" && hiddenOtherAccounts > 0 && <p className={styles.muted}>Mostrando apenas os pacotes da conta conectada.</p>}
           <div id="saved-list">
-            {rows.length === 0 ? <p className={styles.muted}>Nenhuma Jornada foi baixada neste dispositivo.</p> : rows.map((row, index) => (
+            {listStatus === "loading" ? <p role="status" className={styles.muted}>Consultando pacotes locais…</p>
+              : listStatus === "error" ? <p role="alert" className={styles.statusError}>Não foi possível consultar os pacotes locais. {supported ? "Atualize a lista para tentar novamente." : "Armazenamento criptografado indisponível."}</p>
+              : rows.length === 0 ? <p className={styles.muted} role="status">Nenhuma Jornada foi baixada neste dispositivo.</p> : rows.map((row, index) => (
               <div key={row.id} className={`${styles.stored} stored`}>
                 <div>
                   <strong>Pacote offline {index + 1}</strong>
@@ -544,7 +563,7 @@ export default function OfflineJourneys() {
           </div>
         </section>
 
-        {selected && (
+        {selected && listStatus === "ready" && (
           <section id="unlock" className={styles.panel}>
             <h2>Desbloquear pacote local</h2>
             <p id="selected-package">{selected.label}</p>
