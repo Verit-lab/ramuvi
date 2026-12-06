@@ -458,7 +458,7 @@
   .arena-nav-selector-symbol, .arena-nav-selector-chevron { display: grid; place-items: center; }
   .arena-nav-selector-symbol svg { width: 24px; height: 24px; }
   .arena-nav-selector-copy { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
-  .arena-nav-selector-copy > span { font-size: .75rem; color: var(--ds-text-secondary, var(--text)); }
+  .arena-nav-selector-copy > span { font-size: .75rem; color: var(--ds-text-primary, var(--text)); }
   .arena-nav-selector-copy > strong { font-size: .95rem; line-height: 1.2; }
   .arena-content-full .arena-nav-mobile-projector {
     grid-column: 1 / -1;

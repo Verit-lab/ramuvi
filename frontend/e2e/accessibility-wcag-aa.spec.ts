@@ -150,7 +150,12 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("navigation", { name: "Turma atual" })).toBeVisible();
     await check("arena-sorteio");
     for (const option of ["Quiz", "Enquete", "Presença e acesso"]) {
-      await page.locator(".arena-nav-scroll").getByRole("button", { name: option, exact: true }).click();
+      const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
+      if (await trigger.isVisible() && await trigger.getAttribute("aria-expanded") !== "true") {
+        await trigger.click({ timeout: 8000 });
+        await expect(page.getByRole("dialog", { name: "Menu da Arena" })).toBeVisible();
+      }
+      await page.locator(".arena-nav-scroll").getByRole("button", { name: option, exact: true }).click({ timeout: 8000 });
       await check(`arena-${option.toLowerCase().replace(/\s+/g, "-")}`);
       await page.keyboard.press("Escape");
     }
