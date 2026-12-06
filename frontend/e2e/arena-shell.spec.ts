@@ -1116,19 +1116,30 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
       await expect(trigger).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      // Option D (approved 04/12): context, full-width dynamics, projection below.
+      // The old 56px limit described the superseded single-row header.
       const chrome = await page.locator(".arena-cockpit-nav").evaluate(el => {
-        const box = el.getBoundingClientRect();
-        const parent = el.closest(".arena-content-full")!;
-        const style = getComputedStyle(el);
-        const shellStyle = getComputedStyle(parent);
-        return { height: box.height, top: box.top, border: style.borderTopWidth, padding: parseFloat(shellStyle.paddingTop), left: box.left, right: box.right };
+        const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+        const shell = el.getBoundingClientRect();
+        const brand = rect(".arena-nav-brand");
+        const title = rect(".arena-nav-mobile-title");
+        const dynamics = rect(".arena-nav-menu-trigger");
+        const projector = rect(".arena-nav-mobile-projector .arena-projector-toggle");
+        return { left: shell.left, right: shell.right, brandHeight: brand.height,
+          titleBottom: title.bottom, dynamicsHeight: dynamics.height, dynamicsTop: dynamics.top,
+          dynamicsBottom: dynamics.bottom, dynamicsWidth: dynamics.width, projectorTop: projector.top,
+          projectorHeight: projector.height, projectorWidth: projector.width,
+          projectorInside: projector.left >= shell.left-1 && projector.right <= shell.right+1 };
       });
-      expect(chrome.height, `compact header at ${width}px`).toBeLessThanOrEqual(56);
-      expect(chrome.top).toBeGreaterThanOrEqual(chrome.padding - 1);
-      expect(chrome.padding).toBeGreaterThanOrEqual(8);
-      expect(chrome.border).toBe("0px");
-      expect(chrome.left).toBeGreaterThanOrEqual(15);
-      expect(chrome.right).toBeLessThanOrEqual(width - 15);
+      expect(chrome.left).toBeGreaterThanOrEqual(-1);
+      expect(chrome.right).toBeLessThanOrEqual(width + 1);
+      expect(chrome.brandHeight).toBeGreaterThanOrEqual(44);
+      expect(chrome.dynamicsTop).toBeGreaterThanOrEqual(chrome.titleBottom);
+      expect(chrome.dynamicsHeight).toBeGreaterThanOrEqual(58);
+      expect(chrome.projectorTop).toBeGreaterThanOrEqual(chrome.dynamicsBottom);
+      expect(chrome.projectorHeight).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(chrome.projectorWidth-chrome.dynamicsWidth)).toBeLessThanOrEqual(1);
+      expect(chrome.projectorInside).toBe(true);
       await expect(trigger).toBeInViewport();
       await trigger.click();
       const drawer = page.getByRole("dialog", { name: "Menu da Arena" });
@@ -1140,6 +1151,8 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       await expect(drawer.getByRole("button", { name: "Selecionar material" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Evidências da aprendizagem" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Encerrar sessão da Arena" })).toBeVisible();
+      await expect(drawer.getByRole("button", { name: /^Copiar código da sessão / })).toBeInViewport();
+      await expect(drawer.getByRole("button", { name: "Mostrar QR Code da sessão" })).toBeInViewport();
       const bounds = await drawer.boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(-1);
@@ -1150,7 +1163,6 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       await expect(drawer).toHaveCount(0);
       await expect(trigger).toBeFocused();
       await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert", "");
-      await expect(page.getByRole("button", { name: /^Copiar código da sessão / })).toBeInViewport();
       await selectArenaNavigation(page, "Quiz");
       await expect(page.getByRole("heading", { name: "Quiz", exact: true })).toBeVisible();
       await selectArenaNavigation(page, "Sorteio");
@@ -1275,17 +1287,29 @@ test("Modal contract: QR Code ampliado usa o fechamento compartilhado sem perder
       await selectArenaNavigation(page, "Presença e acesso");
       const attendance = page.getByRole("dialog", { name: "Presença e acesso" });
       await expect(attendance).toBeVisible();
-      await attendance.getByRole("button", { name: "Ampliar QR Code da sessão" }).click();
+      const expandQr = attendance.getByRole("button", { name: "Ampliar QR Code da sessão" });
+      await expandQr.click();
       const dialog = page.getByRole("dialog", { name: "Escaneie para participar" });
       await expect(dialog).toBeVisible();
       await expect(dialog.locator("img[alt^='QR Code ampliado']")).toBeVisible();
       const close = dialog.getByRole("button", { name: "Fechar QR Code ampliado" });
       await expect(close.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      await expect(close).toBeFocused();
+      await expect(page.locator('[role="presentation"]').filter({has:page.locator('[role="dialog"][aria-labelledby="arena-tool-title"]')})).toHaveAttribute("inert", "");
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
       const box = await close.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(43.9);
       expect(box?.height).toBeGreaterThanOrEqual(43.9);
       await close.click();
       await expect(dialog).toHaveCount(0);
+      await expect(expandQr).toBeFocused();
+      await expandQr.click();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(attendance).toBeVisible();
+      await expect(expandQr).toBeFocused();
       await attendance.getByRole("button", { name: "Fechar ferramenta" }).click();
       await expect(attendance).toHaveCount(0);
     }

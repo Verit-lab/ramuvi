@@ -68,6 +68,7 @@
 .management-nav-group > button small { color:var(--ds-text-secondary); font-size:.8rem; overflow-wrap:anywhere; }
 .management-nav-group > button > svg { color:var(--ds-text-secondary); }
 .management-nav-group > button:is([aria-current="page"],[aria-current="location"]) { background:var(--ds-selected-surface, var(--surface-2)); border-radius:8px; }
+.management-nav-group > button:is([aria-current="page"],[aria-current="location"]) small { color:var(--ds-text-primary); }
 .management-nav-group > button:is([aria-current="page"],[aria-current="location"]) > svg:first-child { color:var(--ds-accent-text); }
 .management-nav-group > button:focus-visible,.management-back:focus-visible { outline:2px solid var(--ds-accent-text); outline-offset:2px; }
 .management-main { padding-bottom:0; min-width:0; }

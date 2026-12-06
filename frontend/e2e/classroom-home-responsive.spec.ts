@@ -813,7 +813,13 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await nav.getByRole("tab", { name: /Início/ }).click();
       if (browserName !== "webkit") {
         await nav.getByRole("tab", { name: /Início/ }).focus();
-        for (let index = 0; index < 3; index += 1) await page.keyboard.press("Tab");
+        // Roving tabindex: arrow keys move within the tablist; Tab exits it.
+        await page.keyboard.press("ArrowRight");
+        await expect(nav.getByRole("tab", {name:"Jornadas",exact:true})).toBeFocused();
+        await expect(nav.getByRole("tab", {name:"Início",exact:true})).toHaveAttribute("aria-selected","true");
+        await page.keyboard.press("ArrowLeft");
+        await expect(nav.getByRole("tab", {name:"Início",exact:true})).toBeFocused();
+        await page.keyboard.press("Tab");
         await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeFocused();
       }
 

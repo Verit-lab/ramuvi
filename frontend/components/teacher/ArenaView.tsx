@@ -33,6 +33,8 @@ import QuizPanel from "@/components/QuizPanel";
 import LearningCheckPanel from "@/components/LearningCheckPanel";
 import SessionAccessCard from "@/components/SessionAccessCard";
 import { DialogCloseButton, type Notify } from "@/components/ui";
+import { useModalKeyboard } from "@/lib/use-modal-keyboard";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { QUESTION_DIFFICULTY_LABEL, QUESTION_TYPE_LABEL } from "@/lib/activity-questions";
 import { xpForStudent } from "@/lib/game";
 import { createSession as createSessionApi, fetchSessionParticipants, finishSession as finishSessionApi, releaseParticipantDevice, setParticipantPresence } from "@/lib/session-api";
@@ -202,16 +204,11 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   const timerSound = useTimerSound(timerState, currentSession?.id);
   const projectorControl = useProjectorControl(joinCode?.code, notify);
 
-  useEffect(() => {
-    if (!sessionQrOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSessionQr();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sessionQrOpen, closeSessionQr]);
+  const qrDialogRef = useRef<HTMLElement>(null);
+  const qrCloseRef = useRef<HTMLButtonElement>(null);
+  const qrVisible = Boolean(sessionQrOpen && joinCode && publicBaseUrl);
+  useBodyScrollLock(qrVisible);
+  useModalKeyboard(qrVisible, closeSessionQr, qrDialogRef, qrCloseRef);
 
   useEffect(() => {
     // Keep the existing clock current even during session setup, without resetting it in an effect.
@@ -1548,13 +1545,16 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           onClick={closeSessionQr}
         >
           <section
+            ref={qrDialogRef}
             className="arena-session-qr-dialog"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="arena-session-qr-title"
             onClick={(event) => event.stopPropagation()}
           >
             <DialogCloseButton
+              ref={qrCloseRef}
               className="arena-session-qr-close"
               onClick={closeSessionQr}
               label="Fechar QR Code ampliado"

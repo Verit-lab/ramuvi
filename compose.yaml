@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    # Opt-in for a locally built, validated image; default remains upstream.
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-arena_dev}
       POSTGRES_USER: ${POSTGRES_USER:-arena}

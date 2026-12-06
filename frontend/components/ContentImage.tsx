@@ -24,6 +24,7 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHin
 }) {
   const frame = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<State>({ status: "pending" });
   const [visible, setVisible] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -67,7 +68,12 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHin
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (zoomOpen && !element.open) element.showModal();
+    if (zoomOpen && !element.open) {
+      element.showModal();
+      // The zoom toolbar precedes the close button. Native autofocus on a
+      // previously mounted, closed dialog does not reliably target it.
+      closeButton.current?.focus({ preventScroll: true });
+    }
     if (!zoomOpen && element.open) element.close();
   }, [zoomOpen]);
 
@@ -104,7 +110,7 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHin
               <button type="button" onClick={() => setZoom(value => Math.max(100, value - 50))} disabled={zoom === 100} aria-label="Diminuir zoom">−</button>
               <button type="button" onClick={() => { setZoom(100); viewport.current?.scrollTo(0, 0); }} aria-label="Ajustar à tela"><span aria-live="polite">{zoom}%</span></button>
               <button type="button" onClick={() => setZoom(value => Math.min(400, value + 50))} disabled={zoom === 400} aria-label="Aumentar zoom">+</button>
-              <button type="button" className={styles.close} onClick={() => setZoomOpen(false)} autoFocus>Fechar</button>
+              <button type="button" ref={closeButton} className={styles.close} onClick={() => setZoomOpen(false)}>Fechar</button>
             </div>
             <div ref={viewport} className={styles.viewerViewport} role="region" aria-label="Imagem ampliada com rolagem" tabIndex={0}>
               <Image className={styles.dialogImage} data-zoom={zoom} style={{ width: zoom === 100 ? "100%" : `${zoom}%` }} src={state.url} alt={alt} width={0} height={0} unoptimized />

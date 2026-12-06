@@ -344,7 +344,7 @@ test.describe("Classroom overview MVP contract", () => {
     }
   });
 
-  test("MOB16: mobile global navigation has two compact rows and title beside symbol", async ({ page }, testInfo) => {
+  test("MOB16: mobile global navigation fits one compact row and title beside symbol", async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     await login(page);
     for (const width of [320, 375, 390, 430]) {
@@ -362,7 +362,8 @@ test.describe("Classroom overview MVP contract", () => {
         return {
           headerHeight: header.height,
           profileCentered: Math.abs(profile.top + profile.height / 2 - brand.top - brand.height / 2),
-          navigationBelow: navigation.top >= Math.max(brand.bottom, profile.bottom) - 1,
+          navigationSameRow: navigation.top < brand.bottom && navigation.bottom > brand.top && profile.top < navigation.bottom && profile.bottom > navigation.top,
+          navigationDisjoint: brand.right <= navigation.left+1 && navigation.right <= profile.left+1,
           navWidth: navigation.width,
           headerWidth: header.width,
           navButtons: [...document.querySelectorAll<HTMLElement>(".topbar-global-nav-item")].map(button => ({ height: button.getBoundingClientRect().height, width: button.getBoundingClientRect().width, label: getComputedStyle(button.querySelector("strong")!).display })),
@@ -375,13 +376,16 @@ test.describe("Classroom overview MVP contract", () => {
       });
       expect(layout.headerHeight, `header too tall at ${width}px`).toBeLessThanOrEqual(112);
       expect(layout.profileCentered, `profile misaligned at ${width}px`).toBeLessThanOrEqual(3);
-      expect(layout.navigationBelow, `global menu must be below brand and profile at ${width}px`).toBe(true);
-      expect(layout.navWidth).toBeGreaterThanOrEqual(layout.headerWidth - 34);
+      expect(layout.navigationSameRow, `global menu shares the top row at ${width}px`).toBe(true);
+      expect(layout.navigationDisjoint, `brand, global menu and profile do not overlap at ${width}px`).toBe(true);
       for (const button of layout.navButtons) {
         expect(button.height).toBeGreaterThanOrEqual(44);
         expect(button.width).toBeGreaterThanOrEqual(44);
-        expect(button.label).not.toBe("none");
+        expect(button.label).toBe("none");
       }
+      const global = page.getByRole("navigation", {name:"Navegação global"});
+      await expect(global.getByRole("button", {name:"Turmas",exact:true})).toBeVisible();
+      await expect(global.getByRole("button", {name:"Biblioteca",exact:true})).toBeVisible();
       expect(layout.profileRightGap, `profile not right-aligned at ${width}px`).toBeGreaterThanOrEqual(-1);
       expect(layout.profileRightGap).toBeLessThanOrEqual(18);
       expect(layout.filtersOneRow, `filters wrapped at ${width}px`).toBe(true);

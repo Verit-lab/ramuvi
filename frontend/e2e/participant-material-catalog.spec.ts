@@ -1,5 +1,11 @@
 import { expect, test, type WebSocketRoute } from "./fixtures";
 import type { LessonMaterialCard, LessonMaterialContent } from "../lib/live-lesson-material-api";
+import { emptyLiveStageState } from "../lib/live-stage-api";
+import { emptyPublicRankingState } from "../lib/ranking-api";
+import { emptyWordCloudParticipantState } from "../lib/word-cloud-api";
+import { emptyPollParticipantState } from "../lib/poll-api";
+import { emptyQuizParticipantState } from "../lib/quiz-api";
+import { emptyLearningCheckParticipantState } from "../lib/learning-check-api";
 
 test.use({ serviceWorkers: "block" });
 test("MAT03–05: participant catalog updates across tabs, revocation and reconnect", async ({ page, context }) => {
@@ -13,7 +19,8 @@ test("MAT03–05: participant catalog updates across tabs, revocation and reconn
   let reads = 0;
   let lists = 0;
   let socket: WebSocketRoute | undefined;
-  const event = (type: string) => JSON.stringify({ type, sessionId, occurredAt: new Date().toISOString(), payload: {} });
+  const event = (type: string, payload: unknown = {}) => JSON.stringify({ type, sessionId, occurredAt: new Date().toISOString(), payload });
+  const runtime = () => ({stage:emptyLiveStageState(sessionId),buzzer:{status:"IDLE",presses:[]},timer:{timer:null},wordCloud:{round:null},poll:{round:null},quiz:{round:null},boss:null,ranking:emptyPublicRankingState(sessionId),buzzerParticipant:{roundId:null,position:null},wordCloudParticipant:emptyWordCloudParticipantState(),pollParticipant:emptyPollParticipantState(),quizParticipant:emptyQuizParticipantState(),learningCheckParticipant:emptyLearningCheckParticipantState()});
   await page.route("**/api/join/" + code, route => route.fulfill({ json: route.request().method() === "POST" ? { access } : session }));
   await page.route("**/api/join/" + code + "/lesson-materials", route => {
     expect(route.request().headers()["x-participant-token"]).toBe(access.token);
@@ -28,7 +35,11 @@ test("MAT03–05: participant catalog updates across tabs, revocation and reconn
     socket = ws;
     ws.onMessage(raw => {
       const m=JSON.parse(String(raw));
-      if(m.type==="AUTH_PARTICIPANT") ws.send(event("AUTH_OK"));
+      if(m.type==="AUTH_PARTICIPANT") {
+        expect(m.token).toBe(access.token);
+        ws.send(event("RUNTIME_SNAPSHOT",runtime()));
+        ws.send(event("AUTH_OK"));
+      }
       if(m.type==="PING") ws.send(JSON.stringify({type:"PONG"}));
     });
   });
