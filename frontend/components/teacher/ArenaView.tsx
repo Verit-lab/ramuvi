@@ -1747,6 +1747,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
                   <label className="arena-checkin-presence-control">
                     <input
                       type="checkbox"
+                      aria-label={`${participant.present ? "Presente" : "Ausente"}: ${student.name}`}
                       checked={participant.present}
                       disabled={presenceBusyId === participant.id}
                       onChange={(event) => { void changePresence(participant, event.target.checked); }}
