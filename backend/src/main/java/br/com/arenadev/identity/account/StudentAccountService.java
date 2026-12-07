@@ -174,6 +174,51 @@ public class StudentAccountService {
     public record AccountView(UUID accountId, UUID studentId) { }
 
     /**
+     * I02 read model: the access methods of the account that owns the CURRENT verified OIDC identity.
+     * Exposes no issuer/subject/external identity ID; only the own account ID and method summaries.
+     * Validation (current identity not revoked + active account + active, non-anonymized student when
+     * linked) and listing happen in ONE statement, so no check-then-read window exists. Only identities
+     * of the account owning the current identity are returned.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<AccessMethodsSnapshot> listAccessMethods(String issuer, String subject) {
+        if (issuer == null || subject == null || issuer.isBlank() || subject.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        var rows = jdbc.query("""
+                select a.id as account_id, i.issuer, i.verified_at, i.revoked_at, (i.id = c.id) as is_current
+                  from student_account_identities c
+                  join student_accounts a on a.id = c.account_id
+                  left join students s on s.id = a.student_id
+                  join student_account_identities i on i.account_id = a.id and i.method = 'OIDC'
+                 where c.issuer = ? and c.subject = ? and c.method = 'OIDC'
+                   and c.revoked_at is null and a.status = 'ACTIVE'
+                   and (a.student_id is null or (s.active and s.anonymized_at is null))
+                 order by i.verified_at, i.id
+                """, (rs, row) -> new OwnedAccessMethod(rs.getObject("account_id", UUID.class),
+                new AccessMethodView(providerFamily(rs.getString("issuer")),
+                        rs.getTimestamp("revoked_at") == null,
+                        rs.getBoolean("is_current"),
+                        rs.getTimestamp("verified_at").toInstant())), issuer, subject);
+        if (rows.isEmpty()) return java.util.Optional.empty();
+        // The owner's already-known internal account ID fences cross-tab ABA responses.
+        return java.util.Optional.of(new AccessMethodsSnapshot(rows.getFirst().accountId(),
+                rows.stream().map(OwnedAccessMethod::method).toList()));
+    }
+
+    private record OwnedAccessMethod(UUID accountId, AccessMethodView method) { }
+    public record AccessMethodsSnapshot(UUID accountId, java.util.List<AccessMethodView> methods) { }
+
+    static String providerFamily(String issuer) {
+        if ("https://accounts.google.com".equals(issuer)) return "google";
+        if (issuer != null && issuer.startsWith("https://login.microsoftonline.com/")) return "microsoft";
+        return "other";
+    }
+
+    public record AccessMethodView(String provider, boolean active, boolean current,
+                                   java.time.Instant linkedAt) { }
+
+    /**
      * I2: the account must come from the cryptographically verified OIDC principal
      * and be checked within the SAME transaction as the invitation consumption.
      * A shared row lock prevents a concurrent identity revocation from racing the claim.

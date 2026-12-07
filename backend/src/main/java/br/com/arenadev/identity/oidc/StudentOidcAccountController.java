@@ -70,6 +70,23 @@ public class StudentOidcAccountController {
                         name, email, emailVerified && email != null, provider));
     }
 
+    /**
+     * I02 read-only. Linking is not offered (the I01 mutating flow is not implemented) and removal is
+     * deferred until fresh proof of the current identity plus a proven alternative exists.
+     */
+    @GetMapping("/access-methods")
+    public ResponseEntity<AccessMethodsView> accessMethods(@AuthenticationPrincipal OidcUser principal) {
+        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        var snapshot = accounts.listAccessMethods(
+                principal.getIdToken().getClaimAsString("iss"), principal.getIdToken().getClaimAsString("sub"))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new AccessMethodsView(snapshot.accountId(), snapshot.methods(), false, false));
+    }
+
+    public record AccessMethodsView(java.util.UUID accountId, List<StudentAccountService.AccessMethodView> methods,
+                                    boolean canLink, boolean canRemove) { }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest servletRequest) {
         HttpSession session = servletRequest.getSession(false);

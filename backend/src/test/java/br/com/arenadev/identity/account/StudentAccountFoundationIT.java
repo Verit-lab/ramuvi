@@ -231,6 +231,62 @@ class StudentAccountFoundationIT {
     }
 
     @Test
+    void accessMethodsListsOnlyOwnAccountIdentitiesWithoutExternalIds() {
+        var institution = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        var personal = oidc("https://accounts.google.com");
+        var stranger = oidc("https://accounts.google.com");
+        accounts.provisionVerifiedIdentity(institution);
+        accounts.provisionVerifiedIdentity(stranger);
+        assertThat(methods(institution.issuer(), institution.subject())).hasSize(1);
+        // A link needs an academic record; without one the account stays single-identity.
+        assertThatThrownBy(() -> accounts.linkVerifiedOidcIdentity(institution, personal))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(methods(personal.issuer(), personal.subject())).isEmpty();
+        var own = methods(institution.issuer(), institution.subject());
+        assertThat(own).extracting(StudentAccountService.AccessMethodView::provider).containsExactly("microsoft");
+        assertThat(own.get(0).current()).isTrue();
+        assertThat(own.get(0).active()).isTrue();
+        assertThat(methods(null, "x")).isEmpty();
+        assertThat(own.toString()).doesNotContain(institution.subject());
+    }
+
+    @Test
+    void accessMethodsSingleQueryTwoIdentitiesRevokedStrangerAndAnonymized() {
+        var s = scenario();
+        var institution = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        var personal = oidc("https://accounts.google.com");
+        var stranger = oidc("https://accounts.google.com");
+        var unlinked = oidc("https://accounts.google.com");
+        UUID owner = accounts.provisionVerifiedIdentity(institution);
+        accounts.provisionVerifiedIdentity(stranger);
+        accounts.claimEnrollmentInvite(accounts.issueEnrollmentInvite(s.enrollmentId).token(), owner);
+        accounts.linkVerifiedOidcIdentity(institution, personal);
+
+        var fromPersonal = methods(personal.issuer(), personal.subject());
+        assertThat(fromPersonal).extracting(StudentAccountService.AccessMethodView::provider)
+                .containsExactlyInAnyOrder("microsoft", "google");
+        assertThat(fromPersonal).filteredOn(StudentAccountService.AccessMethodView::current).hasSize(1)
+                .allMatch(m -> m.provider().equals("google"));
+        assertThat(methods(institution.issuer(), institution.subject())).hasSize(2);
+        // Stranger's own account never exposes the owner's identities, and vice versa.
+        assertThat(methods(stranger.issuer(), stranger.subject())).hasSize(1);
+        assertThat(methods(unlinked.issuer(), unlinked.subject())).isEmpty();
+        var text = fromPersonal.toString();
+        assertThat(text).doesNotContain(institution.subject(), personal.subject(), stranger.subject(), owner.toString());
+
+        jdbc.update("update student_account_identities set revoked_at=now() where issuer=? and subject=?",
+                institution.issuer(), institution.subject());
+        assertThat(methods(institution.issuer(), institution.subject())).isEmpty();
+        var afterRevoke = methods(personal.issuer(), personal.subject());
+        assertThat(afterRevoke).hasSize(2);
+        assertThat(afterRevoke).filteredOn(m -> !m.active()).extracting(StudentAccountService.AccessMethodView::provider)
+                .containsExactly("microsoft");
+
+        jdbc.update("update students set active=false where id=?", s.studentId);
+        assertThat(methods(personal.issuer(), personal.subject())).isEmpty();
+    }
+
+    @Test
     void linkRejectsIndependentAccountsAndRevokedProofWithoutMerging() {
         var s = scenario();
         var current = oidc("https://accounts.google.com");
@@ -245,6 +301,10 @@ class StudentAccountFoundationIT {
         var unused = oidc("https://accounts.google.com");
         assertThatThrownBy(() -> accounts.linkVerifiedOidcIdentity(current, unused)).isInstanceOf(IllegalArgumentException.class);
         assertThat(accounts.findActiveVerifiedOidcAccount(unused.issuer(), unused.subject())).isEmpty();
+    }
+
+    private java.util.List<StudentAccountService.AccessMethodView> methods(String issuer, String subject) {
+        return accounts.listAccessMethods(issuer, subject).map(StudentAccountService.AccessMethodsSnapshot::methods).orElseGet(java.util.List::of);
     }
 
     private StudentAccountService.VerifiedIdentity oidc(String issuer) {

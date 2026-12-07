@@ -142,6 +142,79 @@ class MicrosoftSubmissionImportServiceTest {
     }
 
     @Test
+    void idempotentReturnIsScopedToConnectionClassroomAndActivity() {
+        UUID connectionId = UUID.randomUUID();
+        UUID classroomLinkId = UUID.randomUUID();
+        UUID activityLinkId = UUID.randomUUID();
+        UUID otherActivityLinkId = UUID.randomUUID();
+        UUID localSubmissionId = UUID.randomUUID();
+
+        var existing = mock(ExternalSubmissionLinkEntity.class);
+        when(existing.getId()).thenReturn(UUID.randomUUID());
+        when(existing.getExternalActivityLinkId()).thenReturn(activityLinkId);
+        when(existing.getSubmissionId()).thenReturn(localSubmissionId);
+        when(externalSubmissionLinks.findByConnectionIdAndExternalSubmissionId(connectionId, "ms-sub-3"))
+                .thenReturn(Optional.of(existing));
+
+        var sameContext = mock(ExternalActivityLinkEntity.class);
+        when(sameContext.getConnectionId()).thenReturn(connectionId);
+        when(sameContext.getExternalClassroomLinkId()).thenReturn(classroomLinkId);
+        when(activityLinks.findById(activityLinkId)).thenReturn(Optional.of(sameContext));
+
+        var otherActivity = mock(ExternalActivityLinkEntity.class);
+        when(otherActivity.getConnectionId()).thenReturn(connectionId);
+        when(otherActivity.getExternalClassroomLinkId()).thenReturn(classroomLinkId);
+        when(activityLinks.findById(otherActivityLinkId)).thenReturn(Optional.of(otherActivity));
+
+        var otherClassroom = mock(ExternalActivityLinkEntity.class);
+        UUID wrongClassroomActivityLink = UUID.randomUUID();
+        when(otherClassroom.getConnectionId()).thenReturn(connectionId);
+        when(otherClassroom.getExternalClassroomLinkId()).thenReturn(UUID.randomUUID());
+        when(activityLinks.findById(wrongClassroomActivityLink)).thenReturn(Optional.of(otherClassroom));
+
+        // Different activity link, different classroom link and an unknown link are all refused.
+        assertThatThrownBy(() -> service.importDelivered(connectionId, classroomLinkId, otherActivityLinkId, "ms-sub-3"))
+                .isInstanceOf(br.com.arenadev.integration.application.IntegrationNotFoundException.class);
+        assertThatThrownBy(() -> service.importDelivered(connectionId, classroomLinkId, wrongClassroomActivityLink, "ms-sub-3"))
+                .isInstanceOf(br.com.arenadev.integration.application.IntegrationNotFoundException.class);
+        assertThatThrownBy(() -> service.importDelivered(connectionId, UUID.randomUUID(), activityLinkId, "ms-sub-3"))
+                .isInstanceOf(br.com.arenadev.integration.application.IntegrationNotFoundException.class);
+        verifyNoInteractions(submissions, externalLinks, tracking);
+    }
+
+    @Test
+    void repeatedImportInTheSameContextReturnsExistingSubmissionWithoutDuplicating() throws Exception {
+        UUID connectionId = UUID.randomUUID();
+        UUID classroomLinkId = UUID.randomUUID();
+        UUID activityLinkId = UUID.randomUUID();
+        UUID localSubmissionId = UUID.randomUUID();
+        UUID externalLinkId = UUID.randomUUID();
+
+        var existing = mock(ExternalSubmissionLinkEntity.class);
+        when(existing.getId()).thenReturn(externalLinkId);
+        when(existing.getExternalActivityLinkId()).thenReturn(activityLinkId);
+        when(existing.getSubmissionId()).thenReturn(localSubmissionId);
+        when(externalSubmissionLinks.findByConnectionIdAndExternalSubmissionId(connectionId, "ms-sub-4"))
+                .thenReturn(Optional.of(existing));
+        var link = mock(ExternalActivityLinkEntity.class);
+        when(link.getConnectionId()).thenReturn(connectionId);
+        when(link.getExternalClassroomLinkId()).thenReturn(classroomLinkId);
+        when(activityLinks.findById(activityLinkId)).thenReturn(Optional.of(link));
+        var local = new ActivitySubmission(
+                new Activity(new Classroom("TDS", "TDS"), "Projeto"),
+                new Enrollment(new Classroom("TDS", "TDS"), new Student("2026-02", "Ana", null)),
+                1, SubmissionSource.EXTERNAL);
+        when(submissions.findById(localSubmissionId)).thenReturn(Optional.of(local));
+
+        var result = service.importDelivered(connectionId, classroomLinkId, activityLinkId, "ms-sub-4");
+
+        assertThat(result.changed()).isFalse();
+        assertThat(result.externalSubmissionLinkId()).isEqualTo(externalLinkId);
+        verify(submissions, never()).save(any());
+        verifyNoInteractions(externalLinks, tracking);
+    }
+
+    @Test
     void rejectsPendingSubmission() {
         UUID connectionId = UUID.randomUUID();
         UUID classroomLinkId = UUID.randomUUID();

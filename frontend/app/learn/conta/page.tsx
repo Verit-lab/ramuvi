@@ -10,12 +10,14 @@ import { useOwnJoinRequests } from "@/components/student/useOwnJoinRequests";
 import { Badge } from "@/components/ui";
 import { fetchAllStudentProfiles, type StudentProfileEntry } from "@/lib/study-api";
 import {
+  fetchStudentAccessMethods,
   fetchStudentClassrooms,
   fetchStudentOidcSession,
   logoutStudentOidc,
   rememberPendingJoinLink,
   StudentAccountSessionUnavailable,
   type ClaimedEnrollment,
+  type StudentAccessMethod,
   type StudentActiveClassroom,
   type StudentOidcSession,
 } from "@/lib/student-oidc-api";
@@ -72,6 +74,9 @@ export default function StudentAccountPage() {
   const classroomRevision = useRef(0);
   // Keyed by account so a session change never shows the previous account's classrooms.
   const [classroomState, setClassroomState] = useState<{ owner: string; items: StudentActiveClassroom[] | null; failed: boolean } | null>(null);
+  const methodsRevision = useRef(0);
+  // Keyed by account: another session never shows the previous account's access methods.
+  const [methodsState, setMethodsState] = useState<{ owner: string; items: StudentAccessMethod[] | null; failed: boolean } | null>(null);
   const [profiles, setProfiles] = useState<StudentProfileEntry[] | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -83,6 +88,7 @@ export default function StudentAccountPage() {
   const ownClassrooms = classroomState && classroomState.owner === accountKey ? classroomState : null;
   const classrooms = ownClassrooms?.items;
   const classroomsFailed = ownClassrooms?.failed ?? false;
+  const ownMethods = methodsState && methodsState.owner === accountKey ? methodsState : null;
 
   useEffect(() => {
     let active = true;
@@ -118,6 +124,42 @@ export default function StudentAccountPage() {
   useEffect(() => {
     if (accountKey) void loadClassrooms(accountKey);
   }, [accountKey, loadClassrooms]);
+
+  const loadMethods = useCallback((owner: string) => {
+    const revision = ++methodsRevision.current;
+    const isCurrent = () => accountRef.current === owner && methodsRevision.current === revision;
+    return (async () => {
+      let items: StudentAccessMethod[] | null;
+      let revoked = false;
+      let failed = false;
+      try {
+        items = await fetchStudentAccessMethods(owner);
+        if (!isCurrent()) return;
+        // The session may have changed while the list was loading: revalidate before showing it.
+        const current = await fetchStudentOidcSession();
+        if (!isCurrent()) return;
+        if (!current || current.accountId !== owner) revoked = true;
+        else if (items && current.provider && items.find(method => method.current)?.provider !== current.provider) revoked = true;
+      } catch (caught) {
+        if (!isCurrent()) return;
+        items = null;
+        if (caught instanceof StudentAccountSessionUnavailable) revoked = true; else failed = true;
+      }
+      if (revoked) {
+        accountRef.current = null;
+        classroomRevision.current += 1;
+        setClassroomState(null);
+        setMethodsState(null);
+        setStatus("");
+        setAccount({ kind: "revoked" });
+      } else setMethodsState({ owner, items: failed ? null : items, failed });
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (accountKey) void loadMethods(accountKey);
+    return () => { methodsRevision.current += 1; };
+  }, [accountKey, loadMethods]);
 
   const refreshAfterChange = useCallback(async (owner: string) => {
     let current: StudentOidcSession | null;
@@ -210,6 +252,26 @@ export default function StudentAccountPage() {
         <button type="button" className={styles.accountSignOut} onClick={() => { void leave(); }} disabled={leaving}>
           {leaving ? "Encerrando..." : "Sair desta conta"}
         </button>
+      </section>}
+
+      {session && <section className={styles.accountPanel} aria-labelledby="account-methods-title" data-testid="access-methods">
+        <h2 id="account-methods-title">Formas de acesso desta conta</h2>
+        {ownMethods === null ? <p role="status">Carregando formas de acesso…</p>
+          : ownMethods.failed ? <div role="alert"><p>Não foi possível consultar as formas de acesso.</p>
+            <button type="button" className={styles.button} onClick={() => { if (accountKey) { setMethodsState(null); void loadMethods(accountKey); } }}>Tentar novamente</button></div>
+            : ownMethods.items === null ? <p>A lista de formas de acesso ainda não está disponível nesta instalação.</p>
+              : <>
+                <ul className={styles.accountList} aria-label="Formas de acesso vinculadas">
+                  {ownMethods.items.map((method, index) => <li key={`${method.provider}-${method.linkedAt}-${index}`}>
+                    <div><strong>{method.provider === "google" ? "Google" : method.provider === "microsoft" ? "Microsoft" : "Outro provedor"}</strong>
+                      <span>Vinculada em {new Date(method.linkedAt).toLocaleDateString("pt-BR")}</span></div>
+                    <Badge variant={!method.active ? "danger" : method.current ? "success" : "neutral"}>
+                      {!method.active ? "Revogada" : method.current ? "Em uso agora" : "Ativa"}
+                    </Badge>
+                  </li>)}
+                </ul>
+                <p className={styles.muted}>Adicionar ou remover formas de acesso ainda não está disponível. Seu progresso fica na conta, não no provedor.</p>
+              </>}
       </section>}
 
       {session && <section className={styles.accountPanel} aria-labelledby="account-classrooms-title">

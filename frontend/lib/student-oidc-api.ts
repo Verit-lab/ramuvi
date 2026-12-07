@@ -110,6 +110,51 @@ export async function fetchStudentOidcSession(): Promise<StudentOidcSession | nu
 }
 
 
+export type StudentAccessMethod = {
+  provider: "google" | "microsoft" | "other";
+  active: boolean;
+  current: boolean;
+  linkedAt: string;
+};
+
+/**
+ * I02 read-only list of this account's own sign-in methods. The backend sends only the already-known owner account ID, not issuer, subject
+ * or external identity identifiers; extra or malformed fields make the whole payload invalid (fail closed).
+ * Returns null on 404 (older backend / OIDC off). 401/403 end the account view.
+ */
+export async function fetchStudentAccessMethods(owner: string): Promise<StudentAccessMethod[] | null> {
+  const requestedAtEpoch = studentSessionEpoch;
+  const response = await apiFetch("/api/student-account/access-methods");
+  if (response.status === 404) return null;
+  if (response.status === 401 || response.status === 403) throw new StudentAccountSessionUnavailable();
+  if (!response.ok) throw new Error("Não foi possível consultar as formas de acesso.");
+  const body: unknown = await response.json();
+  if (requestedAtEpoch !== studentSessionEpoch) throw new StudentAccountSessionUnavailable();
+  if (body == null || typeof body !== "object" || !Array.isArray((body as { methods?: unknown }).methods)) {
+    throw new Error("Resposta de formas de acesso inválida.");
+  }
+  const envelope = body as { accountId?: unknown; methods: unknown[] };
+  if (envelope.accountId !== owner) throw new StudentAccountSessionUnavailable();
+  const methods = envelope.methods;
+  const parsed: StudentAccessMethod[] = [];
+  for (const item of methods) {
+    if (item == null || typeof item !== "object") throw new Error("Resposta de formas de acesso inválida.");
+    const { provider, active, current, linkedAt } = item as Record<string, unknown>;
+    if (Object.keys(item).some(key => !["provider", "active", "current", "linkedAt"].includes(key))
+      || (provider !== "google" && provider !== "microsoft" && provider !== "other")
+      || typeof active !== "boolean" || typeof current !== "boolean"
+      || typeof linkedAt !== "string" || Number.isNaN(Date.parse(linkedAt))) {
+      throw new Error("Resposta de formas de acesso inválida.");
+    }
+    parsed.push({ provider, active, current, linkedAt });
+  }
+  // The signed-in identity must be listed exactly once and active; anything else is not this account.
+  if (parsed.filter((method) => method.current).length !== 1 || !parsed.some(method => method.current && method.active)) {
+    throw new Error("Resposta de formas de acesso inválida.");
+  }
+  return parsed;
+}
+
 export type StudentActiveClassroom = {
   enrollmentId: string;
   classroomId: string;
