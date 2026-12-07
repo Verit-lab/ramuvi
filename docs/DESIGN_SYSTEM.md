@@ -303,3 +303,7 @@ Modais de aplicação que usam `useModalKeyboard` compartilham a ordem das camad
 ### I08 — Iconografia C4.3 e landing pública (07/12/2026)
 
 Aprovado pelo responsável para aplicação em homologação. 50 símbolos Interface e 16 Classroom; menu assimétrico 18:12, close segmentado, access-caret triangular (preenchimento contextual no card de turma), entry para abrir Arena, play para iniciar e resume para retomar. Na landing, CTAs usam forward, conector expand, trilha check/play e FAQ add/collapse. Grade 24 × 24, stroke 1,75, currentColor, alvos de toque >=44 px e reduced-motion. Não alterar o Marco institucional, paleta, lockups ou fontes. Catálogo vetorial e prancha HTML em design/ramuvi-interface/; fonte canônica frontend/lib/interface-symbols.ts. Ver docs/v0.14/I08_LANDING_ICONOGRAFIA_POLISH.md. Validação física permanece pendente.
+
+### Arena — interação mobile (I10.2, implementação local)
+
+Na Arena mobile, barra global Timer + Projeção + stop, divisor horizontal e seletor composto com ajustes: superfície única, divisor interno, altura mínima 60px e dois alvos independentes. Sem ajustes, seletor ocupa toda a largura. Timer mostra estado e contagem regressiva derivada do snapshot da sessão, abre o painel existente sem mutação; tempo decorrido permanece em informações secundárias. Grid + Spotlight possui um único CTA inferior persistente, reserva no fluxo medida pela altura real do dock + 12px, safe area uma vez. Desktop mantém rail e CTA no fluxo; Roleta preservada. Estado da validação em docs/v0.14/I10_2_ARENA_MOBILE_INTERACTION_PLAN.md.

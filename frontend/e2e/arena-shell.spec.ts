@@ -2156,3 +2156,40 @@ test("I10.1 real finish: cancellation preserves timer and confirmation persists 
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
   } finally {await api.dispose();}
 });
+
+test("I10.2 real Timer: global shortcut tracks server state and survives dynamic changes", async ({page}) => {
+  const {api,csrfHeaders}=await authenticatedApi();
+  try {
+    const fixture=await createArenaFixture(api,csrfHeaders,2);
+    const base="/api/sessions/"+fixture.session.id+"/timers";
+    await openArena(page,fixture.classroomName,fixture.sessionTitle);
+    await page.setViewportSize({width:390,height:844});
+    const shortcut=page.getByRole("button",{name:/Abrir Timer/});
+    await expect(shortcut).toHaveAttribute("data-state","idle");
+    const result=await api.post(base,{headers:csrfHeaders,data:{title:"Timer I10.2",durationSeconds:300}});
+    await expectOk(result,"Preparar timer");
+    const timer=await result.json() as {id:string};
+    await expect(shortcut).toHaveAttribute("data-state","READY");
+    await expectOk(await api.post(base+"/"+timer.id+"/start",{headers:csrfHeaders}),"Iniciar timer");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    const before=await shortcut.innerText();
+    await expect.poll(()=>shortcut.innerText()).not.toBe(before);
+    await selectArenaNavigation(page,"Enquete");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expect(page.getByTestId("arena-draw-dock")).toHaveCount(0);
+    await shortcut.click();
+    const panel=page.getByRole("dialog",{name:"Timer",exact:true});
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button",{name:"Fechar ferramenta"}).click();
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expectOk(await api.post(base+"/"+timer.id+"/pause",{headers:csrfHeaders}),"Pausar timer");
+    await expect(shortcut).toHaveAttribute("data-state","PAUSED");
+    await expectOk(await api.post(base+"/"+timer.id+"/resume",{headers:csrfHeaders}),"Retomar timer");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await page.setViewportSize({width:1440,height:900});
+    await expect(shortcut).toHaveCount(1);
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expectOk(await api.post(base+"/"+timer.id+"/cancel",{headers:csrfHeaders}),"Cancelar timer");
+    await expect(shortcut).toHaveAttribute("data-state","CANCELLED");
+  } finally {await api.dispose();}
+});

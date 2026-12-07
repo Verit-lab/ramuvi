@@ -66,6 +66,8 @@ export default function ParticipantSelectionExperience({
   const progress = presentStudentIds.length
     ? Math.round((drawnIds.size / presentStudentIds.length) * 100)
     : 0;
+  const experienceRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const drawButtonRef = useRef<HTMLButtonElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
   const previousPhaseRef = useRef<ParticipantSelectionPhase>(phase);
@@ -74,6 +76,26 @@ export default function ParticipantSelectionExperience({
   // disabled button cannot take focus, so the return waits until it is enabled.
   const focusReturnPendingRef = useRef(false);
   const drawDisabled = busy || phase === "revealed" || presentStudentIds.length === 0;
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    const experience = experienceRef.current;
+    if (!dock || !experience) return;
+    const media = window.matchMedia("(max-width: 48rem)");
+    const measure = () => {
+      if (media.matches) experience.style.setProperty("--draw-dock-height", Math.ceil(dock.getBoundingClientRect().height) + "px");
+      else experience.style.removeProperty("--draw-dock-height");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    media.addEventListener("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", measure);
+      experience.style.removeProperty("--draw-dock-height");
+    };
+  }, []);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -141,6 +163,7 @@ export default function ParticipantSelectionExperience({
 
   return (
     <section
+      ref={experienceRef}
       className={styles.experience}
       aria-label="Seleção de participante"
       aria-busy={phase === "selecting"}
@@ -158,6 +181,7 @@ export default function ParticipantSelectionExperience({
           </button>
         )}
         primaryAction={(
+          <div ref={dockRef} className={styles.commandDock} data-testid="arena-draw-dock">
           <button ref={drawButtonRef} type="button" className={styles.drawButton} data-draw-action="primary"
             aria-label={canStartNextRound ? "Iniciar próxima rodada" : phase === "selecting" ? "Selecionando..." : "Sortear participante"}
             aria-describedby="arena-draw-coverage"
@@ -166,6 +190,7 @@ export default function ParticipantSelectionExperience({
             <span id="arena-draw-coverage" className={styles.commandCount}>{drawnIds.size} de {presentStudentIds.length} {drawnIds.size === 1 ? "chamado" : "chamados"} nesta rodada</span>
             <span className={styles.commandTrack} aria-hidden="true"><span style={{ width: `${progress}%` }} /></span>
           </button>
+          </div>
         )}
       />
 
@@ -229,6 +254,8 @@ export default function ParticipantSelectionExperience({
           </div>
         )}
       </div>
+
+      <div className={styles.dockReserve} aria-hidden="true" />
 
       {phase === "selecting" && (
         <div className={styles.selectingLayer} role="status" aria-live="polite" data-testid="selection-progress">

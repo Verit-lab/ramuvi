@@ -4469,3 +4469,25 @@ html[data-theme="dark"] [role="dialog"] select:focus {
 .arena-end-session-dialog .modal-footer { gap: .5rem; }
 .arena-end-session-dialog .modal-footer button { min-height: 44px; }
 body > .modal-backdrop:has(.arena-end-session-dialog) { z-index: 13000; }
+
+/* I10.2: Timer is the global pedagogical command, not a second session clock. */
+.arena-timer-shortcut {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 44px; min-width: 44px; padding: .35rem .55rem;
+  border: 1px solid var(--ds-border-control); border-radius: .65rem;
+  background: var(--ds-surface-raised); color: var(--ds-text-primary);
+  font: inherit; font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums;
+  white-space: nowrap; cursor: pointer;
+}
+.arena-timer-shortcut svg { flex-shrink: 0; }
+.arena-timer-shortcut[data-state="RUNNING"], .arena-timer-shortcut[data-state="PAUSED"] {
+  background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface-raised)); color: var(--ds-accent-text);
+}
+.arena-timer-shortcut[data-urgent], .arena-timer-shortcut[data-state="error"] {
+  background: var(--ds-warning-surface); color: var(--ds-warning-text);
+}
+.arena-timer-shortcut:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+.arena-session-elapsed-secondary { opacity: .85; }
+@media (min-width: 48.01rem) {
+  .arena-cockpit-nav .arena-nav-scroll button[aria-label="Timer"] { display: none; }
+}

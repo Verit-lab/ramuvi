@@ -13,6 +13,8 @@ import RamuviLockup from "@/components/brand/RamuviLockup";
 import RamuviMark from "@/components/brand/RamuviMark";
 import styles from "./ArenaLiveChrome.module.css";
 
+import { effectiveTimerStatus, formatTimer, timerRemainingSeconds, timerStatusLabel } from "@/lib/timer-clock";
+import type { TimerState } from "@/lib/timer-api";
 import type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
 
 export type { ArenaDynamic, ArenaGlyphName, ArenaTool } from "./arena-types";
@@ -71,6 +73,7 @@ type ArenaSidebarProps = {
   materialAction: ReactNode;
   evidenceAction: ReactNode;
   projectorAction: ReactNode;
+  timerAction: ReactNode;
   wheelDraw?: boolean;
   onOpenDrawSettings?: () => void;
   drawSettingsOpen?: boolean;
@@ -91,7 +94,7 @@ const NO_DYNAMICS: readonly ArenaDynamic[] = [];
 export function ArenaSidebar({
   classroomName, teamsEnabled = false, gestureEnabled = false, onBack, activeDynamic, activeTool, inProgressDynamics = NO_DYNAMICS,
   teacherUsername, sessionElapsed, sessionBusy,
-  materialAction, evidenceAction, projectorAction, wheelDraw = false, onOpenDrawSettings, drawSettingsOpen = false, onCloseDrawSettings, sessionCode, onCopyCode, onOpenQr,
+  materialAction, evidenceAction, projectorAction, timerAction, wheelDraw = false, onOpenDrawSettings, drawSettingsOpen = false, onCloseDrawSettings, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
 }: ArenaSidebarProps) {
@@ -204,11 +207,13 @@ export function ArenaSidebar({
         </button>
       </nav>
       <div className="arena-nav-mobile-projector">
+        {timerAction}
         {projectorAction}
         <IconButton label="Encerrar sessão da Arena" className="arena-session-stop" danger disabled={sessionBusy}
           onClick={() => { onCloseDrawSettings?.(); onEndSession(); }}><InterfaceSymbol icon="stop" size={22} /></IconButton>
       </div>
       <div className="arena-nav-contextual">
+        <div className="arena-nav-split">
         <h2 className="arena-nav-contextual-heading" aria-labelledby="arena-current-dynamic">
           <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
             aria-label={`Dinâmicas da Arena: ${currentLabel}`}
@@ -222,6 +227,7 @@ export function ArenaSidebar({
           </button>
         </h2>
         {activeDynamic === "draw" && onOpenDrawSettings && <button type="button" className="arena-nav-context-settings" onClick={onOpenDrawSettings} aria-expanded={drawSettingsOpen} aria-controls="arena-draw-settings" aria-label="Ajustes do sorteio" title="Ajustes do sorteio"><InterfaceSymbol icon="settings" size={22} /></button>}
+        </div>
       </div>
       {menuOpen && <button type="button" className="arena-nav-menu-backdrop"
         aria-label="Fechar menu da Arena" onClick={closeMenu} />}
@@ -298,6 +304,7 @@ export function ArenaSidebar({
 type ArenaSessionHeaderProps = {
   classroomName: string;
   elapsed: string;
+  timerAction: ReactNode;
   sessionBusy: boolean;
   canProject: boolean;
   onBack: () => void;
@@ -344,9 +351,39 @@ export function ArenaProjectorButton({
   );
 }
 
+/** Read-only presentation of the existing timer snapshot; opening the panel never mutates it. */
+export function ArenaTimerButton({ state, syncStatus, nowMs, onOpen, expanded }: {
+  state: TimerState;
+  syncStatus: "loading" | "ready" | "error";
+  nowMs: number;
+  onOpen: () => void;
+  expanded: boolean;
+}) {
+  const remaining = timerRemainingSeconds(state, nowMs);
+  const timer = state.timer;
+  const status = timer ? effectiveTimerStatus(timer, remaining) : undefined;
+  const valid = syncStatus === "ready";
+  const hasTime = valid && status !== undefined && status !== "CANCELLED";
+  const urgent = valid && status === "RUNNING" && remaining <= 10;
+  const label = !valid ? (syncStatus === "error" ? "Timer indisponível" : "Sincronizando Timer")
+    : hasTime && status ? "Timer: " + formatTimer(remaining) + ", " + timerStatusLabel(status) : "Timer";
+  return <button type="button" className="arena-timer-shortcut" data-testid="arena-timer-shortcut"
+    aria-label={"Abrir " + label} title={label} aria-haspopup="dialog" aria-expanded={expanded}
+    data-state={!valid ? syncStatus : status ?? "idle"} data-urgent={urgent || undefined} onClick={onOpen}>
+    <ArenaGlyph name="timer" />
+    <span>{hasTime ? formatTimer(remaining) : syncStatus === "error" ? "Timer !" : "Timer"}</span>
+    {valid && status === "PAUSED" && <span aria-hidden="true">Ⅱ</span>}
+    {valid && status === "READY" && <span className="arena-timer-state-mark" aria-hidden="true">○</span>}
+    {valid && status === "FINISHED" && <span className="arena-timer-state-mark" aria-hidden="true">✓</span>}
+    {urgent && <span aria-hidden="true">!</span>}
+    {syncStatus === "loading" && <span aria-hidden="true">…</span>}
+  </button>;
+}
+
 export function ArenaSessionHeader({
   classroomName,
   elapsed,
+  timerAction,
   sessionBusy,
   canProject,
   onBack,
@@ -371,12 +408,13 @@ export function ArenaSessionHeader({
       </nav>
 
       <div className="topbar-actions arena-session-actions">
-        <div className="arena-session-elapsed" aria-label={`Tempo de sessão ${elapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
+        <div className="arena-session-elapsed arena-session-elapsed-secondary" aria-label={`Tempo de sessão ${elapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
           <span aria-hidden="true">◷</span>
           <div>
             <strong>{elapsed} / 4h</strong>
           </div>
         </div>
+        {timerAction}
         <ArenaProjectorButton
           canProject={canProject}
           onToggleProjector={onToggleProjector}

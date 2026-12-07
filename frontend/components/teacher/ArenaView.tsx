@@ -23,7 +23,7 @@ import { presentationToSelectorMode, selectorModeToPresentation } from "@/compon
 import type { ParticipantSelectorMode } from "@/components/arena/selection/selection.types";
 import { useDrawSession } from "@/components/arena/selection/useDrawSession";
 import DrawOutcomeActions from "@/components/arena/selection/DrawOutcomeActions";
-import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar } from "@/components/arena/live/ArenaLiveChrome";
+import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar, ArenaTimerButton } from "@/components/arena/live/ArenaLiveChrome";
 import WordCloudPanel from "@/components/WordCloudPanel";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
 import QuizModeSwitch from "@/components/arena/dynamics/QuizModeSwitch";
@@ -1005,6 +1005,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           materialAction={<ArenaContextualMaterial sessionId={currentSession.id} notify={notify} />}
           evidenceAction={<TeacherLearningOverview key={currentSession.id} sessionId={currentSession.id}
             onOpenLearningCheck={() => selectDynamic("learning-check")} />}
+          timerAction={<ArenaTimerButton state={timerState} syncStatus={timerSyncStatus} nowMs={sessionNow} expanded={activeTool === "timer"} onOpen={() => selectTool("timer")} />}
           projectorAction={<ArenaProjectorButton
             compact
             canProject={Boolean(joinCode)}
@@ -1031,6 +1032,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
         <ArenaSessionHeader
           classroomName={classroom?.name ?? "Turma"}
           elapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
+          timerAction={<ArenaTimerButton state={timerState} syncStatus={timerSyncStatus} nowMs={sessionNow} expanded={activeTool === "timer"} onOpen={() => selectTool("timer")} />}
           sessionBusy={sessionBusy || endRequest === currentSession.id}
           canProject={Boolean(joinCode)}
           onBack={onBack}

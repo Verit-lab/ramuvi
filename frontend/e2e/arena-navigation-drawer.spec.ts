@@ -25,8 +25,8 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
           <aside class="arena-cockpit-nav">
             <button class="arena-nav-brand">A</button>
             <nav class="arena-nav-mobile-title"><button class="arena-live-classroom-link"><span>←</span><strong>Aprendizagem Profissional em Serviços de Vigilância</strong></button></nav>
-            <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button><button class="arena-session-stop" aria-label="Encerrar sessão da Arena">■</button></div>
-            <div class="arena-nav-contextual"><h2 class="arena-nav-contextual-heading"><button class="arena-nav-menu-trigger" aria-label="Dinâmicas da Arena"><span class="arena-nav-selector-symbol">▦</span><span class="arena-nav-selector-copy"><strong>Sorteio da turma</strong></span><span>⌄</span></button></h2></div>
+            <div class="arena-nav-mobile-projector"><button class="arena-timer-shortcut" aria-label="Abrir Timer">Timer</button><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button><button class="arena-session-stop" aria-label="Encerrar sessão da Arena">■</button></div>
+            <div class="arena-nav-contextual"><div class="arena-nav-split"><h2 class="arena-nav-contextual-heading"><button class="arena-nav-menu-trigger" aria-label="Dinâmicas da Arena"><span class="arena-nav-selector-symbol">▦</span><span class="arena-nav-selector-copy"><strong>Sorteio da turma</strong></span><span>⌄</span></button></h2></div></div>
             <button class="arena-nav-menu-backdrop" aria-label="Fechar menu da Arena"></button>
             <div class="arena-nav-panel" data-open="true">
               <div class="arena-nav-panel-head"><strong>Menu da Arena</strong><button>×</button></div>
@@ -60,7 +60,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       const items = Array.from(menu.querySelectorAll<HTMLElement>(".arena-cockpit-nav-group:not(.arena-nav-mobile-session)"));
       const menuRect = rect(".arena-nav-panel");
       const projectorRect = rect(".arena-nav-mobile-projector");
-      const triggerRect = rect(".arena-nav-menu-trigger");
+      const triggerRect = rect(".arena-nav-split");
       return {
         triggerVisible: getComputedStyle(document.querySelector(".arena-nav-menu-trigger")!).display !== "none",
         projectorVisible: getComputedStyle(document.querySelector(".arena-nav-mobile-projector")!).display !== "none",
@@ -81,7 +81,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
         codeAtTop: rect(".arena-nav-access").top >= rect(".arena-nav-panel-head").bottom - 1 && rect(".arena-nav-access").bottom <= items[0].getBoundingClientRect().top + 1,
         codeContained: rect(".arena-nav-access button").left >= -1 && rect(".arena-nav-access button").right <= innerWidth + 1,
         // I5.6: the compact secondary block keeps the shared targets and stays inside the sheet/rail.
-        secondary: Array.from(menu.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')).map((button) => {
+        secondary: Array.from(menu.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')).filter(button=>button.getClientRects().length>0).map((button) => {
           const r = button.getBoundingClientRect();
           return { height: r.height, inside: r.left >= -1 && r.right <= innerWidth + 1 };
         }),
@@ -91,7 +91,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
     expect(m.groupVisible).toBe(true);
     expect(m.within).toBe(true);
     expect(m.overflow).toBeLessThanOrEqual(1);
-    expect(m.secondary).toHaveLength(4);
+    expect(m.secondary).toHaveLength(width<=768?4:3);
     for (const item of m.secondary) expect(item.inside).toBe(true);
     if (width <= 768) {
       for (const item of m.secondary) expect(item.height).toBeGreaterThanOrEqual(44);
@@ -102,7 +102,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       expect(m.projectorInside).toBe(true);
       expect(m.menuVisible).toBe(true);
       expect(m.projectorTarget).toBe(true);
-      expect(m.labelHidden).toBe(false);
+      expect(m.labelHidden).toBe(width<=350);
       expect(m.sheet).toBe(true);
       expect(m.sessionCodeVisible).toBe(true);
       expect(m.codeHeight).toBeGreaterThanOrEqual(44);

@@ -179,18 +179,20 @@ test("MOB20: desktop context is distinct and MOB23 decorative symbol is enlarged
   }
 });
 
-async function mockLiveGestureSession(page: Page) {
+async function mockLiveGestureSession(page: Page, participantCount = 1) {
   const classroom = await mockTeacher(page);
   const id = "22222222-2222-4222-8222-222222222222";
   const session = { id, classroomId: classroom.id, classroomName: classroom.name, title: "Sessão QA", status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null };
   const student = { id: "33333333-3333-4333-8333-333333333333", name: "Aluno QA", nickname: "Aluno", registration: "QA01", active: true };
   const participant = { id: "44444444-4444-4444-8444-444444444444", studentId: student.id, sessionId: id, name: student.name, displayName: "Aluno QA", present: true, connected: true };
-  await page.route("**/api/dashboard/bootstrap", route => route.fulfill({ json: { classrooms: [classroom], students: [student], enrollments: [{ classroomId: classroom.id, studentId: student.id, active: true }], sessions: [session], sessionParticipants: [participant], scoreEvents: [], activities: [] } }));
+  const students = Array.from({length:participantCount},(_,i)=>i===0?student:{...student,id:"33333333-3333-4333-8333-"+String(i+1).padStart(12,"0"),name:"Aluno QA "+(i+1),nickname:"Aluno "+(i+1),registration:"QA"+(i+1)});
+  const participants = students.map((s,i)=>({...participant,id:"44444444-4444-4444-8444-"+String(i+1).padStart(12,"0"),studentId:s.id,name:s.name,displayName:s.name}));
+  await page.route("**/api/dashboard/bootstrap", route => route.fulfill({ json: { classrooms: [classroom], students, enrollments: students.map(s=>({classroomId:classroom.id,studentId:s.id,active:true})), sessions: [session], sessionParticipants: participants, scoreEvents: [], activities: [] } }));
   await page.route("**/api/sessions/"+id+"**", route => {
     const suffix = new URL(route.request().url()).pathname.split(id)[1];
     if (suffix === "") return route.fulfill({json: session});
     if (suffix === "/join-code") return route.fulfill({json: {code:"QA1234",expiresAt:"2099-01-01T00:00:00Z"}});
-    if (suffix === "/participants") return route.fulfill({json:[participant]});
+    if (suffix === "/participants") return route.fulfill({json:participants});
     if (suffix === "/timers") return route.fulfill({json:[]});
     if (suffix === "/buzzer") return route.fulfill({json:{status:"IDLE",presses:[]}});
     if (suffix === "/mechanics") return route.fulfill({json:{sessionId:id,drawCounts:{},answeredQuestionIds:[],groups:[],groupSize:2,selectorPresentation:"GRID_SPOTLIGHT"}});
@@ -198,7 +200,7 @@ async function mockLiveGestureSession(page: Page) {
     if (suffix === "/ranking") return route.fulfill({json:{sessionId:id,presentation:{visible:false,anonymized:true,limit:"TOP_5"},entries:[],hasScoreEvents:false,scoredParticipantCount:0}});
     if (suffix === "/learning-checks/current") return route.fulfill({json:{run:null,options:[],responses:[]}});
     if (suffix === "/contextual-material" || suffix === "/material-presentation") return route.fulfill({json:null});
-    if (suffix === "/draw-attempts/state") return route.fulfill({json:{sessionId:id,policy:"ROUND_ROBIN_SHUFFLED",roundNumber:1,revision:1,calledUniqueCount:0,confirmedCount:0,passedCount:0,voidedCount:0,presentCount:1,eligibleCurrentRoundCount:1,canStartNextRound:false,currentAttempt:null,history:[]}});
+    if (suffix === "/draw-attempts/state") return route.fulfill({json:{sessionId:id,policy:"ROUND_ROBIN_SHUFFLED",roundNumber:1,revision:1,calledUniqueCount:0,confirmedCount:0,passedCount:0,voidedCount:0,presentCount:participantCount,eligibleCurrentRoundCount:participantCount,canStartNextRound:false,currentAttempt:null,history:[]}});
     if (suffix === "/events") return route.fulfill({json:[]});
     if (suffix === "/quiz" || suffix === "/poll" || suffix === "/word-cloud" || suffix === "/quiz/current" || suffix === "/poll/current" || suffix === "/word-cloud/current") return route.fulfill({json:{round:null}});
     return route.fulfill({status:404});
@@ -448,8 +450,12 @@ test("I5.6: seven primary entries, reachable secondary tools and legacy Boss Bat
     const parity = await rail.evaluate(el => {
       const primary = el.querySelector<HTMLElement>('[data-nav-group="conduct"] > button')!.getBoundingClientRect();
       return [...el.querySelectorAll<HTMLElement>('[data-nav-tier="secondary"] > button')]
+        .filter(button=>button.getClientRects().length>0)
         .map(button=>Math.abs(button.getBoundingClientRect().height-primary.height));
     });
+    expect(parity).toHaveLength(4);
+    await expect(rail.getByRole("button",{name:"Timer",exact:true})).toBeHidden();
+    await expect(page.getByRole("button",{name:/Abrir Timer/})).toBeVisible();
     for (const delta of parity) expect(delta).toBeLessThanOrEqual(1);
     const toggle = rail.getByRole("button",{name:"Dinâmicas legadas",exact:true});
     await toggle.click();
@@ -2594,12 +2600,14 @@ test("I10.1: mobile operational controls, compact settings, and safe confirmatio
       if(width<=768){
         const [a,b,c,d]=await Promise.all([selector.boundingBox(),settings.boundingBox(),stop.boundingBox(),projector.boundingBox()]);
         expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(1);
-        expect(a!.x).toBeCloseTo(width<=430?12:16,0);
+        expect(a!.x).toBeCloseTo(width<=430?13:17,0);
         expect(Math.abs(c!.height-d!.height)).toBeLessThanOrEqual(1);
         expect(c!.width).toBeGreaterThanOrEqual(44);
         expect(c!.height).toBeGreaterThanOrEqual(44);
         expect(a!.y).toBeGreaterThan(d!.y+d!.height);
-        expect(Math.abs(a!.x-d!.x)).toBeLessThanOrEqual(1);
+        expect(a!.x).toBeCloseTo(width<=430?13:17,0);
+        expect(a!.height).toBeGreaterThanOrEqual(60);
+        expect(Math.abs(a!.x+a!.width-b!.x)).toBeLessThanOrEqual(1);
         await expect(settings.locator('[data-interface-symbol="expand"]')).toHaveCount(0);
       }else{
         await expect(stop).toHaveCount(0);
@@ -2651,4 +2659,77 @@ test("I10.1: mobile operational controls, compact settings, and safe confirmatio
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
   expect(posts).toBe(1);
+});
+
+for (const count of [0,1,12,30,100]) {
+  test("I10.2: sticky draw dock reserves actual height for "+count+" participants",async({page},testInfo)=>{
+    const classroom=await mockLiveGestureSession(page,count);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/teach?tela=arena&turma="+classroom.id);
+    const dock=page.getByTestId("arena-draw-dock");
+    const cards=page.getByTestId("participant-card");
+    await expect(dock).toBeVisible();
+    await expect(cards).toHaveCount(count);
+    await expect(page.getByRole("button",{name:"Sortear participante",exact:true})).toHaveCount(1);
+    for(const size of [{width:320,height:568},{width:390,height:844},{width:768,height:900},{width:667,height:375}]){
+      await page.setViewportSize(size);
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await expect.poll(async()=>{const b=await dock.boundingBox();return Math.abs(b!.y+b!.height-size.height);}).toBeLessThanOrEqual(1);
+      await expect.poll(()=>dock.evaluate(el=>{
+        const section=el.closest<HTMLElement>('[data-testid="participant-selection-experience"]')!;
+        return Math.abs(parseFloat(getComputedStyle(section).getPropertyValue("--draw-dock-height"))-el.getBoundingClientRect().height);
+      })).toBeLessThanOrEqual(1);
+      const initial=await dock.boundingBox();
+      if(count){
+        await cards.last().evaluate(el=>el.scrollIntoView({block:"end"}));
+        await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+        await expect.poll(async()=>{
+          const end=await cards.last().boundingBox(),fixed=await dock.boundingBox();
+          return fixed!.y-end!.y-end!.height;
+        }).toBeGreaterThanOrEqual(8);
+        const end=await cards.last().boundingBox(), fixed=await dock.boundingBox();
+        expect(end!.y).toBeGreaterThanOrEqual(0);
+        expect(fixed!.y).toBeCloseTo(initial!.y,0);
+        expect(await cards.last().evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+      }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({width:1440,height:900});
+    expect(await dock.evaluate(el=>getComputedStyle(el).position)).not.toBe("fixed");
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:testInfo.outputPath("i102-dock-"+count+".png")});
+    if(count===0) await expect(dock.getByRole("button")).toBeDisabled();
+  });
+}
+
+test("I10.2: global Timer opens existing panel without mutation",async({page})=>{
+  const classroom=await mockLiveGestureSession(page,12);
+  const id="22222222-2222-4222-8222-222222222222", stamp=new Date().toISOString();
+  let posts=0;
+  const timer={id:"timer-i102",sessionId:id,title:"Timer QA",status:"RUNNING",durationSeconds:300,remainingSeconds:300,createdAt:stamp,updatedAt:stamp,endsAt:new Date(Date.now()+300000).toISOString()};
+  await page.route("**/api/sessions/"+id+"/timers",r=>{if(r.request().method()!=="GET")posts++;return r.fulfill({json:[timer]});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const shortcut=page.getByRole("button",{name:/Abrir Timer/});
+  await expect(shortcut).toHaveCount(1);
+  await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+  const before=await shortcut.innerText();
+  await expect.poll(()=>shortcut.innerText()).not.toBe(before);
+  await shortcut.click();
+  const panel=page.getByRole("dialog",{name:"Timer",exact:true});
+  await expect(panel).toBeVisible();
+  expect(posts).toBe(0);
+  await panel.getByRole("button",{name:"Fechar ferramenta"}).click();
+  await expect(panel).toHaveCount(0);
+  await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+  await page.getByRole("button",{name:"Dinâmicas da Arena"}).click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Enquete",exact:true}).click();
+  await expect(page.getByTestId("arena-draw-dock")).toHaveCount(0);
+  await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+  await page.setViewportSize({width:1440,height:900});
+  await expect(shortcut).toHaveCount(1);
+  await shortcut.click();
+  await expect(panel).toBeVisible();
+  expect(posts).toBe(0);
 });
