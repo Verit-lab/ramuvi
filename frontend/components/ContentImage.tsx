@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { useNativeReaderDialog } from "@/lib/use-native-reader-dialog";
 import type { AssetResolver } from "@/lib/content-media";
 import styles from "./ContentImage.module.css";
 
@@ -65,17 +66,7 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHin
     };
   }, [assetId, resolve, visible]);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (zoomOpen && !element.open) {
-      element.showModal();
-      // The zoom toolbar precedes the close button. Native autofocus on a
-      // previously mounted, closed dialog does not reliably target it.
-      closeButton.current?.focus({ preventScroll: true });
-    }
-    if (!zoomOpen && element.open) element.close();
-  }, [zoomOpen]);
+  useNativeReaderDialog(zoomOpen, dialog, trigger, closeButton);
 
   const decorative = alt.trim() === "";
   const label = decorative ? "imagem" : alt;
@@ -103,7 +94,8 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHin
       {caption && <span className={styles.caption}>{caption}</span>}
       {state.status === "ready" && typeof document !== "undefined" && createPortal(
         <dialog ref={dialog} className={styles.dialog} aria-label={caption || label}
-          onClose={() => { setZoomOpen(false); trigger.current?.focus(); }}
+          onCancel={(event) => { event.preventDefault(); setZoomOpen(false); }}
+          onClose={(event) => { if (!event.currentTarget.open) setZoomOpen(false); }}
           onClick={(event) => { if (event.target === event.currentTarget) setZoomOpen(false); }}>
           <div className={styles.dialogBody}>
             <div className={styles.viewerToolbar} role="group" aria-label="Zoom da imagem">

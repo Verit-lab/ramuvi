@@ -596,11 +596,13 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
   await expect.poll(()=>diagramDialog.getByRole("region",{name:"Imagem ampliada com rolagem"}).evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
   await diagramDialog.getByRole("button",{name:"Fechar",exact:true}).click();
   await expect(diagramDialog).toBeHidden();
+  await expect(article.getByRole("button",{name:"Ampliar Fluxo de consulta"})).toBeFocused();
   await article.getByRole("button",{name:"Ampliar tabela",exact:true}).click();
   const tableDialog=page.getByRole("dialog",{name:"Tabela ampliada"});
   await expect(tableDialog.getByRole("table")).toBeVisible();
   await tableDialog.getByRole("button",{name:"Fechar",exact:true}).click();
   await expect(tableDialog).toBeHidden();
+  await expect(article.getByRole("button",{name:"Ampliar tabela",exact:true})).toBeFocused();
   await article.getByText("Ver resposta",{exact:true}).click();
   await expect(article.getByText("Resposta estática",{exact:true})).toBeVisible();
   await expect(table.getByRole("table")).toBeVisible();
@@ -615,9 +617,19 @@ test("I4b.3: leitura responsiva preserva código, tabela, mídias e política de
   expect(assetReads).toBe(1);
   expect(externalReads).toBe(0);
   await image.click();
-  await expect(page.getByRole("dialog", { name: "Modelo relacional" })).toBeVisible();
-  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  const imageDialog = page.getByRole("dialog", { name: "Modelo relacional" });
+  await expect(imageDialog).toBeVisible();
+  await imageDialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(imageDialog).toBeHidden();
+  await expect(image).toBeFocused();
   await page.setViewportSize({ width: 320, height: 844 });
+  // A queued native close event can arrive after the student moves to another
+  // region. Replay it against the already-closed viewer to ensure it cannot
+  // steal focus; keep the real keyboard and horizontal-scroll checks below.
+  await code.focus();
+  await expect(code).toBeFocused();
+  await page.locator('dialog[aria-label="Modelo relacional"]').dispatchEvent("close");
+  await expect(code).toBeFocused();
   for (const region of [code, table]) {
     await region.focus();
     await expect(region).toBeFocused();
