@@ -124,6 +124,29 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
       expect(bounds[0].nodeY).toBeGreaterThan(bounds[1].nodeY);
       expect(bounds[1].nodeY).toBeGreaterThan(bounds[2].nodeY);
       expect(bounds[1].nodeWidth).toBeGreaterThan(bounds[0].nodeWidth);
+      const colors = await trail.evaluate(el => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d")!;
+        const rgb = (color: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        };
+        const lum = (channels: number[]) => channels.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+        const contrast = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+        const bg = rgb(getComputedStyle(el).backgroundColor);
+        const labels = Array.from(el.querySelectorAll("li strong, li small")).map(node => contrast(rgb(getComputedStyle(node).color), bg));
+        const mark = el.querySelector('[data-state="current"] span')!;
+        return { bg, labels, mark: rgb(getComputedStyle(mark).backgroundColor), markInk: rgb(getComputedStyle(mark).color) };
+      });
+      if (theme === "dark") expect(colors.bg).toEqual([35, 40, 43]);
+      else expect(colors.bg.every(channel => channel >= 225)).toBe(true);
+      expect(colors.mark).toEqual([7, 95, 96]);
+      expect(colors.markInk.every(channel => channel >= 236)).toBe(true);
+      expect(colors.labels.every(ratio => ratio >= 4.5)).toBe(true);
+
 
       for (const height of geometry.ctas) expect(height).toBeGreaterThanOrEqual(44);
       if (width < 832) {

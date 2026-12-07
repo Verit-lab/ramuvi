@@ -903,22 +903,40 @@
 
 /* I08.1 — Marco: compact ascending journey, DOM order follows learning order. */
 .marcoMap {
-  --map-accent: #3cc7bf;
-  --map-muted: var(--lp-navy-muted);
+  /* I08.2: theme-adaptive illustration; no geometry changes. */
+  --map-surface: color-mix(in srgb, var(--lp-petrol-tint) 60%, var(--lp-surface));
+  --map-ink: var(--lp-ink);
+  --map-accent: var(--lp-petrol);
+  --map-muted: var(--lp-muted);
+  --map-grid: color-mix(in srgb, var(--map-accent) 6.5%, transparent);
+  --map-border: color-mix(in srgb, var(--map-accent) 12%, transparent);
+  --map-halo: color-mix(in srgb, var(--map-accent) 13%, transparent);
+  --map-route-base: var(--map-accent);
   position: relative;
   isolation: isolate;
   margin-top: .65rem;
   border-radius: .8rem;
   overflow: hidden;
-  background-color: var(--lp-navy);
-  background-image: linear-gradient(90deg, rgb(185 206 202 / 7%) 1px, transparent 1px), linear-gradient(rgb(185 206 202 / 7%) 1px, transparent 1px);
+  background-color: var(--map-surface);
+  background-image: linear-gradient(90deg, var(--map-grid) 1px, transparent 1px), linear-gradient(var(--map-grid) 1px, transparent 1px);
   background-size: 24px 24px;
-  color: var(--lp-navy-ink);
-  border: 1px solid rgb(185 206 202 / 20%);
+  color: var(--map-ink);
+  border: 1px solid var(--map-border);
+}
+/* Preserve the approved dark palette exactly. */
+:global(html[data-theme="dark"]) .marcoMap {
+  --map-surface: var(--lp-navy);
+  --map-ink: var(--lp-navy-ink);
+  --map-accent: var(--lp-petrol);
+  --map-muted: var(--lp-navy-muted);
+  --map-grid: rgb(185 206 202 / 7%);
+  --map-border: rgb(185 206 202 / 20%);
+  --map-halo: rgb(60 199 191 / 13%);
+  --map-route-base: var(--map-muted);
 }
 .marcoRoute { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .marcoRoute path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.marcoRouteBase { stroke: var(--map-muted); stroke-opacity: .12; stroke-width: 10; }
+.marcoRouteBase { stroke: var(--map-route-base); stroke-opacity: .12; stroke-width: 10; }
 .marcoRouteDone { stroke: var(--map-accent); stroke-width: 3; }
 .marcoRouteFuture { stroke: var(--map-muted); stroke-opacity: .65; stroke-width: 2; stroke-dasharray: 4 6; }
 .marcoSteps { position: relative; display: grid; grid-template-rows: repeat(3, 72px); margin: 0; padding: 0; list-style: none; }
@@ -926,12 +944,12 @@
 .marcoStep[data-state="done"] { grid-row: 3; }
 .marcoStep[data-state="current"] { grid-row: 2; --node-x: 43%; --node-size: 48px; }
 .marcoStep[data-state="locked"] { grid-row: 1; --node-x: 85%; --node-size: 34px; }
-.marcoNode { position: absolute; top: 50%; left: var(--node-x); transform: translate(-50%, -50%); width: var(--node-size); height: var(--node-size); display: grid; place-items: center; border: 1.5px solid var(--map-accent); border-radius: 10px; background: var(--lp-navy); color: var(--map-accent); }
+.marcoNode { position: absolute; top: 50%; left: var(--node-x); transform: translate(-50%, -50%); width: var(--node-size); height: var(--node-size); display: grid; place-items: center; border: 1.5px solid var(--map-accent); border-radius: 10px; background: var(--map-surface); color: var(--map-accent); }
 .marcoStep[data-state="done"] .marcoNode { background: #075f60; color: #fff; }
-.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px rgb(60 199 191 / 13%); --ds-marco-mark: #e8b354; }
+.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px var(--map-halo); --ds-marco-mark: #e8b354; }
 .marcoStep[data-state="locked"] .marcoNode { border-color: var(--map-muted); color: var(--map-muted); }
 .marcoLabel { position: absolute; top: 50%; transform: translateY(-50%); display: grid; gap: .12rem; min-width: 0; left: calc(var(--node-x) + var(--node-size) / 2 + 9px); right: 8px; }
-.marcoLabel strong { font-size: .8rem; line-height: 1.22; overflow-wrap: anywhere; color: var(--lp-navy-ink); }
+.marcoLabel strong { font-size: .8rem; line-height: 1.22; overflow-wrap: anywhere; color: var(--map-ink); }
 .marcoLabel small { display: flex; align-items: center; gap: 3px; color: var(--map-muted); font-size: .7rem; line-height: 1.25; }
 .marcoLabel small svg { flex: none; fill: currentColor; }
 .marcoStep[data-state="current"] .marcoLabel small { color: var(--map-accent); }
