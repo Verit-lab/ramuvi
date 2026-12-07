@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
+import { fetchContentIngestionCapabilities, materializeContentDraft, type ContentDraft } from "@/lib/content-ingestion-api";
 import { fetchContentLibrary, type LearningResource } from "@/lib/learning-resource-api";
 import JourneyCompositionDialog from "./JourneyCompositionDialog";
 import JourneyCreationWizard from "@/components/JourneyCreationWizard";
@@ -102,6 +102,15 @@ function statusLabel(status: Journey["status"]) {
 export default function JourneyManager({ classroomId, classroomName, notify, initialJourneyId, creating, onCreate, onCloseCreation, interactiveEnabled = false }: Props) {
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [creationMode, setCreationMode] = useState<"choose" | "template" | "ai">("choose");
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const isNewDraft = Boolean(draft && !draft.id);
+  useEffect(() => {
+    if (!isNewDraft) return;
+    let active = true;
+    void fetchContentIngestionCapabilities().then(value => { if (active) setAiAvailable(value.aiConfigured); }).catch(() => { if (active) setAiAvailable(false); });
+    return () => { active = false; };
+  }, [isNewDraft]);
   const catalogRef = useRef<HTMLElement>(null);
   const editorRef = useRef<HTMLElement>(null);
   const catalogScroll = useRef(0);
@@ -279,7 +288,13 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
       setDraft(toDraft(target));
     }
   }
-  function newJourney() { if (canLeaveDraft()) onCreate(); }
+  function newJourney() { if (canLeaveDraft()) { setCreationMode("choose"); onCreate(); } }
+  function openCreationTool(mode: "template" | "ai") {
+    if (busy || !draft || draft.id) return;
+    if (draftDirty && !window.confirm("Usar uma nova estrutura poderá substituir seu rascunho atual quando você confirmar a revisão. Continuar?")) return;
+    setCreationMode(mode);
+    onCreate();
+  }
 
   function startBlankJourney() {
     setDraft(emptyDraft());
@@ -638,7 +653,9 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
         <JourneyCreationWizard
           classroomId={classroomId}
           classroomName={classroomName}
-          onClose={onCloseCreation}
+          initialMode={creationMode}
+          initialTitle={creationMode === "choose" ? "" : draft?.title ?? ""}
+          onClose={() => { setCreationMode("choose"); onCloseCreation(); }}
           onBlank={startBlankJourney}
           onUseDraft={useContentDraft}
           notify={notify}
@@ -723,6 +740,10 @@ export default function JourneyManager({ classroomId, classroomName, notify, ini
                 </div>
               </div>
 
+              {!draft.id && <div className={styles.creationTools} aria-label="Ferramentas de criação">
+                <button className={styles.secondary} type="button" disabled={busy} onClick={() => openCreationTool("template")}><InterfaceSymbol icon="clipboard" size={18} /> Usar um modelo</button>
+                {aiAvailable && <button className={styles.secondary} type="button" disabled={busy} onClick={() => openCreationTool("ai")}><InterfaceSymbol icon="tools" size={18} /> Criar com IA</button>}
+              </div>}
               {draftDirty && <p className={styles.unsavedNotice} role="status">{structureDirty ? "Alterações da estrutura não salvas. Salve antes de publicar, exportar ou aplicar configurações." : "Liberação de capítulos ainda não aplicada."}</p>}
               {draft.status !== "DRAFT" ? (
                     <div className={styles.publishedSummary}>

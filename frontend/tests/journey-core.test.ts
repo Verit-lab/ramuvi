@@ -72,17 +72,16 @@ test("new journey onboarding is source-agnostic and review-first", () => {
   const wizard = readFileSync(resolve(process.cwd(), "components/JourneyCreationWizard.tsx"), "utf8");
   const ingestion = readFileSync(resolve(process.cwd(), "lib/content-ingestion-api.ts"), "utf8");
 
-  assert.match(wizard, /Criar com IA/);
-  assert.match(wizard, /Usar um modelo/);
+  assert.match(manager, /Criar com IA/);
+  assert.match(manager, /Usar um modelo/);
   assert.match(wizard, /Importar material/);
-  assert.match(wizard, /Começar em branco/);
-  assert.match(wizard, /PDF, Word e PowerPoint podem ser analisados/);
-  assert.match(wizard, /Arquivos Markdown preservam a hierarquia declarada sem depender de IA/);
-  assert.match(wizard, /H1, H2 e H3 orientam a divisão automática; outros formatos também são aceitos/);
-  assert.match(wizard, /Links do Notion são reconhecidos automaticamente/);
-  assert.match(wizard, /["notion", "Notion"]/);
+  assert.match(wizard, /Criar jornada/);
+  assert.match(wizard, /Da Biblioteca/);
+  assert.match(wizard, /PDF, Word, PowerPoint, Markdown e TXT/);
+  assert.match(wizard, /detectJourneyImportSource/);
+  assert.match(wizard, /Opções de importação/);
   assert.match(wizard, /Conecte seu Notion para importar páginas/);
-  assert.match(wizard, /Importar página/);
+  assert.doesNotMatch(wizard, /className=\{styles\.importTabs\}/);
   assert.match(wizard, /DraftReviewWorkspace/);
   assert.match(wizard, /handleDrop/);
   // rc.8: a screen, not a modal. Leaving with prepared material asks first.

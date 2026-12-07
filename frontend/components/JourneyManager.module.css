@@ -599,3 +599,7 @@
  .libraryPicker { max-height:calc(100dvh - 16px); padding:var(--space-4); gap:var(--space-3); }
  .itemActions button.editText { min-width:44px; }
 }
+
+/* I09: creation aids live in the unsaved editor, not the initial decision. */
+.creationTools { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
+.creationTools button { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }

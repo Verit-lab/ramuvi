@@ -127,7 +127,7 @@ test("Journey creation is a screen of its own that back and reload respect", asy
     await page.goForward();
     await expect(heading).toBeVisible();
 
-    await page.getByRole("button", { name: /Começar em branco/ }).click();
+    await page.getByRole("button", { name: /Criar jornada/ }).click();
     await expect(page.getByRole("heading", { name: "Nova jornada" })).toBeVisible();
     await expect(page).toHaveURL(/aba=jornadas$/);
   } finally {

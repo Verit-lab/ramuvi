@@ -2433,3 +2433,114 @@ test("Transversal I05.6: session preference waits for verification after an ambi
   await expect(preference).toBeEnabled();
   expect(writes).toBe(1);expect(reads).toBe(2);
 });
+
+test("I09: compact journey entry, unified import and review retention", async ({ page }) => {
+  const classroom = await mockTeacher(page);
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { token: "qa-csrf" } }));
+  const requests: Record<string, unknown>[] = [];
+  let fileRequests = 0;
+  const draftFor = (source: string, body = "# Aula\n\n## Módulo\n\n### Conteúdo\nTexto") => ({
+    title: "Aula", description: "Material para revisão", source, sourceLabel: "Teste",
+    sections: [{ title: "Módulo", description: null, items: [{ title: "Conteúdo", description: null, type: "CONTENT", body, sourceUrl: null }] }],
+  });
+  await page.route("**/api/content-ingestion/capabilities", route => route.fulfill({ json: { aiConfigured: false, templates: ["SEQUENCE"], directTextSources: ["MARKDOWN", "TEXT"], supportedFileExtensions: ["MD", "PDF"], externalUrlSupported: true, notionLinkSupported: true } }));
+  await page.route("**/api/library/ingestion/capabilities", route => route.fulfill({ json: { notionConfigured: false } }));
+  await page.route("**/api/integrations/notion/readiness", route => route.fulfill({ json: { delegatedOAuthConfigured: false } }));
+  await page.route("**/api/content-ingestion/preview", route => {
+    const data = route.request().postDataJSON();
+    requests.push(data);
+    return route.fulfill({ json: draftFor(data.source, data.content) });
+  });
+  await page.route("**/api/content-ingestion/file-preview", route => {
+    fileRequests++;
+    return route.fulfill({ json: draftFor("FILE") });
+  });
+  await page.goto("/teach?tela=turma&turma=" + classroom.id + "&aba=jornadas");
+  await page.getByRole("button", { name: "+ Nova jornada" }).click();
+  const entry = page.getByTestId("journey-start-options");
+  await expect(entry.getByRole("button")).toHaveCount(3);
+  await expect(entry.getByRole("button", { name: /Criar com IA/ })).toHaveCount(0);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await entry.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    for (const action of await entry.getByRole("button").all()) {
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await page.getByRole("button", { name: /Importar material/ }).click();
+  const screen = page.getByRole("region", { name: "Importar material" });
+  await expect(screen.getByLabel("Organização do material")).not.toBeVisible();
+  await expect(screen.getByLabel("Cole seu material")).toBeVisible();
+  const paste = screen.getByLabel("Cole seu material");
+  const md = "# Aula\n\n## Módulo\n\n### Conteúdo\nTexto";
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      expect(await screen.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await paste.fill(md);
+  await expect(screen.getByText(/Markdown reconhecido/)).toBeVisible();
+  await screen.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
+  expect(requests[0]).toMatchObject({ source: "MARKDOWN", content: md, importOrganization: "AUTO", classroomId: classroom.id });
+  await page.getByLabel("Título da jornada sugerida").fill("Título revisado");
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await expect(paste).toHaveValue(md);
+  await page.getByRole("button", { name: "Retomar revisão" }).click();
+  await expect(page.getByLabel("Título da jornada sugerida")).toHaveValue("Título revisado");
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await paste.fill("https://example.org/aula");
+  await expect(screen.getByText(/Link reconhecido/)).toBeVisible();
+  page.once("dialog", d => d.accept());
+  await screen.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
+  expect(requests[1]).toMatchObject({ source: "URL", sourceUrl: "https://example.org/aula" });
+  expect(requests[1]).not.toHaveProperty("importOrganization");
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await paste.fill("https://www.notion.so/123");
+  await expect(screen.getByText(/Página do Notion reconhecida/)).toBeVisible();
+  page.once("dialog", d => d.accept());
+  await screen.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
+  expect(requests[2]).toMatchObject({ source: "NOTION", sourceUrl: "https://www.notion.so/123", importOrganization: "AUTO" });
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await screen.getByText("Opções de importação", { exact: true }).click();
+  await screen.getByLabel("Organização do material").selectOption("CUSTOM");
+  page.once("dialog", d => d.accept());
+  await screen.locator('input[type="file"]').setInputFiles({ name: "aula.md", mimeType: "text/markdown", buffer: Buffer.from(md) });
+  await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
+  expect(fileRequests).toBe(1);
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await expect(screen.getByText("aula.md", { exact: true })).toBeVisible();
+});
+
+test("I09: blank editor exposes models and gates AI by capability", async ({ page }) => {
+  const classroom = await mockTeacher(page);
+  let aiConfigured = false;
+  await page.route("**/api/content-ingestion/capabilities", route => route.fulfill({ json: { aiConfigured, templates: ["SEQUENCE"], directTextSources: [], supportedFileExtensions: [], externalUrlSupported: true, notionLinkSupported: true } }));
+  await page.route("**/api/library/ingestion/capabilities", route => route.fulfill({ json: { notionConfigured: false } }));
+  await page.route("**/api/integrations/notion/readiness", route => route.fulfill({ json: { delegatedOAuthConfigured: false } }));
+  await page.goto("/teach?tela=turma&turma=" + classroom.id + "&aba=jornadas");
+  await page.getByRole("button", { name: "+ Nova jornada" }).click();
+  await page.getByRole("button", { name: /^Criar jornada/ }).click();
+  await expect(page.getByRole("heading", { name: "Nova jornada", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Usar um modelo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Criar com IA", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Usar um modelo" }).click();
+  await expect(page.getByRole("heading", { name: "Usar um modelo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Sequência de estudo/ })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Nova jornada", exact: true })).toBeVisible();
+  // A different capability response must be honored after reopening the screen.
+  aiConfigured = true;
+  await page.reload();
+  await page.getByRole("button", { name: "+ Nova jornada" }).click();
+  await page.getByRole("button", { name: /^Criar jornada/ }).click();
+  await expect(page.getByRole("button", { name: "Criar com IA", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Criar com IA", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Criar com IA" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gerar rascunho" })).toBeDisabled();
+});
