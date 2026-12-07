@@ -19,3 +19,5 @@ Play inicia, resume reabre sessão existente ou retoma cronômetro, pause pausa 
 ## Landing e acesso a turmas · I08
 
 Menu: dois traços assimétricos alinhados à direita; close no estado aberto. Access-caret: pequeno triângulo direcional de acesso ao card, preenchido no contexto da turma; não é o controle play de sessão. Entry abre a Arena sem iniciar sessão; play inicia e resume retoma.
+
+Prancha: catalogo.html contém os 50 masters e a variante contextual preenchida de access-caret. Abrir localmente com os SVGs ao lado.
