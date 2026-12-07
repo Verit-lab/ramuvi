@@ -31,6 +31,7 @@ public final class FakeOidcProvider implements AutoCloseable {
     private final HttpServer server;
     private final KeyPair keys;
     private final Map<String, Map<String, Object>> codes = new ConcurrentHashMap<>();
+    private final Map<String, String> challenges = new ConcurrentHashMap<>();
     private final String clientId;
 
     public FakeOidcProvider(String clientId) {
@@ -55,7 +56,17 @@ public final class FakeOidcProvider implements AutoCloseable {
     /** Authorization code bound to the nonce Spring put in the authorization redirect. */
     public String prepareCode(String issuer, String subject, String nonce, String email,
                               Boolean emailVerified, String name) {
+        return prepareCode(issuer, subject, nonce, email, emailVerified, name, null, null);
+    }
+
+    /**
+     * Link-proof variant: optional signed {@code auth_time} (epoch seconds, null = claim absent) and optional
+     * PKCE S256 {@code code_challenge}; when given, the token endpoint rejects a wrong/missing code_verifier.
+     */
+    public String prepareCode(String issuer, String subject, String nonce, String email,
+                              Boolean emailVerified, String name, Long authTime, String codeChallenge) {
         Map<String, Object> claims = new LinkedHashMap<>();
+        if (authTime != null) claims.put("auth_time", authTime);
         Instant now = Instant.now();
         claims.put("iss", issuer);
         claims.put("sub", subject);
@@ -68,7 +79,20 @@ public final class FakeOidcProvider implements AutoCloseable {
         if (name != null) claims.put("name", name);
         String code = "code-" + UUID.randomUUID();
         codes.put(code, claims);
+        if (codeChallenge != null) challenges.put(code, codeChallenge);
         return code;
+    }
+
+    private static boolean pkceMatches(String challenge, String verifier) {
+        if (challenge == null) return true;
+        if (verifier == null) return false;
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            return URL.encodeToString(digest).equals(challenge);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** Opt-in browser fixture only. Use a single loopback callback and synthetic identity.
@@ -116,14 +140,19 @@ public final class FakeOidcProvider implements AutoCloseable {
 
     private void token(HttpExchange exchange) throws IOException {
         String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        String code = null;
+        String code = null, verifier = null;
         for (String pair : form.split("&")) {
             String[] parts = pair.split("=", 2);
             if (parts.length == 2 && parts[0].equals("code")) {
                 code = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
             }
+            if (parts.length == 2 && parts[0].equals("code_verifier")) {
+                verifier = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+            }
         }
         Map<String, Object> claims = code == null ? null : codes.remove(code); // single use
+        String challenge = code == null ? null : challenges.remove(code);
+        if (claims != null && !pkceMatches(challenge, verifier)) claims = null;
         if (claims == null) {
             respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
             return;

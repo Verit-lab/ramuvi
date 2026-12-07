@@ -122,7 +122,9 @@ export type StudentAccessMethod = {
  * or external identity identifiers; extra or malformed fields make the whole payload invalid (fail closed).
  * Returns null on 404 (older backend / OIDC off). 401/403 end the account view.
  */
-export async function fetchStudentAccessMethods(owner: string): Promise<StudentAccessMethod[] | null> {
+export type StudentAccessMethodsSnapshot = { methods: StudentAccessMethod[]; canLink: boolean };
+
+export async function fetchStudentAccessMethods(owner: string): Promise<StudentAccessMethodsSnapshot | null> {
   const requestedAtEpoch = studentSessionEpoch;
   const response = await apiFetch("/api/student-account/access-methods");
   if (response.status === 404) return null;
@@ -133,7 +135,7 @@ export async function fetchStudentAccessMethods(owner: string): Promise<StudentA
   if (body == null || typeof body !== "object" || !Array.isArray((body as { methods?: unknown }).methods)) {
     throw new Error("Resposta de formas de acesso inválida.");
   }
-  const envelope = body as { accountId?: unknown; methods: unknown[] };
+  const envelope = body as { accountId?: unknown; methods: unknown[]; canLink?: unknown };
   if (envelope.accountId !== owner) throw new StudentAccountSessionUnavailable();
   const methods = envelope.methods;
   const parsed: StudentAccessMethod[] = [];
@@ -152,7 +154,63 @@ export async function fetchStudentAccessMethods(owner: string): Promise<StudentA
   if (parsed.filter((method) => method.current).length !== 1 || !parsed.some(method => method.current && method.active)) {
     throw new Error("Resposta de formas de acesso inválida.");
   }
-  return parsed;
+  return { methods: parsed, canLink: envelope.canLink === true };
+}
+
+export type StudentLinkStatus = {
+  intentId: string;
+  phase: "REAUTH" | "TARGET" | "CONFIRM";
+  targetProvider: "google" | "microsoft" | null;
+  targetName: string | null;
+  expiresAt: string;
+};
+
+async function linkResponse(path: string, body?: object) {
+  const response = await apiFetch(`/api/student-account/link/${path}`, body === undefined ? { cache: "no-store" } : {
+    method: "POST", body: JSON.stringify(body), cache: "no-store",
+  });
+  if (response.status === 401 || response.status === 403) throw new StudentAccountSessionUnavailable();
+  return response;
+}
+
+export async function fetchStudentLinkStatus(owner: string): Promise<StudentLinkStatus | null> {
+  const epoch = studentSessionEpoch;
+  const response = await linkResponse("status");
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Não foi possível verificar a vinculação.");
+  const value: unknown = await response.json();
+  if (epoch !== studentSessionEpoch) throw new StudentAccountSessionUnavailable();
+  if (!value || typeof value !== "object") throw new Error("Resposta de vinculação inválida.");
+  const { accountId, intentId, phase, targetProvider, targetName, expiresAt } = value as Record<string, unknown>;
+  if (accountId !== owner) throw new StudentAccountSessionUnavailable();
+  if (typeof intentId !== "string" || !/^[0-9a-f-]{36}$/i.test(intentId)
+    || (phase !== "REAUTH" && phase !== "TARGET" && phase !== "CONFIRM")
+    || (targetProvider !== null && targetProvider !== "google" && targetProvider !== "microsoft")
+    || (targetName !== null && typeof targetName !== "string")
+    || typeof expiresAt !== "string" || !Number.isFinite(Date.parse(expiresAt))
+    || (phase === "CONFIRM" && targetProvider === null)) throw new Error("Resposta de vinculação inválida.");
+  return { intentId, phase, targetProvider, targetName, expiresAt };
+}
+
+export async function startStudentIdentityLink(owner: string, provider: "google" | "microsoft", original: "google" | "microsoft") {
+  const epoch = studentSessionEpoch;
+  const response = await linkResponse("start", { accountId: owner, provider });
+  if (!response.ok) throw new Error("Não foi possível iniciar a vinculação. Verifique sua conta.");
+  const value: unknown = await response.json();
+  if (epoch !== studentSessionEpoch) throw new StudentAccountSessionUnavailable();
+  if (!value || typeof value !== "object" || !("authorizationUrl" in value) || typeof value.authorizationUrl !== "string") {
+    throw new Error("Resposta de vinculação inválida.");
+  }
+  const url = new URL(value.authorizationUrl);
+  // Never navigate to a destination from an untrusted response outside the configured providers.
+  const trusted = original === "google" ? url.origin === "https://accounts.google.com" : url.origin === "https://login.microsoftonline.com";
+  if (!trusted || url.username || url.password || url.hash) throw new Error("Endereço de autenticação inválido.");
+  return url.href;
+}
+
+export async function finishStudentIdentityLink(action: "confirm" | "cancel", intentId: string) {
+  const response = await linkResponse(action, { intentId });
+  if (response.status !== 204) throw new Error("A vinculação não está mais disponível. Inicie novamente.");
 }
 
 export type StudentActiveClassroom = {

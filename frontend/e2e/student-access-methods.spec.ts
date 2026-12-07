@@ -94,3 +94,75 @@ test("resposta de outra conta é descartada mesmo se a sessão retornou à conta
   await expect(page.getByText("Sua sessão de conta foi encerrada ou revogada.")).toBeVisible();
   await expect(page.getByTestId("access-methods")).toHaveCount(0);
 });
+
+
+const enabledMethods = { ...twoIdentities, canLink: true };
+const confirmation = {
+  accountId: twoIdentities.accountId, intentId: "00000000-0000-4000-8000-0000000000c1",
+  phase: "CONFIRM", targetProvider: "microsoft", targetName: "Identidade sintética",
+  expiresAt: "2099-01-01T00:00:00Z",
+};
+async function mockLink(page: Page, pending: unknown = confirmation) {
+  await mockAccount(page, { methods: { status: 200, body: enabledMethods } });
+  await page.route("**/api/student-account/providers", route => route.fulfill(json([
+    { id: "google", name: "Google", path: "/api/student-oidc/authorization/google" },
+    { id: "microsoft", name: "Microsoft", path: "/api/student-oidc/authorization/microsoft" },
+  ])));
+  await page.route("**/api/auth/csrf", route => route.fulfill(json({ token: "synthetic-csrf" })));
+  await page.route("**/api/student-account/link/status", route => pending ? route.fulfill(json(pending)) : route.fulfill({ status: 404 }));
+}
+
+test("vinculação habilitada exige confirmação do intent exato", async ({ page }) => {
+  await mockLink(page);
+  let sent: unknown = null;
+  await page.route("**/api/student-account/link/confirm", route => {
+    sent = route.request().postDataJSON();
+    expect(route.request().headers()["x-xsrf-token"]).toBe("synthetic-csrf");
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/learn/conta?link=confirm");
+  const panel = page.getByTestId("identity-link-controls");
+  await expect(panel.getByText("Identidade sintética")).toBeVisible();
+  expect(sent).toBeNull();
+  await panel.getByRole("button", { name: "Confirmar vinculação" }).click();
+  await expect(panel.getByText("Forma de acesso vinculada à sua conta.")).toBeVisible();
+  expect(sent).toEqual({ intentId: confirmation.intentId });
+  await expect(page).toHaveURL(/\/learn\/conta$/);
+  await expect(panel.getByRole("button", { name: /Remover/ })).toHaveCount(0);
+});
+
+test("cancelamento usa intent exato e não confirma", async ({ page }) => {
+  await mockLink(page);
+  let cancelled: unknown = null, confirmed = 0;
+  await page.route("**/api/student-account/link/cancel", route => { cancelled = route.request().postDataJSON(); return route.fulfill({ status: 204 }); });
+  await page.route("**/api/student-account/link/confirm", route => { confirmed++; return route.fulfill({ status: 204 }); });
+  await page.goto("/learn/conta?link=confirm");
+  const panel = page.getByTestId("identity-link-controls");
+  await panel.getByRole("button", { name: "Cancelar vinculação" }).click();
+  await expect(panel.getByText("Vinculação cancelada.")).toBeVisible();
+  expect(cancelled).toEqual({ intentId: confirmation.intentId });
+  expect(confirmed).toBe(0);
+});
+
+test("vinculação recusa redirecionamento fora dos provedores", async ({ page }) => {
+  await mockLink(page, null);
+  let requested: unknown = null;
+  await page.route("**/api/student-account/link/start", route => {
+    requested = route.request().postDataJSON();
+    return route.fulfill(json({ authorizationUrl: "https://example.invalid/authorize" }));
+  });
+  await page.goto("/learn/conta");
+  const panel = page.getByTestId("identity-link-controls");
+  await panel.getByRole("button", { name: "Vincular com Microsoft" }).click();
+  await expect(panel.getByText("Não foi possível iniciar a vinculação. Nenhuma conta foi alterada.")).toBeVisible();
+  expect(requested).toEqual({ accountId: twoIdentities.accountId, provider: "microsoft" });
+  await expect(page).toHaveURL(/\/learn\/conta$/);
+});
+
+test("intent de outra conta nunca aparece nem oferece confirmação", async ({ page }) => {
+  await mockLink(page, { ...confirmation, accountId: "00000000-0000-4000-8000-0000000000b2" });
+  await page.goto("/learn/conta?link=confirm");
+  await expect(page.getByText("Sua sessão de conta foi encerrada ou revogada.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmar vinculação" })).toHaveCount(0);
+  await expect(page.getByText("Identidade sintética")).toHaveCount(0);
+});

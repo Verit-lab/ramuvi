@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import StudentIdentityLinkControls from "@/components/student/StudentIdentityLinkControls";
 import StudentAccessibilityControls from "@/components/student/StudentAccessibilityControls";
 import StudentDeviceProfileForm from "@/components/student/StudentDeviceProfileForm";
 import { IndividualInviteForm, JoinLinkEntryForm } from "@/components/student/StudentJoinForms";
@@ -17,7 +18,7 @@ import {
   rememberPendingJoinLink,
   StudentAccountSessionUnavailable,
   type ClaimedEnrollment,
-  type StudentAccessMethod,
+  type StudentAccessMethodsSnapshot,
   type StudentActiveClassroom,
   type StudentOidcSession,
 } from "@/lib/student-oidc-api";
@@ -76,7 +77,7 @@ export default function StudentAccountPage() {
   const [classroomState, setClassroomState] = useState<{ owner: string; items: StudentActiveClassroom[] | null; failed: boolean } | null>(null);
   const methodsRevision = useRef(0);
   // Keyed by account: another session never shows the previous account's access methods.
-  const [methodsState, setMethodsState] = useState<{ owner: string; items: StudentAccessMethod[] | null; failed: boolean } | null>(null);
+  const [methodsState, setMethodsState] = useState<{ owner: string; items: StudentAccessMethodsSnapshot | null; failed: boolean } | null>(null);
   const [profiles, setProfiles] = useState<StudentProfileEntry[] | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -129,7 +130,7 @@ export default function StudentAccountPage() {
     const revision = ++methodsRevision.current;
     const isCurrent = () => accountRef.current === owner && methodsRevision.current === revision;
     return (async () => {
-      let items: StudentAccessMethod[] | null;
+      let items: StudentAccessMethodsSnapshot | null;
       let revoked = false;
       let failed = false;
       try {
@@ -139,7 +140,7 @@ export default function StudentAccountPage() {
         const current = await fetchStudentOidcSession();
         if (!isCurrent()) return;
         if (!current || current.accountId !== owner) revoked = true;
-        else if (items && current.provider && items.find(method => method.current)?.provider !== current.provider) revoked = true;
+        else if (items && current.provider && items.methods.find(method => method.current)?.provider !== current.provider) revoked = true;
       } catch (caught) {
         if (!isCurrent()) return;
         items = null;
@@ -262,7 +263,7 @@ export default function StudentAccountPage() {
             : ownMethods.items === null ? <p>A lista de formas de acesso ainda não está disponível nesta instalação.</p>
               : <>
                 <ul className={styles.accountList} aria-label="Formas de acesso vinculadas">
-                  {ownMethods.items.map((method, index) => <li key={`${method.provider}-${method.linkedAt}-${index}`}>
+                  {ownMethods.items.methods.map((method, index) => <li key={`${method.provider}-${method.linkedAt}-${index}`}>
                     <div><strong>{method.provider === "google" ? "Google" : method.provider === "microsoft" ? "Microsoft" : "Outro provedor"}</strong>
                       <span>Vinculada em {new Date(method.linkedAt).toLocaleDateString("pt-BR")}</span></div>
                     <Badge variant={!method.active ? "danger" : method.current ? "success" : "neutral"}>
@@ -270,7 +271,11 @@ export default function StudentAccountPage() {
                     </Badge>
                   </li>)}
                 </ul>
-                <p className={styles.muted}>Adicionar ou remover formas de acesso ainda não está disponível. Seu progresso fica na conta, não no provedor.</p>
+                {ownMethods.items.canLink && session.provider ? <StudentIdentityLinkControls
+                  key={`${session.accountId}:${session.provider}`} owner={session.accountId} original={session.provider}
+                  onChanged={() => { void loadMethods(session.accountId); }}
+                  onRevoked={() => { accountRef.current = null; classroomRevision.current += 1; methodsRevision.current += 1; setMethodsState(null); setClassroomState(null); setAccount({ kind: "revoked" }); }} />
+                  : <p className={styles.muted}>Adicionar ou remover formas de acesso ainda não está disponível. Seu progresso fica na conta, não no provedor.</p>}
               </>}
       </section>}
 

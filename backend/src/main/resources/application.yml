@@ -80,6 +80,11 @@ app:
       microsoft-client-id: ${APP_STUDENT_OIDC_MICROSOFT_CLIENT_ID:}
       microsoft-client-secret: ${APP_STUDENT_OIDC_MICROSOFT_CLIENT_SECRET:}
       microsoft-tenant-id: ${APP_STUDENT_OIDC_MICROSOFT_TENANT_ID:}
+    # v0.14.1 I01: vínculo de segunda identidade com dupla prova (auth_time fresco). Default OFF; exige OIDC.
+    # Intent em memória (instância única, ver StudentOidcLinkAdapter). Redirect URI a registrar no IdP:
+    # <public-base-url>/api/student-account/link/callback/{google|microsoft}
+    account-link:
+      enabled: ${APP_STUDENT_ACCOUNT_LINK_ENABLED:false}
   study:
     # ADR-0075. Claims emitidos antes da V71 (inclusive pelo bootstrap de Jornada por
     # nome/matrícula, removido) continuam aceitos para estudo até expirar, sem renovação.

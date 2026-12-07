@@ -148,6 +148,18 @@ public class StudentAccountService {
     }
 
     /**
+     * I01 pre-check for the link flow: true only when the external identity is unknown (never linked,
+     * never revoked). Advisory only; {@link #linkVerifiedOidcIdentity} re-checks under lock.
+     */
+    @Transactional(readOnly = true)
+    public boolean isLinkTargetUnused(String issuer, String subject) {
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from student_account_identities where issuer = ? and subject = ?",
+                Integer.class, issuer, subject);
+        return rows != null && rows == 0;
+    }
+
+    /**
      * Re-check current DB state for EVERY authenticated account request.
      * Revocation and anonymization invalidate old sessions without changing
      * the teacher login or the legacy code-based participation flow.
