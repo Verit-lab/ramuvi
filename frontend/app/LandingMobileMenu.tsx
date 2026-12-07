@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import { ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
 
@@ -21,9 +22,8 @@ export default function LandingMobileMenu() {
       }
     }}>
       <summary ref={trigger} className={styles.menuTrigger} aria-label="Menu de navegação">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
-          <path d="M5 9h14M5 15h14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" />
-        </svg>
+        <InterfaceSymbol icon="menu" size={24} className={styles.menuClosedIcon} />
+        <InterfaceSymbol icon="close" size={24} className={styles.menuOpenIcon} />
       </summary>
       <nav className={styles.mobileLinks} aria-label="Navegação principal" onClick={event => {
         if ((event.target as HTMLElement).closest("a")) close();

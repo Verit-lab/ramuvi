@@ -38,8 +38,8 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   await expect(page.getByText(/Arena Dev/i)).toHaveCount(0);
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: /Entrar como aluno/ })).toHaveAttribute("href", "/learn");
-  await expect(main.getByRole("link", { name: /Entrar como professor/ })).toHaveAttribute("href", "/teach");
+  await expect(main.getByRole("link", { name: /Sou aluno/ })).toHaveAttribute("href", "/learn");
+  await expect(main.getByRole("link", { name: /Sou professor/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("link", { name: /Conhecer o Learn/ })).toHaveAttribute("href", "/learn");
   await expect(page.getByRole("link", { name: /Conhecer o Teach/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
@@ -89,10 +89,10 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
   await expect(story.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
   await expect(story.getByText("1 de 3 concluídos")).toBeVisible();
   await expect(story.getByText("Bloqueado", { exact: true })).toBeVisible();
-  await expect(story.getByText(/Exemplo ilustrativo da experiência/)).toBeVisible();
+  await expect(story.getByText(/Ilustração da experiência Ramuvi/)).toBeVisible();
   await expect(join.locator("form")).toHaveAttribute("action", "/join");
   await expect(join.locator("form")).toHaveAttribute("method", "get");
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 844 });
     for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
@@ -213,7 +213,7 @@ test("v0.12 / Ramuvi: authenticated teacher works at /teach, survives reload and
 
   // The landing page does not log the teacher out and links back to Teach.
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: /Entrar como professor/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Sou professor/ }).click();
   await expect(page).toHaveURL(/\/teach$/);
   await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 

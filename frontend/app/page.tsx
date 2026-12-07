@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import RamuviLockup from "@/components/brand/RamuviLockup";
 import RamuviMark from "@/components/brand/RamuviMark";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
@@ -128,10 +129,10 @@ export default function LandingPage() {
             </p>
             <div className={styles.heroActions} aria-label="Escolha seu ambiente">
               <Link href={ENTRY_ROUTES.learn} className={styles.primary}>
-                Entrar como aluno <span aria-hidden="true">→</span>
+                Sou aluno <InterfaceSymbol icon="forward" size={18} />
               </Link>
               <Link href={ENTRY_ROUTES.teach} className={styles.secondary}>
-                Entrar como professor <span aria-hidden="true">→</span>
+                Sou professor <InterfaceSymbol icon="forward" size={18} />
               </Link>
             </div>
           </div>
@@ -189,11 +190,11 @@ export default function LandingPage() {
                 <li><span>03</span> Sessão da Arena</li>
               </ol>
               <Link href={ENTRY_ROUTES.teach} className={styles.envLink}>
-                Conhecer o Teach <span aria-hidden="true">→</span>
+                Conhecer o Teach <InterfaceSymbol icon="forward" size={18} />
               </Link>
             </article>
             <div className={styles.storyConnector} aria-hidden="true">
-              <span>↓</span><span>Da aula para a aprendizagem</span>
+              <InterfaceSymbol icon="expand" size={18} /><span>Da aula para a aprendizagem</span>
             </div>
             <article className={styles.storyCardLearn} aria-labelledby="env-learn">
               <span className={styles.storyLabel}>Para alunos</span>
@@ -202,22 +203,21 @@ export default function LandingPage() {
               <div className={styles.trailPreview} aria-label="Exemplo ilustrativo de trilha de aprendizagem">
                 <div className={styles.trailHeader}><strong>Trilha de aprendizagem</strong><span>1 de 3 concluídos</span></div>
                 <ol className={styles.trailSteps}>
-                  {TRAIL_STEPS.map((step, index) => (
+                  {TRAIL_STEPS.map((step) => (
                     <li key={step.state} className={styles.trailStep} data-state={step.state}>
                       <span className={styles.trailNode} aria-hidden="true">
-                        {step.state === "done" ? "✓" : step.state === "current" ? "▶" : "3"}
+                        {step.state === "done" ? <InterfaceSymbol icon="check" size={16} /> : step.state === "current" ? <InterfaceSymbol icon="play" size={16} /> : "3"}
                       </span>
                       <span className={styles.trailText}><strong>{step.title}</strong><small>{step.label}</small></span>
-                      {index < TRAIL_STEPS.length - 1 && <svg className={styles.trailConnector} viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M6 0 C6 10 94 10 94 20" fill="none" vectorEffect="non-scaling-stroke" /></svg>}
                     </li>
                   ))}
                 </ol>
               </div>
               <Link href={ENTRY_ROUTES.learn} className={styles.envLink}>
-                Conhecer o Learn <span aria-hidden="true">→</span>
+                Conhecer o Learn <InterfaceSymbol icon="forward" size={18} />
               </Link>
             </article>
-            <p className={styles.storyCaption}>Exemplo ilustrativo da experiência, não uma captura da aplicação.</p>
+            <p className={styles.storyCaption}>Ilustração da experiência Ramuvi.</p>
           </section>
         </section>
 
@@ -256,7 +256,7 @@ export default function LandingPage() {
           <div className={styles.faqList}>
             {FAQ.map((item) => (
               <details key={item.question} className={styles.faqItem}>
-                <summary>{item.question}</summary>
+                <summary><span>{item.question}</span><span className={styles.faqIcon} aria-hidden="true"><InterfaceSymbol icon="add" size={18} className={styles.faqClosedIcon} /><InterfaceSymbol icon="collapse" size={18} className={styles.faqOpenIcon} /></span></summary>
                 <p>{item.answer}</p>
               </details>
             ))}

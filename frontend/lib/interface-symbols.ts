@@ -1,5 +1,7 @@
 /** Ramuvi Interface v2 — E Marco Segmentado — 24×24, 1.75px rounded outline. */
 export const INTERFACE_SYMBOLS = {
+  menu: "M3 8H21M9 15H21",
+  "access-caret": "M9 7L15 12 9 17Z",
   people: "M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 4a4 4 0 0 1 0 7m1 3a5 5 0 0 1 3 5v2",
   entry: "M13 4H20Q21 4 21 5V19Q21 20 20 20H13M3 12H14M10 8L14 12 10 16",
   history: "M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2",

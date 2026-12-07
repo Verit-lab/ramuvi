@@ -51,7 +51,7 @@ export function ClassroomSignature({ classroom, studentCount = 0, activityCount 
                         <path d="M0 36C29 36 24 1 50 1H88V17Q88 36 69 36Z" fill="currentColor" fillOpacity=".12"/>
                         <path d="M0 35.5C29 35.5 24 1 50 1H88" fill="none" stroke="currentColor" strokeWidth="1.2" strokeOpacity=".8"/>
                       </svg>
-                      <InterfaceSymbol icon="forward" size={22} className="overview-class-card-chevron" />
+                      <InterfaceSymbol icon="access-caret" size={24} className="overview-class-card-chevron" />
                     </span>
                   </span>
 

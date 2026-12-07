@@ -877,3 +877,42 @@
   .mobileLinks a { min-height: 44px; display: flex; align-items: center; padding: .5rem .75rem; border-radius: .375rem; font-weight: 600; text-decoration: none; }
   .mobileLinks a:hover { background: var(--lp-petrol-tint); }
 }
+
+/* I08: compact product narrative, native disclosures and canonical iconography. */
+.menuTrigger > svg { grid-area: 1 / 1; transition: opacity .16s ease, transform .16s ease; }
+.menuOpenIcon { opacity: 0; transform: scale(.8); }
+.mobileMenu[open] .menuClosedIcon { opacity: 0; transform: scale(.8); }
+.mobileMenu[open] .menuOpenIcon { opacity: 1; transform: none; }
+.storySteps li { border-bottom: 0; padding-block: .3rem; }
+.storyConnector { min-height: 2.4rem; }
+.storyConnector::before, .storyConnector::after { display: none; }
+.storyConnector > svg { color: var(--lp-petrol-text); flex: none; }
+.storyCardTeach, .storyCardLearn { border-radius: .85rem; }
+.storyCaption { font-size: .75rem; line-height: 1.4; }
+.trailStep, .trailStep:nth-child(even) { flex-direction: row; text-align: left; justify-self: stretch; margin: 0; padding: .25rem 0; }
+.trailStep:not(:last-child)::after { content: ""; position: absolute; top: calc(50% + 16px); bottom: calc(-50% + 16px); left: 15px; border-left: 1px solid var(--lp-line-strong); pointer-events: none; }
+.trailStep[data-state="current"] .trailNode svg { fill: currentColor; }
+.trailText { gap: 0; }
+.phase:nth-child(2) .phaseIndex { border-color: var(--lp-ink); box-shadow: none; }
+.phases { border-top: 0; }
+.phaseName { margin-bottom: .25rem; }
+.faqItem summary::after, .faqItem[open] summary::after { content: none; }
+.faqIcon { display: grid; place-items: center; flex: 0 0 24px; color: var(--lp-muted); }
+.faqIcon > svg { grid-area: 1 / 1; transition: opacity .15s ease, transform .15s ease; }
+.faqOpenIcon { opacity: 0; transform: translateY(3px); }
+.faqItem[open] .faqClosedIcon { opacity: 0; transform: translateY(-3px); }
+.faqItem[open] .faqOpenIcon { opacity: 1; transform: none; }
+.faqItem summary:hover { color: var(--lp-petrol-text); }
+.faqItem p { margin-bottom: .9rem; line-height: 1.55; font-size: .9375rem; }
+@media (max-width: 51.99rem) {
+  .hero { gap: 1.25rem; padding-bottom: 1.5rem; }
+  .heroActions > a { flex: 1 1 8rem; justify-content: space-between; }
+  .phases { gap: 0; }
+  .phase, .phase + .phase { position: relative; padding: .5rem 0 .9rem; border: 0; }
+  .phase:not(:last-child)::after { content: ""; position: absolute; top: 2.3rem; bottom: -.35rem; left: .85rem; border-left: 1px solid var(--lp-line-strong); }
+  .phaseDescription { padding-left: 2.5rem; }
+  .faq { margin-top: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menuTrigger > svg, .faqIcon > svg { transition: none; }
+}

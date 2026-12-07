@@ -246,7 +246,7 @@ export function ClassroomHome({ classroom, gestureEnabled = false, data, student
           data-testid="classroom-session-action"
           aria-describedby={!arenaCta.live && !arenaCta.disabled ? "classroom-arena-idle-state" : undefined}
         >
-          {arenaCta.live ? <InterfaceSymbol icon="resume" /> : arenaCta.disabled ? <ArenaGlyph name="arena" /> : <InterfaceSymbol icon="forward" />}
+          {arenaCta.live ? <InterfaceSymbol icon="resume" /> : arenaCta.disabled ? <ArenaGlyph name="arena" /> : <InterfaceSymbol icon="entry" />}
           <span className={classroomHomeStyles.sessionActionContent}>
             <strong>{arenaCta.buttonLabel}</strong>
           </span>

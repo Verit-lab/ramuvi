@@ -1058,7 +1058,7 @@ test("Visual hierarchy: neutral Signature, compound library filters and dedicate
   await page.goto("/teach");
   const cards=page.getByTestId("classroom-overview-card");
   await expect(cards).toHaveCount(8);
-  await expect(cards.locator('svg[data-interface-symbol="forward"]')).toHaveCount(8);
+  await expect(cards.locator('svg[data-interface-symbol="access-caret"]')).toHaveCount(8);
   await expect(cards.getByText("Sem sessão ativa",{exact:true})).toHaveCount(8);
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:900});
@@ -1673,7 +1673,7 @@ test("Audit I01: manual keyboard tabs, accessible panel association, real Arena 
   await expect(home).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
-  await expect(page.getByTestId("classroom-session-action").locator('[data-interface-symbol="forward"]')).toBeVisible();
+  await expect(page.getByTestId("classroom-session-action").locator('[data-interface-symbol="entry"]')).toBeVisible();
   await expect(page.getByTestId("classroom-session-action").locator('[data-interface-symbol="play"]')).toHaveCount(0);
   await page.goBack();
   await expect(activities).toHaveAttribute("aria-selected","true");

@@ -2,7 +2,7 @@
 
 Família operacional da identidade Ramuvi: perfil, aparência, segurança, integrações, dados, sistema, download, validação, configurações, claro, escuro, dispositivo, sair, confirmação, ordenação, atualização, pessoas, ingresso, histórico, identificação, estudo, chevron, retorno, importar, adicionar, editar, filtro, busca, chevron inferior, área de transferência, cópia, atividades, questões, XP e jornada.
 
-48 SVGs editáveis, grade 24 × 24, traço 1,75, junções arredondadas e currentColor. Fonte canônica: frontend/lib/interface-symbols.ts; renderizador InterfaceSymbol.tsx. Os arquivos individuais são verificados por teste de paridade. Ícones decorativos são ocultos da árvore de acessibilidade; os controles mantêm nomes textuais. A área de interação pertence ao controle, não ao SVG.
+50 SVGs editáveis, grade 24 × 24, traço 1,75, junções arredondadas e currentColor. Fonte canônica: frontend/lib/interface-symbols.ts; renderizador InterfaceSymbol.tsx. Os arquivos individuais são verificados por teste de paridade. Ícones decorativos são ocultos da árvore de acessibilidade; os controles mantêm nomes textuais. A área de interação pertence ao controle, não ao SVG.
 
 Não são logos oficiais de fornecedores. A integração usa símbolos funcionais neutros até que os assets oficiais e suas diretrizes de uso sejam aprovados. Nenhuma fonte de ícones, biblioteca externa ou persistência de SVG. A família não substitui ainda toda a iconografia operacional.
 
@@ -15,3 +15,7 @@ Grade 24 × 24, traço 1,75, currentColor e junções arredondadas. Preferir 20�
 ## Controles e acesso · v0.14
 
 Play inicia, resume reabre sessão existente ou retoma cronômetro, pause pausa somente cronômetro, stop encerra; home, eye, eye-off e live completam a família. Estado e ação não se confundem: hover/pressed não troca a semântica do símbolo. Nenhuma pausa de sessão foi introduzida.
+
+## Landing e acesso a turmas · I08
+
+Menu: dois traços assimétricos alinhados à direita; close no estado aberto. Access-caret: pequeno triângulo direcional de acesso ao card, preenchido no contexto da turma; não é o controle play de sessão. Entry abre a Arena sem iniciar sessão; play inicia e resume retoma.
