@@ -2714,6 +2714,21 @@ test("I10.2: global Timer opens existing panel without mutation",async({page})=>
   const shortcut=page.getByRole("button",{name:/Abrir Timer/});
   await expect(shortcut).toHaveCount(1);
   await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+  for(const width of [320,390,768,769,1024,1440]){
+    await page.setViewportSize({width,height:844});
+    const projector=page.getByRole("button",{name:"Ativar projetor"});
+    const stop=page.getByRole("button",{name:width<=768?"Encerrar sessão da Arena":"Encerrar sessão",exact:true});
+    await expect(shortcut).toHaveCount(1);
+    await expect(projector).toBeVisible();
+    await expect(stop).toBeVisible();
+    const [t,p,s]=await Promise.all([shortcut.boundingBox(),projector.boundingBox(),stop.boundingBox()]);
+    expect(t!.x+t!.width).toBeLessThanOrEqual(p!.x+1);
+    expect(p!.x+p!.width).toBeLessThanOrEqual(s!.x+1);
+    expect(Math.abs(t!.y+t!.height/2-p!.y-p!.height/2)).toBeLessThanOrEqual(2);
+    expect(t!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({width:390,height:844});
   const before=await shortcut.innerText();
   await expect.poll(()=>shortcut.innerText()).not.toBe(before);
   await shortcut.click();

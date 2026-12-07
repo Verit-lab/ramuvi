@@ -932,3 +932,30 @@
   .app-shell-no-sidebar .content.arena-content-full:has([data-testid="arena-draw-dock"]) { padding-block-end: 0; }
   .arena-content-full:has([role="dialog"][aria-modal="true"]) [data-testid="arena-draw-dock"] { pointer-events: none; }
 }
+
+/* I10.2: keep the global controls adjacent on the desktop/tablet rail too.
+   At narrow desktop widths, classroom identity gets its own row rather than
+   breaking the Timer, projection and stop controls into unrelated rows. */
+@media (min-width: 48.01rem) {
+  .arena-content-full .arena-live-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    gap: .5rem;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions > * { flex-shrink: 0; }
+}
+@media (min-width: 48.01rem) and (max-width: 64rem) {
+  .arena-content-full .arena-live-topbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions { width: 100%; }
+}
