@@ -9,9 +9,10 @@ const drawerCss = readFileSync(resolve(process.cwd(), "components/ArenaToolDrawe
 const timerCss = readFileSync(resolve(process.cwd(), "styles/timer-panel.css"), "utf8");
 
 for (const viewport of [{ width: 390, height: 700 }, { width: 1440, height: 720 }]) {
-  test(`timer controls stay reachable through drawer scrolling ${viewport.width}px`, async ({ page }) => {
+  test(`timer controls stay reachable through drawer scrolling ${viewport.width}px`, async ({ page, isMobile }) => {
     await page.setViewportSize(viewport);
     await page.setContent(`
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
         :root { --surface:#0d1713; --surface-2:#14201a; --border:#2b4b3d; --accent:#53e2aa;
           --ds-border:#2b4b3d; --ds-border-subtle:#22332b; --ds-surface-raised:#13231d;
@@ -77,8 +78,14 @@ for (const viewport of [{ width: 390, height: 700 }, { width: 1440, height: 720 
     expect(geometry.scrollbarGutter).toBe("auto");
     expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight + 120);
     expect(geometry.workspaceHeight).toBeGreaterThan(geometry.clientHeight + 120);
-    await scroll.hover();
-    await page.mouse.wheel(0, 1200);
+    if (isMobile) {
+      // Mobile WebKit does not implement mouse.wheel. Exercise the actual scroll owner
+      // and its geometry; physical touch gestures still require device acceptance.
+      await scroll.evaluate((el) => el.scrollBy(0, 1200));
+    } else {
+      await scroll.hover();
+      await page.mouse.wheel(0, 1200);
+    }
     await expect.poll(async () => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
     await expect(page.getByTestId("timer-start")).toBeInViewport();
     await scroll.evaluate((el) => { el.scrollTop = 0; });

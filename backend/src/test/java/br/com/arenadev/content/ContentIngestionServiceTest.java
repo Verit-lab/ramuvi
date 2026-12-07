@@ -590,6 +590,7 @@ class ContentIngestionServiceTest {
 
     @Test
     void automaticImportNeverCallsConfiguredAiWithoutConsent() {
+        when(ai.isConfigured()).thenReturn(true);
         String content = java.util.stream.IntStream.rangeClosed(1, 8)
                 .mapToObj(i -> "Explicação de conteúdo " + i + ".")
                 .collect(java.util.stream.Collectors.joining("\n\n"));
