@@ -231,6 +231,66 @@ class StudentAccountFoundationIT {
     }
 
     @Test
+    void removeRevokesOnlyOtherActiveIdentityKeepsRowAndBlocksReprovisionAndLastRemoval() {
+        var s = scenario();
+        var institution = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        var personal = oidc("https://accounts.google.com");
+        var stranger = oidc("https://accounts.google.com");
+        UUID owner = accounts.provisionVerifiedIdentity(institution);
+        accounts.provisionVerifiedIdentity(stranger);
+        accounts.claimEnrollmentInvite(accounts.issueEnrollmentInvite(s.enrollmentId).token(), owner);
+        accounts.linkVerifiedOidcIdentity(institution, personal);
+
+        assertThatThrownBy(() -> accounts.removeVerifiedOidcIdentity(institution, institution))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> accounts.removeVerifiedOidcIdentity(institution, stranger))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(accounts.findActiveVerifiedOidcAccount(stranger.issuer(), stranger.subject())).isPresent();
+
+        assertThat(accounts.removeVerifiedOidcIdentity(institution, personal)).isEqualTo(owner);
+        assertThat(accounts.findActiveVerifiedOidcAccount(personal.issuer(), personal.subject())).isEmpty();
+        assertThat(accounts.findActiveVerifiedOidcAccount(institution.issuer(), institution.subject())).isPresent();
+        assertThat(jdbc.queryForObject("select count(*) from student_account_identities where issuer=? and subject=? and revoked_at is not null",
+                Integer.class, personal.issuer(), personal.subject())).isEqualTo(1);
+        // Revoked row stays: no re-provisioning, no re-link, no replay of the removal, no data moved.
+        assertThatThrownBy(() -> accounts.provisionVerifiedIdentity(personal)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> accounts.linkVerifiedOidcIdentity(institution, personal)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> accounts.removeVerifiedOidcIdentity(institution, personal)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(jdbc.queryForObject("select student_id from student_accounts where id=?", UUID.class, owner)).isEqualTo(s.studentId);
+        // The revoked identity cannot act as the "current" one, so it cannot remove the survivor either.
+        assertThatThrownBy(() -> accounts.removeVerifiedOidcIdentity(personal, institution)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(accounts.findActiveVerifiedOidcAccount(institution.issuer(), institution.subject())).isPresent();
+    }
+
+    @Test
+    void crossRemovalAremovesBAndBremovesAHasExactlyOneWinner() throws Exception {
+        var s = scenario();
+        var a = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        var b = oidc("https://accounts.google.com");
+        UUID owner = accounts.provisionVerifiedIdentity(a);
+        accounts.claimEnrollmentInvite(accounts.issueEnrollmentInvite(s.enrollmentId).token(), owner);
+        accounts.linkVerifiedOidcIdentity(a, b);
+
+        var pool = Executors.newFixedThreadPool(2);
+        var start = new CountDownLatch(1);
+        try {
+            var f1 = pool.submit(() -> { start.await(); return accounts.removeVerifiedOidcIdentity(a, b); });
+            var f2 = pool.submit(() -> { start.await(); return accounts.removeVerifiedOidcIdentity(b, a); });
+            start.countDown();
+            int wins = 0;
+            for (var f : java.util.List.of(f1, f2)) {
+                try { f.get(20, TimeUnit.SECONDS); wins++; }
+                catch (java.util.concurrent.ExecutionException e) { assertThat(e.getCause()).isInstanceOf(IllegalArgumentException.class); }
+            }
+            assertThat(wins).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from student_account_identities where account_id=? and revoked_at is null",
+                Integer.class, owner)).isEqualTo(1);
+    }
+
+    @Test
     void accessMethodsListsOnlyOwnAccountIdentitiesWithoutExternalIds() {
         var institution = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
         var personal = oidc("https://accounts.google.com");

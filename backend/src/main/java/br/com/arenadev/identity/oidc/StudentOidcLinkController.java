@@ -37,17 +37,22 @@ public class StudentOidcLinkController {
         this.adapter = adapter;
     }
 
-    public record StartRequest(java.util.UUID accountId, String provider) { }
+    /** {@code operation}: absent/"LINK" or "REMOVE". The identity to remove is proven by provider login, never sent. */
+    public record StartRequest(java.util.UUID accountId, String provider, String operation) { }
     public record IntentRequest(java.util.UUID intentId) { }
     public record StartView(String authorizationUrl) { }
-    public record StatusView(java.util.UUID intentId, java.util.UUID accountId, String phase, String targetProvider, String targetName, java.time.Instant expiresAt) { }
+    public record StatusView(java.util.UUID intentId, java.util.UUID accountId, String phase, String targetProvider, String targetName, java.time.Instant expiresAt, String operation) { }
 
     @PostMapping("/start")
     public ResponseEntity<StartView> start(@AuthenticationPrincipal OidcUser principal,
                                            HttpServletRequest request, @RequestBody StartRequest body) {
         try {
+            StudentOidcLinkAdapter.Operation operation = body == null || body.operation() == null
+                    ? StudentOidcLinkAdapter.Operation.LINK
+                    : StudentOidcLinkAdapter.Operation.valueOf(body.operation());
             return noStore(ResponseEntity.ok()).body(new StartView(
-                    adapter.start(request, identity(principal), body == null ? null : body.accountId(), body == null ? null : body.provider())));
+                    adapter.start(request, identity(principal), body == null ? null : body.accountId(),
+                            body == null ? null : body.provider(), operation)));
         } catch (IllegalArgumentException refused) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Vínculo indisponível.");
         }
@@ -75,7 +80,7 @@ public class StudentOidcLinkController {
         var status = adapter.status(request, identity(principal))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return noStore(ResponseEntity.ok()).body(new StatusView(status.intentId(), status.accountId(), status.phase().name(), status.targetProvider(),
-                status.targetName(), status.expiresAt()));
+                status.targetName(), status.expiresAt(), status.operation().name()));
     }
 
     @PostMapping("/confirm")

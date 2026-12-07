@@ -148,6 +148,80 @@ public class StudentAccountService {
     }
 
     /**
+     * I02 safe removal. Both identities come from fresh dual-proof callbacks (adapter, operation REMOVE).
+     * Only a DIFFERENT, active OIDC identity of the SAME account is revoked ({@code revoked_at}); the row is
+     * kept so the external identity can never be re-provisioned or attached elsewhere. The current identity
+     * stays, so the last method can never be removed. Nothing is transferred or deleted.
+     *
+     * <p>Lock order (no cycle with link/anonymization/submission, which take the student row first):
+     * student row FOR UPDATE, then ALL identity rows of the account FOR UPDATE ordered by id. The student
+     * lock serializes cross removals (A removes B vs B removes A): the loser re-reads its own identity as
+     * revoked and is refused. No advisory lock is taken (link takes advisory -> student share, so a
+     * removal holding the student lock never waits on an advisory holder).
+     *
+     * <p>Sessions/claims policy: authorizations re-check {@code revoked_at} per request, so HTTP sessions of
+     * the removed identity die on their next request, and live participant tokens bound to its
+     * {@code access_identity_id} stop validating (SessionJoinService). Device claims are not identity-bound
+     * (already revoked when the account was claimed) and teacher tokens are unrelated; neither is touched.
+     * Recovery when the removed provider can no longer authenticate stays a supervised operation (no bypass).
+     */
+    @Transactional
+    public UUID removeVerifiedOidcIdentity(VerifiedIdentity current, VerifiedIdentity removed) {
+        Objects.requireNonNull(current, "current");
+        Objects.requireNonNull(removed, "removed");
+        if (current.method() != Method.OIDC || removed.method() != Method.OIDC
+                || (current.issuer().equals(removed.issuer()) && current.subject().equals(removed.subject()))) {
+            throw new IllegalArgumentException("Remoção exige outra identidade OIDC verificada.");
+        }
+        var students = jdbc.query("""
+                select s.id from students s
+                  join student_accounts a on a.student_id = s.id
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                 for update of s
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject());
+        if (students.size() != 1) throw new IllegalArgumentException("Conta indisponível para remoção.");
+        var rows = jdbc.query("""
+                select i.id, i.issuer, i.subject, i.method, i.revoked_at, a.id as account_id, a.status,
+                       s.active, s.anonymized_at
+                  from student_accounts a
+                  join students s on s.id = a.student_id
+                  join student_account_identities i on i.account_id = a.id
+                 where a.student_id = ?
+                 order by i.id
+                 for update of a, i
+                """, (rs, row) -> new RemovalRow(rs.getObject("id", UUID.class), rs.getString("issuer"),
+                rs.getString("subject"), rs.getString("method"), rs.getTimestamp("revoked_at") != null,
+                rs.getObject("account_id", UUID.class), "ACTIVE".equals(rs.getString("status"))
+                && rs.getBoolean("active") && rs.getTimestamp("anonymized_at") == null), students.getFirst());
+        var cur = rows.stream().filter(r -> r.issuer().equals(current.issuer()) && r.subject().equals(current.subject()))
+                .findFirst().orElse(null);
+        var rem = rows.stream().filter(r -> r.issuer().equals(removed.issuer()) && r.subject().equals(removed.subject()))
+                .findFirst().orElse(null);
+        if (cur == null || rem == null || !cur.accountId().equals(rem.accountId()) || !cur.usable() || !rem.usable() || cur.revoked() || rem.revoked()
+                || !"OIDC".equals(cur.method()) || !"OIDC".equals(rem.method()) || cur.id().equals(rem.id())) {
+            throw new IllegalArgumentException("Identidade indisponível para remoção.");
+        }
+        long remaining = rows.stream().filter(r -> r.accountId().equals(cur.accountId()) && r.usable() && !r.revoked() && "OIDC".equals(r.method()) && !r.id().equals(rem.id())).count();
+        if (remaining < 1) throw new IllegalArgumentException("A última forma de acesso não pode ser removida.");
+        jdbc.update("update student_account_identities set revoked_at = now() where id = ? and revoked_at is null", rem.id());
+        return cur.accountId();
+    }
+
+    private record RemovalRow(UUID id, String issuer, String subject, String method, boolean revoked,
+                              UUID accountId, boolean usable) { }
+
+    /** Advisory pre-check for REMOVE: the proven identity is an active, different identity of {@code accountId}. */
+    @Transactional(readOnly = true)
+    public boolean isRemovableIdentityOf(UUID accountId, String issuer, String subject) {
+        Integer rows = jdbc.queryForObject("""
+                select count(*) from student_account_identities
+                 where account_id = ? and issuer = ? and subject = ? and method = 'OIDC' and revoked_at is null
+                """, Integer.class, accountId, issuer, subject);
+        return rows != null && rows == 1;
+    }
+
+    /**
      * I01 pre-check for the link flow: true only when the external identity is unknown (never linked,
      * never revoked). Advisory only; {@link #linkVerifiedOidcIdentity} re-checks under lock.
      */

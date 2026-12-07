@@ -99,7 +99,7 @@ test("resposta de outra conta é descartada mesmo se a sessão retornou à conta
 const enabledMethods = { ...twoIdentities, canLink: true };
 const confirmation = {
   accountId: twoIdentities.accountId, intentId: "00000000-0000-4000-8000-0000000000c1",
-  phase: "CONFIRM", targetProvider: "microsoft", targetName: "Identidade sintética",
+  operation: "LINK", phase: "CONFIRM", targetProvider: "microsoft", targetName: "Identidade sintética",
   expiresAt: "2099-01-01T00:00:00Z",
 };
 async function mockLink(page: Page, pending: unknown = confirmation) {
@@ -155,7 +155,7 @@ test("vinculação recusa redirecionamento fora dos provedores", async ({ page }
   const panel = page.getByTestId("identity-link-controls");
   await panel.getByRole("button", { name: "Vincular com Microsoft" }).click();
   await expect(panel.getByText("Não foi possível iniciar a vinculação. Nenhuma conta foi alterada.")).toBeVisible();
-  expect(requested).toEqual({ accountId: twoIdentities.accountId, provider: "microsoft" });
+  expect(requested).toEqual({ accountId: twoIdentities.accountId, provider: "microsoft", operation: "LINK" });
   await expect(page).toHaveURL(/\/learn\/conta$/);
 });
 
@@ -165,4 +165,33 @@ test("intent de outra conta nunca aparece nem oferece confirmação", async ({ p
   await expect(page.getByText("Sua sessão de conta foi encerrada ou revogada.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar vinculação" })).toHaveCount(0);
   await expect(page.getByText("Identidade sintética")).toHaveCount(0);
+});
+
+
+test("remoção apresenta ação explícita e confirma somente o intent recebido", async ({ page }) => {
+  await mockLink(page, { ...confirmation, operation: "REMOVE" });
+  let sent: unknown = null;
+  await page.route("**/api/student-account/link/confirm", route => { sent = route.request().postDataJSON(); return route.fulfill({ status: 204 }); });
+  await page.goto("/learn/conta?link=confirm");
+  const panel = page.getByTestId("identity-link-controls");
+  await expect(panel.getByText(/prestes a revogar/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Confirmar vinculação" })).toHaveCount(0);
+  expect(sent).toBeNull();
+  await panel.getByRole("button", { name: "Confirmar remoção" }).click();
+  await expect(panel.getByText("Forma de acesso revogada. Sua conta atual permanece ativa.")).toBeVisible();
+  expect(sent).toEqual({ intentId: confirmation.intentId });
+});
+
+test("remoção só oferece provedor de identidade ativa diferente da atual", async ({ page }) => {
+  await mockLink(page, null);
+  await page.route("**/api/student-account/access-methods", route => route.fulfill(json({ ...enabledMethods, canRemove: true,
+    methods: enabledMethods.methods.map(method => ({ ...method, active: true })) })));
+  let sent: unknown = null;
+  await page.route("**/api/student-account/link/start", route => { sent = route.request().postDataJSON(); return route.fulfill({ status: 409 }); });
+  await page.goto("/learn/conta");
+  const panel = page.getByTestId("identity-link-controls");
+  await expect(panel.getByRole("button", { name: "Remover acesso com Google" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Remover acesso com Microsoft" }).click();
+  await expect(panel.getByText("Não foi possível iniciar a vinculação. Nenhuma conta foi alterada.")).toBeVisible();
+  expect(sent).toEqual({ accountId: twoIdentities.accountId, provider: "microsoft", operation: "REMOVE" });
 });

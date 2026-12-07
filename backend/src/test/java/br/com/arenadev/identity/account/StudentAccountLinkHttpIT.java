@@ -72,8 +72,10 @@ class StudentAccountLinkHttpIT extends OidcHttpSupport {
         return new Ctx(browser, sub, owner);
     }
 
-    Auth start(Ctx ctx, String provider) throws Exception {
-        var response = post(ctx.browser(), LINK + "/start", "{\"accountId\":\"" + ctx.owner() + "\",\"provider\":\"" + provider + "\"}");
+    Auth start(Ctx ctx, String provider) throws Exception { return start(ctx, provider, "LINK"); }
+
+    Auth start(Ctx ctx, String provider, String operation) throws Exception {
+        var response = post(ctx.browser(), LINK + "/start", "{\"accountId\":\"" + ctx.owner() + "\",\"provider\":\"" + provider + "\",\"operation\":\"" + operation + "\"}");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(response.headers().firstValue("Cache-Control")).hasValueSatisfying(v -> assertThat(v).contains("no-store"));
         return parse(field(response.body(), "authorizationUrl"));
@@ -168,6 +170,43 @@ class StudentAccountLinkHttpIT extends OidcHttpSupport {
         var second = student("google", targetSub, null, false, "Synthetic Student");
         assertThat(get(second, "/api/student-account/session").body()).contains(ctx.owner().toString());
         assertThat(accountsCount()).isEqualTo(accountsBefore);
+    }
+
+    @Test
+    void removeRequiresBothProofsAndRevokesOnlyOtherIdentity() throws Exception {
+        Ctx ctx = enrolled();
+        String targetSub = "google-" + UUID.randomUUID();
+        assertThat(get(ctx.browser(), "/api/student-account/access-methods").body()).contains("\"canRemove\":false");
+        reachConfirm(ctx, targetSub);
+        assertThat(post(ctx.browser(), LINK + "/confirm", intentBody(ctx)).statusCode()).isEqualTo(204);
+        var second = student("google", targetSub, null, false, "Synthetic Student");
+        int ids = identities(), accs = accountsCount();
+        assertThat(get(ctx.browser(), "/api/student-account/access-methods").body()).contains("\"canRemove\":true");
+        Auth first = start(ctx, "google", "REMOVE");
+        Auth target = parse(location(callback(ctx, first, ctx.sub(), now())));
+        assertThat(location(callback(ctx, target, targetSub, now()))).endsWith("link=confirm");
+        var status = get(ctx.browser(), LINK + "/status");
+        assertThat(status.body()).contains("\"operation\":\"REMOVE\"", "\"phase\":\"CONFIRM\"");
+        assertThat(get(second, "/api/student-account/session").statusCode()).isEqualTo(200);
+        assertThat(post(ctx.browser(), LINK + "/confirm", intentBody(ctx)).statusCode()).isEqualTo(204);
+        assertThat(get(second, "/api/student-account/session").statusCode()).isEqualTo(401);
+        assertThat(get(ctx.browser(), "/api/student-account/session").body()).contains(ctx.owner().toString());
+        assertThat(get(ctx.browser(), "/api/student-account/access-methods").body()).contains("\"canRemove\":false");
+        assertThat(identities()).isEqualTo(ids);
+        assertThat(accountsCount()).isEqualTo(accs);
+        assertThat(jdbc.queryForObject("select revoked_at is not null from student_account_identities where subject=?", Boolean.class, targetSub)).isTrue();
+    }
+
+    @Test
+    void removeRejectsUnknownOtherAccountAndCurrentIdentity() throws Exception {
+        Ctx ctx = enrolled(), other = enrolled();
+        int ids = identities(), accs = accountsCount();
+        for (String subject : new String[]{ctx.sub(), other.sub(), "unknown-" + UUID.randomUUID()}) {
+            Auth first = start(ctx, "microsoft", "REMOVE");
+            Auth target = parse(location(callback(ctx, first, ctx.sub(), now())));
+            assertThat(location(callback(ctx, target, subject, now()))).endsWith("link=error");
+            assertFailedAndClean(ctx, ids, accs);
+        }
     }
 
     @Test
@@ -342,6 +381,57 @@ class StudentAccountLinkHttpIT extends OidcHttpSupport {
         var response = post(browser, LINK + "/start", "{\"provider\":\"google\"}");
         assertThat(response.statusCode()).isEqualTo(409);
         assertThat(get(browser, "/api/student-account/access-methods").body()).contains("\"canLink\":false");
+    }
+
+    @Test
+    void refusesInvalidAudienceExpiryAndSignatureInBothProofs() throws Exception {
+        Ctx ctx = enrolled();
+        int ids = identities(), accs = accountsCount();
+        for (var fault : br.com.arenadev.support.FakeOidcProvider.InvalidProof.values()) {
+            for (boolean target : new boolean[]{false, true}) {
+                Auth auth = target ? reauth(ctx, "google") : start(ctx, "google");
+                String issuer = target ? GOOGLE : MICROSOFT;
+                String subject = target ? "invalid-" + UUID.randomUUID() : ctx.sub();
+                String code = PROVIDER.prepareInvalidProof(issuer, subject, auth.nonce(), now(), auth.challenge(), fault);
+                assertThat(location(sendCode(ctx, auth, code))).endsWith("link=error");
+                assertFailedAndClean(ctx, ids, accs);
+            }
+        }
+    }
+
+    private HttpResponse<String> sendCode(Ctx ctx, Auth auth, String code) throws Exception {
+        return send(ctx.browser().client(), "GET", auth.callbackPath() + "?code=" + code + "&state="
+                + java.net.URLEncoder.encode(auth.state(), StandardCharsets.UTF_8), null, null);
+    }
+
+    @Test
+    void concurrentCallbackCannotAdvanceTwiceAndLogoutDuringExchangeDiscardsProof() throws Exception {
+        Ctx ctx = enrolled();
+        int ids = identities(), accs = accountsCount();
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            Auth first = start(ctx, "google");
+            String code = PROVIDER.prepareCode(MICROSOFT, ctx.sub(), first.nonce(), null, false, "Synthetic", now(), first.challenge());
+            var pause = PROVIDER.pauseToken(code);
+            var pending = pool.submit(() -> sendCode(ctx, first, code));
+            try {
+                assertThat(pause.entered().await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                assertThat(location(sendCode(ctx, first, code))).endsWith("link=error");
+            } finally { pause.release().countDown(); }
+            Auth target = parse(location(pending.get(6, java.util.concurrent.TimeUnit.SECONDS)));
+            String sub = "google-" + UUID.randomUUID();
+            String targetCode = PROVIDER.prepareCode(GOOGLE, sub, target.nonce(), null, false, "Synthetic", now(), target.challenge());
+            var pausedTarget = PROVIDER.pauseToken(targetCode);
+            var targetPending = pool.submit(() -> sendCode(ctx, target, targetCode));
+            try {
+                assertThat(pausedTarget.entered().await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                assertThat(post(ctx.browser(), "/api/student-account/logout", "{}").statusCode()).isEqualTo(204);
+            } finally { pausedTarget.release().countDown(); }
+            assertThat(location(targetPending.get(6, java.util.concurrent.TimeUnit.SECONDS))).endsWith("link=error");
+            assertThat(identities()).isEqualTo(ids);
+            assertThat(accountsCount()).isEqualTo(accs);
+            assertThat(linkedTo(sub)).isZero();
+        } finally { pool.shutdownNow(); }
     }
 
     private static String challengeOf(String verifier) throws Exception {

@@ -273,6 +273,7 @@ export default function StudentAccountPage() {
                 </ul>
                 {ownMethods.items.canLink && session.provider ? <StudentIdentityLinkControls
                   key={`${session.accountId}:${session.provider}`} owner={session.accountId} original={session.provider}
+                  removableProviders={ownMethods.items.canRemove ? ownMethods.items.methods.filter(method => method.active && !method.current).map(method => method.provider) : []}
                   onChanged={() => { void loadMethods(session.accountId); }}
                   onRevoked={() => { accountRef.current = null; classroomRevision.current += 1; methodsRevision.current += 1; setMethodsState(null); setClassroomState(null); setAccount({ kind: "revoked" }); }} />
                   : <p className={styles.muted}>Adicionar ou remover formas de acesso ainda não está disponível. Seu progresso fica na conta, não no provedor.</p>}

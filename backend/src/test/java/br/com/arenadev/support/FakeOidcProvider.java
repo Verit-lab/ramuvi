@@ -32,7 +32,28 @@ public final class FakeOidcProvider implements AutoCloseable {
     private final KeyPair keys;
     private final Map<String, Map<String, Object>> codes = new ConcurrentHashMap<>();
     private final Map<String, String> challenges = new ConcurrentHashMap<>();
+    private final java.util.Set<String> invalidSignatures = ConcurrentHashMap.newKeySet();
+    private final Map<String, TokenPause> pauses = new ConcurrentHashMap<>();
     private final String clientId;
+
+    public enum InvalidProof { AUDIENCE, EXPIRED, SIGNATURE }
+    public record TokenPause(java.util.concurrent.CountDownLatch entered, java.util.concurrent.CountDownLatch release) { }
+
+    public TokenPause pauseToken(String code) {
+        var pause = new TokenPause(new java.util.concurrent.CountDownLatch(1), new java.util.concurrent.CountDownLatch(1));
+        pauses.put(code, pause);
+        return pause;
+    }
+
+    public String prepareInvalidProof(String issuer, String subject, String nonce, long authTime, String challenge, InvalidProof fault) {
+        String code = prepareCode(issuer, subject, nonce, null, null, "Synthetic", authTime, challenge);
+        switch (fault) {
+            case AUDIENCE -> codes.get(code).put("aud", "other-client");
+            case EXPIRED -> codes.get(code).put("exp", Instant.now().minusSeconds(3600).getEpochSecond());
+            case SIGNATURE -> invalidSignatures.add(code);
+        }
+        return code;
+    }
 
     public FakeOidcProvider(String clientId) {
         this.clientId = clientId;
@@ -157,8 +178,24 @@ public final class FakeOidcProvider implements AutoCloseable {
             respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
             return;
         }
+        TokenPause pause = pauses.remove(code);
+        if (pause != null) {
+            pause.entered().countDown();
+            try {
+                if (!pause.release().await(4, java.util.concurrent.TimeUnit.SECONDS)) {
+                    respond(exchange, 503, "{}"); return;
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt(); respond(exchange, 503, "{}"); return;
+            }
+        }
+        String signed = sign(claims);
+        if (invalidSignatures.remove(code)) {
+            int offset = signed.lastIndexOf('.') + 1;
+            signed = signed.substring(0, offset) + (signed.charAt(offset) == 'A' ? 'B' : 'A') + signed.substring(offset + 1);
+        }
         respond(exchange, 200, "{\"access_token\":\"at-" + UUID.randomUUID() + "\",\"token_type\":\"Bearer\","
-                + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\"" + sign(claims) + "\"}");
+                + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\"" + signed + "\"}");
     }
 
     private String sign(Map<String, Object> claims) {

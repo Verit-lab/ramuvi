@@ -122,7 +122,7 @@ export type StudentAccessMethod = {
  * or external identity identifiers; extra or malformed fields make the whole payload invalid (fail closed).
  * Returns null on 404 (older backend / OIDC off). 401/403 end the account view.
  */
-export type StudentAccessMethodsSnapshot = { methods: StudentAccessMethod[]; canLink: boolean };
+export type StudentAccessMethodsSnapshot = { methods: StudentAccessMethod[]; canLink: boolean; canRemove: boolean };
 
 export async function fetchStudentAccessMethods(owner: string): Promise<StudentAccessMethodsSnapshot | null> {
   const requestedAtEpoch = studentSessionEpoch;
@@ -135,7 +135,7 @@ export async function fetchStudentAccessMethods(owner: string): Promise<StudentA
   if (body == null || typeof body !== "object" || !Array.isArray((body as { methods?: unknown }).methods)) {
     throw new Error("Resposta de formas de acesso inválida.");
   }
-  const envelope = body as { accountId?: unknown; methods: unknown[]; canLink?: unknown };
+  const envelope = body as { accountId?: unknown; methods: unknown[]; canLink?: unknown; canRemove?: unknown };
   if (envelope.accountId !== owner) throw new StudentAccountSessionUnavailable();
   const methods = envelope.methods;
   const parsed: StudentAccessMethod[] = [];
@@ -154,10 +154,12 @@ export async function fetchStudentAccessMethods(owner: string): Promise<StudentA
   if (parsed.filter((method) => method.current).length !== 1 || !parsed.some(method => method.current && method.active)) {
     throw new Error("Resposta de formas de acesso inválida.");
   }
-  return { methods: parsed, canLink: envelope.canLink === true };
+  return { methods: parsed, canLink: envelope.canLink === true, canRemove: envelope.canLink === true && envelope.canRemove === true && parsed.some(method => method.active && !method.current) };
 }
 
+export type StudentIdentityOperation = "LINK" | "REMOVE";
 export type StudentLinkStatus = {
+  operation: StudentIdentityOperation;
   intentId: string;
   phase: "REAUTH" | "TARGET" | "CONFIRM";
   targetProvider: "google" | "microsoft" | null;
@@ -181,20 +183,20 @@ export async function fetchStudentLinkStatus(owner: string): Promise<StudentLink
   const value: unknown = await response.json();
   if (epoch !== studentSessionEpoch) throw new StudentAccountSessionUnavailable();
   if (!value || typeof value !== "object") throw new Error("Resposta de vinculação inválida.");
-  const { accountId, intentId, phase, targetProvider, targetName, expiresAt } = value as Record<string, unknown>;
+  const { accountId, intentId, phase, targetProvider, targetName, expiresAt, operation } = value as Record<string, unknown>;
   if (accountId !== owner) throw new StudentAccountSessionUnavailable();
-  if (typeof intentId !== "string" || !/^[0-9a-f-]{36}$/i.test(intentId)
+  if ((operation !== "LINK" && operation !== "REMOVE") || typeof intentId !== "string" || !/^[0-9a-f-]{36}$/i.test(intentId)
     || (phase !== "REAUTH" && phase !== "TARGET" && phase !== "CONFIRM")
     || (targetProvider !== null && targetProvider !== "google" && targetProvider !== "microsoft")
     || (targetName !== null && typeof targetName !== "string")
     || typeof expiresAt !== "string" || !Number.isFinite(Date.parse(expiresAt))
     || (phase === "CONFIRM" && targetProvider === null)) throw new Error("Resposta de vinculação inválida.");
-  return { intentId, phase, targetProvider, targetName, expiresAt };
+  return { intentId, phase, targetProvider, targetName, expiresAt, operation };
 }
 
-export async function startStudentIdentityLink(owner: string, provider: "google" | "microsoft", original: "google" | "microsoft") {
+export async function startStudentIdentityLink(owner: string, provider: "google" | "microsoft", original: "google" | "microsoft", operation: StudentIdentityOperation = "LINK") {
   const epoch = studentSessionEpoch;
-  const response = await linkResponse("start", { accountId: owner, provider });
+  const response = await linkResponse("start", { accountId: owner, provider, operation });
   if (!response.ok) throw new Error("Não foi possível iniciar a vinculação. Verifique sua conta.");
   const value: unknown = await response.json();
   if (epoch !== studentSessionEpoch) throw new StudentAccountSessionUnavailable();

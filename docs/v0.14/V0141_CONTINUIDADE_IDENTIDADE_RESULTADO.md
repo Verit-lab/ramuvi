@@ -64,3 +64,7 @@ Registro Entra, callback HTTPS real, autorização de TI, privacidade/retenção
 ## Checkpoint posterior — I01 implementado (06/12/2026)
 
 Na rodada seguinte, Claude implementou o adapter isolado e o orquestrador adicionou confirmação vinculada a UUID, defesa contra troca de sessão, invalidação no logout e a interface condicionada a capability. Evidências e lacunas em `V0141_I01_DECISAO_SEGURANCA_E_ESPECIFICACAO_ADAPTER.md`, seção Checkpoint. Validação final 36/36 Java (6 unit + 30 IT) e 20/20 Playwright. I01 fluxo local implementado e dirigido aprovado, flag OFF, matriz integral/IdPs reais pendentes; I02 leitura + vinculação implementadas, remoção pendente; I03 runbook concluído; I04 escopo local anterior preservado; I05 dirigido aprovado, aceite final pendente. NO-GO para ativação. Sem deploy. Não repetir testes verdes sem mudança de escopo.
+
+## Checkpoint final — remoção e encerramento funcional local
+
+I01/I02 implementados (vinculação e revogação de outra credencial com dupla prova OIDC), I03/I04 preservados, I05 dirigido aprovado. 44 casos Java distintos, 24 Playwright, lint, TS, build e Compose OK, sem migration/dependência. Ver documentação e matriz reconciliada em V0141_I02_REMOCAO_SEGURA_CHECKPOINT.md. Desenvolvimento funcional encerrado, NÃO-GO para habilitar; itens parciais de segurança e homologação externa devem ser tratados como gates de ativação, não ampliação de funcionalidades. Sem push/deploy/CI, configuração real, recuperação automática ou merge de contas.

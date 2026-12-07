@@ -62,10 +62,19 @@ public class StudentOidcLinkAdapter {
 
     public enum Phase { REAUTH, TARGET, CONFIRM }
 
-    public record Status(UUID intentId, UUID accountId, Phase phase, String targetProvider, String targetName, Instant expiresAt) { }
+    /** LINK adds an unused identity; REMOVE revokes a different active identity of the same account. */
+    public enum Operation { LINK, REMOVE }
+
+    public record Status(UUID intentId, UUID accountId, Phase phase, String targetProvider, String targetName,
+                         Instant expiresAt, Operation operation) {
+        public Status(UUID intentId, UUID accountId, Phase phase, String targetProvider, String targetName, Instant expiresAt) {
+            this(intentId, accountId, phase, targetProvider, targetName, expiresAt, Operation.LINK);
+        }
+    }
 
     private static final class Intent {
         final UUID id = UUID.randomUUID();
+        final Operation operation;
         final String sessionKey;
         final UUID accountId;
         final VerifiedIdentity original;
@@ -80,13 +89,14 @@ public class StudentOidcLinkAdapter {
         String targetName;
 
         Intent(String sessionKey, UUID accountId, VerifiedIdentity original, String originalRegistration,
-               String targetRegistration, Instant expiresAt) {
+               String targetRegistration, Instant expiresAt, Operation operation) {
             this.sessionKey = sessionKey;
             this.accountId = accountId;
             this.original = original;
             this.originalRegistration = originalRegistration;
             this.targetRegistration = targetRegistration;
             this.expiresAt = expiresAt;
+            this.operation = operation;
         }
     }
 
@@ -132,9 +142,32 @@ public class StudentOidcLinkAdapter {
         });
         // No userinfo call (registrations carry no userinfo URI); the principal is discarded after the proof.
         this.provider = new OidcAuthorizationCodeAuthenticationProvider(
-                new RestClientAuthorizationCodeTokenResponseClient(),
+                boundedTokenClient(),
                 request -> new DefaultOidcUser(
                         List.<GrantedAuthority>of(new SimpleGrantedAuthority("OIDC_LINK_PROOF")), request.getIdToken()));
+    }
+
+    /** Token exchange with bounded connect/read timeouts (a hung provider must not pin a request thread). */
+    private static RestClientAuthorizationCodeTokenResponseClient boundedTokenClient() {
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(3));
+        factory.setReadTimeout(Duration.ofSeconds(5));
+        var restClient = org.springframework.web.client.RestClient.builder()
+                .requestFactory(factory)
+                .messageConverters(converters -> {
+                    converters.clear();
+                    converters.add(new org.springframework.http.converter.FormHttpMessageConverter());
+                    converters.add(new org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter());
+                })
+                .defaultStatusHandler(new org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler())
+                .build();
+        var client = new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(restClient);
+        return client;
+    }
+
+    public boolean supports(String provider) {
+        return PROVIDERS.contains(provider) && linkClients.findByRegistrationId(provider) != null;
     }
 
     public boolean available() {
@@ -149,6 +182,12 @@ public class StudentOidcLinkAdapter {
 
     /** Creates (replacing any previous) the single intent of this session; returns the REAUTH redirect URL. */
     public String start(HttpServletRequest request, VerifiedIdentity original, UUID expectedOwner, String targetRegistration) {
+        return start(request, original, expectedOwner, targetRegistration, Operation.LINK);
+    }
+
+    public String start(HttpServletRequest request, VerifiedIdentity original, UUID expectedOwner,
+                        String targetRegistration, Operation operation) {
+        if (operation == null) throw refused();
         String key = sessionKey(request);
         if (targetRegistration == null || !PROVIDERS.contains(targetRegistration)
                 || linkClients.findByRegistrationId(targetRegistration) == null) throw refused();
@@ -159,7 +198,7 @@ public class StudentOidcLinkAdapter {
                 .filter(view -> view.studentId() != null && view.accountId().equals(expectedOwner)).orElseThrow(StudentOidcLinkAdapter::refused);
         purgeExpired();
         Intent intent = new Intent(key, account.accountId(), original, originalRegistration, targetRegistration,
-                clock.instant().plus(TTL));
+                clock.instant().plus(TTL), operation);
         OAuth2AuthorizationRequest authorization = authorize(request, originalRegistration);
         intent.pending = authorization;
         Intent previous = intents.put(key, intent);
@@ -222,7 +261,10 @@ public class StudentOidcLinkAdapter {
                 intent.step++;
                 return next.getAuthorizationRequestUri();
             }
-            if (intent.original.equals(proven) || !accounts.isLinkTargetUnused(iss, sub)) {
+            boolean targetOk = intent.operation == Operation.REMOVE
+                    ? accounts.isRemovableIdentityOf(intent.accountId, iss, sub)
+                    : accounts.isLinkTargetUnused(iss, sub);
+            if (intent.original.equals(proven) || !targetOk) {
                 return kill(intent, failure());
             }
             intent.target = proven;
@@ -242,7 +284,7 @@ public class StudentOidcLinkAdapter {
             if (!live(request, intent, current) || !stillActive(intent)) return Optional.empty();
             return Optional.of(new Status(intent.id, intent.accountId, intent.phase,
                     intent.phase == Phase.CONFIRM ? intent.targetRegistration : null,
-                    intent.phase == Phase.CONFIRM ? intent.targetName : null, intent.expiresAt));
+                    intent.phase == Phase.CONFIRM ? intent.targetName : null, intent.expiresAt, intent.operation));
         }
     }
 
@@ -251,6 +293,7 @@ public class StudentOidcLinkAdapter {
         Intent intent = intents.get(sessionKey(request));
         if (intent == null) throw refused();
         VerifiedIdentity target;
+        Operation operation;
         synchronized (intent) {
             // A stale tab cannot confirm or consume a different intent.
             if (!intent.id.equals(expectedIntent)) throw refused();
@@ -263,9 +306,12 @@ public class StudentOidcLinkAdapter {
             intent.dead = true;
             if (!intents.remove(intent.sessionKey, intent)) throw refused();
             target = intent.target;
+            operation = intent.operation;
         }
         // Transactional re-validation of original and target happens inside the service.
-        return accounts.linkVerifiedOidcIdentity(current, target);
+        return operation == Operation.REMOVE
+                ? accounts.removeVerifiedOidcIdentity(current, target)
+                : accounts.linkVerifiedOidcIdentity(current, target);
     }
 
     public void cancel(HttpServletRequest request, VerifiedIdentity current, UUID expectedIntent) {

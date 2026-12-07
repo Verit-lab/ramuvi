@@ -76,8 +76,7 @@ public class StudentOidcAccountController {
 
     /**
      * I02 read model. canLink is true only when the I01 flow is enabled and the account has an active student.
-     * Removal is DEFERRED (canRemove always false): it needs fresh proof of the current identity plus a proven
-     * remaining identity; no removal route or button exists.
+     * Removal requires a different active identity with a configured provider; the adapter rechecks both proofs.
      */
     @GetMapping("/access-methods")
     public ResponseEntity<AccessMethodsView> accessMethods(@AuthenticationPrincipal OidcUser principal) {
@@ -90,8 +89,10 @@ public class StudentOidcAccountController {
         boolean canLink = adapter != null && adapter.available()
                 && accounts.findActiveVerifiedOidcAccount(issuer, subject)
                         .map(view -> view.studentId() != null).orElse(false);
+        boolean canRemove = canLink && snapshot.methods().stream().anyMatch(method ->
+                method.active() && !method.current() && adapter.supports(method.provider()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new AccessMethodsView(snapshot.accountId(), snapshot.methods(), canLink, false));
+                .body(new AccessMethodsView(snapshot.accountId(), snapshot.methods(), canLink, canRemove));
     }
 
     public record AccessMethodsView(java.util.UUID accountId, List<StudentAccountService.AccessMethodView> methods,
