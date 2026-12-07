@@ -927,6 +927,8 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}
+          wheelDraw={selectorMode !== "grid-spotlight"}
+          onOpenDrawSettings={drawSession.state && !drawSession.error && !drawSession.needsReconciliation ? openDrawSettings : undefined}
           /* I5.6: secondary entries with a running round are never collapsed. */
           inProgressDynamics={[
             ...(buzzerState.status === "OPEN" ? ["buzzer" as const] : []),
@@ -1060,7 +1062,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
                   </button>
                 </div>
               </Panel>
-            ) : null}
+            ) : <MiniEmpty text="Selecione uma atividade para conduzir o roteiro ou escolha outra dinâmica no menu da Arena." />}
 
         </div>
       )}
@@ -1107,7 +1109,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
                 description="Escolha um aluno de forma justa e dinâmica, mantendo toda a turma em jogo."
                 actions={(
                   <>
-                    <button type="button" className="smart-draw-settings" onClick={openDrawSettings}>
+                    <button type="button" className="smart-draw-settings" data-draw-action="settings" onClick={openDrawSettings}>
                       ⚙ Ajustes
                     </button>
                     {drawSession.state?.canStartNextRound && (

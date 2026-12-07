@@ -229,9 +229,9 @@ Jornadas: duas colunas acima de 70rem; em larguras menores, apenas catálogo ou 
 
 Aprovada em 04/12/2026: curva contínua em SVG no canto inferior direito, preenchimento localizado com 12% da cor da turma, seta de 20px e divisor neutro acima do status. Geometria compartilhada entre cards e prévia de criação; sem botão aninhado, foco único no card, sem translação da superfície e com movimento reduzido respeitado.
 
-### Arena — navegação contextual (opção D)
+### Arena — navegação contextual unificada (I10, revisão da opção D)
 
-No mobile até 48rem, o cabeçalho reúne símbolo e contexto da turma (retorno explícito), seguido de seletor de dinâmicas em largura integral (mín. 58px) e projeção secundária abaixo (mín. 44px). Seletor indica a dinâmica ativa; usa o mesmo painel de ferramentas com grupos, código de ingresso, QR e gestão. A projeção mantém seu contrato; nome acessível inclui o texto visível. Desktop preserva rail e barra horizontal de sessão, sem seletor duplicado. Cabeçalhos de dinâmica dispensam categoria genérica; categorias específicas permanecem.
+Aprovada para implementação em 07/12/2026. No mobile até 48rem, o cabeçalho da sessão reúne símbolo e contexto da turma, projeção global em largura integral (mín. 44px), e título seletor da dinâmica com o glyph específico e alvo mínimo de 58px. O seletor é um heading semântico com botão que abre o painel inferior acessível existente. O título e o ícone duplicados do DynamicHeader ficam ocultos apenas nesse contexto; descrição, categoria específica, status, progresso e ações são preservados. Ajustes do sorteio ao lado do título, quando disponíveis. Menu compartilha o registry do desktop e permite Sair da dinâmica (retorna ao roteiro sem encerrar a sessão). Desktop e tablet acima de 48rem preservam rail persistente, título contextual e projeção no header operacional, sem dropdown redundante. Timer, presença, equipes, ranking/placar e pontuação permanecem ferramentas sobre a dinâmica, com estado e contratos existentes. A projeção controla a janela, não concede visibilidade a dados privados; manter opt-in contextual. Sem alteração das permissões, ciclo de vida ou backend. Ver docs/v0.14/I10_ARENA_UNIFIED_NAVIGATION.md. Histórico anterior em docs/v0.14/I_ARENA_NAVIGATION_OPTION_D.md.
 
 ### Navegação modular — família E
 

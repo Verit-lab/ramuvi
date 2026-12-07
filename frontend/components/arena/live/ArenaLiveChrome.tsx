@@ -71,6 +71,8 @@ type ArenaSidebarProps = {
   materialAction: ReactNode;
   evidenceAction: ReactNode;
   projectorAction: ReactNode;
+  wheelDraw?: boolean;
+  onOpenDrawSettings?: () => void;
   sessionCode?: string;
   onCopyCode: () => void;
   onOpenQr?: () => void;
@@ -87,7 +89,7 @@ const NO_DYNAMICS: readonly ArenaDynamic[] = [];
 export function ArenaSidebar({
   classroomName, teamsEnabled = false, gestureEnabled = false, onBack, activeDynamic, activeTool, inProgressDynamics = NO_DYNAMICS,
   teacherUsername, sessionElapsed, sessionBusy,
-  materialAction, evidenceAction, projectorAction, sessionCode, onCopyCode, onOpenQr,
+  materialAction, evidenceAction, projectorAction, wheelDraw = false, onOpenDrawSettings, sessionCode, onCopyCode, onOpenQr,
   onGoDashboard, onOpenSettings, onLogout, onEndSession,
   onSelectDynamic, onSelectTool,
 }: ArenaSidebarProps) {
@@ -145,7 +147,7 @@ export function ArenaSidebar({
   }, [menuOpen]);
 
   // Primary and secondary entries share the registry, so Buzzer/Boss Battle are still named correctly.
-  const currentLabel = arenaCurrentDynamicLabel(activeDynamic);
+  const currentLabel = arenaCurrentDynamicLabel(activeDynamic, wheelDraw);
 
   const pickDynamic = (id: ArenaDynamic) => { closeMenu(); onSelectDynamic(id); };
   const pickTool = (id: ArenaTool) => { closeMenu(); onSelectTool(id); };
@@ -199,18 +201,23 @@ export function ArenaSidebar({
           <strong>{classroomName}</strong>
         </button>
       </nav>
-      <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
-        aria-label="Dinâmicas da Arena" aria-describedby="arena-current-dynamic"
-        aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="arena-navigation-panel"
-        onClick={() => setMenuOpen((value) => !value)}>
-        <span className="arena-nav-selector-symbol"><InterfaceSymbol icon="tools" size={24} /></span>
-        <span className="arena-nav-selector-copy">
-          <span>Dinâmicas da Arena</span>
-          <strong id="arena-current-dynamic">{currentLabel}</strong>
-        </span>
-        <span className="arena-nav-selector-chevron"><InterfaceSymbol icon={menuOpen ? "collapse" : "expand"} size={20}/></span>
-      </button>
       <div className="arena-nav-mobile-projector">{projectorAction}</div>
+      <div className="arena-nav-contextual">
+        <h2 className="arena-nav-contextual-heading" aria-labelledby="arena-current-dynamic">
+          <button ref={triggerRef} type="button" className="arena-nav-menu-trigger"
+            aria-label={`Dinâmicas da Arena: ${currentLabel}`}
+            aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="arena-navigation-panel"
+            onClick={() => setMenuOpen((value) => !value)}>
+            <span className="arena-nav-selector-symbol" data-testid="arena-current-dynamic-icon" aria-hidden="true"><ArenaGlyph name={activeDynamic} /></span>
+            <span className="arena-nav-selector-copy">
+              <span>Dinâmicas da Arena</span>
+              <strong id="arena-current-dynamic">{currentLabel}</strong>
+            </span>
+            <span className="arena-nav-selector-chevron"><InterfaceSymbol icon={menuOpen ? "collapse" : "expand"} size={20}/></span>
+          </button>
+        </h2>
+        {activeDynamic === "draw" && onOpenDrawSettings && <button type="button" className="arena-nav-context-settings" onClick={onOpenDrawSettings} aria-label="Ajustes do sorteio" title="Ajustes do sorteio"><InterfaceSymbol icon="settings" size={22} /></button>}
+      </div>
       {menuOpen && <button type="button" className="arena-nav-menu-backdrop"
         aria-label="Fechar menu da Arena" onClick={closeMenu} />}
       <div id="arena-navigation-panel" ref={panelRef} className="arena-nav-panel"
@@ -253,6 +260,11 @@ export function ArenaSidebar({
             </div>
           ])}
           {ARENA_NAV_SECONDARY.map(renderSecondary)}
+          {activeDynamic !== "runbook" && <div className="arena-nav-mobile-exit">
+            <button type="button" className="arena-nav-exit-dynamic" onClick={() => pickDynamic("runbook")}>
+              <InterfaceSymbol icon="back" size={18} /><strong>Sair da dinâmica</strong>
+            </button>
+          </div>}
           <div className="arena-cockpit-nav-group arena-nav-mobile-session">
             <span className="arena-cockpit-nav-label">SESSÃO</span>
             <div className="arena-nav-elapsed" aria-label={`Tempo de sessão ${sessionElapsed}, limite de quatro horas`} title="Encerramento automático após 4 horas">
@@ -311,7 +323,7 @@ export function ArenaProjectorButton({
       type="button"
       className="arena-projector-toggle"
       aria-pressed={projectorActive}
-      aria-label={projectorPending ? "Conectando projetor" : projectorActive ? (compact ? "Projetando — Desativar projetor" : "Desativar projetor") : (compact ? "Projetar dinâmica — Ativar projetor" : "Ativar projetor")}
+      aria-label={projectorPending ? "Conectando projetor" : projectorActive ? "Projetando — Desativar projetor" : compact ? "Projeção — Ativar projetor" : "Projetar — Ativar projetor"}
       title={projectorActive ? "Fechar a janela de projeção deste navegador" : "Abrir uma janela de projeção"}
       data-active={projectorActive ? "true" : "false"}
       aria-busy={projectorPending || undefined}
@@ -324,7 +336,8 @@ export function ArenaProjectorButton({
           ? <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>
           : <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M12 16v4M8 20h8" />{projectorActive && <path d="m8 10 2.5 2.5L16 7" />}</>}
       </svg>
-      <span className="arena-projector-toggle-label">{projectorPending ? "Conectando..." : projectorActive ? "Projetando" : compact ? "Projetar dinâmica" : "Projetar"}</span>
+      <span className="arena-projector-toggle-label">{projectorPending ? "Conectando..." : projectorActive ? "Projetando" : compact ? "Projeção" : "Projetar"}</span>
+      {compact && <span className="arena-projector-toggle-state" aria-hidden="true">{projectorPending ? "" : projectorActive ? "Desativar" : "Ativar"}</span>}
     </button>
   );
 }

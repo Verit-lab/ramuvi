@@ -95,9 +95,10 @@ test("I5.6 Teams capability relabels Organizar turma and Ranking without changin
 });
 
 test("I5.6 the current dynamic is named from both tiers (mobile selector)", () => {
-  assert.equal(arenaCurrentDynamicLabel("draw"), "Sorteio");
+  assert.equal(arenaCurrentDynamicLabel("draw"), "Sorteio da turma");
+  assert.equal(arenaCurrentDynamicLabel("draw", true), "Sorteio Inteligente");
   assert.equal(arenaCurrentDynamicLabel("quiz"), "Quiz");
-  assert.equal(arenaCurrentDynamicLabel("learning-check"), "Verificação de aprendizagem");
+  assert.equal(arenaCurrentDynamicLabel("learning-check"), "Verificar aprendizagem");
   assert.equal(arenaCurrentDynamicLabel("runbook"), "Roteiro da Arena");
   assert.equal(arenaCurrentDynamicLabel("buzzer"), "Buzzer");
   assert.equal(arenaCurrentDynamicLabel("boss"), "Boss Battle");

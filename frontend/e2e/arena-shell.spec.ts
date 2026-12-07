@@ -503,7 +503,7 @@ test("Configurações do sorteio alternam Grid e Roleta sem afetar o critério d
     expect(runtime.selectorPresentation).toBe("WHEEL");
 
     await dialog.getByRole("button", { name: "Fechar ferramenta" }).click();
-    await expect(page.getByText("Sorteio Inteligente", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sorteio Inteligente", exact: true })).toBeVisible();
     await expect(page.locator(".arena-participants-card")).toBeVisible();
     await expect(page.getByTestId("participant-selection-experience")).toHaveCount(0);
 
@@ -1388,18 +1388,24 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         }
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);
-        await expect(header.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: dynamic.title, exact: true })).toHaveCount(1);
+        await expect(page.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
         await expect(header).toHaveAttribute("data-dynamic", dynamic.icon);
         const headerGlyph = header.getByTestId("dynamic-header-icon");
-        await expect(headerGlyph).toBeVisible();
+        if (width <= 768) {
+          await expect(headerGlyph).toBeHidden();
+          await expect(page.getByTestId("arena-current-dynamic-icon")).toBeVisible();
+        } else await expect(headerGlyph).toBeVisible();
         const iconConsistency = await page.evaluate((navigation) => {
           const nav = Array.from(document.querySelectorAll<HTMLElement>('.arena-nav-scroll button'))
             .find((button) => button.getAttribute('aria-label') === navigation);
-          const svg = document.querySelector<SVGElement>('[data-testid="dynamic-header-icon"] svg');
+          const mobile = innerWidth <= 768;
+          const glyphSelector = mobile ? '[data-testid="arena-current-dynamic-icon"]' : '[data-testid="dynamic-header-icon"]';
+          const svg = document.querySelector<SVGElement>(glyphSelector + " svg");
           const navSvg = nav?.querySelector<SVGElement>('svg');
           if (!svg || !navSvg) return { matches: false, iconCentered: false };
-          const icon = svg.closest<HTMLElement>('[data-testid="dynamic-header-icon"]')!.getBoundingClientRect();
-          const copy = document.querySelector<HTMLElement>('[data-testid="dynamic-header"] [class*="copy"]')!.getBoundingClientRect();
+          const icon = svg.closest<HTMLElement>(glyphSelector)!.getBoundingClientRect();
+          const copy = document.querySelector<HTMLElement>(mobile ? ".arena-nav-selector-copy" : '[data-testid="dynamic-header"] [class*="copy"]')!.getBoundingClientRect();
           return {
             matches: svg.innerHTML === navSvg.innerHTML,
             iconCentered: Math.abs(icon.top + icon.height / 2 - (copy.top + copy.height / 2)) <= 3,
@@ -1424,7 +1430,7 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         expect(geometry.headerWidth, `${dynamic.title} excessively narrow at ${width}`).toBeGreaterThan(geometry.mainRight - geometry.mainX - 95);
         expect(geometry.docOverflow, `${dynamic.title} overflows at ${width}`).toBeLessThanOrEqual(1);
         if (dynamic.navigation === "Boss Battle" && width <= 430) {
-          const titleWidth = await header.getByRole("heading", { name: "Boss Battle" }).evaluate(el => el.getBoundingClientRect().width);
+          const titleWidth = await page.getByRole("heading", { name: "Boss Battle" }).evaluate(el => el.getBoundingClientRect().width);
           expect(titleWidth, "Boss Battle text must not be squeezed by status/projector").toBeGreaterThan(160);
         }
         if (dynamic.navigation === "Sorteio" && width <= 430) {
@@ -1524,9 +1530,9 @@ test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compac
       await page.setViewportSize({ width, height: 844 });
       await selectArenaNavigation(page, "Sorteio");
       const drawHeader = page.getByTestId("dynamic-header");
-      await expect(drawHeader.getByRole("heading", { name: "Sorteio da turma" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sorteio da turma", exact: true })).toBeVisible();
       await expect(drawHeader.getByRole("button", { name: "Sortear participante" })).toHaveCount(1);
-      await expect(drawHeader.getByRole("button", { name: /Ajustes/ })).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /Ajustes do sorteio/ })).toHaveCount(1);
       await expect(drawHeader.getByLabel(/participantes já sorteados/)).toHaveCount(1);
       const structure = await drawHeader.evaluate((element) => {
         const grid = element.parentElement?.querySelector('[data-testid="participant-grid-viewport"]');
@@ -1536,7 +1542,7 @@ test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compac
       expect(structure.headerHeight, `Sorteio header too tall at ${width}px`).toBeLessThan(225);
       if (width <= 768) {
         const draw = drawHeader.getByRole("button", { name: "Sortear participante" });
-        const settings = drawHeader.getByRole("button", { name: /Ajustes/ });
+        const settings = page.getByRole("button", { name: /Ajustes do sorteio/ });
         const [headerBox, drawBox, settingsBox] = await Promise.all([drawHeader.boundingBox(), draw.boundingBox(), settings.boundingBox()]);
         expect(drawBox!.width).toBeGreaterThanOrEqual(headerBox!.width - 2);
         expect(drawBox!.height).toBeGreaterThanOrEqual(44);

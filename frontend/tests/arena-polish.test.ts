@@ -802,7 +802,7 @@ test("Live Arena replaces the duplicated root header with one operational topbar
 
   assert.match(app, /arena-root-topbar-hidden/);
   assert.match(chrome, /className="topbar app-topbar arena-live-topbar"/);
-  assert.match(chrome, /projectorActive \? "Projetando" : compact \? "Projetar dinâmica" : "Projetar"/);
+  assert.match(chrome, /projectorActive \? "Projetando" : compact \? "Projeção" : "Projetar"/);
   assert.match(chrome, /Encerrar sessão/);
   assert.doesNotMatch(app, /arena-desktop-session-header/);
   assert.match(css, /\.topbar\.arena-root-topbar-hidden\s*\{\s*display:\s*none/);

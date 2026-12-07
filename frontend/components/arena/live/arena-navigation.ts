@@ -113,9 +113,10 @@ export function arenaNavEntryLabel(entry: ArenaNavEntry, teamsEnabled: boolean) 
 }
 
 /** Name of the screen in the main area, primary or secondary (mobile selector and assistive description). */
-export function arenaCurrentDynamicLabel(activeDynamic: ArenaDynamic) {
+export function arenaCurrentDynamicLabel(activeDynamic: ArenaDynamic, wheel = false) {
+  if (activeDynamic === "draw") return wheel ? "Sorteio Inteligente" : "Sorteio da turma";
   if (activeDynamic === "runbook") return "Roteiro da Arena";
-  if (activeDynamic === "learning-check") return "Verificação de aprendizagem";
+  if (activeDynamic === "learning-check") return "Verificar aprendizagem";
   return ARENA_NAV_ENTRIES.find((entry) => entry.kind === "dynamic" && arenaNavEntryActive(entry, activeDynamic, null))?.label ?? "Sorteio";
 }
 

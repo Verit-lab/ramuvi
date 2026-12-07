@@ -227,10 +227,10 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await page.setViewportSize({width,height:844});
     for (const theme of ["light","dark"]) {
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
-      const [nav, select, project, brand, context] = await Promise.all([page.locator(".arena-cockpit-nav").boundingBox(),trigger.boundingBox(),projector.boundingBox(),page.locator(".arena-nav-brand").boundingBox(),page.locator(".arena-nav-mobile-title").boundingBox()]);
+      const [nav, select, project, brand, context] = await Promise.all([page.locator(".arena-cockpit-nav").boundingBox(),page.locator(".arena-nav-contextual").boundingBox(),projector.boundingBox(),page.locator(".arena-nav-brand").boundingBox(),page.locator(".arena-nav-mobile-title").boundingBox()]);
       expect(Math.abs(select!.width-nav!.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(project!.width-select!.width)).toBeLessThanOrEqual(1);
-      expect(project!.y).toBeGreaterThanOrEqual(select!.y+select!.height+7);
+      expect(select!.y).toBeGreaterThanOrEqual(project!.y+project!.height+7);
       expect(select!.height).toBeGreaterThan(project!.height);
       expect(project!.height).toBeGreaterThanOrEqual(43.9);
       expect(context!.x).toBeGreaterThanOrEqual(brand!.x+brand!.width);
@@ -241,8 +241,8 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
   await page.setViewportSize({width:390,height:844});
   for (const theme of ["light","dark"]) {
     await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
-    await expect(projector.locator(".arena-projector-toggle-label")).toHaveText("Projetar dinâmica");
-    await expect(projector).toHaveAccessibleName(/Projetar dinâmica/);
+    await expect(projector.locator(".arena-projector-toggle-label")).toHaveText("Projeção");
+    await expect(projector).toHaveAccessibleName("Projeção — Ativar projetor");
     await expect(trigger).toContainText("Sorteio");
     const contextNav=page.locator(".arena-nav-mobile-title");
     await expect(contextNav).toContainText(classroom.name);
@@ -250,7 +250,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(contextNav.locator('svg[data-interface-symbol="back"]')).toHaveCount(0);
     await expect(contextNav.getByRole("button",{name:`Voltar para a turma ${classroom.name}`})).toBeVisible();
     await expect(trigger.locator('svg[data-interface-symbol="expand"]')).toHaveCount(1);
-    await expect(trigger.locator('svg[data-interface-symbol="tools"]')).toHaveCount(1);
+    await expect(trigger.getByTestId("arena-current-dynamic-icon").locator("svg")).toHaveCount(1);
     await expect(page.locator(".arena-live-topbar")).toBeHidden();
     await trigger.click();
     const sheet=page.getByRole("dialog",{name:"Menu da Arena"});
@@ -295,6 +295,17 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
   await expect(page.getByRole("dialog",{name:"Menu da Arena"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"Enquete",exact:true})).toBeVisible();
   await expect(trigger).toContainText("Enquete");
+  await expect(page.getByRole("heading", {name:"Enquete",exact:true})).toHaveCount(1);
+  await expect(page.getByTestId("dynamic-header").getByTestId("dynamic-header-icon")).toBeHidden();
+  await trigger.click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Sair da dinâmica",exact:true}).click();
+  await expect(trigger).toContainText("Roteiro da Arena");
+  await expect(page.getByRole("heading",{name:"Roteiro da Arena",exact:true})).toBeVisible();
+  await expect(projector).toBeEnabled();
+  await trigger.click();
+  await page.getByRole("dialog",{name:"Menu da Arena"}).getByRole("button",{name:"Sorteio",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Sorteio da turma",exact:true})).toHaveCount(1);
+  await expect(page.getByRole("button",{name:"Ajustes do sorteio",exact:true})).toHaveCount(1);
   await page.setViewportSize({width:1440,height:900});
   await expect(trigger).toBeHidden();
   await expect(page.locator(".arena-nav-scroll")).toBeVisible();
@@ -377,7 +388,7 @@ test("I5.6: seven primary entries, reachable secondary tools and legacy Boss Bat
   await expect(boss).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByTestId("dynamic-header").getByRole("heading",{name:"Boss Battle",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Boss Battle",exact:true})).toBeVisible();
   await expect(trigger).toContainText("Boss Battle");
   await expect(trigger).toBeFocused();
   await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert","");
