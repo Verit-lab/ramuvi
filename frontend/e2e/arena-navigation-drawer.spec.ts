@@ -25,8 +25,8 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
           <aside class="arena-cockpit-nav">
             <button class="arena-nav-brand">A</button>
             <nav class="arena-nav-mobile-title"><button class="arena-live-classroom-link"><span>←</span><strong>Aprendizagem Profissional em Serviços de Vigilância</strong></button></nav>
-            <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button></div>
-            <div class="arena-nav-contextual"><h2 class="arena-nav-contextual-heading"><button class="arena-nav-menu-trigger" aria-label="Dinâmicas da Arena"><span class="arena-nav-selector-symbol">▦</span><span class="arena-nav-selector-copy"><span>Dinâmicas da Arena</span><strong>Sorteio da turma</strong></span><span>⌄</span></button></h2></div>
+            <div class="arena-nav-mobile-projector"><button class="arena-projector-toggle" aria-label="Ativar projetor"><svg class="arena-projector-toggle-icon" viewBox="0 0 24 24"></svg><span class="arena-projector-toggle-label">Projetar</span></button><button class="arena-session-stop" aria-label="Encerrar sessão da Arena">■</button></div>
+            <div class="arena-nav-contextual"><h2 class="arena-nav-contextual-heading"><button class="arena-nav-menu-trigger" aria-label="Dinâmicas da Arena"><span class="arena-nav-selector-symbol">▦</span><span class="arena-nav-selector-copy"><strong>Sorteio da turma</strong></span><span>⌄</span></button></h2></div>
             <button class="arena-nav-menu-backdrop" aria-label="Fechar menu da Arena"></button>
             <div class="arena-nav-panel" data-open="true">
               <div class="arena-nav-panel-head"><strong>Menu da Arena</strong><button>×</button></div>
@@ -38,7 +38,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
                 <div class="arena-cockpit-nav-group"><span class="arena-cockpit-nav-label">ACOMPANHAMENTO</span><button class="arena-nav-wide"><strong>Evidências da aprendizagem</strong></button></div>
                 <div class="arena-cockpit-nav-group arena-nav-secondary" data-nav-tier="secondary" data-nav-section="tools"><span class="arena-cockpit-nav-label">FERRAMENTAS</span><button aria-label="Timer"><span>T</span><strong>Timer</strong></button><button aria-label="Pontuação rápida"><span>P</span><strong>Pontuação rápida</strong></button><button aria-label="Buzzer"><span>B</span><strong>Buzzer</strong></button></div>
                 <div class="arena-cockpit-nav-group arena-nav-secondary" data-nav-tier="secondary" data-nav-section="legacy"><span class="arena-cockpit-nav-label">LEGADO</span><button class="arena-nav-disclosure arena-nav-wide" aria-expanded="false" aria-label="Dinâmicas legadas"><span>⌄</span><strong>Dinâmicas legadas</strong></button></div>
-                <div class="arena-cockpit-nav-group arena-nav-mobile-session"><button class="arena-nav-wide arena-nav-danger"><strong>Encerrar sessão da Arena</strong></button></div>
+                <div class="arena-cockpit-nav-group arena-nav-mobile-session"><div class="arena-nav-elapsed">Duração da sessão</div></div>
               </div>
               <div class="arena-nav-professor">Professor</div>
             </div>
@@ -110,7 +110,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
       expect(m.codeAtTop).toBe(true);
       // Short viewport: the last action stays reachable through the internal scroll.
       await page.setViewportSize({ width, height: 360 });
-      const last = page.getByText("Encerrar sessão da Arena");
+      const last = page.getByText("Duração da sessão");
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport();
       await expect(page.locator(".arena-nav-panel-head")).toBeInViewport();

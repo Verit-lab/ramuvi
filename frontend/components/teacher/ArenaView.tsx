@@ -1,5 +1,6 @@
 import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
 import TimerPanel from "@/components/TimerPanel";
@@ -32,19 +33,19 @@ import PollPanel from "@/components/PollPanel";
 import QuizPanel from "@/components/QuizPanel";
 import LearningCheckPanel from "@/components/LearningCheckPanel";
 import SessionAccessCard from "@/components/SessionAccessCard";
-import { DialogCloseButton, type Notify } from "@/components/ui";
+import { Button, DialogCloseButton, type Notify } from "@/components/ui";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { QUESTION_DIFFICULTY_LABEL, QUESTION_TYPE_LABEL } from "@/lib/activity-questions";
 import { xpForStudent } from "@/lib/game";
-import { createSession as createSessionApi, fetchSessionParticipants, finishSession as finishSessionApi, releaseParticipantDevice, setParticipantPresence } from "@/lib/session-api";
+import { createSession as createSessionApi, fetchSessionParticipants, fetchSessionStatus, finishSession as finishSessionApi, releaseParticipantDevice, setParticipantPresence } from "@/lib/session-api";
 import { damageBoss as damageBossApi, fetchLiveFlow, fetchSessionMechanics, mergeSessionMechanics, nextArenaQuestion as nextArenaQuestionApi, nextLiveFlow, organizeGroups as organizeGroupsApi, saveGroups as saveGroupsApi, previousLiveFlow, restartArenaQuestions as restartArenaQuestionsApi, setArenaActivity as setArenaActivityApi, setDrawPresentation as setDrawPresentationApi, startBoss as startBossApi, startLiveFlow, type LiveFlowState } from "@/lib/mechanics-api";
 import { fetchScoreEvents } from "@/lib/score-api";
 import { closeBuzzer as closeBuzzerApi, joinQrImageUrl, openBuzzer as openBuzzerApi, rotateJoinCode } from "@/lib/realtime-api";
 import { fetchSessionEventsBySession, type SessionEvent } from "@/lib/session-event-api";
 import { reconcileRankingState, updateRankingPresentation, type RankingPresentationInput } from "@/lib/ranking-api";
 import { dateTime, errorMessage, formatSessionElapsed, todayTitle } from "./format";
-import { Avatar, MiniEmpty, Panel, Step } from "./ui";
+import { Avatar, MiniEmpty, Modal, Panel, Step } from "./ui";
 import type { ArenaData, ScoreCategory, SessionParticipant, Student } from "@/lib/types";
 
 // The browser origin is immutable for the lifetime of this document.
@@ -105,6 +106,17 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
   const [bossHp, setBossHp] = useState(100);
   const [sessionBusy, setSessionBusy] = useState(false);
   const finishedSessionRef = useRef<string | undefined>(undefined);
+  const [endTarget, setEndTarget] = useState<{ id: string; title: string } | null>(null);
+  const [endRequest, setEndRequest] = useState<string | null>(null);
+  const [endUncertain, setEndUncertain] = useState<string | null>(null);
+  const [endError, setEndError] = useState("");
+  const endLock = useRef<string | null>(null);
+  const liveSessionRef = useRef(currentSession?.id);
+  const cancelEndRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    liveSessionRef.current = currentSession?.id;
+    return () => { liveSessionRef.current = undefined; };
+  }, [currentSession?.id]);
   const [presenceBusyId, setPresenceBusyId] = useState<string | undefined>();
   const [mechanicsBusy, setMechanicsBusy] = useState(false);
   const publicBaseUrl = useSyncExternalStore(subscribeOrigin, readOrigin, serverOrigin);
@@ -361,6 +373,9 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     if (finished.status !== "FINISHED" || finished.id !== currentSession?.id
       || finishedSessionRef.current === finished.id) return;
     finishedSessionRef.current = finished.id;
+    setEndTarget(null);
+    setEndUncertain(null);
+    setEndError("");
     patch((current) => ({
       ...current,
       sessions: current.sessions.map((session) => session.id === finished.id ? {
@@ -378,21 +393,66 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
     window.setTimeout(onSessionEnded, 0);
   }
 
-  async function endSession() {
-    if (!currentSession || sessionBusy) return;
-    const confirmed = window.confirm(
-      `Encerrar a sessão "${currentSession.title}"?\n\n`
-      + "Participantes deixarão a sessão ativa. Histórico, XP e atividades permanecem salvos."
-    );
-    if (!confirmed) return;
-    setSessionBusy(true);
+  function requestEndSession() {
+    if (!currentSession || currentSession.status !== "ACTIVE" || sessionBusy || endLock.current) return;
+    closeDrawSettings();
+    setEndError(endUncertain === currentSession.id ? "Não foi possível confirmar o encerramento. Sincronize a sessão antes de tentar novamente." : "");
+    setEndTarget({ id: currentSession.id, title: currentSession.title });
+  }
+
+  async function endSession(reconcileOnly = false) {
+    const target = endTarget;
+    if (!target || target.id !== currentSession?.id || currentSession.status !== "ACTIVE"
+      || sessionBusy || endLock.current || finishedSessionRef.current === target.id) return;
+    if (!reconcileOnly && endUncertain === target.id) return;
+    endLock.current = target.id;
+    setEndRequest(target.id);
+    setEndError("");
+    const isCurrent = () => liveSessionRef.current === target.id && finishedSessionRef.current !== target.id;
+    // Bound the entire promise, including a CSRF lookup. Abort prevents a delayed
+    // fetch from issuing a mutation after the local deadline; reconcile commit ambiguity.
+    async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([operation(controller.signal), new Promise<T>((_, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(new Error("Tempo limite de conexão.")); }, 15000);
+        })]);
+      } finally { clearTimeout(timer); }
+    }
     try {
-      const finished = await finishSessionApi(currentSession.id);
-      applyFinishedSession(finished, "Sessão encerrada e persistida.");
-    } catch (error) {
-      notify(errorMessage(error), "error");
+      if (!reconcileOnly) {
+        try {
+          const result = await bounded(signal => finishSessionApi(target.id, signal));
+          if (result.id === target.id && result.status === "FINISHED") {
+            if (isCurrent()) applyFinishedSession(result, "Sessão encerrada e persistida.");
+            return;
+          }
+        } catch { /* A failed response does not establish that the mutation failed. */ }
+      }
+      if (!isCurrent()) return;
+      try {
+        const status = await bounded(signal => fetchSessionStatus(target.id, signal));
+        if (!isCurrent()) return;
+        if (status.id === target.id && status.status === "FINISHED") {
+          applyFinishedSession(status, "Sessão encerrada e persistida.");
+          return;
+        }
+        if (status.id === target.id && status.status === "ACTIVE") {
+          setEndUncertain(null);
+          setEndError(reconcileOnly ? "A sessão continua ativa. Confirme se deseja encerrá-la." : "A sessão continua ativa. Não foi possível concluir o encerramento. Tente novamente.");
+          return;
+        }
+      } catch { /* Keep the result uncertain; require explicit read reconciliation. */ }
+      if (isCurrent()) {
+        setEndUncertain(target.id);
+        setEndError("Não foi possível confirmar o encerramento. Sincronize a sessão antes de tentar novamente.");
+      }
     } finally {
-      setSessionBusy(false);
+      if (endLock.current === target.id) {
+        endLock.current = null;
+        setEndRequest(null);
+      }
     }
   }
 
@@ -921,7 +981,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           teamsEnabled={teamsEnabled}
           classroomName={classroom?.name ?? "Turma"}
           gestureEnabled={gestureEnabled && activeDynamic === "draw" && Boolean(drawSession.state) &&
-            !activeTool && !drawSettingsOpen && !sessionQrOpen && !drawBusy && !currentDrawAttempt &&
+            !activeTool && !drawSettingsOpen && !sessionQrOpen && endTarget?.id !== currentSession.id && !drawBusy && !currentDrawAttempt &&
             !groupsDirty && !sessionBusy && !scoreBusy && !drawPresentationBusy && !mechanicsBusy &&
             !realtimeBusy && !timerCommandBusy && !rankingBusy && !liveFlowBusy && !presenceBusyId && !projectorControl.pending}
           onBack={onBack}
@@ -929,6 +989,8 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           activeTool={activeTool}
           wheelDraw={selectorMode !== "grid-spotlight"}
           onOpenDrawSettings={drawSession.state && !drawSession.error && !drawSession.needsReconciliation ? openDrawSettings : undefined}
+          drawSettingsOpen={drawSettingsOpen}
+          onCloseDrawSettings={closeDrawSettings}
           /* I5.6: secondary entries with a running round are never collapsed. */
           inProgressDynamics={[
             ...(buzzerState.status === "OPEN" ? ["buzzer" as const] : []),
@@ -936,7 +998,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           ]}
           teacherUsername={teacherUsername}
           sessionElapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
-          sessionBusy={sessionBusy}
+          sessionBusy={sessionBusy || endRequest === currentSession.id}
           sessionCode={joinCode?.code}
           onCopyCode={() => { void copySessionCode(); }}
           onOpenQr={publicBaseUrl ? openSessionQr : undefined}
@@ -950,7 +1012,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
             projectorActive={projectorControl.projecting}
             projectorPending={projectorControl.pending}
           />}
-          onEndSession={() => { void endSession(); }}
+          onEndSession={requestEndSession}
           onGoDashboard={onGoDashboard}
           onOpenSettings={onOpenSettings}
           onLogout={onLogout}
@@ -969,18 +1031,28 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
         <ArenaSessionHeader
           classroomName={classroom?.name ?? "Turma"}
           elapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
-          sessionBusy={sessionBusy}
+          sessionBusy={sessionBusy || endRequest === currentSession.id}
           canProject={Boolean(joinCode)}
           onBack={onBack}
           onToggleProjector={projectorControl.toggle}
           projectorActive={projectorControl.projecting}
           projectorPending={projectorControl.pending}
-          onEndSession={() => { void endSession(); }}
+          onEndSession={requestEndSession}
         />
       }
     >
       <div className="arena-cockpit" data-realtime-status={realtimeStatus}>
       <main className="arena-cockpit-main">
+      <DrawSettingsDrawer
+        open={drawSettingsOpen && activeDynamic === "draw"}
+        mode={selectorMode}
+        busy={drawPresentationBusy || drawBusy}
+        policy={drawSession.state?.policy ?? "ROUND_ROBIN_SHUFFLED"}
+        policyLocked={Boolean(currentDrawAttempt)}
+        onPolicyChange={(policy) => { void changeDrawPolicy(policy); }}
+        onClose={closeDrawSettings}
+        onPresentationChange={(mode) => { void changeDrawPresentation(mode); }}
+      />
       {!needsDynamicSync && (realtimeStatus !== "online" || syncFailures.length > 0) && <div className="arena-sync-notice" role="status">
         <div><strong>{realtimeStatus === "online" ? "Sincronização parcial" : realtimeStatus === "connecting" ? "Conectando à sessão" : "Conexão em tempo real interrompida"}</strong>
         <small>{syncFailures.length ? "Consultas não confirmadas: " + syncFailures.join(", ") + "." : "Os dados exibidos podem estar desatualizados."}</small></div>
@@ -1101,6 +1173,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
                 onDraw={() => { void drawParticipant(); }}
                 onResolve={(outcome, points) => { void resolveParticipant(outcome, points); }}
                 onOpenSettings={openDrawSettings}
+                settingsOpen={drawSettingsOpen}
               />
             ) : (
             <div className="smart-draw-hero">
@@ -1109,7 +1182,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
                 description="Escolha um aluno de forma justa e dinâmica, mantendo toda a turma em jogo."
                 actions={(
                   <>
-                    <button type="button" className="smart-draw-settings" data-draw-action="settings" onClick={openDrawSettings}>
+                    <button type="button" className="smart-draw-settings" data-draw-action="settings" aria-label="Ajustes do sorteio" aria-expanded={drawSettingsOpen} aria-controls="arena-draw-settings" onClick={openDrawSettings}>
                       ⚙ Ajustes
                     </button>
                     {drawSession.state?.canStartNextRound && (
@@ -1575,16 +1648,7 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
         </div>
       )}
 
-      <DrawSettingsDrawer
-        open={drawSettingsOpen}
-        mode={selectorMode}
-        busy={drawPresentationBusy || drawBusy}
-        policy={drawSession.state?.policy ?? "ROUND_ROBIN_SHUFFLED"}
-        policyLocked={Boolean(currentDrawAttempt)}
-        onPolicyChange={(policy) => { void changeDrawPolicy(policy); }}
-        onClose={closeDrawSettings}
-        onPresentationChange={(mode) => { void changeDrawPresentation(mode); }}
-      />
+
 
       <ArenaToolDrawer
         open={activeTool === "timer"}
@@ -1828,6 +1892,22 @@ export function ArenaView({ teamsEnabled = false, data, classroomId, students, c
           </div>
         </div>
       </ArenaToolDrawer>
+      {endTarget?.id === currentSession.id && typeof document !== "undefined" && createPortal(
+        <Modal open title="Encerrar sessão da Arena?" subtitle={endTarget.title}
+          bodyClassName="arena-end-session-dialog" initialFocusRef={cancelEndRef}
+          busy={endRequest === currentSession.id} onClose={() => { if (!endLock.current) setEndTarget(null); }}>
+          <p>Os participantes deixarão a sessão ativa. As dinâmicas serão encerradas e os temporizadores cancelados.</p>
+          <p>Histórico, XP e atividades já salvos permanecem disponíveis.</p>
+          {endError && <p role="alert">{endError}</p>}
+          <div className="modal-footer">
+            <button type="button" className="button secondary" ref={cancelEndRef} disabled={endRequest === currentSession.id} onClick={() => setEndTarget(null)}>Cancelar</button>
+            <Button variant={endUncertain === currentSession.id ? "secondary" : "danger"}
+              loading={endRequest === currentSession.id} loadingLabel={endUncertain === currentSession.id ? "Sincronizando..." : "Encerrando..."}
+              onClick={() => { void endSession(endUncertain === currentSession.id); }}>
+              {endUncertain === currentSession.id ? "Sincronizar sessão" : "Encerrar sessão"}
+            </Button>
+          </div>
+        </Modal>, document.body)}
     </ArenaLiveShell>
   );
 }

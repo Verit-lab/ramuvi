@@ -227,11 +227,12 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await page.setViewportSize({width,height:844});
     for (const theme of ["light","dark"]) {
       await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
-      const [nav, select, project, brand, context] = await Promise.all([page.locator(".arena-cockpit-nav").boundingBox(),page.locator(".arena-nav-contextual").boundingBox(),projector.boundingBox(),page.locator(".arena-nav-brand").boundingBox(),page.locator(".arena-nav-mobile-title").boundingBox()]);
+      const [nav, select, project, brand, context] = await Promise.all([page.locator(".arena-cockpit-nav").boundingBox(),page.locator(".arena-nav-contextual").boundingBox(),page.locator(".arena-nav-mobile-projector").boundingBox(),page.locator(".arena-nav-brand").boundingBox(),page.locator(".arena-nav-mobile-title").boundingBox()]);
       expect(Math.abs(select!.width-nav!.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(project!.width-select!.width)).toBeLessThanOrEqual(1);
       expect(select!.y).toBeGreaterThanOrEqual(project!.y+project!.height+7);
       expect(select!.height).toBeGreaterThan(project!.height);
+      expect(nav!.x).toBeCloseTo(width <= 430 ? 12 : 16, 0);
       expect(project!.height).toBeGreaterThanOrEqual(43.9);
       expect(context!.x).toBeGreaterThanOrEqual(brand!.x+brand!.width);
       expect(select!.y).toBeGreaterThanOrEqual(context!.y+context!.height);
@@ -270,8 +271,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     const sessionSection=sheet.locator(".arena-nav-mobile-session");
     await expect(sessionSection.getByText("SESSÃO",{exact:true})).toBeVisible();
     await expect(sessionSection.getByText("Duração da sessão",{exact:true})).toBeVisible();
-    await expect(sessionSection.getByRole("button")).toHaveCount(1);
-    await expect(sessionSection.getByRole("button",{name:"Encerrar sessão da Arena"})).toBeEnabled();
+    await expect(sessionSection.getByRole("button")).toHaveCount(0);
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"}).locator('svg[data-interface-symbol="close"]')).toHaveCount(1);
     await code.click();
@@ -281,7 +281,7 @@ test("MOB24 refinement: teacher session code, dynamics selector, projector and i
     await expect(sheet.getByRole("button",{name:"Fechar menu da Arena"})).toBeFocused();
     await expect(sheet.getByRole("button",{name:"Sorteio",exact:true})).toHaveAttribute("aria-current","page");
     await page.screenshot({path:testInfo.outputPath("mob24-teacher-"+theme+".png")});
-    await sheet.getByRole("button",{name:"Encerrar sessão da Arena"}).scrollIntoViewIfNeeded();
+    await sessionSection.scrollIntoViewIfNeeded();
     expect(await sheet.locator(".arena-nav-scroll").evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
@@ -2554,4 +2554,101 @@ test("I09: blank editor exposes models and gates AI by capability", async ({ pag
   await page.getByRole("button", { name: "Criar com IA", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Criar com IA" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Gerar rascunho" })).toBeDisabled();
+});
+
+test("I10.1: mobile operational controls, compact settings, and safe confirmation", async ({page, allowedBrowserErrors}, testInfo) => {
+  allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503/);
+  const classroom = await mockLiveGestureSession(page);
+  const id="22222222-2222-4222-8222-222222222222";
+  const session={id,classroomId:classroom.id,classroomName:classroom.name,title:"Sessão QA",status:"ACTIVE",startedAt:new Date().toISOString(),endedAt:null};
+  let posts=0, reads=0, reconcileMode="unknown";
+  const policy="ROUND_ROBIN_SHUFFLED";
+  await page.route("**/api/auth/csrf",route=>route.fulfill({json:{token:"qa-csrf"}}));
+  await page.route("**/api/sessions/"+id,route=>{
+    reads++;
+    return reconcileMode==="unknown"&&posts>0 ? route.fulfill({status:503}) : route.fulfill({json:session});
+  });
+  await page.route("**/api/sessions/"+id+"/finish",async route=>{
+    posts++;
+    await new Promise(resolve=>setTimeout(resolve,350));
+    return route.fulfill({status:503});
+  });
+  const drawState=()=>({sessionId:id,policy,roundNumber:1,revision:1,calledUniqueCount:0,confirmedCount:0,passedCount:0,voidedCount:0,presentCount:1,eligibleCurrentRoundCount:1,canStartNextRound:false,currentAttempt:null,history:[]});
+  await page.route("**/api/sessions/"+id+"/draw-attempts/state",route=>route.fulfill({json:drawState()}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const stop=page.getByRole("button",{name:"Encerrar sessão da Arena",exact:true});
+  const selector=page.getByRole("button",{name:"Dinâmicas da Arena"});
+  const settings=page.getByRole("button",{name:"Ajustes do sorteio",exact:true});
+  const draw=page.getByRole("button",{name:"Sortear participante",exact:true});
+  const projector=page.getByRole("button",{name:"Ativar projetor"});
+  await expect(draw).toBeVisible();
+  await expect(draw).toHaveAccessibleDescription("0 de 1 chamados nesta rodada");
+  await expect(selector).toHaveText("Sorteio da turma");
+  await expect(projector.locator(".arena-projector-toggle-label")).toHaveText("Projeção");
+  await expect(projector.locator(".arena-projector-toggle-state")).toHaveAttribute("data-state","inactive");
+  for(const width of [320,375,390,430,768,769,1024,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      if(width<=768){
+        const [a,b,c,d]=await Promise.all([selector.boundingBox(),settings.boundingBox(),stop.boundingBox(),projector.boundingBox()]);
+        expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(1);
+        expect(a!.x).toBeCloseTo(width<=430?12:16,0);
+        expect(Math.abs(c!.height-d!.height)).toBeLessThanOrEqual(1);
+        expect(c!.width).toBeGreaterThanOrEqual(44);
+        expect(c!.height).toBeGreaterThanOrEqual(44);
+        expect(a!.y).toBeGreaterThan(d!.y+d!.height);
+        expect(Math.abs(a!.x-d!.x)).toBeLessThanOrEqual(1);
+        await expect(settings.locator('[data-interface-symbol="expand"]')).toHaveCount(0);
+      }else{
+        await expect(stop).toHaveCount(0);
+        await expect(page.getByRole("button",{name:"Encerrar sessão",exact:true})).toBeVisible();
+      }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await settings.click();
+  const panel=page.getByRole("region",{name:"Ajustes do sorteio"});
+  await expect(panel).toBeVisible();
+  await expect(panel.getByLabel("Critério")).toHaveValue(policy);
+  await expect(panel.getByLabel("Apresentação")).toHaveValue("grid-spotlight");
+  expect((await panel.boundingBox())!.height).toBeLessThan(260);
+  await expect(panel.getByText("Entenda as regras")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(settings).toBeFocused();
+  await page.screenshot({path:testInfo.outputPath("i101-mobile.png")});
+  await stop.click();
+  const dialog=page.getByRole("dialog",{name:"Encerrar sessão da Arena?"});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
+  expect(posts).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(stop).toBeFocused();
+  expect(posts).toBe(0);
+  await stop.click();
+  const confirm=dialog.getByRole("button",{name:"Encerrar sessão",exact:true});
+  await confirm.click();
+  await expect(dialog.getByRole("button",{name:"Encerrando..."})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("Sincronize a sessão");
+  expect(posts).toBe(1);
+  expect(reads).toBeGreaterThan(0);
+  reconcileMode="active";
+  await dialog.getByRole("button",{name:"Sincronizar sessão"}).click();
+  await expect(dialog.getByRole("alert")).toContainText("continua ativa");
+  await expect(confirm).toBeEnabled();
+  expect(posts).toBe(1);
+  await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(stop).toBeFocused();
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByRole("button",{name:"Encerrar sessão",exact:true}).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+  expect(posts).toBe(1);
 });

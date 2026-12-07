@@ -13,9 +13,10 @@ test("home does not expose a quick end-session overflow action", () => {
 });
 
 test("ending a session requires explicit confirmation inside Arena", () => {
-  assert.match(arena, /window\.confirm/);
-  assert.match(arena, /Encerrar a sessão/);
-  assert.match(arena, /Histórico, XP e atividades permanecem salvos/);
+  assert.match(arena, /title="Encerrar sessão da Arena\?"/);
+  assert.match(arena, /Histórico, XP e atividades já salvos/);
+  assert.match(arena, /endLock\.current/);
+  assert.match(arena, /fetchSessionStatus\(target.id, signal\)/);
 });
 
 test("session navigation keeps presence as a contextual Arena tool instead of a top-level tab", () => {

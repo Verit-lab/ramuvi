@@ -482,18 +482,15 @@ test("Configurações do sorteio alternam Grid e Roleta sem afetar o critério d
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
 
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    const gridOption = dialog.getByRole("radio", { name: /Grid \+ Spotlight/ });
-    const wheelOption = dialog.getByRole("radio", { name: /Roleta/ });
+    const dialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    const presentation = dialog.getByLabel("Apresentação");
 
-    await expect(gridOption).toBeChecked();
-    await expect(dialog.getByText("Balanceado", { exact: true })).toBeVisible();
-    const fullRound = dialog.getByRole("radio", { name: /Rodada completa/ });
-    await expect(fullRound).toBeChecked();
-    await expect(dialog.getByText("REGRAS DA SELEÇÃO", { exact: true })).toBeVisible();
+    await expect(presentation).toHaveValue("grid-spotlight");
+    await expect(dialog.getByLabel("Critério")).toHaveValue("ROUND_ROBIN_SHUFFLED");
+    await expect(dialog.getByText("Entenda as regras", { exact: true })).toBeVisible();
 
-    await dialog.locator("label").filter({ hasText: "Roleta" }).click();
-    await expect(wheelOption).toBeChecked();
+    await presentation.selectOption("wheel");
+    await expect(presentation).toHaveValue("wheel");
 
     const runtimeResponse = await api.get(
       `/api/sessions/${fixture.session.id}/mechanics`,
@@ -502,17 +499,14 @@ test("Configurações do sorteio alternam Grid e Roleta sem afetar o critério d
     const runtime = (await runtimeResponse.json()) as { selectorPresentation: string };
     expect(runtime.selectorPresentation).toBe("WHEEL");
 
-    await dialog.getByRole("button", { name: "Fechar ferramenta" }).click();
+    await dialog.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
     await expect(page.getByRole("heading", { name: "Sorteio Inteligente", exact: true })).toBeVisible();
     await expect(page.locator(".arena-participants-card")).toBeVisible();
     await expect(page.getByTestId("participant-selection-experience")).toHaveCount(0);
 
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const reopenedDialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await reopenedDialog
-      .locator("label")
-      .filter({ hasText: "Grid + Spotlight" })
-      .click();
+    const reopenedDialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await reopenedDialog.getByLabel("Apresentação").selectOption("grid-spotlight");
 
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
     await expect(page.getByTestId("draw-session-rail")).toBeVisible();
@@ -584,6 +578,7 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     await spotlight.getByRole("button", { name: "Confirmar +5 XP" }).click();
     await expect(spotlight).toBeHidden();
     await expect.poll(async () => (await readState()).confirmedCount).toBe(1);
+    await expect(drawButton).toHaveAccessibleDescription("1 de 3 chamado nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
@@ -591,6 +586,7 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     expect(second).not.toBe(first);
     await spotlight.getByRole("button", { name: "Passar a vez" }).click();
     await expect.poll(async () => (await readState()).passedCount).toBe(1);
+    await expect(drawButton).toHaveAccessibleDescription("2 de 3 chamados nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
@@ -599,15 +595,18 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     await spotlight.getByRole("button", { name: "Anular sorteio" }).click();
     await expect.poll(async () => (await readState()).voidedCount).toBe(1);
     expect((await readState()).calledUniqueCount).toBe(2);
+    await expect(drawButton).toHaveAccessibleDescription("2 de 3 chamados nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
     expect((await readState()).currentAttempt?.studentId).toBe(third);
     await spotlight.getByRole("button", { name: "Confirmar sem XP", exact: true }).click();
     await expect.poll(async () => (await readState()).canStartNextRound).toBe(true);
+    await expect(page.getByRole("button", { name: "Iniciar próxima rodada" })).toHaveAccessibleDescription("3 de 3 chamados nesta rodada");
     await page.getByRole("button", { name: "Iniciar próxima rodada" }).click();
     await expect.poll(async () => (await readState()).roundNumber).toBe(2);
     expect((await readState()).calledUniqueCount).toBe(0);
+    await expect(drawButton).toHaveAccessibleDescription("0 de 3 chamados nesta rodada");
   } finally {
     await context.close();
     await api.dispose();
@@ -669,12 +668,10 @@ test("Selector permanece operável em viewport estreita equivalente a zoom alto"
     )).toBeLessThanOrEqual(1);
 
     await settingsButton.click();
-    const dialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await expect(dialog.getByRole("radio", { name: /Grid \+ Spotlight/ })).toBeVisible();
-    await expect(dialog.getByRole("radio", { name: /Roleta/ })).toBeVisible();
+    const dialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await expect(dialog.getByLabel("Apresentação")).toBeVisible();
 
-    const minTargetHeight = await dialog.getByRole("radio", { name: /Grid \+ Spotlight/ })
-      .evaluate((input) => input.closest("label")?.getBoundingClientRect().height ?? 0);
+    const minTargetHeight = await dialog.getByLabel("Apresentação").evaluate(input => input.getBoundingClientRect().height);
     expect(minTargetHeight).toBeGreaterThanOrEqual(44);
 
     expect(await page.evaluate(
@@ -1116,15 +1113,15 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
       await expect(trigger).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
-      // Option D (approved 04/12): context, full-width dynamics, projection below.
+      // I10.1: global projection and stop above contextual selector.
       // The old 56px limit described the superseded single-row header.
       const chrome = await page.locator(".arena-cockpit-nav").evaluate(el => {
         const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
         const shell = el.getBoundingClientRect();
         const brand = rect(".arena-nav-brand");
         const title = rect(".arena-nav-mobile-title");
-        const dynamics = rect(".arena-nav-menu-trigger");
-        const projector = rect(".arena-nav-mobile-projector .arena-projector-toggle");
+        const dynamics = rect(".arena-nav-contextual");
+        const projector = rect(".arena-nav-mobile-projector");
         return { left: shell.left, right: shell.right, brandHeight: brand.height,
           titleBottom: title.bottom, dynamicsHeight: dynamics.height, dynamicsTop: dynamics.top,
           dynamicsBottom: dynamics.bottom, dynamicsWidth: dynamics.width, projectorTop: projector.top,
@@ -1135,8 +1132,8 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       expect(chrome.right).toBeLessThanOrEqual(width + 1);
       expect(chrome.brandHeight).toBeGreaterThanOrEqual(44);
       expect(chrome.dynamicsTop).toBeGreaterThanOrEqual(chrome.titleBottom);
-      expect(chrome.dynamicsHeight).toBeGreaterThanOrEqual(58);
-      expect(chrome.projectorTop).toBeGreaterThanOrEqual(chrome.dynamicsBottom);
+      expect(chrome.dynamicsHeight).toBeGreaterThanOrEqual(52);
+      expect(chrome.dynamicsTop).toBeGreaterThanOrEqual(chrome.projectorTop + chrome.projectorHeight);
       expect(chrome.projectorHeight).toBeGreaterThanOrEqual(44);
       expect(Math.abs(chrome.projectorWidth-chrome.dynamicsWidth)).toBeLessThanOrEqual(1);
       expect(chrome.projectorInside).toBe(true);
@@ -1150,7 +1147,7 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       await expect(drawer.getByRole("button", { name: "Presença e acesso" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Selecionar material" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Evidências da aprendizagem" })).toBeVisible();
-      await expect(drawer.getByRole("button", { name: "Encerrar sessão da Arena" })).toBeVisible();
+      await expect(drawer.getByRole("button", { name: "Encerrar sessão da Arena" })).toHaveCount(0);
       await expect(drawer.getByRole("button", { name: /^Copiar código da sessão / })).toBeInViewport();
       await expect(drawer.getByRole("button", { name: "Mostrar QR Code da sessão" })).toBeInViewport();
       const bounds = await drawer.boundingBox();
@@ -1268,9 +1265,9 @@ test("Modal contract: Arena evidence, material and draw settings use one X and n
       await expect(material).toHaveCount(0);
 
       await page.getByRole("button", { name: /Ajustes/ }).click();
-      const drawSettings = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-      await checkClose(drawSettings, "Fechar ferramenta", width);
-      await drawSettings.getByRole("button", { name: "Fechar ferramenta" }).click();
+      const drawSettings = page.getByRole("region", { name: "Ajustes do sorteio" });
+      await expect(drawSettings.getByRole("button", { name: "Fechar ajustes do sorteio" })).toBeVisible();
+      await drawSettings.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
       await expect(drawSettings).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }
@@ -1326,7 +1323,7 @@ test("Mobile Arena uses one dynamics selector; desktop retains the shared persis
       await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeVisible();
       await expect(page.locator(".arena-nav-scroll")).toBeHidden();
       await expect(page.getByRole("button", { name: "Ativar projetor" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Encerrar sessão", exact: true })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Encerrar sessão da Arena", exact: true })).toBeVisible();
       await selectArenaNavigation(page, "Timer");
       const timer = page.getByRole("dialog", { name: "Timer" });
       await expect(timer).toBeVisible();
@@ -1533,7 +1530,7 @@ test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compac
       await expect(page.getByRole("heading", { name: "Sorteio da turma", exact: true })).toBeVisible();
       await expect(drawHeader.getByRole("button", { name: "Sortear participante" })).toHaveCount(1);
       await expect(page.getByRole("button", { name: /Ajustes do sorteio/ })).toHaveCount(1);
-      await expect(drawHeader.getByLabel(/participantes já sorteados/)).toHaveCount(1);
+      await expect(drawHeader.getByRole("button", { name: "Sortear participante" })).toHaveAccessibleDescription(/chamados nesta rodada/);
       const structure = await drawHeader.evaluate((element) => {
         const grid = element.parentElement?.querySelector('[data-testid="participant-grid-viewport"]');
         return { immediatelyFollowedByGrid: element.nextElementSibling === grid, headerHeight: element.getBoundingClientRect().height };
@@ -2111,10 +2108,10 @@ test("v0.11.0-rc.6: grupos não salvos sobrevivem a outra atualização da Arena
 
     // Any other mechanics update replaces the session's runtime state.
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const settings = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await settings.locator("label").filter({ hasText: "Roleta" }).click();
-    await expect(settings.getByRole("radio", { name: /Roleta/ })).toBeChecked();
-    await settings.getByRole("button", { name: "Fechar ferramenta" }).click();
+    const settings = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await settings.getByLabel("Apresentação").selectOption("wheel");
+    await expect(settings.getByLabel("Apresentação")).toHaveValue("wheel");
+    await settings.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
 
     await selectArenaNavigation(page, "Organizar turma");
     await expect(drawer.locator(".group-card")).toHaveCount(3);
@@ -2123,4 +2120,39 @@ test("v0.11.0-rc.6: grupos não salvos sobrevivem a outra atualização da Arena
     await context.close();
     await api.dispose();
   }
+});
+
+test("I10.1 real finish: cancellation preserves timer and confirmation persists exactly once", async ({page}) => {
+  const {api,csrfHeaders}=await authenticatedApi();
+  try {
+    const fixture=await createArenaFixture(api,csrfHeaders,2);
+    const base="/api/sessions/"+fixture.session.id;
+    const timerResponse=await api.post(base+"/timers",{headers:csrfHeaders,data:{title:"Timer I10.1",durationSeconds:300}});
+    await expectOk(timerResponse,"Criar timer");
+    const timer=await timerResponse.json() as {id:string};
+    await expectOk(await api.post(base+"/timers/"+timer.id+"/start",{headers:csrfHeaders}),"Iniciar timer");
+    await openArena(page,fixture.classroomName,fixture.sessionTitle);
+    await page.setViewportSize({width:390,height:844});
+    const stop=page.getByRole("button",{name:"Encerrar sessão da Arena",exact:true});
+    await expect(stop).toBeVisible();
+    let finishes=0;
+    page.on("request",req=>{if(req.method()==="POST" && req.url().endsWith(base+"/finish")) finishes++;});
+    await stop.click();
+    const dialog=page.getByRole("dialog",{name:"Encerrar sessão da Arena?"});
+    await expect(dialog.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
+    await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+    expect(finishes).toBe(0);
+    expect((await (await api.get(base)).json()).status).toBe("ACTIVE");
+    expect((await (await api.get(base+"/timers")).json()).find((row:{id:string})=>row.id===timer.id).status).toBe("RUNNING");
+    await stop.click();
+    await dialog.getByRole("button",{name:"Encerrar sessão",exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async ()=>(await (await api.get(base)).json()).status).toBe("FINISHED");
+    expect(finishes).toBe(1);
+    const timers=await (await api.get(base+"/timers")).json() as {id:string;status:string}[];
+    expect(timers.find(row=>row.id===timer.id)?.status).toBe("CANCELLED");
+    const events=await (await api.get(base+"/events")).json() as {eventType:string}[];
+    expect(events.filter(row=>row.eventType==="SESSION_FINISHED")).toHaveLength(1);
+    await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  } finally {await api.dispose();}
 });

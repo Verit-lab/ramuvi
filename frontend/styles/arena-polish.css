@@ -4461,3 +4461,11 @@ html[data-theme="dark"] [role="dialog"] select:focus {
 .arena-sync-notice button { min-height:44px; }
 
 .arena-dynamic-workspace[hidden], .arena-quiz-workspace[hidden] { display:none; }
+
+/* I10.1: the window state is not the dynamic state. */
+.arena-projector-toggle-state { display: inline-block; flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--ds-text-secondary); }
+.arena-projector-toggle-state[data-state="active"] { background: var(--ds-success); }
+.arena-projector-toggle-state[data-state="pending"] { background: transparent; border: 2px solid var(--ds-accent-text); }
+.arena-end-session-dialog .modal-footer { gap: .5rem; }
+.arena-end-session-dialog .modal-footer button { min-height: 44px; }
+body > .modal-backdrop:has(.arena-end-session-dialog) { z-index: 13000; }

@@ -153,10 +153,10 @@ test("Smart Draw workspace uses a participant Grid, transient Spotlight and cont
 
   assert.match(app, /className="smart-draw-workspace"/);
   assert.match(app, /onOpenSettings=\{openDrawSettings\}/);
-  assert.match(toolState, /openDrawSettings:\s*\(\) => setDrawSettingsOpen\(true\)/);
+  assert.match(toolState, /setDrawSettingsOpen\(value => !value\)/);
   assert.match(app, /<DrawSettingsDrawer/);
-  assert.match(settings, /title="Configurações do Sorteio"/);
-  assert.match(settings, /REGRAS DA SELEÇÃO/);
+  assert.match(settings, /aria-label="Ajustes do sorteio"/);
+  assert.match(settings, /Entenda as regras/);
   assert.match(selection, /className=\{styles\.grid\}/);
   assert.match(selection, /className=\{styles\.spotlightLayer\}/);
   assert.match(rail, /Últimos sorteados/);
@@ -372,14 +372,14 @@ test("Draw settings separate selection criterion, presentation and selection rul
   const settings = read("components/arena/selection/DrawSettingsDrawer.tsx");
   const mechanics = read("lib/mechanics-api.ts");
 
-  assert.match(settings, /CRITÉRIO DE SELEÇÃO/);
-  assert.match(settings, /APRESENTAÇÃO/);
-  assert.match(settings, /REGRAS DA SELEÇÃO/);
+  assert.match(settings, />Critério</);
+  assert.match(settings, />Apresentação</);
+  assert.match(settings, /Entenda as regras/);
   assert.match(settings, /Grid \+ Spotlight/);
   assert.match(settings, /Roleta/);
   assert.match(settings, /Balanceado/);
-  assert.match(settings, /Apenas presentes/);
-  assert.match(settings, /Evita repetição imediata/);
+  assert.match(settings, /todos os presentes/);
+  assert.match(settings, /evita repetição imediata/);
   assert.match(app, /setDrawPresentationApi/);
   assert.match(mechanics, /mechanics\/draw\/presentation/);
 });
@@ -802,7 +802,7 @@ test("Live Arena replaces the duplicated root header with one operational topbar
 
   assert.match(app, /arena-root-topbar-hidden/);
   assert.match(chrome, /className="topbar app-topbar arena-live-topbar"/);
-  assert.match(chrome, /projectorActive \? "Projetando" : compact \? "Projeção" : "Projetar"/);
+  assert.match(chrome, /projectorPending \? "Conectando\.\.\." : "Projeção"/);
   assert.match(chrome, /Encerrar sessão/);
   assert.doesNotMatch(app, /arena-desktop-session-header/);
   assert.match(css, /\.topbar\.arena-root-topbar-hidden\s*\{\s*display:\s*none/);
