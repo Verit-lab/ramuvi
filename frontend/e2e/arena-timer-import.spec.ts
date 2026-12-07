@@ -58,7 +58,10 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   await page.locator("article.overview-class-card").filter({hasText:name}).click();
   await page.getByRole("tab",{name:"Início",exact:true}).click();
   await page.getByRole("button",{name:/Retomar sessão/}).click();
-  await page.getByTestId("arena-timer-shortcut").click();
+  // The responsive chrome renders desktop and mobile controls; only one is accessible.
+  const timerShortcut=page.getByRole("button",{name:/^Abrir (?:Sincronizando )?Timer(?:$|:| indisponível)/});
+  await expect(timerShortcut).toHaveCount(1);
+  await timerShortcut.click();
   const timer=page.getByRole("dialog",{name:"Timer"});
   await expect(timer.getByRole("button",{name:"Som do temporizador"})).toHaveAttribute("aria-pressed","true");
   await timer.getByLabel("Minutos",{exact:true}).fill("0");
@@ -73,7 +76,7 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   const played=await tones();
   expect(played.filter(n=>n===880).length).toBeGreaterThanOrEqual(5);
   expect(played.filter(n=>n===1046)).toHaveLength(1);
-  await page.getByTestId("arena-timer-shortcut").click();
+  await timerShortcut.click();
   await expect(timer.getByRole("button",{name:"Som do temporizador"}).first()).toBeVisible();
   await timer.getByRole("button",{name:"Som do temporizador"}).first().click();
   await expect(timer.getByRole("button",{name:"Som do temporizador"}).first()).toHaveAttribute("aria-pressed","false");
