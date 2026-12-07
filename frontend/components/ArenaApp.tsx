@@ -200,7 +200,13 @@ export default function ArenaApp() {
         // Unknown/reloaded entries are not eligible for custom gestures until a new
         // same-document transition is observed. Native Back/Forward stays available.
         gestureHistory.current = new TeacherGestureHistory(secureId(), search);
-        window.history.replaceState(gestureHistory.current.state(), "", `${window.location.pathname}${search}`);
+        // Only write a URL when canonicalization changes it. Re-stamping a
+        // traversed entry must not dispatch a competing Next router restore.
+        if (search === window.location.search) {
+          window.history.replaceState(gestureHistory.current.state(), "");
+        } else {
+          window.history.replaceState(gestureHistory.current.state(), "", `${window.location.pathname}${search}`);
+        }
       } else if (search !== window.location.search) {
         window.history.replaceState(existing.state(), "", `${window.location.pathname}${search}`);
       }

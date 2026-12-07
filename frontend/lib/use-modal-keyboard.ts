@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'button,a[href],input,select,textarea,summary,[contenteditable="true"],[tabindex]';
 type Layer = { dialog: HTMLElement; priority: number };
@@ -56,7 +56,7 @@ export function useModalKeyboard(
   priority = 0,
 ) {
   const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;

@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
 
+// The delayed HTTP acknowledgement must pass through Playwright, not a PWA service worker.
+test.use({ serviceWorkers: "block" });
+
 const api = process.env.E2E_BROWSER_API_URL ?? "http://localhost:8080";
 const username = process.env.E2E_TEACHER_USERNAME ?? "professor";
 const password = process.env.E2E_TEACHER_PASSWORD ?? "arena-dev-change-me";
@@ -67,9 +70,25 @@ test("Arena: pasted activity and timer audio while the tool is closed, mute pers
   await timer.getByLabel("Minutos",{exact:true}).fill("0");
   await timer.getByLabel("Segundos",{exact:true}).fill("6");
   await timer.getByLabel("Abrir em tela cheia ao iniciar").uncheck();
-  await timer.getByRole("button",{name:"Iniciar agora"}).click();
-  await expect(timer.getByRole("button",{name:"Pausar",exact:true})).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Reproduce a committed start broadcast arriving before its HTTP ACK.
+  // Escape must be honored once the in-flight command is reconciled.
+  let releaseStart!: () => void;
+  const startAck=new Promise<void>(resolve=>{releaseStart=resolve;});
+  let committedStart=false;
+  await page.route("**/api/sessions/*/timers/*/start",async route=>{
+    const response=await route.fetch();
+    committedStart=response.ok();
+    await startAck;
+    await route.fulfill({response});
+  });
+  try {
+    await timer.getByRole("button",{name:"Iniciar agora"}).click();
+    await expect.poll(()=>committedStart).toBe(true);
+    await expect(timer.getByRole("button",{name:"Pausar",exact:true})).toBeVisible();
+    await expect(timer.getByRole("button",{name:"Fechar ferramenta"})).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(timer).toBeVisible();
+  } finally { releaseStart(); }
   await expect(timer).not.toBeVisible();
   const tones=()=>page.evaluate(()=>(window as unknown as {__timerTones:number[]}).__timerTones);
   await expect.poll(tones,{timeout:15000}).toContain(1046);

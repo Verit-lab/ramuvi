@@ -88,6 +88,7 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
     await expect(page.locator('.classroom-section-tab[aria-selected="true"]')).toContainText("Jornadas");
     // Reloading an existing screen is not a new navigation.
     expect(await page.evaluate(() => window.history.length)).toBe(historyLengthBeforeReload);
+    const documentTimeOrigin=await page.evaluate(()=>performance.timeOrigin);
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`tela=turma&turma=${fixture.classroom.id}$`));
@@ -97,6 +98,8 @@ test("back and reload follow the teacher's screens instead of leaving the app", 
 
     await page.goForward();
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+    // Traversals must restore screens in the same document, not race a full reload.
+    expect(await page.evaluate(()=>performance.timeOrigin)).toBe(documentTimeOrigin);
   } finally {
     await fixture.dispose();
   }

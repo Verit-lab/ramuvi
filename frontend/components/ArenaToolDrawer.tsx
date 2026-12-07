@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import styles from "./ArenaToolDrawer.module.css";
 import { DialogCloseButton } from "@/components/ui";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
@@ -20,8 +20,23 @@ type Props = {
 export default function ArenaToolDrawer({ open, title, subtitle, size = "default", hideScrollbar = false, closeDisabled = false, onClose, children }: Props) {
   const drawerRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // A command can reach the realtime channel before its HTTP response settles.
+  // Remember Escape during that window instead of silently dropping the request
+  // or unmounting the panel while its mutation is still in flight.
+  const pendingClose = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) pendingClose.current = false;
+    else if (!closeDisabled && pendingClose.current) {
+      pendingClose.current = false;
+      onClose();
+    }
+  }, [open, closeDisabled, onClose]);
+  function requestClose() {
+    if (closeDisabled) pendingClose.current = true;
+    else onClose();
+  }
   useBodyScrollLock(open);
-  useModalKeyboard(open, () => { if (!closeDisabled) onClose(); }, drawerRef, closeButtonRef);
+  useModalKeyboard(open, requestClose, drawerRef, closeButtonRef);
 
   if (!open) return null;
 

@@ -158,6 +158,12 @@ test("a conta Google apresenta nome e e-mail verificado sem inventar matrícula"
 });
 
 test("e-mail sem confirmação no provedor não aparece como verificado", async ({ page }) => {
+  // An authenticated fixture must include the account-scoped identity read model.
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ json: {
+    accountId: "11111111-1111-4111-8111-111111111111",
+    methods: [{ provider: "google", active: true, current: true, linkedAt: "2026-01-01T00:00:00Z" }],
+    canLink: false, canRemove: false,
+  } }));
   await page.route("**/api/student-account/session", route => route.fulfill({
     status: 200, json: {
       accountId: "11111111-1111-4111-8111-111111111111", studentId: null,
