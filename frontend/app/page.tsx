@@ -8,6 +8,9 @@ import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
 import LandingMobileMenu from "./LandingMobileMenu";
 
+// Public HTML is revalidated on every request; assets remain immutable.
+export const dynamic = "force-dynamic";
+
 const PAGE_TITLE = `${BRAND.name} · Ensine de forma interativa. Aprenda no seu ritmo.`;
 
 export const metadata: Metadata = {
@@ -78,7 +81,7 @@ const FAQ = [
 ];
 
 /**
- * Public landing page. Static content with a small mobile navigation disclosure
+ * Public landing page. Request-rendered public content with a small mobile navigation disclosure
  * (no session lookup): it presents the platform and links to the two environments, which do
  * their own authentication. The live-class code form is a plain GET to /join,
  * which already reads `?code=`. Legacy teacher links to "/" are redirected to
@@ -202,16 +205,26 @@ export default function LandingPage() {
               <p>Estude no seu ritmo, participe e acompanhe seu progresso.</p>
               <div className={styles.trailPreview} aria-label="Exemplo ilustrativo de trilha de aprendizagem">
                 <div className={styles.trailHeader}><strong>Trilha de aprendizagem</strong><span>1 de 3 concluídos</span></div>
-                <ol className={styles.trailSteps}>
-                  {TRAIL_STEPS.map((step) => (
-                    <li key={step.state} className={styles.trailStep} data-state={step.state}>
-                      <span className={styles.trailNode} aria-hidden="true">
-                        {step.state === "done" ? <InterfaceSymbol icon="check" size={16} /> : step.state === "current" ? <InterfaceSymbol icon="play" size={16} /> : "3"}
-                      </span>
-                      <span className={styles.trailText}><strong>{step.title}</strong><small>{step.label}</small></span>
-                    </li>
-                  ))}
-                </ol>
+                <div className={styles.marcoMap} data-testid="landing-marco-trail">
+                  <svg className={styles.marcoRoute} viewBox="0 0 100 216" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path className={styles.marcoRouteBase} d="M14 180V156Q14 144 19 144H38Q43 144 43 132V108V84Q43 72 48 72H80Q85 72 85 60V36" vectorEffect="non-scaling-stroke" />
+                    <path className={styles.marcoRouteDone} d="M14 180V156Q14 144 19 144H38Q43 144 43 132V108" vectorEffect="non-scaling-stroke" />
+                    <path className={styles.marcoRouteFuture} d="M43 108V84Q43 72 48 72H80Q85 72 85 60V36" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                  <ol className={styles.marcoSteps} aria-label="Etapas ilustrativas da jornada">
+                    {TRAIL_STEPS.map((step) => (
+                      <li key={step.state} className={styles.marcoStep} data-state={step.state}>
+                        <span className={styles.marcoNode} aria-hidden="true">
+                          {step.state === "done" ? <InterfaceSymbol icon="check" size={19} /> : step.state === "current" ? <RamuviMark size={33} /> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>}
+                        </span>
+                        <span className={styles.marcoLabel}>
+                          <strong>{step.title}</strong>
+                          <small>{step.state === "current" && <InterfaceSymbol icon="play" size={12} />}{step.label}</small>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </div>
               <Link href={ENTRY_ROUTES.learn} className={styles.envLink}>
                 Conhecer o Learn <InterfaceSymbol icon="forward" size={18} />

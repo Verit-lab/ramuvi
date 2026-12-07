@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
 // v0.14: C4.3 identity (Marco symbol); a new version invalidates the cached
 // pre-C4.3 icons and offline page.
-const VERSION = "v0.14.0-c43-3";
+const VERSION = "v0.14.0-c43-4";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.
@@ -124,7 +124,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         // Always fetch HTML, never store /join or SSR payloads across releases.
-        const response = url.pathname === "/teach" || url.pathname.startsWith("/teach/")
+        const response = url.pathname === "/" || url.pathname === "/teach" || url.pathname.startsWith("/teach/")
           ? await fetch(request, { cache: "no-store" })
           : await fetch(request);
         if (url.pathname === OFFLINE_READER && response.ok) {

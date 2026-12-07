@@ -1,0 +1,7 @@
+# I08.1 — Trilha Marco da landing
+07/12/2026. Direção 03 aprovada pelo responsável. Baseline publicada: 57e4aff6.
+
+- Percurso modular ascendente em painel carbono, inspirado na geometria E Marco Segmentado; continuidade preenchida em petróleo, futuro tracejado, Marco institucional real na etapa atual. Grade discreta, sem animação contínua, sem dependências. Ordem semântica Introdução, Exemplo prático, Desafio preservada no DOM; estados explícitos e ilustração sem ações simuladas.
+- Paleta C4.3: contraste no painel escuro e dourado restrito ao Marco; card e destinos Learn preservados. Nenhum efeito sobre jornadas reais.
+- Cache: resposta anterior da landing observada via loopback com s-maxage=31536000. Nova renderização pública por requisição, Cache-Control private/no-cache/no-store; worker C43.4 usa fetch no-store apenas para a landing e Teach já existente. Assets versionados continuam cache-first; preservado leitor offline e IndexedDB. Não há prova de que esse cabeçalho tenha sido a causa exclusiva do print antigo no Safari.
+- Evidências locais: lint, TypeScript, build e 774 testes unitários aprovados; Playwright 6/6 (Chromium e WebKit), 320/375/390/430/768/1024/1440/1920 px, light/dark, estados, geometria e ordem da trilha, links e menu. Teste específico do worker garante bypass de cache e fallback offline, sem armazenar HTML da landing. Validação visual física no iPhone pendente. Nenhuma mudança em autenticação, backend, banco ou produção.

@@ -15,6 +15,7 @@ function workerHarness(readerHtml?: string, missing = new Set<string>()) {
   let offline = false;
   let networkCalls = 0;
   const requestedPaths: string[] = [];
+  const requestCacheModes: (string | undefined)[] = [];
   function open(name: string) {
     if (!storage.has(name)) storage.set(name, new Map());
     const items = storage.get(name)!;
@@ -23,11 +24,12 @@ function workerHarness(readerHtml?: string, missing = new Set<string>()) {
     }, match: async (key: string | { url: string }) =>
       items.get(typeof key === "string" ? key : key.url)?.clone() };
   }
-  const fakeFetch = async (request: string | { url: string }) => {
+  const fakeFetch = async (request: string | { url: string }, init?: { cache?: string }) => {
     networkCalls += 1;
     if (offline) throw new TypeError("Network unavailable");
     const path = typeof request === "string" ? request : request.url;
     requestedPaths.push(path);
+    requestCacheModes.push(init?.cache);
     if (missing.has(path) || path.endsWith("\\")) return new Response("MISSING", { status: 404 });
     return new Response(path === "/learn/offline" && readerHtml !== undefined ? readerHtml : `NETWORK:${path}`, { status: 200, headers: { "Content-Type": "text/html" } });
   };
@@ -52,7 +54,7 @@ function workerHarness(readerHtml?: string, missing = new Set<string>()) {
     handlers.get("fetch")!({ request: { url, method, mode }, respondWith: (promise) => { responded = promise; } });
     return responded;
   }
-  return { handlers, storage, open, lifecycle, intercept, events, requestedPaths,
+  return { handlers, storage, open, lifecycle, intercept, events, requestedPaths, requestCacheModes,
     setOffline: (value: boolean) => { offline = value; },
     networkCalls: () => networkCalls };
 }
@@ -125,4 +127,20 @@ test("missing actual reader chunk prevents installation and leaves the active ca
   assert.equal(w.events.includes("skipWaiting"), false);
   assert.equal(w.events.includes("claim"), false);
   assert.ok(w.storage.has("ramuvi-shell-v0.14.0-previous"));
+});
+
+test("landing navigation bypasses HTTP cache without persisting HTML", async () => {
+  const w = workerHarness();
+  await w.lifecycle("install");
+  await w.lifecycle("activate");
+  const url = "https://arena.test/";
+  const response = await w.intercept(url);
+  assert.equal(await response!.text(), `NETWORK:${url}`);
+  assert.equal(w.requestCacheModes.at(-1), "no-store");
+  for (const items of w.storage.values()) {
+    assert.equal(items.has(url), false);
+    assert.equal(items.has("/"), false);
+  }
+  w.setOffline(true);
+  assert.match(await (await w.intercept(url))!.text(), /NETWORK:\/offline\.html/);
 });

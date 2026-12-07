@@ -89,6 +89,11 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
   await expect(story.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
   await expect(story.getByText("1 de 3 concluídos")).toBeVisible();
   await expect(story.getByText("Bloqueado", { exact: true })).toBeVisible();
+  const trail = story.getByTestId("landing-marco-trail");
+  await expect(trail.locator("li")).toHaveCount(3);
+  await expect(trail.locator("li")).toHaveText([/Introdução.*Concluído/, /Exemplo prático.*Em andamento/, /Desafio.*Bloqueado/]);
+  await expect(trail.locator('[data-state="current"] svg').first()).toHaveAttribute("viewBox", "-3.5 -12 118 118");
+
   await expect(story.getByText(/Ilustração da experiência Ramuvi/)).toBeVisible();
   await expect(join.locator("form")).toHaveAttribute("action", "/join");
   await expect(join.locator("form")).toHaveAttribute("method", "get");
@@ -104,6 +109,22 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
         return { height: header.height, codeTop: code.top, demoTop: demo.top, ctas, overflow: document.documentElement.scrollWidth - innerWidth };
       });
       expect(geometry.overflow, `${width}px ${theme}`).toBeLessThanOrEqual(1);
+      const bounds = await trail.evaluate(el => {
+        const map = el.getBoundingClientRect();
+        const steps = Array.from(el.querySelectorAll("li")).map(step => {
+          const node = step.children[0].getBoundingClientRect();
+          const label = step.children[1].getBoundingClientRect();
+          return { nodeY: node.y, nodeWidth: node.width, labelWidth: label.width,
+            inside: label.left >= map.left && label.right <= map.right && label.top >= map.top && label.bottom <= map.bottom,
+            noOverlap: label.left >= node.right || label.right <= node.left };
+        });
+        return steps;
+      });
+      expect(bounds.every(b => b.inside && b.noOverlap && b.labelWidth > 65)).toBe(true);
+      expect(bounds[0].nodeY).toBeGreaterThan(bounds[1].nodeY);
+      expect(bounds[1].nodeY).toBeGreaterThan(bounds[2].nodeY);
+      expect(bounds[1].nodeWidth).toBeGreaterThan(bounds[0].nodeWidth);
+
       for (const height of geometry.ctas) expect(height).toBeGreaterThanOrEqual(44);
       if (width < 832) {
         expect(geometry.height).toBeLessThanOrEqual(68);

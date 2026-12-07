@@ -812,18 +812,6 @@
 .trailHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
 .trailHeader strong { font-size: .875rem; }
 .trailHeader > span { font-size: .75rem; color: var(--lp-muted); }
-.trailSteps { display: grid; list-style: none; margin: .75rem 0 0; padding: 0; }
-.trailStep { display: flex; align-items: center; position: relative; min-height: 44px; width: 100%; gap: .6rem; padding: .35rem 0; margin-bottom: 1rem; }
-.trailStep:nth-child(even) { justify-self: end; flex-direction: row-reverse; text-align: right; }
-.trailStep:last-child { margin-bottom: 0; }
-.trailNode { flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--lp-line-strong); border-radius: 50%; color: var(--lp-muted); font-weight: 700; }
-.trailStep[data-state="done"] .trailNode { background: var(--lp-petrol); border-color: var(--lp-petrol); color: var(--lp-petrol-ink); }
-.trailStep[data-state="current"] .trailNode { border: 2px solid var(--lp-petrol-text); color: var(--lp-petrol-text); }
-.trailText { min-width: 0; display: grid; gap: .1rem; }
-.trailText strong { font-size: .875rem; overflow-wrap: anywhere; }
-.trailText small { color: var(--lp-muted); font-size: .75rem; }
-.trailConnector { position: absolute; bottom: -1rem; left: 0; width: 100%; height: 1rem; stroke: var(--lp-line-strong); stroke-width: 1.5; pointer-events: none; }
-.trailStep:nth-child(even) .trailConnector { transform: scaleX(-1); }
 /* One shared rhythm instead of separate bordered panels. */
 .flow { padding-top: clamp(1rem, 2.5vw, 2rem); }
 .phases { margin-top: 1.25rem; border-top: 1px solid var(--lp-line); gap: .5rem clamp(1rem, 3vw, 2rem); }
@@ -889,10 +877,6 @@
 .storyConnector > svg { color: var(--lp-petrol-text); flex: none; }
 .storyCardTeach, .storyCardLearn { border-radius: .85rem; }
 .storyCaption { font-size: .75rem; line-height: 1.4; }
-.trailStep, .trailStep:nth-child(even) { flex-direction: row; text-align: left; justify-self: stretch; margin: 0; padding: .25rem 0; }
-.trailStep:not(:last-child)::after { content: ""; position: absolute; top: calc(50% + 16px); bottom: calc(-50% + 16px); left: 15px; border-left: 1px solid var(--lp-line-strong); pointer-events: none; }
-.trailStep[data-state="current"] .trailNode svg { fill: currentColor; }
-.trailText { gap: 0; }
 .phase:nth-child(2) .phaseIndex { border-color: var(--lp-ink); box-shadow: none; }
 .phases { border-top: 0; }
 .phaseName { margin-bottom: .25rem; }
@@ -915,4 +899,46 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .menuTrigger > svg, .faqIcon > svg { transition: none; }
+}
+
+/* I08.1 — Marco: compact ascending journey, DOM order follows learning order. */
+.marcoMap {
+  --map-accent: #3cc7bf;
+  --map-muted: var(--lp-navy-muted);
+  position: relative;
+  isolation: isolate;
+  margin-top: .65rem;
+  border-radius: .8rem;
+  overflow: hidden;
+  background-color: var(--lp-navy);
+  background-image: linear-gradient(90deg, rgb(185 206 202 / 7%) 1px, transparent 1px), linear-gradient(rgb(185 206 202 / 7%) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--lp-navy-ink);
+  border: 1px solid rgb(185 206 202 / 20%);
+}
+.marcoRoute { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.marcoRoute path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.marcoRouteBase { stroke: var(--map-muted); stroke-opacity: .12; stroke-width: 10; }
+.marcoRouteDone { stroke: var(--map-accent); stroke-width: 3; }
+.marcoRouteFuture { stroke: var(--map-muted); stroke-opacity: .65; stroke-width: 2; stroke-dasharray: 4 6; }
+.marcoSteps { position: relative; display: grid; grid-template-rows: repeat(3, 72px); margin: 0; padding: 0; list-style: none; }
+.marcoStep { position: relative; min-width: 0; --node-x: 14%; --node-size: 34px; }
+.marcoStep[data-state="done"] { grid-row: 3; }
+.marcoStep[data-state="current"] { grid-row: 2; --node-x: 43%; --node-size: 48px; }
+.marcoStep[data-state="locked"] { grid-row: 1; --node-x: 85%; --node-size: 34px; }
+.marcoNode { position: absolute; top: 50%; left: var(--node-x); transform: translate(-50%, -50%); width: var(--node-size); height: var(--node-size); display: grid; place-items: center; border: 1.5px solid var(--map-accent); border-radius: 10px; background: var(--lp-navy); color: var(--map-accent); }
+.marcoStep[data-state="done"] .marcoNode { background: #075f60; color: #fff; }
+.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px rgb(60 199 191 / 13%); --ds-marco-mark: #e8b354; }
+.marcoStep[data-state="locked"] .marcoNode { border-color: var(--map-muted); color: var(--map-muted); }
+.marcoLabel { position: absolute; top: 50%; transform: translateY(-50%); display: grid; gap: .12rem; min-width: 0; left: calc(var(--node-x) + var(--node-size) / 2 + 9px); right: 8px; }
+.marcoLabel strong { font-size: .8rem; line-height: 1.22; overflow-wrap: anywhere; color: var(--lp-navy-ink); }
+.marcoLabel small { display: flex; align-items: center; gap: 3px; color: var(--map-muted); font-size: .7rem; line-height: 1.25; }
+.marcoLabel small svg { flex: none; fill: currentColor; }
+.marcoStep[data-state="current"] .marcoLabel small { color: var(--map-accent); }
+.marcoStep[data-state="locked"] .marcoLabel { left: 10px; right: calc(100% - var(--node-x) + var(--node-size) / 2 + 9px); text-align: right; }
+.marcoStep[data-state="locked"] .marcoLabel small { justify-content: flex-end; }
+@media (forced-colors: active) {
+  .marcoMap { border-color: CanvasText; }
+  .marcoNode { border-color: CanvasText; }
+  .marcoRoute path { stroke: CanvasText; }
 }
