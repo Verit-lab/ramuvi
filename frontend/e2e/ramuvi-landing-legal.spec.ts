@@ -38,7 +38,9 @@ test("landing with FAQ open: axe WCAG 2.2 AA has no serious or critical findings
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     // FAQ answers are part of the audit too.
-    for (const summary of await page.locator("details summary").all()) await summary.click();
+    for (const summary of await page.locator("main details summary").all()) await summary.click();
+    const menu = page.getByLabel("Menu de navegação");
+    if (await menu.isVisible()) await menu.click();
     await page.addScriptTag({ content: axeSource });
     const results = await page.evaluate(() => (window as unknown as { axe: { run: (context: string, options: object) =>
       Promise<{ violations: Array<{ id: string; impact: string; nodes: Array<{ target: string[] }> }> }> } }).axe

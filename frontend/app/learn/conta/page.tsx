@@ -201,6 +201,8 @@ export default function StudentAccountPage() {
       {session && <section className={styles.accountPanel} aria-labelledby="account-identity-title">
         <h2 id="account-identity-title">Conta de acesso</h2>
         <p>Dados informados pelo {providerName(session)}. Servem só para você entrar; não mudam seu nome nas turmas.</p>
+        <p><strong>Forma de acesso atual:</strong> {providerName(session)}.</p>
+        {session.provider === "microsoft" && <p>Se sua conta institucional for desativada, você poderá perder esta forma de acesso. Não crie outro cadastro para recuperar seu progresso; procure o professor antes de trocar de conta.</p>}
         <dl className={styles.identityDetails} aria-label="Identidade da conta conectada">
           <div><dt>Nome no {providerName(session)}</dt><dd>{session.displayName || "Não informado pelo provedor"}</dd></div>
           <div><dt>E-mail verificado</dt><dd>{session.emailVerified && session.email ? session.email : "Não disponibilizado como verificado"}</dd></div>

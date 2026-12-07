@@ -56,8 +56,7 @@ public class StudentAccountService {
         // select-then-insert sequence. A failed unique insert rolls back an OIDC
         // callback; the PostgreSQL advisory transaction lock makes concurrent
         // logins idempotent instead. Hash collisions only serialize more calls.
-        jdbc.queryForList("select pg_advisory_xact_lock(?, ?)",
-                0x53544143, (verified.issuer() + ":" + verified.subject()).hashCode());
+        lockExternalIdentity(verified);
         var rows = jdbc.query("""
                 select a.id, a.status, i.method, i.revoked_at
                   from student_account_identities i
@@ -84,6 +83,68 @@ public class StudentAccountService {
                 verified.issuer(), verified.subject());
         // UNIQUE(issuer,subject) fails closed for concurrent first authentication.
         return accountId;
+    }
+
+    private void lockExternalIdentity(VerifiedIdentity identity) {
+        jdbc.queryForList("select pg_advisory_xact_lock(?, ?)",
+                0x53544143, (identity.issuer() + ":" + identity.subject()).hashCode());
+    }
+
+    /**
+     * Foundation for a future explicit dual-OIDC proof flow, NOT a public endpoint.
+     * Both principals must come from freshly verified provider callbacks bound to
+     * the same one-time linking intent; never accept them from browser JSON.
+     * Initially only an account already linked to an active academic record may
+     * add an unused identity. Existing independent accounts are never merged.
+     * No enrollment, academic history, external roster or submission is moved.
+     */
+    @Transactional
+    public UUID linkVerifiedOidcIdentity(VerifiedIdentity current, VerifiedIdentity additional) {
+        Objects.requireNonNull(current, "current");
+        Objects.requireNonNull(additional, "additional");
+        if (current.method() != Method.OIDC || additional.method() != Method.OIDC) {
+            throw new IllegalArgumentException("Vinculação exige duas identidades OIDC verificadas.");
+        }
+        // Same serialization key as provisioning: a racing ordinary login must
+        // never create a second account for the identity being attached.
+        lockExternalIdentity(additional);
+        // Lock the academic record first, as anonymization does. Otherwise a new
+        // identity could be inserted after anonymization's DELETE snapshot.
+        var students = jdbc.query("""
+                select s.id from students s
+                  join student_accounts a on a.student_id = s.id
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                   and i.revoked_at is null and a.status = 'ACTIVE'
+                   and s.active and s.anonymized_at is null
+                 for share of s
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject());
+        if (students.size() != 1) throw new IllegalArgumentException("Conta indisponível para vinculação.");
+        var owners = jdbc.query("""
+                select a.id from student_accounts a
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                   and i.revoked_at is null and a.status = 'ACTIVE' and a.student_id = ?
+                 for share of a, i
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject(), students.getFirst());
+        if (owners.size() != 1) throw new IllegalArgumentException("Conta indisponível para vinculação.");
+        UUID owner = owners.getFirst();
+        var existing = jdbc.query("""
+                select account_id, method, revoked_at from student_account_identities
+                 where issuer = ? and subject = ? for share
+                """, (rs, row) -> new IdentityState(rs.getObject("account_id", UUID.class),
+                "ACTIVE", rs.getString("method"), rs.getTimestamp("revoked_at") != null), additional.issuer(), additional.subject());
+        if (!existing.isEmpty()) {
+            var identity = existing.getFirst();
+            if (owner.equals(identity.accountId()) && !identity.revoked() && "OIDC".equals(identity.method())) return owner;
+            throw new IllegalArgumentException("Esta identidade não pode ser vinculada. Nenhuma conta foi mesclada.");
+        }
+        jdbc.update("""
+                insert into student_account_identities
+                   (id, account_id, method, issuer, subject, verified_at)
+                values (?, ?, 'OIDC', ?, ?, now())
+                """, UUID.randomUUID(), owner, additional.issuer(), additional.subject());
+        return owner;
     }
 
     /**

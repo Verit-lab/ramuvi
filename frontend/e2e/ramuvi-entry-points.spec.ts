@@ -68,7 +68,8 @@ test("v0.12 / Ramuvi: landing is usable at 320px and by keyboard", async ({ page
   await page.goto("/");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+  await expect(page.getByLabel("Menu de navegação")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toHaveCount(0);
 
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Pular para o conteúdo" });
@@ -99,7 +100,7 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
         const header = document.querySelector("header")!.getBoundingClientRect();
         const code = document.querySelector("#code-title")!.getBoundingClientRect();
         const demo = document.querySelector("#ambientes")!.getBoundingClientRect();
-        const ctas = Array.from(document.querySelectorAll("header nav a")).filter(el => getComputedStyle(el).display !== "none").map(el => el.getBoundingClientRect().height);
+        const ctas = Array.from(document.querySelectorAll("header nav a")).map(el => el.getBoundingClientRect().height).filter(height => height > 0);
         return { height: header.height, codeTop: code.top, demoTop: demo.top, ctas, overflow: document.documentElement.scrollWidth - innerWidth };
       });
       expect(geometry.overflow, `${width}px ${theme}`).toBeLessThanOrEqual(1);
@@ -111,8 +112,26 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  const menu = page.getByLabel("Menu de navegação");
+  await expect(menu).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds!.width).toBeGreaterThanOrEqual(44);
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  const header = page.locator("header");
+  await expect(header).toHaveCSS("border-bottom-width", "0px");
+  await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await menu.focus();
+  await page.keyboard.press("Enter");
   await expect(nav.getByRole("link", { name: "Sou aluno" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Sou professor" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Como funciona" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await nav.getByRole("link", { name: "Perguntas" }).click();
+  await expect(nav).toHaveCount(0);
   const faq = page.getByText("A Ramuvi funciona sem internet?", { exact: true });
   await faq.click();
   await expect(page.getByText(/As sessões da Arena precisam de conexão/)).toBeVisible();

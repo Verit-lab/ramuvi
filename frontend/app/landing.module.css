@@ -82,17 +82,14 @@
 /* Header ---------------------------------------------------------------- */
 
 .header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 10;
-  border-bottom: 1px solid var(--lp-line);
-  background: color-mix(in srgb, var(--lp-canvas) 94%, transparent);
-  backdrop-filter: saturate(1.2) blur(8px);
+  background: transparent;
 }
 .headerInner {
   max-width: 74rem;
   margin: 0 auto;
-  padding: 0.5rem clamp(1rem, 4vw, 2rem);
+  padding: .65rem clamp(1rem, 4vw, 2rem);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -853,12 +850,11 @@
   .productStory { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 @media (max-width: 52rem) {
-  .nav .navAnchor { display: none; }
-  .headerInner { gap: .25rem; padding-inline: max(.75rem, env(safe-area-inset-left, 0px)); }
+  .nav { display: none; }
+  .headerInner { gap: .75rem; }
   .logo { flex: 0 1 auto; min-width: 0; }
-  .logoVector { width: clamp(5rem, 27vw, 8rem); }
-  .nav { width: auto; margin-left: 0; gap: .2rem; }
-  .nav a { padding-inline: .4rem; font-size: .75rem; white-space: nowrap; }
+  .logoVector { width: clamp(7rem, 31vw, 9rem); }
+  .hero { padding-top: clamp(1.25rem, 4vw, 2rem); }
   .heroTitle { font-size: clamp(2rem, 7.5vw, 3rem); }
   .heroText { margin-top: .85rem; font-size: 1rem; }
   .heroActions { margin-top: 1rem; gap: .5rem; }
@@ -869,10 +865,15 @@
   .sectionLead { margin-top: .5rem; font-size: .95rem; }
 }
 
-/* M1: retain the accessible brand link; switch the visual asset at narrow widths. */
-.compactMark { display: none; }
-@media (max-width: 360px) {
-  .logoVector { display: none; }
-  .compactMark { display: block; flex-shrink: 0; }
-  .logo { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; }
+/* Public landing only. Shared canvas and margins, no separator or fixed bar. */
+.mobileMenu { display: none; }
+@media (max-width: 52rem) {
+  .mobileMenu { display: block; position: relative; flex-shrink: 0; }
+  .menuTrigger { min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--lp-ink); cursor: pointer; list-style: none; border-radius: .5rem; }
+  .menuTrigger::-webkit-details-marker { display: none; }
+  .menuTrigger::marker { content: ""; }
+  .menuTrigger:focus-visible { outline: 2px solid var(--lp-focus); outline-offset: 2px; }
+  .mobileLinks { position: absolute; inset-inline-end: 0; top: calc(100% + .25rem); width: min(17rem, calc(100vw - 2rem)); background: var(--lp-surface); border: 1px solid var(--lp-line-strong); border-radius: .75rem; padding: .35rem; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / 12%); }
+  .mobileLinks a { min-height: 44px; display: flex; align-items: center; padding: .5rem .75rem; border-radius: .375rem; font-weight: 600; text-decoration: none; }
+  .mobileLinks a:hover { background: var(--lp-petrol-tint); }
 }

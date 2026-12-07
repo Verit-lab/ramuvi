@@ -171,6 +171,7 @@ test("R-19/R-20: Minha conta separa conta Google do nome acadêmico em várias t
   await expect(page).toHaveURL(/\/learn\/conta$/);
   const identity = page.getByRole("region", { name: "Conta de acesso" });
   await expect(identity).toContainText("Ana Google");
+  await expect(identity).toContainText("Forma de acesso atual: Google");
   await expect(identity).toContainText("ana@example.test");
   const classes = page.getByRole("region", { name: "Minhas turmas" });
   await expect(classes.getByRole("listitem").filter({ hasText: "Banco de Dados" })).toContainText("Nome na turma: Ana Paula Souza");
@@ -183,6 +184,19 @@ test("R-19/R-20: Minha conta separa conta Google do nome acadêmico em várias t
   await expect(classes.getByRole("listitem").filter({ hasText: "Química" })).toContainText("Recusado pelo professor");
   await expect(page.getByText("confere a resposta do professor automaticamente")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Aparência e acessibilidade" })).toBeVisible();
+});
+
+test("Minha conta identifica Microsoft e orienta sobre continuidade institucional", async ({ page }) => {
+  await mockApi(page, { linked: true, classrooms: [classroom("1", "Banco de Dados")], requests: [] });
+  await page.route("**/api/student-account/session", route => route.fulfill({ json: {
+    accountId, studentId, role: "STUDENT", displayName: "Ana Institucional", email: null, emailVerified: false, provider: "microsoft",
+  } }));
+  await page.goto("/learn/conta");
+  const identity = page.getByRole("region", { name: "Conta de acesso" });
+  await expect(identity).toContainText("Forma de acesso atual: Microsoft");
+  await expect(identity).toContainText("Se sua conta institucional for desativada");
+  await expect(identity).toContainText("Não crie outro cadastro");
+  await expect(page.getByRole("region", { name: "Minhas turmas" })).toContainText("Banco de Dados");
 });
 
 test("colar link em Minha conta abre a confirmação sem token na URL nem no localStorage", async ({ page }) => {

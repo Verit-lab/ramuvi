@@ -196,6 +196,61 @@ class StudentAccountFoundationIT {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void linkedPersonalIdentityPreservesEnrollmentAfterInstitutionalIdentityRevocation() {
+        var s = scenario();
+        var institution = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        var personal = oidc("https://accounts.google.com");
+        UUID account = accounts.provisionVerifiedIdentity(institution);
+        accounts.claimEnrollmentInvite(accounts.issueEnrollmentInvite(s.enrollmentId).token(), account);
+        // Academic integration identifiers have their own scope, unrelated to OIDC subjects.
+        UUID[] externalLinks = new UUID[2];
+        String[] providers = {"MICROSOFT_TEAMS", "GOOGLE_CLASSROOM"};
+        for (int i = 0; i < providers.length; i++) {
+            UUID connection = UUID.randomUUID(), classroomLink = UUID.randomUUID(), studentLink = UUID.randomUUID();
+            externalLinks[i] = studentLink;
+            jdbc.update("insert into integration_connections(id,provider,display_name,external_tenant_id) values (?,?,?,?)", connection, providers[i], "Synthetic integration", UUID.randomUUID().toString());
+            jdbc.update("insert into external_classroom_links(id,connection_id,classroom_id,external_classroom_id) values (?,?,?,?)", classroomLink, connection, s.classroomId, "synthetic-course");
+            jdbc.update("insert into external_student_links(id,connection_id,external_classroom_link_id,enrollment_id,external_user_id) values (?,?,?,?,?)", studentLink, connection, classroomLink, s.enrollmentId, "synthetic-roster-user");
+        }
+        assertThat(accounts.linkVerifiedOidcIdentity(institution, personal)).isEqualTo(account);
+        assertThat(accounts.linkVerifiedOidcIdentity(institution, personal)).isEqualTo(account);
+        assertThat(accounts.provisionVerifiedIdentity(personal)).isEqualTo(account);
+        assertThat(accounts.findActiveVerifiedOidcAccount(personal.issuer(), personal.subject()).orElseThrow().studentId()).isEqualTo(s.studentId);
+        jdbc.update("update student_account_identities set revoked_at=now() where issuer=? and subject=?", institution.issuer(), institution.subject());
+        assertThat(accounts.findActiveVerifiedOidcAccount(institution.issuer(), institution.subject())).isEmpty();
+        assertThat(accounts.listActiveClassroomsForVerifiedOidc(personal.issuer(), personal.subject()))
+                .extracting(StudentAccountService.ActiveClassroom::enrollmentId).containsExactly(s.enrollmentId);
+        jdbc.update("update enrollments set active=false where id=?", s.enrollmentId);
+        assertThat(accounts.listActiveClassroomsForVerifiedOidc(personal.issuer(), personal.subject())).isEmpty();
+        assertThat(accounts.findActiveVerifiedOidcAccount(personal.issuer(), personal.subject())).isPresent();
+        for (UUID link : externalLinks) {
+            assertThat(jdbc.queryForObject("select enrollment_id from external_student_links where id=?", UUID.class, link)).isEqualTo(s.enrollmentId);
+            assertThat(jdbc.queryForObject("select external_user_id from external_student_links where id=?", String.class, link)).isEqualTo("synthetic-roster-user");
+        }
+    }
+
+    @Test
+    void linkRejectsIndependentAccountsAndRevokedProofWithoutMerging() {
+        var s = scenario();
+        var current = oidc("https://accounts.google.com");
+        var other = oidc("https://login.microsoftonline.com/550e8400-e29b-41d4-a716-446655440000/v2.0");
+        UUID owner = accounts.provisionVerifiedIdentity(current);
+        UUID independent = accounts.provisionVerifiedIdentity(other);
+        accounts.claimEnrollmentInvite(accounts.issueEnrollmentInvite(s.enrollmentId).token(), owner);
+        assertThatThrownBy(() -> accounts.linkVerifiedOidcIdentity(current, other)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(accounts.provisionVerifiedIdentity(other)).isEqualTo(independent);
+        assertThat(accounts.findActiveVerifiedOidcAccount(other.issuer(), other.subject()).orElseThrow().studentId()).isNull();
+        jdbc.update("update student_account_identities set revoked_at=now() where issuer=? and subject=?", current.issuer(), current.subject());
+        var unused = oidc("https://accounts.google.com");
+        assertThatThrownBy(() -> accounts.linkVerifiedOidcIdentity(current, unused)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(accounts.findActiveVerifiedOidcAccount(unused.issuer(), unused.subject())).isEmpty();
+    }
+
+    private StudentAccountService.VerifiedIdentity oidc(String issuer) {
+        return new StudentAccountService.VerifiedIdentity(StudentAccountService.Method.OIDC, issuer, UUID.randomUUID().toString());
+    }
+
     private UUID verifiedAccount() {
         return accounts.provisionVerifiedIdentity(new StudentAccountService.VerifiedIdentity(
                 StudentAccountService.Method.OIDC, "https://trusted.example.test",

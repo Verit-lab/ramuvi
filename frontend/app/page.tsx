@@ -5,6 +5,7 @@ import RamuviMark from "@/components/brand/RamuviMark";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./landing.module.css";
+import LandingMobileMenu from "./LandingMobileMenu";
 
 const PAGE_TITLE = `${BRAND.name} · Ensine de forma interativa. Aprenda no seu ritmo.`;
 
@@ -76,8 +77,8 @@ const FAQ = [
 ];
 
 /**
- * Public landing page. Static (no session lookup, no client JavaScript of its
- * own): it presents the platform and links to the two environments, which do
+ * Public landing page. Static content with a small mobile navigation disclosure
+ * (no session lookup): it presents the platform and links to the two environments, which do
  * their own authentication. The live-class code form is a plain GET to /join,
  * which already reads `?code=`. Legacy teacher links to "/" are redirected to
  * "/teach" by proxy.ts before this page renders.
@@ -96,7 +97,6 @@ export default function LandingPage() {
             aria-label={`${BRAND.name}, página inicial`}
           >
             <RamuviLockup className={styles.logoVector} />
-            <RamuviMark size={28} className={styles.compactMark} />
           </Link>
           <nav className={styles.nav} aria-label="Navegação principal">
             <a href="#como-funciona" className={styles.navAnchor}>
@@ -110,6 +110,7 @@ export default function LandingPage() {
               Sou professor
             </Link>
           </nav>
+          <LandingMobileMenu />
         </div>
       </header>
 
