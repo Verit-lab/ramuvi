@@ -18,6 +18,7 @@ const session = {
 };
 
 test("logout voluntário não confunde revogação e não libera token de outro aluno", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   let signedOut = false;
   let legacyCalls = 0;
   await page.addInitScript(() => {

@@ -209,6 +209,7 @@ test("I3: aluno pode escolher explicitamente voltar ao fluxo legado", async ({ p
 });
 
 test("I3: logout mantém barreira de conta até escolha explícita do modo por código", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   const state = { completed: false, writes: 0, legacy: 0 };
   await mockAccount(page.context(), state);
   await page.route("**/api/student-account/providers", route =>

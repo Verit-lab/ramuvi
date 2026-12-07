@@ -640,7 +640,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await reopenClassroomAfterReload(page, fixture.classroom.name);
       await page.getByRole("button", { name: /Retomar sessão/ }).click();
       await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
-      await page.getByRole("button", { name: "Timer", exact: true }).click();
+      await page.getByRole("button", { name: /^Abrir (?:Sincronizando )?Timer(?:$|:| indisponível)/ }).click();
       const timerDialog = page.getByRole("dialog", { name: "Timer" });
       await expect(timerDialog).toBeVisible();
       await expect(timerDialog.getByText("Configuração do timer", { exact: true })).toHaveCount(0);

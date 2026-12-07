@@ -139,6 +139,7 @@ test("v0.12 / I2: flag desligada não oferece resgate nem oculta a entrada por c
 });
 
 test("a conta Google apresenta nome e e-mail verificado sem inventar matrícula", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   await page.route("**/api/student-account/session", route => route.fulfill({
     status: 200, json: {
       accountId: "11111111-1111-4111-8111-111111111111", studentId: null,

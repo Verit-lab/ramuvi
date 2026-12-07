@@ -223,6 +223,7 @@ test("colar link em Minha conta abre a confirmação sem token na URL nem no loc
 });
 
 test("sair em Minha conta encerra a sessão e mantém o bloqueio do token de dispositivo", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   let signedOut = false;
   await page.route("**/api/student-account/session", (route) => route.fulfill(signedOut ? { status: 401 }
     : { status: 200, contentType: "application/json", body: JSON.stringify({ accountId, studentId, role: "STUDENT" }) }));
@@ -262,10 +263,17 @@ for (const width of [1440, 1920]) {
     await mockApi(page, { linked: true, requests: [], classrooms: [classroom("1", "Banco de Dados")] });
     await page.goto("/learn/conta");
     await expect(page.getByRole("region", { name: "Minhas turmas" })).toBeVisible();
-    const boxes = await Promise.all(["Conta de acesso", "Minhas turmas"].map((name) =>
+    const boxes = await Promise.all(["Conta de acesso", "Formas de acesso desta conta", "Minhas turmas"].map((name) =>
       page.getByRole("region", { name }).boundingBox()));
-    for (const box of boxes) expect(box!.width).toBeGreaterThan(480);
-    expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2); // side by side
+    for (const box of boxes) {
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThan(480);
+    }
+    // The new access-methods panel occupies the second column of the first row.
+    expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
+    expect(boxes[1]!.x).toBeGreaterThanOrEqual(boxes[0]!.x + boxes[0]!.width);
+    expect(Math.abs(boxes[0]!.x - boxes[2]!.x)).toBeLessThan(2);
+    expect(boxes[2]!.y).toBeGreaterThanOrEqual(Math.max(boxes[0]!.y + boxes[0]!.height, boxes[1]!.y + boxes[1]!.height));
     const page_ = await page.locator("main > div").first().boundingBox();
     expect(page_!.width).toBeLessThanOrEqual(1320 + 1); // never stretched edge to edge
     // The focused entry step is wider than the old 460px card but stays a readable column.

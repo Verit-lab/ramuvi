@@ -34,6 +34,7 @@ test("v0.12 / Ramuvi: landing pública sem achados sérios ou críticos no axe-c
 });
 
 test("Ramuvi Learn: conta autenticada mantém contraste WCAG AA nos temas escuro e claro", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   await page.route("**/api/student-account/capabilities", route => route.fulfill({json:{liveMemberJoin:false,personalLibrary:false,submissionHistory:false,asyncActivityCatalog:false}}));
   await page.route("**/api/student-account/classroom-links/requests", route => route.fulfill({json:[]}));
   await page.route("**/api/student-account/session", (route) => route.fulfill({
