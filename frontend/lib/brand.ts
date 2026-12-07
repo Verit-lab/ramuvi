@@ -34,13 +34,14 @@ export const BRAND = {
 export const LEGAL_STATUS = {
   approved: false,
   /** Date of the current text revision (not an effective date). */
-  revisedOn: "19 de novembro de 2026",
+  revisedOn: "7 de dezembro de 2026",
   pending: [
     "CNPJ e endereço da Verit Soluções Digitais LTDA, conferidos no cadastro oficial da Receita Federal.",
     "Papel de cada parte (controladora ou operadora) em cada contrato com instituição de ensino.",
     "Canal oficial de atendimento e de privacidade, e o encarregado pelo tratamento de dados.",
     "Prazos de retenção por categoria de dado, inclusive cópias de segurança e registros técnicos.",
     "Lista de fornecedores de infraestrutura e eventuais transferências internacionais.",
+    "Avaliação do melhor interesse de crianças e adolescentes e medidas de proteção aplicáveis.",
     "Revisão e aprovação jurídica do texto final.",
   ],
 } as const;

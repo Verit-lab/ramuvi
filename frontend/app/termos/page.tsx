@@ -25,7 +25,7 @@ const sections: LegalSection[] = [
     items: [
       "Professores entram no Ramuvi Teach com usuário e senha fornecidos pelo responsável pela instalação.",
       "Para participar de uma sessão da Arena, o aluno usa o código ou o QR mostrado pelo professor. Esse código vale apenas para aquela sessão.",
-      "Quando o acesso por conta está habilitado, o aluno entra com uma conta verificada de um provedor de identidade (por exemplo, Google) e confirma um convite individual enviado pelo professor para se vincular à turma.",
+      "Quando o acesso por conta está habilitado, o aluno entra com uma conta verificada de um provedor de identidade (por exemplo, Google) e utiliza o convite ou vínculo autorizado pelo professor para acessar a turma. Recursos de vinculação e remoção de identidades adicionais dependem de habilitação e das verificações de segurança da instalação.",
       "Convites, códigos e senhas são de uso pessoal. Não os compartilhe e encerre a sessão em computadores ou celulares de uso coletivo.",
     ],
   },
@@ -76,7 +76,7 @@ const sections: LegalSection[] = [
     id: "disponibilidade",
     title: "8. Disponibilidade e mudanças",
     paragraphs: [
-      `A ${BRAND.name} recebe correções e melhorias com frequência e pode passar por manutenções. A ${BRAND.name} exige conexão com a internet; recursos para estudo sem conexão ainda não estão disponíveis.`,
+      `A ${BRAND.name} recebe correções e melhorias com frequência e pode passar por manutenções. As sessões da Arena e a maioria das funções exigem conexão. Quando habilitado, o estudo offline permite consultar materiais elegíveis previamente baixados em dispositivo autorizado; nem todos os materiais são compatíveis e a sincronização depende de conexão.`,
       "Mudanças relevantes nestes Termos serão comunicadas com antecedência razoável e indicarão a data da nova versão.",
     ],
   },

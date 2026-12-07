@@ -40,8 +40,8 @@ test("v0.12 / Ramuvi: landing loads anonymously with links to Learn, Teach and l
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: /Sou aluno/ })).toHaveAttribute("href", "/learn");
   await expect(main.getByRole("link", { name: /Sou professor/ })).toHaveAttribute("href", "/teach");
-  await expect(page.getByRole("link", { name: /Conhecer o Learn/ })).toHaveAttribute("href", "/learn");
-  await expect(page.getByRole("link", { name: /Conhecer o Teach/ })).toHaveAttribute("href", "/teach");
+  await expect(page.getByRole("link", { name: /Acessar como aluno/ })).toHaveAttribute("href", "/learn");
+  await expect(page.getByRole("link", { name: /Acessar como professor/ })).toHaveAttribute("href", "/teach");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/privacidade");
   await expect(page.getByRole("heading", { name: "Ramuvi Learn" })).toBeVisible();
@@ -124,6 +124,25 @@ test("v0.14 / PUB: compact header, session entry before demo and illustrative tr
       expect(bounds[0].nodeY).toBeGreaterThan(bounds[1].nodeY);
       expect(bounds[1].nodeY).toBeGreaterThan(bounds[2].nodeY);
       expect(bounds[1].nodeWidth).toBeGreaterThan(bounds[0].nodeWidth);
+      const roleActions = await page.locator("main a").filter({ hasText: /^(Sou professor|Sou aluno|Acessar como professor|Acessar como aluno)$/ }).all();
+      expect(roleActions).toHaveLength(4);
+      for (const action of roleActions) {
+        await expect(action.locator("svg")).toHaveCount(0);
+        expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      const footer = page.getByRole("contentinfo");
+      if (width <= 832) {
+        await expect(footer.getByRole("navigation", { name: "Ambientes" })).toHaveCount(0);
+        for (const action of roleActions) {
+          const fills = await action.evaluate(el => Math.abs(el.getBoundingClientRect().width - el.parentElement!.clientWidth + parseFloat(getComputedStyle(el.parentElement!).paddingLeft) + parseFloat(getComputedStyle(el.parentElement!).paddingRight)));
+          expect(fills).toBeLessThanOrEqual(2);
+        }
+      } else {
+        await expect(footer.getByRole("navigation", { name: "Ambientes" })).toBeVisible();
+      }
+      await expect(footer.getByRole("link", { name: "Termos de Uso" })).toBeVisible();
+      await expect(footer.getByRole("link", { name: "Política de Privacidade" })).toBeVisible();
+
       const colors = await trail.evaluate(el => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 1;

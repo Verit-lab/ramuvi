@@ -63,8 +63,8 @@ test("landing page is static, links both environments and carries Ramuvi metadat
   assert.match(landing, /href=\{ENTRY_ROUTES\.teach\}/);
   assert.match(landing, /Sou aluno/);
   assert.match(landing, /Sou professor/);
-  assert.match(landing, /Conhecer o Learn/);
-  assert.match(landing, /Conhecer o Teach/);
+  assert.match(landing, /Acessar como aluno/);
+  assert.match(landing, /Acessar como professor/);
   assert.match(landing, /openGraph/);
   assert.match(landing, /<main id="conteudo"/);
   assert.match(landing, /aria-label="Navegação principal"/);

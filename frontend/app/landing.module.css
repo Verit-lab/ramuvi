@@ -946,7 +946,7 @@
 .marcoStep[data-state="locked"] { grid-row: 1; --node-x: 85%; --node-size: 34px; }
 .marcoNode { position: absolute; top: 50%; left: var(--node-x); transform: translate(-50%, -50%); width: var(--node-size); height: var(--node-size); display: grid; place-items: center; border: 1.5px solid var(--map-accent); border-radius: 10px; background: var(--map-surface); color: var(--map-accent); }
 .marcoStep[data-state="done"] .marcoNode { background: #075f60; color: #fff; }
-.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px var(--map-halo); --ds-marco-mark: #e8b354; }
+.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px var(--map-halo); --ds-marco-mark: var(--ds-marco); }
 .marcoStep[data-state="locked"] .marcoNode { border-color: var(--map-muted); color: var(--map-muted); }
 .marcoLabel { position: absolute; top: 50%; transform: translateY(-50%); display: grid; gap: .12rem; min-width: 0; left: calc(var(--node-x) + var(--node-size) / 2 + 9px); right: 8px; }
 .marcoLabel strong { font-size: .8rem; line-height: 1.22; overflow-wrap: anywhere; color: var(--map-ink); }
@@ -959,4 +959,13 @@
   .marcoMap { border-color: CanvasText; }
   .marcoNode { border-color: CanvasText; }
   .marcoRoute path { stroke: CanvasText; }
+}
+
+/* I08.3 — clear actions; retain all approved product illustrations. */
+@media (max-width: 52rem) {
+  .heroActions > a { flex: 1 1 100%; width: 100%; justify-content: center; }
+  .storyCardTeach .envLink, .storyCardLearn .envLink { width: 100%; justify-content: center; }
+  .footerInner { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .footerNav { display: none; }
+  .footerLegal { column-gap: .25rem; font-size: .8125rem; }
 }

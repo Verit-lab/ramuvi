@@ -128,14 +128,14 @@ export default function LandingPage() {
               <span>Aprenda no seu ritmo.</span>
             </h1>
             <p className={styles.heroText}>
-              Organize aulas, participe de atividades e acompanhe a aprendizagem em uma só plataforma.
+              Professores organizam aulas e atividades no Teach. Alunos estudam e acompanham seu progresso no Learn. Na Arena, todos participam de experiências ao vivo.
             </p>
             <div className={styles.heroActions} aria-label="Escolha seu ambiente">
-              <Link href={ENTRY_ROUTES.learn} className={styles.primary}>
-                Sou aluno <InterfaceSymbol icon="forward" size={18} />
+              <Link href={ENTRY_ROUTES.teach} className={styles.primary}>
+                Sou professor
               </Link>
-              <Link href={ENTRY_ROUTES.teach} className={styles.secondary}>
-                Sou professor <InterfaceSymbol icon="forward" size={18} />
+              <Link href={ENTRY_ROUTES.learn} className={styles.secondary}>
+                Sou aluno
               </Link>
             </div>
           </div>
@@ -186,23 +186,23 @@ export default function LandingPage() {
             <article className={styles.storyCardTeach} aria-labelledby="env-teach">
               <span className={styles.storyLabel}>Para professores</span>
               <h3 id="env-teach">{BRAND.teach}</h3>
-              <p>Planeje jornadas, reutilize materiais e conduza sessões da Arena.</p>
+              <p>Seu espaço para planejar aulas, organizar turmas e acompanhar a aprendizagem.</p>
               <ol className={styles.storySteps} aria-label="Exemplo de organização">
-                <li><span>01</span> Conteúdos</li>
-                <li><span>02</span> Atividades</li>
-                <li><span>03</span> Sessão da Arena</li>
+                <li><span>01</span> Organize jornadas e materiais</li>
+                <li><span>02</span> Prepare e acompanhe atividades</li>
+                <li><span>03</span> Conduza sessões ao vivo na Arena</li>
               </ol>
               <Link href={ENTRY_ROUTES.teach} className={styles.envLink}>
-                Conhecer o Teach <InterfaceSymbol icon="forward" size={18} />
+                Acessar como professor
               </Link>
             </article>
             <div className={styles.storyConnector} aria-hidden="true">
-              <InterfaceSymbol icon="expand" size={18} /><span>Da aula para a aprendizagem</span>
+              <span>Da aula para a aprendizagem</span>
             </div>
             <article className={styles.storyCardLearn} aria-labelledby="env-learn">
               <span className={styles.storyLabel}>Para alunos</span>
               <h3 id="env-learn">{BRAND.learn}</h3>
-              <p>Estude no seu ritmo, participe e acompanhe seu progresso.</p>
+              <p>Seu espaço para estudar no seu ritmo, realizar atividades e acompanhar seu progresso.</p>
               <div className={styles.trailPreview} aria-label="Exemplo ilustrativo de trilha de aprendizagem">
                 <div className={styles.trailHeader}><strong>Trilha de aprendizagem</strong><span>1 de 3 concluídos</span></div>
                 <div className={styles.marcoMap} data-testid="landing-marco-trail">
@@ -227,7 +227,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <Link href={ENTRY_ROUTES.learn} className={styles.envLink}>
-                Conhecer o Learn <InterfaceSymbol icon="forward" size={18} />
+                Acessar como aluno
               </Link>
             </article>
             <p className={styles.storyCaption}>Ilustração da experiência Ramuvi.</p>
@@ -282,12 +282,12 @@ export default function LandingPage() {
           <div className={styles.footerBrand}>
             <RamuviMark size={22} />
             <p>
-              <strong>{BRAND.name}</strong>, uma plataforma da {BRAND.publisher}.
+              <strong>{BRAND.name}</strong> · Cada passo importa.<br />Uma plataforma da {BRAND.publisher}.
             </p>
           </div>
           <nav aria-label="Ambientes" className={styles.footerNav}>
-            <Link href={ENTRY_ROUTES.teach}>{BRAND.teach}</Link>
-            <Link href={ENTRY_ROUTES.learn}>{BRAND.learn}</Link>
+            <Link href={ENTRY_ROUTES.teach}>Para professores</Link>
+            <Link href={ENTRY_ROUTES.learn}>Para alunos</Link>
             <Link href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão</Link>
           </nav>
           <LegalLinks className={styles.footerLegal} />

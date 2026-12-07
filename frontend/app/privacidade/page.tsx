@@ -30,7 +30,7 @@ const sections: LegalSection[] = [
     title: "2. Quais dados são tratados",
     items: [
       "Cadastro do aluno feito pelo professor: nome, matrícula (quando informada), e-mail (quando informado pelo professor ou pelo próprio aluno) e turmas em que está matriculado.",
-      "Conta verificada do aluno (quando habilitada): o identificador do provedor de identidade e o identificador da conta nesse provedor, a data da verificação e o vínculo com o cadastro do aluno. A Ramuvi não recebe nem guarda a senha da conta Google ou de outro provedor.",
+      "Conta verificada do aluno (quando habilitada): o identificador do provedor de identidade e o identificador da conta nesse provedor, a data da verificação e o vínculo com o cadastro do aluno. Quando a gestão de identidades adicionais estiver habilitada, também são tratados os vínculos, estados de revogação e registros necessários para segurança e recuperação de acesso. A Ramuvi não recebe nem guarda a senha da conta Google ou de outro provedor.",
       "Convites individuais: a Ramuvi guarda apenas uma impressão criptográfica (hash) do convite, com datas de emissão, validade, uso e revogação.",
       "Estudo e atividades: jornadas e conteúdos acessados, progresso, respostas, arquivos e textos entregues, prazos, avaliações, critérios, notas e devolutivas do professor.",
       "Sessões da Arena: nome de exibição informado ao entrar, respostas em quiz, enquete, nuvem de palavras e buzzer, participação em sorteios e pontuação da sessão.",
@@ -68,7 +68,7 @@ const sections: LegalSection[] = [
       "Na sessão da Arena, a tela de projeção pode mostrar à turma o nome de exibição e a pontuação dos participantes. O professor decide se o ranking aparece e se os nomes ficam anônimos.",
       "Provedores de identidade (como Google), quando o aluno escolhe entrar com eles, confirmam a identidade conforme suas próprias políticas.",
       "Integrações com Google, Microsoft ou Notion, quando o professor as conecta, trocam com esses serviços os dados necessários à função escolhida, como a lista de alunos de uma turma ou a importação de materiais.",
-      "Assistente de avaliação por inteligência artificial, quando habilitado na instalação e acionado pelo professor: o enunciado, a rubrica e as respostas da entrega são enviados ao provedor de IA configurado (por padrão, OpenAI) para gerar uma sugestão. O nome do aluno não é incluído no pedido. A decisão final é sempre do professor.",
+      "Assistente de avaliação por inteligência artificial, quando habilitado na instalação e acionado pelo professor: o enunciado, a rubrica e as respostas da entrega são enviados ao provedor de IA configurado (por padrão, OpenAI) para gerar uma sugestão. O nome do aluno não é enviado como campo separado; textos livres e arquivos podem conter informações que permitam identificar pessoas. O professor deve revisar o material e evitar enviar dados pessoais desnecessários. A decisão final é sempre do professor.",
       `Fornecedores de hospedagem e infraestrutura, que armazenam os dados em nome da ${BRAND.publisher}. A lista de fornecedores e a indicação de eventual transferência internacional serão publicadas aqui.`,
       "Autoridades públicas, quando houver obrigação legal ou ordem judicial.",
     ],
@@ -79,8 +79,8 @@ const sections: LegalSection[] = [
     items: [
       "Cookies essenciais: sessão de acesso (protegido contra leitura por scripts e enviado só por conexão segura) e token de proteção contra falsificação de requisição. Não usamos cookies de publicidade ou de análise.",
       "Armazenamento local do navegador: tema, tamanho do texto, preferência por menos animação, turmas recentes do professor e o acesso lembrado do aluno neste dispositivo.",
-      "Aplicativo instalável (PWA): o navegador guarda apenas arquivos da interface para abrir mais rápido. Respostas, tokens e dados das turmas não ficam nesse armazenamento.",
-      "Limpar os dados do site no navegador remove essas preferências e o acesso lembrado neste dispositivo.",
+      "Aplicativo instalável (PWA): o navegador usa cache para arquivos da interface. Quando o estudo offline estiver habilitado e o aluno baixar materiais elegíveis, pacotes criptografados de conteúdo, mídias e registros pendentes de progresso podem ficar no IndexedDB do dispositivo. A senha de proteção offline não é enviada ao servidor. Evite baixar materiais em dispositivos compartilhados.",
+      "Limpar os dados do site no navegador remove preferências, acesso lembrado e pacotes offline locais, inclusive progresso ainda não sincronizado. Isso não elimina os registros mantidos no servidor.",
     ],
   },
   {
@@ -94,7 +94,7 @@ const sections: LegalSection[] = [
     id: "retencao",
     title: "8. Por quanto tempo os dados ficam guardados",
     paragraphs: [
-      "Os dados ficam guardados enquanto a turma estiver ativa e enquanto forem necessários para as finalidades acima ou para cumprir obrigações legais. O professor pode anonimizar o cadastro de um aluno, o que substitui nome, matrícula e e-mail por dados não identificáveis e mantém apenas o histórico pedagógico sem identificação.",
+      "Os dados ficam guardados enquanto a turma estiver ativa e enquanto forem necessários para as finalidades acima ou para cumprir obrigações legais. O professor pode anonimizar o cadastro de um aluno, o que substitui identificadores do cadastro e preserva registros pedagógicos. A possibilidade de identificação indireta em entregas, textos livres e outros registros precisa ser avaliada antes de considerar esses dados efetivamente anônimos.",
       "Os prazos por categoria, incluindo cópias de segurança e registros técnicos, ainda estão sendo definidos e serão publicados nesta seção antes da vigência.",
     ],
   },
@@ -102,7 +102,7 @@ const sections: LegalSection[] = [
     id: "direitos",
     title: "9. Seus direitos",
     paragraphs: [
-      "Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários, informação sobre compartilhamento, revisão de decisões automatizadas e revogação de consentimento, quando ele for a base do tratamento (art. 18 da LGPD).",
+      "Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários, portabilidade nos termos da regulamentação aplicável, informação sobre compartilhamento e sobre a possibilidade e consequências de não consentir, eliminação dos dados tratados com consentimento quando cabível, revogação do consentimento e oposição a tratamento irregular. Também pode solicitar revisão de decisões exclusivamente automatizadas que afetem seus interesses (arts. 18 e 20 da LGPD).",
       `Se a sua turma pertence a uma instituição de ensino, o pedido pode ser feito à instituição, que é quem decide sobre esses dados. O canal de privacidade da ${BRAND.company} e o nome do encarregado serão publicados nesta seção; até lá, procure o professor da turma ou o responsável pela instalação. Você também pode reclamar à ANPD.`,
     ],
   },
