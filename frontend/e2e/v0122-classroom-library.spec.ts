@@ -356,10 +356,20 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await page.route("**/api/student-account/session", (route) => route.fulfill({ json: { ...session, studentId: "55555555-5555-4555-8555-555555555555" } }));
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: { liveMemberJoin: true, personalLibrary: true } }));
     await page.route("**/api/student-account/study/journeys", (route) => route.fulfill({ json: [] }));
-    await page.route("**/api/student-account/live-sessions", (route) => route.fulfill({ json: [{
-      sessionId: "66666666-6666-4666-8666-666666666666", classroomId: "77777777-7777-4777-8777-777777777777",
-      classroomName: "Turma do membro", sessionTitle: "Aula de hoje", startedAt: "2026-11-20T12:00:00Z",
-    }] }));
+    let holdReturnCatalog = false;
+    let returnCatalogRequested = false;
+    let releaseReturnCatalog!: () => void;
+    const returnCatalogGate = new Promise<void>(resolve => { releaseReturnCatalog = resolve; });
+    await page.route("**/api/student-account/live-sessions", async (route) => {
+      if (holdReturnCatalog) {
+        returnCatalogRequested = true;
+        await returnCatalogGate;
+      }
+      await route.fulfill({ json: [{
+        sessionId: "66666666-6666-4666-8666-666666666666", classroomId: "77777777-7777-4777-8777-777777777777",
+        classroomName: "Turma do membro", sessionTitle: "Aula de hoje", startedAt: "2026-11-20T12:00:00Z",
+      }] });
+    });
     let joinBody: string | null = null;
     await page.route("**/api/student-account/live-sessions/*/join", async (route) => {
       joinBody = route.request().postData();
@@ -422,9 +432,20 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:"Sair da sessão"}).click();
     await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
-    page.once("dialog",dialog=>dialog.accept());
-    await page.getByRole("button",{name:"Sair da sessão"}).click();
-    await expect(page).toHaveURL(/\/learn\/live$/);
+    // Leaving must restore the account catalogue, not merely update the URL.
+    // Hold the read explicitly so the loading/empty-state boundary is exercised.
+    holdReturnCatalog = true;
+    try {
+      page.once("dialog",dialog=>dialog.accept());
+      await page.getByRole("button",{name:"Sair da sessão"}).click();
+      await expect(page).toHaveURL(/\/learn\/live$/);
+      await expect.poll(() => returnCatalogRequested).toBe(true);
+      await expect(page.getByText("Verificando sessões disponíveis para sua conta...", {exact:true})).toBeVisible();
+      await expect(page.getByText("Nenhuma sessão da Arena disponível para suas turmas neste momento.")).toHaveCount(0);
+      await expect(live).toHaveCount(0);
+    } finally { releaseReturnCatalog(); }
+    await expect(live).toContainText("Turma do membro");
+    await expect(live.getByTestId("member-live-enter")).toBeEnabled();
     expect(guestCalls).toBe(0);
     await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
     await page.goto("/learn/live/66666666-6666-4666-8666-666666666666");

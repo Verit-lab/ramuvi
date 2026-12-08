@@ -16,6 +16,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
   const router = useRouter();
   const [enabled, setEnabled] = useState(false);
   const [capabilityChecked, setCapabilityChecked] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [classes, setClasses] = useState<MemberLiveClass[]>([]);
   const [error, setError] = useState("");
   const [joining, setJoining] = useState<string | null>(null);
@@ -32,13 +33,15 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
         : await fetchStudentCapabilities();
       if (!active) return;
       setCapabilityChecked(true);
-      if (!capabilities.liveMemberJoin) { setEnabled(false); setClasses([]); setError(""); return; }
+      if (!capabilities.liveMemberJoin) { setEnabled(false); setClasses([]); setError(""); setLoading(false); return; }
       setEnabled(true);
       try {
         const loaded = await fetchMemberLiveClasses();
         if (active) { setClasses(loaded); setError(""); }
       } catch {
         if (active) { setClasses([]); setError("Não foi possível consultar suas sessões da Arena. Confira sua conexão."); }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
@@ -56,6 +59,10 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
     }
   }
 
+  // Do not announce an empty catalogue before the account-scoped read settles.
+  if (loading) return showEmptyState
+    ? <p role="status" className={styles.muted}>Verificando sessões disponíveis para sua conta...</p>
+    : null;
   if (!enabled) {
     if (!showEmptyState) return null;
     return <p role="status" className={styles.muted}>
@@ -67,7 +74,7 @@ export default function MemberLiveClasses({ showEmptyState = false }: { showEmpt
   if (error && classes.length === 0) {
     return <div className={styles.liveLoadError} role="alert" data-testid="member-live-error">
       <span>{error}</span>
-      <button type="button" onClick={() => { setError(""); setRetry((value) => value + 1); }}>Tentar novamente</button>
+      <button type="button" onClick={() => { setLoading(true); setError(""); setRetry((value) => value + 1); }}>Tentar novamente</button>
     </div>;
   }
   if (classes.length === 0) return showEmptyState
