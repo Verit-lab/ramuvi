@@ -16,6 +16,7 @@ import br.com.arenadev.sessionevent.SessionEventType;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import br.com.arenadev.stage.LiveStageService;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,6 +45,8 @@ public class QuizService {
     private final SessionEventService sessionEventService;
     private final QuizInteractionShadowBridge shadowBridge;
     private final JsonMapper json;
+    private final boolean teamsEnabled;
+    private final SessionJoinService joinService;
 
     public QuizService(
             QuizRoundRepository roundRepository,
@@ -57,7 +60,9 @@ public class QuizService {
             ScoreEventService scoreEventService,
             SessionEventService sessionEventService,
             QuizInteractionShadowBridge shadowBridge,
-            JsonMapper json
+            JsonMapper json,
+            SessionJoinService joinService,
+            @Value("${app.session-teams.enabled:false}") boolean teamsEnabled
     ) {
         this.roundRepository = roundRepository;
         this.answerRepository = answerRepository;
@@ -71,6 +76,8 @@ public class QuizService {
         this.sessionEventService = sessionEventService;
         this.shadowBridge = shadowBridge;
         this.json = json;
+        this.teamsEnabled = teamsEnabled;
+        this.joinService = joinService;
     }
 
     @Transactional
@@ -105,7 +112,7 @@ public class QuizService {
 
     @Transactional
     public StateView open(UUID sessionId, UUID roundId) {
-        ClassSession session = getSession(sessionId);
+        ClassSession session = getSessionForMutation(sessionId);
         ensureActive(session);
         QuizRound round = lockRound(sessionId, roundId);
         QuizStatus before = round.getStatus();
@@ -127,7 +134,7 @@ public class QuizService {
 
     @Transactional
     public StateView lock(UUID sessionId, UUID roundId) {
-        ClassSession session = getSession(sessionId);
+        ClassSession session = getSessionForMutation(sessionId);
         ensureActive(session);
         QuizRound round = lockRound(sessionId, roundId);
         QuizStatus before = round.getStatus();
@@ -153,7 +160,7 @@ public class QuizService {
 
     @Transactional
     public StateView reveal(UUID sessionId, UUID roundId) {
-        ClassSession session = getSession(sessionId);
+        ClassSession session = getSessionForMutation(sessionId);
         ensureActive(session);
         QuizRound round = lockRound(sessionId, roundId);
         QuizStatus before = round.getStatus();
@@ -174,7 +181,7 @@ public class QuizService {
 
     @Transactional
     public StateView close(UUID sessionId, UUID roundId) {
-        ClassSession session = getSession(sessionId);
+        ClassSession session = getSessionForMutation(sessionId);
         ensureActive(session);
         QuizRound round = lockRound(sessionId, roundId);
         QuizStatus before = round.getStatus();
@@ -200,17 +207,36 @@ public class QuizService {
             UUID participantId,
             Object rawAnswer
     ) {
-        ClassSession session = getSession(sessionId);
+        QuizRound round = lockAnswerableRound(sessionId, roundId);
+        SessionParticipant participant = participantRepository
+                .findByIdAndSessionIdForUpdate(participantId, sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Participante não encontrado nesta sessão."));
+        return saveAnswer(round, participant, rawAnswer);
+    }
+
+    /** Transport boundary: authorize under the same locks as the answer write. */
+    @Transactional
+    public ParticipantStateView answerAuthenticated(UUID sessionId, UUID roundId, String token, Object rawAnswer) {
+        joinService.requireCurrentInteractionCredential(sessionId, token);
+        QuizRound round = lockAnswerableRound(sessionId, roundId);
+        SessionParticipant participant = joinService.lockInteractionParticipant(sessionId, token);
+        return saveAnswer(round, participant, rawAnswer);
+    }
+
+    private QuizRound lockAnswerableRound(UUID sessionId, UUID roundId) {
+        ClassSession session = getSessionForMutation(sessionId);
         ensureActive(session);
         QuizRound round = lockRound(sessionId, roundId);
         if (!round.acceptsAnswers()) {
             throw new IllegalArgumentException("O Quiz não está aceitando respostas.");
         }
+        return round;
+    }
 
-        SessionParticipant participant = participantRepository
-                .findByIdAndSessionIdForUpdate(participantId, sessionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Participante não encontrado nesta sessão."));
-
+    private ParticipantStateView saveAnswer(QuizRound round, SessionParticipant participant, Object rawAnswer) {
+        UUID roundId = round.getId();
+        UUID sessionId = round.getSession().getId();
+        UUID participantId = participant.getId();
         String answerJson = normalizeAnswer(round.getQuestion(), rawAnswer);
         ParticipantAnswer answer = answerRepository
                 .findByRoundIdAndParticipantId(roundId, participantId)
@@ -433,6 +459,14 @@ public class QuizService {
             throw new IllegalArgumentException("O Quiz não pertence à sessão informada.");
         }
         return round;
+    }
+
+    // With teams enabled, all quiz mutations follow session -> round -> participant/XP.
+    // In particular evaluation must not hold a round while waiting on the session.
+    private ClassSession getSessionForMutation(UUID sessionId) {
+        if (!teamsEnabled) return getSession(sessionId);
+        return sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."));
     }
 
     private ClassSession getSession(UUID sessionId) {

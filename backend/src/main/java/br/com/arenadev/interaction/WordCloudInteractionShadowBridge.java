@@ -1,5 +1,6 @@
 package br.com.arenadev.interaction;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,11 +53,7 @@ public class WordCloudInteractionShadowBridge {
                 }
             } catch (RuntimeException error) {
                 recordFailure(roundId, error);
-                log.warn(
-                        "Word Cloud shadow synchronization failed without affecting legacy flow. roundId={}",
-                        roundId,
-                        error
-                );
+                InternalFailureLog.warn(log, "Word Cloud shadow synchronization failed without affecting legacy flow. roundId=" + roundId, error);
             }
         };
 
@@ -89,11 +86,7 @@ public class WordCloudInteractionShadowBridge {
                     comparison.legacy().participantCount()
             );
         } catch (RuntimeException error) {
-            log.warn(
-                    "Word Cloud shadow observation could not be persisted. roundId={}",
-                    roundId,
-                    error
-            );
+            InternalFailureLog.warn(log, "Word Cloud shadow observation could not be persisted. roundId=" + roundId, error);
         }
     }
 
@@ -105,11 +98,7 @@ public class WordCloudInteractionShadowBridge {
                     shadowError
             );
         } catch (RuntimeException observationError) {
-            log.warn(
-                    "Word Cloud shadow failure observation could not be persisted. roundId={}",
-                    roundId,
-                    observationError
-            );
+            InternalFailureLog.warn(log, "Word Cloud shadow failure observation could not be persisted. roundId=" + roundId, observationError);
         }
     }
 

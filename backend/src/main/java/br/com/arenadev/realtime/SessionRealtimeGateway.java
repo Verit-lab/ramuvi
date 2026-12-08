@@ -37,6 +37,9 @@ public class SessionRealtimeGateway {
     // implementation detail and absent on test doubles.
     private final Map<WebSocketSession, ConcurrentWebSocketSessionDecorator> outbound = new ConcurrentHashMap<>();
     private final Map<WebSocketSession, Instant> lastSeen = new ConcurrentHashMap<>();
+    static final String ATTR_PARTICIPANT_AUTHORIZATION = "arena.participantAuthorization";
+    static final String ATTR_PROJECTOR_AUTHORIZATION = "arena.projectorAuthorization";
+    static final String ATTR_TEACHER_AUTHORIZATION = "arena.teacherAuthorization";
     static final Duration SEND_TIME_LIMIT = Duration.ofSeconds(3);
     static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
     /** Clients ping every 25 s; two missed pings mean a half-open connection. */
@@ -53,72 +56,99 @@ public class SessionRealtimeGateway {
     }
 
     public void register(UUID sessionId, WebSocketSession socket) {
-        sessions.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(sessions, sessionId, socket);
     }
 
 
     public void registerTeacher(UUID sessionId, WebSocketSession socket) {
         register(sessionId, socket);
-        teacherSockets.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(teacherSockets, sessionId, socket);
     }
 
     public void registerProjector(UUID sessionId, WebSocketSession socket) {
-        projectorSockets.computeIfAbsent(sessionId, ignored -> ConcurrentHashMap.newKeySet()).add(socket);
+        addSocket(projectorSockets, sessionId, socket);
     }
 
     public int registerParticipant(UUID sessionId, UUID participantId, WebSocketSession socket) {
         register(sessionId, socket);
-        Set<WebSocketSession> sockets = participantSockets
-                .computeIfAbsent(sessionId, ignored -> new ConcurrentHashMap<>())
-                .computeIfAbsent(participantId, ignored -> ConcurrentHashMap.newKeySet());
-        sockets.add(socket);
-        return sockets.size();
+        int[] count = {0};
+        participantSockets.compute(sessionId, (id, existing) -> {
+            var byParticipant = existing == null
+                    ? new ConcurrentHashMap<UUID, Set<WebSocketSession>>() : existing;
+            var sockets = byParticipant.computeIfAbsent(participantId, ignored -> ConcurrentHashMap.newKeySet());
+            sockets.add(socket);
+            count[0] = sockets.size();
+            return byParticipant;
+        });
+        return count[0];
     }
 
     public int unregisterParticipant(UUID sessionId, UUID participantId, WebSocketSession socket) {
-        Map<UUID, Set<WebSocketSession>> byParticipant = participantSockets.get(sessionId);
-        if (byParticipant == null) return 0;
-        Set<WebSocketSession> sockets = byParticipant.get(participantId);
-        if (sockets == null) return 0;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) byParticipant.remove(participantId);
-        if (byParticipant.isEmpty()) participantSockets.remove(sessionId);
-        return sockets.size();
+        int[] count = {0};
+        participantSockets.computeIfPresent(sessionId, (id, byParticipant) -> {
+            var sockets = byParticipant.get(participantId);
+            if (sockets != null) {
+                sockets.remove(socket);
+                count[0] = sockets.size();
+                if (sockets.isEmpty()) byParticipant.remove(participantId);
+            }
+            return byParticipant.isEmpty() ? null : byParticipant;
+        });
+        return count[0];
+    }
+
+    /** Called under the handler's presence lock. Old rotated tokens cannot
+     * keep the current credential marked online after its last socket closes. */
+    boolean hasOpenSocketForCredential(UUID sessionId, UUID participantId, String token) {
+        return participantSockets.getOrDefault(sessionId, Map.of())
+                .getOrDefault(participantId, Set.of()).stream()
+                .anyMatch(socket -> socket.isOpen()
+                        && token.equals(socket.getAttributes().get(SessionSocketHandler.ATTR_TOKEN)));
+    }
+
+    private static void addSocket(Map<UUID, Set<WebSocketSession>> registry, UUID sessionId, WebSocketSession socket) {
+        registry.compute(sessionId, (id, existing) -> {
+            var sockets = existing == null ? ConcurrentHashMap.<WebSocketSession>newKeySet() : existing;
+            sockets.add(socket);
+            return sockets;
+        });
+    }
+
+    private static void removeSocket(Map<UUID, Set<WebSocketSession>> registry, UUID sessionId, WebSocketSession socket) {
+        registry.computeIfPresent(sessionId, (id, sockets) -> {
+            sockets.remove(socket);
+            return sockets.isEmpty() ? null : sockets;
+        });
     }
 
     public void unregister(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = sessions.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) sessions.remove(sessionId);
+        removeSocket(sessions, sessionId, socket);
     }
 
-
     public void unregisterTeacher(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = teacherSockets.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) teacherSockets.remove(sessionId);
+        removeSocket(teacherSockets, sessionId, socket);
     }
 
     public void unregisterProjector(UUID sessionId, WebSocketSession socket) {
-        Set<WebSocketSession> sockets = projectorSockets.get(sessionId);
-        if (sockets == null) return;
-        sockets.remove(socket);
-        if (sockets.isEmpty()) projectorSockets.remove(sessionId);
+        removeSocket(projectorSockets, sessionId, socket);
     }
 
     public void broadcast(UUID sessionId, String type, Object payload) {
-        RealtimeEvent event = new RealtimeEvent(type, sessionId, java.time.Instant.now().toString(), payload);
-        String body;
-        try {
-            body = json.writeValueAsString(event);
-        } catch (Exception error) {
-            throw new IllegalStateException("Falha ao serializar evento em tempo real.", error);
-        }
+        String body = encode(sessionId, type, payload);
 
         Set<WebSocketSession> sockets = sessions.getOrDefault(sessionId, Set.of());
-        for (WebSocketSession socket : sockets) send(socket, body);
+        for (WebSocketSession socket : sockets) {
+            // A terminal event contains only the already-known session id, not teacher data.
+            // It remains deliverable after the session ceases to authorize participant traffic.
+            if ("SESSION_FINISHED".equals(type) && socket.getAttributes().containsKey(ATTR_PARTICIPANT_AUTHORIZATION)) {
+                try {
+                    send(socket, json.writeValueAsString(new RealtimeEvent(type, sessionId, Instant.now().toString(),
+                            Map.of("sessionId", sessionId))), true);
+                } catch (Exception error) {
+                    close(socket, CloseStatus.POLICY_VIOLATION);
+                }
+            } else send(socket, body);
+        }
     }
 
     public void broadcastAfterCommit(UUID sessionId, String type, Object payload) {
@@ -136,8 +166,11 @@ public class SessionRealtimeGateway {
     public void broadcastParticipants(UUID sessionId, String type, Object payload) {
         Map<UUID, Set<WebSocketSession>> byParticipant = participantSockets.get(sessionId);
         if (byParticipant == null) return;
+        // The audience shares the same event, but authorization remains per socket.
+        // Encode once, independent of the number of participants/devices.
+        String body = encode(sessionId, type, payload);
         for (Set<WebSocketSession> sockets : byParticipant.values()) {
-            broadcastTo(sockets, sessionId, type, payload);
+            broadcastEncoded(sockets, sessionId, type, body);
         }
     }
 
@@ -153,15 +186,32 @@ public class SessionRealtimeGateway {
         afterCommit(() -> broadcastProjectors(sessionId, type, payload));
     }
 
-    private void broadcastTo(Set<WebSocketSession> sockets, UUID sessionId, String type, Object payload) {
-        RealtimeEvent event = new RealtimeEvent(type, sessionId, java.time.Instant.now().toString(), payload);
-        String body;
+    private String encode(UUID sessionId, String type, Object payload) {
+        RealtimeEvent event = new RealtimeEvent(type, sessionId, Instant.now().toString(), payload);
         try {
-            body = json.writeValueAsString(event);
+            return json.writeValueAsString(event);
         } catch (Exception error) {
             throw new IllegalStateException("Falha ao serializar evento em tempo real.", error);
         }
-        for (WebSocketSession socket : sockets) send(socket, body);
+    }
+
+    private void broadcastTo(Set<WebSocketSession> sockets, UUID sessionId, String type, Object payload) {
+        broadcastEncoded(sockets, sessionId, type, encode(sessionId, type, payload));
+    }
+
+    private void broadcastEncoded(Set<WebSocketSession> sockets, UUID sessionId, String type, String body) {
+        for (WebSocketSession socket : sockets) {
+            // Terminal notification is intentionally minimal, including on a
+            // projector whose code is no longer valid after session finish.
+            if ("SESSION_FINISHED".equals(type) && socket.getAttributes().containsKey(ATTR_PROJECTOR_AUTHORIZATION)) {
+                try {
+                    send(socket, json.writeValueAsString(new RealtimeEvent(type, sessionId,
+                            Instant.now().toString(), Map.of("sessionId", sessionId))), true);
+                } catch (Exception error) {
+                    close(socket, CloseStatus.POLICY_VIOLATION);
+                }
+            } else send(socket, body);
+        }
     }
 
     private void afterCommit(Runnable action) {
@@ -185,10 +235,26 @@ public class SessionRealtimeGateway {
         }
     }
 
-    private void send(WebSocketSession socket, String body) {
+    private void send(WebSocketSession socket, String body) { send(socket,body,false); }
+
+    private void send(WebSocketSession socket, String body, boolean terminal) {
         if (!socket.isOpen()) {
             release(socket);
             return;
+        }
+        boolean projector = socket.getAttributes().containsKey(ATTR_PROJECTOR_AUTHORIZATION);
+        boolean teacher = socket.getAttributes().containsKey(ATTR_TEACHER_AUTHORIZATION);
+        Object authorization = socket.getAttributes().get(teacher ? ATTR_TEACHER_AUTHORIZATION : projector
+                ? ATTR_PROJECTOR_AUTHORIZATION : ATTR_PARTICIPANT_AUTHORIZATION);
+        if ((!terminal || teacher) && authorization instanceof java.util.function.BooleanSupplier verifier) {
+            boolean allowed;
+            try { allowed = verifier.getAsBoolean(); } catch (RuntimeException unavailable) { allowed = false; }
+            if (!allowed) {
+                close(socket, CloseStatus.POLICY_VIOLATION.withReason(projector
+                        ? "Código do projetor inválido." : teacher
+                        ? "Sessão docente encerrada." : "Credencial de participante inválida."));
+                return;
+            }
         }
         try {
             outbound.computeIfAbsent(socket, SessionRealtimeGateway::decorate)
@@ -199,6 +265,12 @@ public class SessionRealtimeGateway {
             log.info("realtime closing slow socket session={} reason={}",
                     socket.getAttributes().get("arena.sessionId"), slow.getMessage());
             close(socket, CloseStatus.SESSION_NOT_RELIABLE);
+        } catch (IllegalStateException closedDuringSend) {
+            // Tomcat can close the native session between isOpen() and
+            // decoration/send. Never abort the rest of a class broadcast.
+            // Unexpected IllegalStateException on a live socket is not hidden.
+            if (socket.isOpen()) throw closedDuringSend;
+            release(socket);
         } catch (IOException ignored) {
             // A desconexão será tratada no ciclo do WebSocket.
         }

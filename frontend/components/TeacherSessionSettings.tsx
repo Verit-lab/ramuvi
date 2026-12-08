@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchTeacherPreferences,
   formatSessionTimeout,
@@ -14,26 +14,34 @@ export default function TeacherSessionSettings() {
   const [preferences, setPreferences] = useState<TeacherPreferences | null>(null);
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const [retry, setRetry] = useState(0);
+  const [needsVerification, setNeedsVerification] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchTeacherPreferences()
-      .then((value) => { if (active) setPreferences(value); })
+      .then((value) => { if (active) { setPreferences(value); setNeedsVerification(false); } })
       .catch((error: unknown) => {
-        if (active) setStatus({ tone: "error", text: error instanceof Error ? error.message : "Não foi possível carregar a duração da sessão." });
+        if (active) setStatus({ tone: "error", text: error instanceof Error ? error.message : "Não foi possível carregar o limite de inatividade." });
       });
     return () => { active = false; };
-  }, []);
+  }, [retry]);
 
   async function choose(minutes: number) {
+    if (pending.current || !preferences || needsVerification || preferences.sessionTimeoutMinutes === minutes) return;
+    pending.current = true;
     setSaving(true);
     setStatus(null);
     try {
-      setPreferences(await saveSessionTimeout(minutes));
-      setStatus({ tone: "ok", text: `Duração salva: ${formatSessionTimeout(minutes)}. Já vale para este acesso.` });
-    } catch (error) {
-      setStatus({ tone: "error", text: error instanceof Error ? error.message : "Não foi possível salvar a duração da sessão." });
+      const saved = await saveSessionTimeout(minutes);
+      setPreferences(saved);
+      setStatus({ tone: "ok", text: `Duração salva: ${formatSessionTimeout(saved.sessionTimeoutMinutes)}. Já vale para este acesso.` });
+    } catch {
+      setNeedsVerification(true);
+      setStatus({ tone: "error", text: "Não foi possível confirmar a alteração. Consulte a preferência atual antes de tentar novamente." });
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   }
@@ -45,30 +53,32 @@ export default function TeacherSessionSettings() {
   return (
     <div className="teacher-session-settings">
       <label className="field" htmlFor="teacher-session-timeout">
-        <span>Encerrar o acesso depois de</span>
+        <span>Encerrar o acesso após inatividade</span>
         <select
           id="teacher-session-timeout"
           className="select"
           value={preferences?.sessionTimeoutMinutes ?? ""}
-          disabled={!preferences || saving}
+          disabled={!preferences || saving || needsVerification}
           onChange={(event) => { void choose(Number(event.target.value)); }}
         >
-          {!preferences && <option value="">Carregando…</option>}
+          {!preferences && <option value="">{status?.tone === "error" ? "Não foi possível carregar" : "Carregando…"}</option>}
           {options.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {formatSessionTimeout(minutes)} sem uso{preferences?.defaultSessionTimeoutMinutes === minutes ? " (padrão da instalação)" : ""}
+              {formatSessionTimeout(minutes)}
             </option>
           ))}
         </select>
       </label>
       <small className="settings-theme-note">
-        O tempo conta a partir da última ação. Use uma duração maior que a aula para não precisar entrar de novo no meio dela.
+        A contagem começa na última ação. A preferência vale neste acesso e nos próximos logins da conta. {preferences && `Padrão da instalação: ${formatSessionTimeout(preferences.defaultSessionTimeoutMinutes)}.`}
       </small>
+      {saving && <p role="status" className="settings-theme-note">Salvando preferência…</p>}
       {status && (
         <p className={status.tone === "error" ? "api-alert" : "settings-theme-note"} role={status.tone === "error" ? "alert" : "status"}>
           {status.text}
         </p>
       )}
+      {status?.tone === "error" && (!preferences || needsVerification) && <button type="button" className="button ghost settings-retry" onClick={() => { setStatus(null); setPreferences(null); setRetry(value => value + 1); }}>Consultar preferência novamente</button>}
     </div>
   );
 }

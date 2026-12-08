@@ -65,6 +65,8 @@ class TeacherSocketAuthorizationTest {
         WebSocketSession socket = socket(sessionId, new UsernamePasswordAuthenticationToken(
                 "professor", null, List.of(new SimpleGrantedAuthority("ROLE_TEACHER"))));
 
+        socket.getAttributes().put(SessionRealtimeGateway.ATTR_TEACHER_AUTHORIZATION,
+                (java.util.function.BooleanSupplier) () -> true);
         handler.afterConnectionEstablished(socket);
 
         verify(gateway).registerTeacher(sessionId, socket);

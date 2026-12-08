@@ -24,6 +24,10 @@ export default function PwaRuntime() {
     let registration: ServiceWorkerRegistration | undefined;
     const onOnline = () => { void registration?.update().catch(() => undefined); };
     window.addEventListener("online", onOnline);
+    // Installed/long-lived tabs may return from the background after a release.
+    // Check for updates, never reload or discard a learner's in-memory draft.
+    const onVisible = () => { if (document.visibilityState === "visible") onOnline(); };
+    document.addEventListener("visibilitychange", onVisible);
 
     void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
       .then((result) => {
@@ -35,6 +39,7 @@ export default function PwaRuntime() {
     return () => {
       active = false;
       window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
     };
   }, []);

@@ -1,0 +1,347 @@
+/* Teach overlay layer: preserve header stacking above workspace and navigation,
+   below the modal layer. The menu remains anchored to its actual trigger. */
+.contextual-topbar {
+  z-index: var(--z-dropdown);
+  overflow: visible;
+}
+
+@media (max-width: 1023.98px) {
+  .contextual-topbar { position: relative; }
+  .app-shell-no-sidebar .content:has(> .classroom-workspace) { padding-block-start: 0; }
+  .classroom-workspace {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .classroom-workspace .classroom-section-tab,
+  .classroom-workspace .classroom-section-arena { border-radius: 0; padding-block: 4px; }
+  .classroom-workspace .classroom-section-tab.active,
+  .classroom-workspace .classroom-section-tab.parent-active { background: transparent; color: var(--ds-accent-text); }
+}
+@media (max-width: 640px) {
+  /* Workspace already owns its 16px inner gutter. Avoid a second shell gutter. */
+  .app-shell-no-sidebar .content:has(> .classroom-workspace) { padding-inline: 0; }
+  .classroom-workspace { --classroom-content-gutter: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  .classroom-workspace .classroom-context-link { border: 0; border-bottom: 1px solid var(--ds-border); border-radius: 0; background: transparent; padding-inline: 0; }
+}
+
+/* Optional teacher-only XP summary, not a new dashboard or a public ranking. */
+.classroom-ranking-summary { min-width: 0; }
+.classroom-ranking-summary details { padding: .25rem 0; }
+.classroom-ranking-summary summary { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:.5rem; list-style:none; padding: .5rem 0; color:var(--ds-text-secondary); }
+.classroom-ranking-summary summary::-webkit-details-marker { display:none; }
+.classroom-ranking-summary summary::marker { content:""; }
+.classroom-ranking-summary summary svg { width:1rem; height:1rem; flex:0 0 auto; }
+.classroom-ranking-summary details[open] summary svg { transform:rotate(180deg); }
+.classroom-ranking-summary ol { margin:0; padding-inline-start:2rem; }
+.classroom-ranking-summary li { padding:.5rem .25rem; border-bottom:1px solid var(--ds-border-subtle); }
+.classroom-ranking-summary li span { overflow-wrap:anywhere; }
+.classroom-ranking-summary li strong { margin-inline-start:.5rem; white-space:nowrap; }
+.management-data-section { min-width:0; }
+
+
+/* Classroom management: continuous on wide viewports, routed on compact ones. */
+.classroom-management-page { min-width:0; gap:1.25rem; }
+.management-heading { display:grid; gap:.4rem; min-width:0; }
+.management-heading h2 { margin:0; overflow-wrap:anywhere; }
+.management-heading h2:focus { outline:none; }
+.management-heading p { margin:0; color:var(--ds-text-secondary); overflow-wrap:anywhere; }
+.management-back {
+  display:inline-flex; align-items:center; gap:.5rem; width:fit-content; max-width:100%;
+  min-height:44px; padding:.4rem 0; border:0; background:transparent; color:var(--ds-accent-text); font:inherit; cursor:pointer;
+}
+.management-back svg { flex:none; }
+.management-save { justify-self:start; margin-top:.5rem; }
+.management-layout { display:grid; grid-template-columns:minmax(0,240px) minmax(0,1fr); gap:clamp(1rem,3vw,2rem); align-items:start; min-width:0; }
+.classroom-management-page[data-management-layout="compact"][data-management-section="home"] .management-layout { grid-template-columns:minmax(0,1fr); max-width:none; }
+.management-navigation { display:grid; gap:1rem; min-width:0; }
+.management-nav-group { display:grid; gap:0; min-width:0; }
+.management-nav-group > p { color:var(--ds-text-secondary); font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; font-weight:650; margin:0; padding:.35rem 0; }
+.management-nav-group > button {
+  display:grid; grid-template-columns:20px minmax(0,1fr) 16px; align-items:center; gap:.65rem; min-width:0;
+  text-align:left; min-height:52px; width:100%; padding:.65rem .5rem; border:0; border-bottom:1px solid var(--ds-border-subtle);
+  background:transparent; color:var(--ds-text-primary); font:inherit; cursor:pointer;
+}
+.management-nav-group > button > span { display:grid; gap:.2rem; min-width:0; }
+.management-nav-group > button strong { font-weight:650; font-size:.95rem; }
+.management-nav-group > button small { color:var(--ds-text-secondary); font-size:.8rem; overflow-wrap:anywhere; }
+.management-nav-group > button > svg { color:var(--ds-text-secondary); }
+.management-nav-group > button:is([aria-current="page"],[aria-current="location"]) { background:var(--ds-selected-surface, var(--surface-2)); border-radius:8px; }
+.management-nav-group > button:is([aria-current="page"],[aria-current="location"]) small { color:var(--ds-text-primary); }
+.management-nav-group > button:is([aria-current="page"],[aria-current="location"]) > svg:first-child { color:var(--ds-accent-text); }
+.management-nav-group > button:focus-visible,.management-back:focus-visible { outline:2px solid var(--ds-accent-text); outline-offset:2px; }
+.management-main { padding-bottom:0; min-width:0; }
+.management-main > [id] { scroll-margin-top:0; min-width:0; }
+.management-main > .classroom-settings-card:first-child { padding-top:0; }
+.management-main > .classroom-settings-card:last-child { border-bottom:0; }
+.management-main > .classroom-settings-danger:last-child { border:1px solid color-mix(in srgb,var(--ds-danger-text) 45%,transparent); padding:16px; }
+.management-data-section { container-name:management-roster; container-type:inline-size; }
+.management-data-section .student-manager,
+.management-data-section .student-roster,
+.management-data-section .student-page-heading,
+.management-data-section .student-table-v4,
+.management-data-section .student-row-actions,
+.management-data-section .student-search input { min-width:0; }
+.management-data-section .student-page-header { padding-inline:0; }
+.student-row-menu .student-compact-action { display:none; }
+@container management-roster (max-width: 920px) {
+  .student-page-header { flex-direction:column; align-items:stretch; gap:.75rem; }
+  .student-manager-header-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
+  .student-manager-header-actions .button { min-width:0; padding-inline:.4rem; white-space:normal; min-height:44px; }
+  .student-roster-toolbar { flex-direction:column; align-items:stretch; min-width:0; }
+  .student-search,.student-status-filter,.student-status-filter select { width:100%; min-width:0; }
+  .student-table-v4 .student-table-head-v3 { display:none; }
+  .student-table-v4 .student-table-row-v3 {
+    grid-template-columns:minmax(0,1fr) minmax(0,auto);
+    grid-template-areas:"identity actions" "class-name xp" "status status"; gap:.25rem .5rem; padding:12px 0;
+  }
+  .student-table-v4 .student-identity-v3 { grid-area:identity; }
+  .student-table-v4 .student-identity-copy strong,.student-table-v4 .student-email-line { white-space:normal; overflow-wrap:anywhere; }
+  .student-table-v4 .student-class-name-cell { grid-area:class-name; padding-left:0; min-width:0; }
+  .student-table-v4 .student-class-name-cell::before { content:"Nome de exibição"; display:block; color:var(--ds-text-secondary); font-size:.72rem; }
+  .student-table-v4 .student-display-name { padding-left:0; min-height:44px; max-width:100%; }
+  .student-table-v4 .student-display-name .student-edit-icon { opacity:1; }
+  .student-table-v4 .student-status-cell { grid-area:status; padding-left:0; min-width:0; }
+  .student-table-v4 .student-xp { grid-area:xp; align-self:center; justify-self:end; padding:0; }
+  .student-table-v4 .student-row-actions { grid-area:actions; align-self:start; }
+  .student-row-actions .student-direct-action { display:none; }
+  .student-row-menu .student-compact-action { display:block; }
+  .student-display-name-editor { flex-direction:column; align-items:stretch; min-width:0; }
+  .student-display-name-editor .input { width:100%; min-width:0; }
+  .student-row-menu { min-width:0; width:min(250px,calc(100cqw - 8px)); max-width:calc(100cqw - 8px); z-index:25; }
+  .student-row-menu button { white-space:normal; min-height:44px; }
+}
+@media (max-width:1199.98px) {
+  .management-layout { grid-template-columns:minmax(0,1fr); gap:0; }
+  .classroom-management-page[data-management-layout="compact"]:not([data-management-section="home"]) .management-sidebar { display:none; }
+  .management-heading { gap:.35rem; }
+  .management-save { width:100%; min-height:44px; }
+  .management-main > #classroom-settings-lifecycle > .button,
+  .management-main > .classroom-settings-danger > .button,
+  .management-main .classroom-delete-confirmation > .button { width:100%; max-width:none; justify-self:stretch; min-height:44px; }
+  .management-main .confirm-actions { display:grid; grid-template-columns:minmax(0,1fr); white-space:normal; }
+  .management-main .confirm-actions .button { width:100%; min-width:0; white-space:normal; }
+  .management-main .classroom-color-picker { display:grid; grid-template-columns:repeat(4,minmax(44px,1fr)); gap:.6rem; justify-items:center; max-width:22rem; }
+  .management-main .classroom-color-swatch { width:44px; height:44px; }
+  .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .management-main .classroom-icon-choice { min-width:0; min-height:58px; padding:.25rem; }
+  .management-main .classroom-icon-choice small { font-size:.72rem; overflow-wrap:anywhere; }
+  .management-main .classroom-status-summary { display:grid; grid-template-columns:1fr; gap:0; }
+  .management-main .classroom-status-summary > div { display:flex; justify-content:space-between; align-items:center; gap:.5rem; border:0; border-bottom:1px solid var(--ds-border); border-radius:0; background:transparent; padding:.75rem 0; }
+  .management-main .classroom-status-summary strong { margin:0; }
+  .management-main .classroom-delete-name { overflow-wrap:anywhere; white-space:normal; }
+  .management-main .classroom-page-header .button { min-height:44px; }
+}
+.app-topbar-actions .topbar-profile.topbar-profile-compact { border-color:transparent; box-shadow:none; background:transparent; }
+.app-topbar-actions .topbar-profile-compact .topbar-profile-avatar { width:2.125rem; height:2.125rem; }
+
+/* Compact management detail: one heading, preserve the global shell. */
+.classroom-management-page[data-management-layout="compact"]:not([data-management-section="home"]) { gap:.875rem; }
+.classroom-management-page[data-management-layout="compact"]:not([data-management-section="home"]) .management-heading { gap:.2rem; }
+.classroom-management-page[data-management-layout="compact"]:not([data-management-section="home"]) .management-heading p { font-size:.875rem; line-height:1.4; }
+.management-main > .management-data-section { gap:.75rem; padding-top:0; }
+.management-data-section .student-manager { gap:.75rem; }
+.management-data-section .student-page-header { padding:0; gap:.5rem; align-items:center; }
+.student-roster-count { color:var(--ds-text-secondary); font-size:.82rem; font-weight:500; }
+.management-data-section .student-manager-header-actions .button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; }
+.management-data-section .student-manager-header-actions .button svg { flex:none; }
+.management-data-section .student-roster { gap:.6rem; }
+.management-data-section .student-search { min-height:44px; }
+.management-data-section .student-status-filter select { box-sizing:border-box; height:44px; min-height:44px; }
+.management-data-section .student-edit-icon svg { display:block; }
+.management-main #classroom-settings-appearance { gap:0; }
+.management-main .classroom-settings-appearance {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; container-type:inline-size;
+}
+.management-main .classroom-settings-appearance > .field { grid-column:auto; }
+.management-main .classroom-settings-preview {
+  grid-row:auto; grid-column:auto; margin:0; min-height:64px; padding:.7rem .8rem; gap:.65rem;
+  background:transparent; border-radius:12px;
+}
+.management-main .classroom-settings-preview > div { min-width:0; }
+.management-main .classroom-settings-preview strong { overflow-wrap:anywhere; font-size:.95rem; line-height:1.35; }
+.management-main .classroom-settings-preview .classroom-appearance-preview-icon { width:44px; height:44px; }
+.management-main .appearance-field-title { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; flex-wrap:wrap; font-weight:650; }
+.management-main .appearance-field-title small { font-size:.8rem; font-weight:500; color:var(--ds-text-secondary); }
+.management-main .classroom-color-picker { display:grid; grid-template-columns:repeat(8,minmax(44px,1fr)); max-width:30rem; justify-items:center; gap:.4rem; }
+.management-main .classroom-color-swatch { width:44px; height:44px; }
+.management-main .classroom-settings-icon-picker { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; }
+.management-main .classroom-icon-choice {
+  position:relative; width:100%; min-width:0; min-height:64px; padding:.45rem .15rem; gap:.3rem;
+  border:1px solid var(--ds-border-subtle); border-radius:10px; background:transparent; color:var(--ds-text-secondary);
+  align-content:center; justify-items:center;
+}
+.management-main .classroom-icon-choice strong { display:grid; place-items:center; }
+.management-main .classroom-icon-choice small { color:inherit; font-size:.7rem; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
+.management-main .classroom-icon-choice.selected { border-color:var(--ds-accent-text); color:var(--ds-accent-text); background:color-mix(in srgb,var(--ds-accent) 9%,transparent); }
+.management-main .appearance-selected-mark { position:absolute; right:3px; top:3px; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; color:var(--ds-accent-text); }
+.management-main .classroom-icon-choice:focus-visible,.management-main .classroom-color-swatch:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+@container management-roster (max-width:920px) {
+  .management-data-section .student-page-header { align-items:stretch; gap:.4rem; }
+  .management-data-section .student-manager-header-actions .button { font-size:.875rem; }
+  .management-data-section .student-roster-toolbar { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:.4rem; }
+  .management-data-section .student-search { padding-inline:.6rem; }
+  .management-data-section .student-table-v4 .student-table-row-v3 {
+    grid-template-areas:"identity actions" "status xp" "class-name class-name";
+    gap:.2rem .5rem; padding:.65rem 0; min-height:0;
+  }
+  .management-data-section .student-table-v4 .student-status-cell { padding-left:0; align-self:center; }
+  .management-data-section .student-table-v4 .student-xp { padding:0; align-self:center; }
+  .management-data-section .student-table-v4 .student-badge { border:0; background:transparent; padding:.15rem 0; font-size:.8rem; }
+  .management-data-section .student-table-v4 .student-badge.is-active { color:var(--ds-accent-text); }
+  .management-data-section .student-table-v4 .student-class-name-cell.is-unset { display:none; }
+  .management-data-section .student-table-v4 .student-class-name-cell::before { content:none; }
+  .management-data-section .student-table-v4 .student-class-name-cell:not(.is-editing) .student-display-name::before { content:"Na Arena:"; color:var(--ds-text-secondary); font-size:.75rem; flex-shrink:0; }
+  .management-data-section .student-table-v4 .student-display-name { white-space:normal; padding:0; font-size:.82rem; }
+  .management-data-section .student-table-v4 .student-display-name > span:first-of-type { white-space:normal; overflow-wrap:anywhere; }
+  .management-data-section .student-table-v4 .student-class-name-cell.is-editing::before { content:"Nome de exibição"; display:block; }
+}
+@media(max-width:1199.98px) {
+  .management-main .classroom-color-picker { grid-template-columns:repeat(4,minmax(44px,1fr)); max-width:22rem; }
+}
+@media(max-width:359px) {
+  .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* Shared compact filters and sorting; independent accessible choice menus. */
+.student-roster-toolbar:has(> [data-status-filter]) {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:8px;
+}
+.student-roster-toolbar:has(> [data-status-filter]) .student-search { width:100%; min-width:0; min-height:44px; box-sizing:border-box; }
+.student-search > svg,.overview-search > span { flex:none; display:inline-flex; align-items:center; }
+/* Shared catalog rhythm — Teach journeys and activities. */
+.teach-catalog-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; min-width:0; }
+.teach-class-context { display:flex; align-items:center; gap:.5rem; min-width:0; margin:0; color:var(--ds-text-secondary); font-size:.875rem; line-height:1.4; }
+.teach-class-context svg,.teach-secondary-action svg { flex:none; }
+.teach-class-context span { overflow-wrap:anywhere; }
+.teach-catalog-actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.teach-catalog-header .teach-primary-action { min-height:44px; padding-inline:1.2rem; }
+.teach-catalog-header .teach-secondary-action { display:flex; align-items:center; justify-content:center; gap:.35rem; min-height:44px; font-size:.875rem; padding-inline:.7rem; }
+.teach-metric-group { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; padding:.85rem 0; background:var(--ds-surface-raised); border:1px solid var(--ds-border); border-radius:var(--radius-lg); }
+.teach-metric-group > div { display:flex; flex-direction:column-reverse; justify-content:center; align-items:center; gap:.25rem; min-width:0; padding:0 .4rem; text-align:center; }
+.teach-metric-group > div + div { border-inline-start:1px solid var(--ds-border); }
+.teach-metric-group dt { font-size:.75rem; color:var(--ds-text-secondary); overflow-wrap:anywhere; }
+.teach-metric-group dd { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.3rem; margin:0; min-width:0; }
+.teach-metric-group dd strong { font-size:clamp(1.1rem,2.5vw,1.5rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0; }
+.teach-metric-group dd svg { color:var(--ds-accent-text); flex:none; }
+.teach-catalog-search { display:flex; align-items:center; gap:.5rem; padding-inline:.7rem; flex:1 1 0; min-width:0; min-height:44px; border:1px solid var(--ds-border-control); border-radius:var(--control-radius,10px); background:var(--ds-surface-control); color:var(--ds-text-secondary); box-sizing:border-box; }
+.teach-catalog-search svg { flex:none; }
+.teach-catalog-search input { box-sizing:border-box; flex:1; width:100%; min-width:0; min-height:44px; padding:0; border:0; outline:none; background:transparent; color:var(--ds-text-primary); font:inherit; font-size:1rem; }
+.teach-catalog-search:focus-within { outline:2px solid var(--ds-focus); outline-offset:1px; }
+.activity-catalog-filters { align-items:center; }
+.activity-catalog-filters .activity-catalog-count { flex:1 1 100%; margin:0; }
+@media (max-width:640px) {
+  .teach-catalog-header { align-items:stretch; flex-direction:column; }
+  .teach-catalog-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; align-items:stretch; }
+  .teach-catalog-actions > .teach-primary-action { grid-column:1/-1; }
+  .teach-catalog-actions > div { align-items:stretch; }
+  .teach-catalog-actions > div > .teach-secondary-action,.teach-catalog-actions > .teach-secondary-action { width:100%; white-space:normal; }
+  .teach-catalog-header > .teach-primary-action { width:100%; }
+}
+
+.teach-activities-workspace > .panel { background:transparent; border:0; border-radius:0; padding:0; box-shadow:none; overflow:visible; }
+.teach-activities-workspace > .panel > .panel-heading { padding:0; border:0; margin-bottom:.65rem; }
+.teach-catalog-actions > div { min-width:0; }
+.teach-catalog-actions .button:focus-visible,.teach-catalog-header > button:focus-visible { outline:2px solid var(--ds-focus); outline-offset:2px; }
+
+/* Compact identity preview shares Signature surface and localized accent. */
+.management-main .classroom-settings-preview { background:var(--ds-surface-raised); border:1px solid var(--ds-border); border-top:3px solid var(--classroom-accent); }
+.management-main .classroom-settings-preview .classroom-appearance-preview-icon { background:color-mix(in srgb,var(--classroom-accent) 12%,var(--ds-surface-raised)); color:var(--classroom-accent); }
+
+/* Keep the activities empty state content away from its own border. */
+.teach-activities-workspace > .panel > .empty-state {
+  padding: 24px clamp(16px, 4vw, 24px);
+  min-width: 0;
+}
+.teach-activities-workspace > .panel > .empty-state > :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
+/* Navigation glyphs share the canonical modular pack. */
+.classroom-context-link > svg[data-interface-symbol] { flex: none; color: var(--ds-accent-text); }
+.general-settings-page .settings-heading > button,
+.activity-editor-footer button:has(> svg[data-interface-symbol]) { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+.activity-editor-footer button > svg[data-interface-symbol] { flex: none; }
+
+/* The sidebar and the document share the existing navigation and form state. */
+.management-sidebar { min-width:0; display:grid; gap:1rem; }
+@media (min-width:1200px) {
+  .classroom-management-page[data-management-layout="wide"] .management-sidebar {
+    position:sticky; top:88px; align-self:start; max-height:calc(100dvh - 108px); overflow-y:auto; padding:4px 6px 8px 2px;
+  }
+  .classroom-management-page[data-management-layout="wide"] .management-nav-group > button { min-height:44px; padding:.5rem; border-bottom:0; }
+  .classroom-management-page[data-management-layout="wide"] .management-nav-group > button > svg:last-child { visibility:hidden; }
+  .classroom-management-page[data-management-layout="wide"] .management-nav-group > button:hover { background:var(--ds-surface-subtle); border-radius:8px; }
+  .classroom-management-page[data-management-layout="wide"] .management-save { width:100%; min-height:44px; }
+  .classroom-management-page[data-management-layout="wide"] .management-main { gap:0; }
+  .classroom-management-page[data-management-layout="wide"] .management-main > [id] {
+    scroll-margin-top:96px; padding-block:24px; border-bottom:1px solid var(--ds-border-subtle);
+  }
+  .classroom-management-page[data-management-layout="wide"] .management-main > [id]:first-child { padding-top:0; }
+  .classroom-management-page[data-management-layout="wide"] .management-main > .classroom-settings-danger { padding:20px; margin-block-start:24px; border:1px solid color-mix(in srgb,var(--ds-danger-text) 45%,transparent); }
+  .management-section-title { margin:0 0 .5rem; font-size:var(--font-size-panel-title); }
+  .classroom-management-page[data-management-layout="wide"] .management-main .classroom-settings-icon-picker { grid-template-columns:repeat(8,minmax(0,1fr)); }
+}
+
+/* Management is a secondary contextual action, not a pedagogical tab. */
+.classroom-section-manage { display:none; }
+@media (min-width:1200px) {
+  .classroom-workspace .classroom-section-manage {
+    display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+    margin-inline-start:auto; flex:0 0 auto; min-height:44px; padding:.5rem .875rem;
+    border:1px solid var(--ds-border); border-radius:var(--radius-md);
+    background:transparent; color:var(--ds-text-secondary); font:inherit; cursor:pointer;
+    transition:background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+  }
+  .classroom-section-manage strong { font-size:var(--font-size-xs); font-weight:var(--font-semibold); }
+  .classroom-section-manage svg { flex:none; }
+  .classroom-section-manage:focus-visible { outline:2px solid var(--ds-focus); outline-offset:-2px; }
+  @media (hover:hover) and (pointer:fine) {
+    .classroom-section-manage:hover { background:var(--ds-surface-subtle); color:var(--ds-accent-text); border-color:var(--ds-accent-text); }
+  }
+  .classroom-section-manage:active { background:var(--ds-selected-surface); }
+}
+@media (prefers-reduced-motion:reduce) { .classroom-section-manage { transition:none; } }
+
+/* C4.3 Open Workspace — desktop only. One gutter, no decorative outer card.
+   The ambient field belongs to the page, not to an opaque nested surface. */
+@media (min-width:1200px) {
+  .app-shell-no-sidebar .content:has(> .classroom-workspace) {
+    padding-block-start:var(--space-2);
+    background-image:radial-gradient(ellipse 56% 100% at 28% 0%,
+      color-mix(in srgb,var(--theme-accent) 8%,transparent) 0%,
+      color-mix(in srgb,var(--theme-accent) 3%,transparent) 30%,
+      transparent 65%);
+    background-repeat:no-repeat;
+    background-size:100% 34rem;
+  }
+  html[data-theme="dark"] .app-shell-no-sidebar .content:has(> .classroom-workspace) {
+    background-image:radial-gradient(ellipse 56% 100% at 28% 0%,
+      color-mix(in srgb,var(--theme-accent) 11%,transparent) 0%,
+      color-mix(in srgb,var(--theme-accent) 4%,transparent) 30%,
+      transparent 65%);
+  }
+  .app-shell-no-sidebar .content > .classroom-workspace {
+    --classroom-content-gutter:0px;
+    --classroom-content-gutter-block:var(--space-5);
+    border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible;
+  }
+  .classroom-workspace .classroom-section-nav {
+    margin:0; padding-inline:var(--classroom-content-gutter);
+    border-bottom:1px solid var(--ds-border-subtle);
+  }
+}
+
+
+/* Tab semantics: inactive targets exist for aria-controls but never occupy layout. */
+.classroom-workspace > [role="tabpanel"][hidden] { display:none; }
+.classroom-workspace > [role="tabpanel"]:focus-visible {
+  outline:2px solid var(--ds-focus); outline-offset:2px;
+}
+
+/* I05.3: disabled native editor interaction while an independent write is pending. */
+.activity-editor-interaction{margin:0;min-inline-size:0}
+.activity-flow-error{display:grid;gap:var(--space-2);justify-items:start}
+.activity-flow-error .button{min-height:44px}
+.question-preview-card .icon-button{min-width:44px;min-height:44px;flex-shrink:0}

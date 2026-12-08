@@ -44,13 +44,18 @@ public class SubmissionProcessEvidenceService {
 
     @Transactional
     public void recordPaste(UUID activityId, UUID submissionId, UUID itemId, int characterCount) {
-        ActivitySubmission submission = requireSubmission(activityId, submissionId);
-        if (!submission.isEditable()) {
+        ActivitySubmission submission = submissionRepository.findLocked(submissionId)
+                .filter(s -> s.getActivity().getId().equals(activityId))
+                .orElseThrow(() -> new ResourceNotFoundException("Entrega não encontrada."));
+        if (!submission.isEditable() || (submission.getDeadlineAt() != null
+                && !Instant.now().isBefore(submission.getDeadlineAt()))) {
             throw new IllegalStateException("A entrega não está mais editável.");
         }
         SubmissionItem item = itemId == null ? null : itemRepository
                 .findByIdAndSubmissionId(itemId, submissionId)
                 .orElse(null);
+        if (itemId != null && item == null && itemRepository.existsById(itemId))
+            throw new ResourceNotFoundException("Item de entrega não encontrado.");
         Map<String, Object> metadata = Map.of("characterCount", Math.max(0, characterCount));
         eventRepository.save(new SubmissionProcessEvent(
                 submission, item, SubmissionProcessEventType.PASTE, encode(metadata), Instant.now()

@@ -7,14 +7,25 @@ test("student mobile account/settings has one navigation entry and reflows witho
   await page.goto("/learn/profile"); // legacy link keeps working
   await expect(page).toHaveURL(/\/learn\/conta$/);
   await expect(page.getByRole("heading", { name: "Minha conta", level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Abrir navegação" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Configurações e perfil" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Abrir navegação" }).click();
-  const nav = page.getByRole("navigation", { name: "Navegação de estudos no celular" });
-  await expect(nav.getByRole("link", { name: "Minha conta" })).toHaveCount(1);
-  await expect(nav.getByRole("link", { name: "Configurações" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Fechar navegação" }).click();
-  await expect(nav).toHaveCount(0);
+  const account = page.getByRole("banner").getByRole("link", { name: "Minha conta", exact: true });
+  await expect(account).toBeVisible();
+  await expect(account).toHaveAttribute("aria-current", "page");
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await expect(nav.getByRole("link", { name: "Minha conta" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Abrir navegação" })).toHaveCount(0);
+  for (const name of ["Início", "Jornadas", "Arena", "Conquistas"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  const geometry = await nav.evaluate(el => ({
+    bottom: el.getBoundingClientRect().bottom,
+    viewport: window.innerHeight,
+    fixed: getComputedStyle(el).position,
+    heights: Array.from(el.querySelectorAll("a"), a => a.getBoundingClientRect().height),
+  }));
+  expect(geometry.fixed).toBe("fixed");
+  expect(Math.abs(geometry.bottom - geometry.viewport)).toBeLessThanOrEqual(2);
+  expect(Math.min(...geometry.heights)).toBeGreaterThanOrEqual(48);
   await expect(page.getByText("Tamanho do conteúdo", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Tema da interface")).toBeVisible();
   const metrics = await page.evaluate(() => ({

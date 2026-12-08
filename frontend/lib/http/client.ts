@@ -18,9 +18,27 @@ function fallbackMessage(value: ApiRequestOptions["errorMessage"], status: numbe
   return value ?? `Falha na API (${status}).`;
 }
 
+function nonBlankString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 async function readErrorBody(response: Response): Promise<ApiErrorBody | undefined> {
   try {
-    return (await response.json()) as ApiErrorBody;
+    const raw: unknown = await response.json();
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+    const body = raw as Record<string, unknown>;
+    const fieldValues = body.fields;
+    const fields =
+      typeof fieldValues === "object" && fieldValues !== null && !Array.isArray(fieldValues)
+        ? Object.fromEntries(
+            Object.entries(fieldValues).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === "string" &&
+                !["__proto__", "constructor", "prototype"].includes(entry[0]),
+            ),
+          )
+        : undefined;
+    return { message: nonBlankString(body.message), detail: nonBlankString(body.detail), fields };
   } catch {
     return undefined;
   }

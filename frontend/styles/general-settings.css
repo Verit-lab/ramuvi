@@ -1,0 +1,116 @@
+/* Continuous settings page. Equal section widths; bounded internal controls. */
+.general-settings-page .classroom-settings-main {
+  align-items: stretch;
+  min-width: 0;
+}
+.general-settings-page .classroom-settings-main > section {
+  display: grid;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 14px;
+  padding: 28px 0 32px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+}
+.general-settings-page .classroom-settings-main > section:first-child { padding-top: 4px; }
+.general-settings-page .classroom-settings-main > section:last-child { border-bottom: 0; }
+.general-settings-page .settings-section-heading { padding: 0; }
+.general-settings-page .settings-section-heading h3 { margin: 0 0 5px; font-size: var(--font-size-panel-title); }
+.general-settings-page .settings-content-panel {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 22px;
+  border: 1px solid var(--ds-border);
+  border-radius: 16px;
+  box-shadow: none;
+  background: var(--ds-surface);
+}
+.general-settings-page .classroom-settings-navigation-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.general-settings-page .classroom-settings-navigation-link svg { flex: 0 0 auto; }
+.general-settings-page .teacher-profile-card { min-height: 0; gap: 16px; overflow-wrap: anywhere; }
+.general-settings-page .teacher-profile-avatar { width: 56px; height: 56px; border-radius: 50%; }
+.general-settings-page .teacher-profile-card small { margin-top: 4px; font-size: var(--font-size-xs); }
+.general-settings-page .teacher-session-settings { display: grid; gap: 10px; }
+.general-settings-page .teacher-session-settings .field { overflow-wrap: anywhere; max-width: 34rem; width: 100%; min-width: 0; }
+.general-settings-page .teacher-session-settings select { width: 100%; max-width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+.general-settings-page .settings-theme-note { margin-top: 8px; font-size: var(--font-size-xs); }
+.general-settings-page .theme-choice-grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 220px),1fr));
+  gap: 12px;
+}
+.general-settings-page .theme-choice { min-height: 76px; grid-template-columns: 72px minmax(0,1fr) 20px; }
+.general-settings-page .theme-choice-copy small { font-size: var(--font-size-xs); }
+.general-settings-page .theme-choice-check { display: grid; place-items: center; }
+.general-settings-page .integration-settings-grid {
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 16px;
+  padding: 0 22px;
+}
+.general-settings-page .integration-provider-card {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  background: transparent;
+  padding: 18px 0;
+  gap: 10px;
+  min-width: 0;
+}
+.general-settings-page .integration-provider-card:last-of-type { border-bottom: 0; }
+.general-settings-page .integration-provider-head { grid-template-columns: 44px minmax(0,1fr) auto; }
+.general-settings-page .integration-provider-head strong { font-size: var(--font-size-md); }
+.general-settings-page .integration-provider-head small,
+.general-settings-page .integration-provider-meta small { font-size: var(--font-size-xs); }
+.general-settings-page .integration-provider-icon { width: 44px; height: 44px; color: var(--ds-accent-text); }
+.general-settings-page .integration-provider-meta, .general-settings-page .integration-provider-actions { min-width: 0; overflow-wrap: anywhere; }
+.general-settings-page .integration-provider-error { overflow-wrap: anywhere; }
+.general-settings-page .backup-card { grid-template-columns: 44px minmax(0,1fr) auto; gap: 14px; }
+.general-settings-page .backup-card:first-child { padding-top: 0; }
+.general-settings-page .backup-card:last-child { padding-bottom: 0; }
+.general-settings-page .backup-card h4 { font-size: var(--font-size-md); margin: 0 0 5px; }
+.general-settings-page .backup-card p { font-size: var(--font-size-xs); }
+.general-settings-page .backup-card .button, .general-settings-page .settings-health-heading .button { min-height: 44px; }
+.general-settings-page .file-button { position: relative; }
+.general-settings-page .file-button input { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.general-settings-page .file-button:focus-within { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
+.general-settings-page .settings-data-stack { display: grid; gap: 14px; min-width: 0; }
+.general-settings-page .settings-health-heading { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: center; }
+.general-settings-page .settings-health-heading > div { min-width: 0; }
+.general-settings-page .settings-health-heading small { display: block; margin-top: 4px; }
+.general-settings-page .settings-health-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); margin: 20px 0; gap: 12px; }
+.general-settings-page .settings-health-grid > div { border: 1px solid var(--ds-border-subtle); border-radius: 10px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.general-settings-page .settings-health-grid dt, .general-settings-page .settings-content-panel > small { font-size: var(--font-size-xs); color: var(--ds-text-secondary); }
+.general-settings-page .settings-health-grid dd { margin: 6px 0 0; font-weight: 600; }
+@media(max-width: 680px) {
+  .general-settings-page .settings-content-panel { padding: 16px; }
+  .general-settings-page .integration-settings-grid { padding-inline: 16px; }
+  .general-settings-page .integration-provider-head { grid-template-columns: 44px minmax(0,1fr); }
+  .general-settings-page .integration-provider-head > :last-child { grid-column: 2; justify-self: start; }
+  .general-settings-page .backup-card { grid-template-columns: 44px minmax(0,1fr); }
+  .general-settings-page .backup-card > .button { grid-column: 1/-1; justify-self: stretch; }
+  .general-settings-page .classroom-settings-main > section { padding-block: 24px; }
+  .general-settings-page .classroom-settings-main > section:first-child { padding-top: 4px; }
+}
+
+/* I6.2 — recovery controls share existing tokens and remain readable on small screens. */
+.general-settings-page .settings-retry{justify-self:start;min-height:44px;max-width:100%;white-space:normal}
+.general-settings-page .settings-recovery,.general-settings-page .integration-provider-error{display:grid;gap:10px;min-width:0;justify-items:start}
+.general-settings-page .integration-provider-error{padding-block:12px}
+.general-settings-page .integration-provider-error p,.general-settings-page .settings-recovery p{margin:0;overflow-wrap:anywhere}
+.general-settings-page .integration-settings-grid button{min-height:44px;max-width:100%;white-space:normal}
+.general-settings-page :is(.settings-content-panel,.integration-settings-grid) :is(button,select):focus-visible{outline:2px solid var(--ds-focus);outline-offset:2px}
+@media(max-width:680px){
+  .general-settings-page .settings-content-panel,.general-settings-page .integration-settings-grid{padding-inline:0;border-inline:0;border-radius:0;background:transparent}
+  .general-settings-page .settings-retry,.general-settings-page .integration-provider-error button,.general-settings-page .settings-recovery button{width:100%}
+  .general-settings-page .settings-health-grid{gap:0 14px}
+  .general-settings-page .settings-health-grid>div{padding:12px 0;border:0;border-bottom:1px solid var(--ds-border-subtle);border-radius:0}
+}

@@ -124,14 +124,10 @@ public class SessionJoinController {
             @Valid @RequestBody QuizAnswerRequest request
     ) {
         SessionJoinService.PublicSessionView session = joinService.lookup(code);
-        SessionParticipant participant = joinService.validateParticipantToken(
-                session.sessionId(),
-                request.token()
-        );
-        return quizService.answer(
+        return quizService.answerAuthenticated(
                 session.sessionId(),
                 roundId,
-                participant.getId(),
+                request.token(),
                 request.answer()
         );
     }

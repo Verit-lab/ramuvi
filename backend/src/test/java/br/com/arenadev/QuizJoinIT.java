@@ -16,6 +16,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Duration;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -43,6 +47,8 @@ class QuizJoinIT {
     @Autowired private SessionJoinService joinService;
     @Autowired private ActivityService activityService;
     @Autowired private QuizService quizService;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
     void participantAnswersThroughPublicJoinRouteWithoutTeacherSessionOrCsrf() throws Exception {
@@ -80,8 +86,48 @@ class QuizJoinIT {
                 """
         );
 
-        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(send("/api/join/" + scenario.code() + "/quiz/" + UUID.randomUUID() + "/answer",
+                answer("invalid-participant-token", "a")).statusCode()).isEqualTo(403);
         assertThat(quizService.state(scenario.sessionId()).round().totalAnswers()).isZero();
+    }
+
+    @Test
+    void quizRejectsForeignReleasedAndConcurrentRevokedCredentials() throws Exception {
+        Scenario scenario = scenario();
+        Scenario foreign = scenario();
+        var round = quizService.prepare(scenario.sessionId(), scenario.questionId()).round();
+        quizService.open(scenario.sessionId(), round.id());
+        String route = "/api/join/" + scenario.code() + "/quiz/" + round.id() + "/answer";
+        var access = joinService.join(scenario.code(), scenario.registration(), false).access();
+        var other = joinService.join(foreign.code(), foreign.registration(), false).access();
+        assertThat(send(route, answer(other.token(), "a")).statusCode()).isEqualTo(403);
+        joinService.releaseDevice(scenario.sessionId(), access.participantId());
+        assertThat(send(route, answer(access.token(), "a")).statusCode()).isEqualTo(403);
+        assertThat(quizService.state(scenario.sessionId()).round().totalAnswers()).isZero();
+
+        var replacement = joinService.join(scenario.code(), scenario.registration(), false).access();
+        assertThat(send(route, answer(replacement.token(), "a")).statusCode()).isEqualTo(200);
+        assertThat(send(route, answer(replacement.token(), "a")).statusCode()).isEqualTo(200);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertThat(jdbc.update("""
+                    update enrollments set active=false
+                    where student_id=(select student_id from session_participants where id=?)
+                      and classroom_id=(select classroom_id from class_sessions where id=?)
+                    """, replacement.participantId(), scenario.sessionId())).isEqualTo(1);
+            try {
+                assertThat(send(route, answer(replacement.token(), "b")).statusCode()).isEqualTo(409);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(send(route, answer(replacement.token(), "b")).statusCode()).isEqualTo(403);
+        assertThat(quizService.participantState(scenario.sessionId(), replacement.participantId()).answer()).isEqualTo("a");
+        assertThat(quizService.state(scenario.sessionId()).round().totalAnswers()).isEqualTo(1);
+    }
+
+    private String answer(String token, String option) {
+        return "{\"token\":\"" + token + "\",\"answer\":\"" + option + "\"}";
     }
 
     private Scenario scenario() {
@@ -129,6 +175,7 @@ class QuizJoinIT {
 
     private HttpResponse<String> send(String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();

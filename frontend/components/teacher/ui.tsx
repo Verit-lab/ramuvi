@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { DialogCloseButton } from "@/components/ui";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
@@ -6,12 +6,14 @@ import type { Student } from "@/lib/types";
 
 // Small building blocks shared by the teacher screens (moved out of ArenaApp.tsx).
 
-export function Modal({ open, title, subtitle, size = "medium", bodyClassName, onClose, children }: {
+export function Modal({ open, title, subtitle, size = "medium", bodyClassName, onClose, children, initialFocusRef, busy = false }: {
   open: boolean;
   title: string;
   subtitle?: string;
   size?: "medium" | "large";
   bodyClassName?: string;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  busy?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -19,15 +21,15 @@ export function Modal({ open, title, subtitle, size = "medium", bodyClassName, o
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   useBodyScrollLock(open);
-  useModalKeyboard(open, onClose, modalRef, closeRef);
+  useModalKeyboard(open, () => { if (!busy) onClose(); }, modalRef, initialFocusRef ?? closeRef);
 
   if (!open) return null;
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (!busy && event.currentTarget === event.target) onClose(); }}>
       <section ref={modalRef} className={`modal-card ${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="modal-header">
           <div><h2 id={titleId}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-          <DialogCloseButton ref={closeRef} label={`Fechar ${title.toLocaleLowerCase("pt-BR")}`} onClick={onClose} />
+          <DialogCloseButton ref={closeRef} label={`Fechar ${title.toLocaleLowerCase("pt-BR")}`} onClick={onClose} disabled={busy} />
         </header>
         <div className={bodyClassName ? `modal-body ${bodyClassName}` : "modal-body"}>{children}</div>
       </section>

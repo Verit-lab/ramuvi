@@ -40,3 +40,11 @@ test("no artificial XP is inferred from conduction events", () => {
   assert.equal(rows[0].kind, "actions");
   assert.equal(filterClassroomHistory(rows, "xp", "").length, 0);
 });
+
+test("known internal tokens are translated without rewriting persisted history", () => {
+  const rows=mergeClassroomHistory([{...xp[0],category:"COLLABORATION"}],[{...action[0],summary:"Sorteio encerrado: CONFIRMED"}],new Map());
+  assert.equal(rows.find(r=>r.kind==="xp")?.category,"Colaboração");
+  assert.equal(rows.find(r=>r.kind==="actions")?.title,"Sorteio encerrado: Participação confirmada");
+  assert.equal(filterClassroomHistory(rows,"all","CONFIRMED").length,1);
+  assert.equal(filterClassroomHistory(rows,"xp","COLLABORATION").length,1);
+});

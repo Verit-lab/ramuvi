@@ -1,3 +1,4 @@
+import { apiRequest } from "./http/client";
 import {
   fetchClassroomLinks,
   fetchIntegrationConnections,
@@ -65,13 +66,19 @@ export type ClassroomIntegrationSummary = {
 export async function fetchClassroomIntegrationSummary(
   classroomId: string,
 ): Promise<ClassroomIntegrationSummary> {
-  const response = await fetch(`/api/integrations/classrooms/${classroomId}/summary`, {
-    credentials: "include",
-  });
+  return apiRequest<ClassroomIntegrationSummary>(
+    `/api/integrations/classrooms/${encodeURIComponent(classroomId)}/summary`,
+    undefined,
+    { errorMessage: (status) => `Falha ao consultar integração da turma (${status}).` },
+  );
+}
 
-  if (!response.ok) {
-    throw new Error(`Falha ao consultar integração da turma (${response.status}).`);
-  }
 
-  return (await response.json()) as ClassroomIntegrationSummary;
+/** Attention takes precedence when healthy and unhealthy links coexist. */
+export function classroomIntegrationCompactState(loading: boolean, summary: ClassroomIntegrationSummary | null) {
+  if (loading) return "loading" as const;
+  if (!summary) return "unverified" as const;
+  if (!summary.integrations.length) return "empty" as const;
+  if (summary.integrations.some(item => item.connectionStatus !== "ACTIVE")) return "attention" as const;
+  return "linked" as const;
 }

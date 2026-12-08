@@ -21,7 +21,7 @@ class StudentOidcSessionProfileTest {
         var accounts = mock(StudentAccountService.class);
         when(accounts.findActiveVerifiedOidcAccount(eq(issuer), eq("subject-1")))
                 .thenReturn(Optional.of(new StudentAccountService.AccountView(accountId, null)));
-        return new StudentOidcAccountController(accounts, mock(ClientRegistrationRepository.class));
+        return new StudentOidcAccountController(accounts, mock(ClientRegistrationRepository.class), mock(org.springframework.beans.factory.ObjectProvider.class));
     }
 
     private OidcUser principal(String issuer, boolean verified) {

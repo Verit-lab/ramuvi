@@ -15,7 +15,7 @@ test("join exposes explicit reconnect instead of relying only on backoff", () =>
 
 test("join states that offline shell is not domain truth", () => {
   assert.match(join, /A interface continua disponível/);
-  assert.match(join, /estado da aula dependem do servidor/);
+  assert.match(join, /estado da sessão dependem do servidor/);
   assert.match(join, /navigator\.onLine/);
 });
 

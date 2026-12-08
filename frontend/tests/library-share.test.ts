@@ -118,7 +118,7 @@ test("UI: Compartilhar é ação própria, sem XP, e a página pública é noind
   assert.match(workspace, /Adicionar a uma Jornada/);
   assert.match(workspace, />Compartilhar</);
   const panel = read("components/LibrarySharePanel.tsx");
-  assert.match(panel, /Não adiciona à Jornada nem apresenta na aula/);
+  assert.match(panel, /Não adiciona à Jornada nem libera na aba Materiais da Arena/);
   assert.doesNotMatch(panel + read("components/library/SharedMaterialPage.tsx"), /score-api|scoreEvents|awardXp|recordPresence/);
   const page = read("app/learn/library/shared/page.tsx");
   assert.match(page, /index: false/);

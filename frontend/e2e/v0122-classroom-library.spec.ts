@@ -1,4 +1,10 @@
 import { expect, request, test, type APIRequestContext, type APIResponse, type Page } from "./fixtures";
+import { emptyLiveStageState } from "../lib/live-stage-api";
+import { emptyPublicRankingState } from "../lib/ranking-api";
+import { emptyWordCloudParticipantState } from "../lib/word-cloud-api";
+import { emptyPollParticipantState } from "../lib/poll-api";
+import { emptyQuizParticipantState } from "../lib/quiz-api";
+import { emptyLearningCheckParticipantState } from "../lib/learning-check-api";
 
 /**
  * v0.12.2 (ADR-0076) against a REAL backend with APP_CLASSROOM_HUB_ENABLED and
@@ -79,6 +85,9 @@ test.describe("I1 — central da turma", () => {
     await page.getByTestId("hub-start").click();
     await expect(page.getByRole("button", { name: `Voltar para a turma ${name}` })).toBeVisible({ timeout: 15_000 });
 
+    // This scenario verifies a complete live connection before navigating away.
+    // A rapid departure while CONNECTING intentionally cancels the handshake.
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online", { timeout: 15_000 });
     await page.getByRole("button", { name: `Voltar para a turma ${name}` }).click();
     await expect(hub.getByTestId("classroom-hub-primary")).toHaveAttribute("data-state", "resume");
     await expect(hub).toContainText("Aula 1 E2E");
@@ -100,6 +109,9 @@ test.describe("I1 — central da turma", () => {
     await dialog.getByRole("textbox").fill("Aula 2 E2E");
     await page.getByTestId("hub-switch-confirm").click();
     await expect(page.getByRole("button", { name: `Voltar para a turma ${name}` })).toBeVisible({ timeout: 15_000 });
+    // This scenario verifies a complete live connection before navigating away.
+    // A rapid departure while CONNECTING intentionally cancels the handshake.
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online", { timeout: 15_000 });
     await page.getByRole("button", { name: `Voltar para a turma ${name}` }).click();
     await expect(hub).toContainText("Aula 2 E2E");
     await expect(page.getByTestId("hub-history")).toContainText("Aula 1 E2E");
@@ -140,7 +152,8 @@ test.describe("I3a — compartilhar e prévia pública", () => {
     await expect(page.getByRole("menuitem", { name: "Adicionar a uma Jornada" })).toBeVisible();
     await page.getByTestId("library-share-open").click();
     const dialog = page.getByTestId("library-share-dialog");
-    await expect(dialog).toContainText("Não adiciona à Jornada nem apresenta na aula");
+    await expect(dialog).toContainText("Não adiciona à Jornada nem libera na aba Materiais da Arena");
+    await expect(dialog).toContainText("Não revela quem abriu ou salvou");
     await dialog.getByLabel(/Somente visualizar/).check();
     await page.getByTestId("library-share-create").click();
     const link = await page.getByTestId("library-share-link").inputValue();
@@ -265,6 +278,69 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByTestId("my-library-empty")).toBeVisible();
   });
 
+  test("I4c: catálogo e leitura divididos, busca, retry e troca de material sem conteúdo obsoleto", async ({ page }) => {
+    await mockStudent(page, { liveMemberJoin: false, personalLibrary: true });
+    const summary = (id: string, title: string) => ({
+      id, title, summary: id === "sql" ? "Consultas SQL !972efa96-1a1a-4c99-bc3e-108135b83103.webp <aside>Banco de dados</aside>" : null, format: "MARKDOWN", revision: 2,
+      externalReference: false, savedAt: "2026-11-20T12:00:00Z", updatedAt: "2026-11-20T12:00:00Z",
+    });
+    const items = [summary("sql", "Consultas SQL"), summary("redes", "Redes")];
+    await page.route("**/api/student-account/library/items", route => route.fulfill({ json: items }));
+    let sqlRequests = 0;
+    let releaseFirst!: () => void;
+    const delayed = new Promise<void>(resolve => { releaseFirst = resolve; });
+    const content = (id: string, body: string) => ({
+      ...items.find(item => item.id === id), body, sourceUrl: null, sourceLabel: null, copyProtected: false,
+    });
+    await page.route("**/api/student-account/library/items/sql", async route => {
+      sqlRequests++;
+      if (sqlRequests === 1) { await delayed; await route.fulfill({ json: content("sql", "Material anterior") }).catch(() => undefined); }
+      else if (sqlRequests === 2) await route.fulfill({ status: 404, json: { message: "Material temporariamente indisponível" } });
+      else await route.fulfill({ json: content("sql", "# Consultas\n\n| Coluna 1 | Coluna 2 | Coluna 3 | Coluna 4 |\n| --- | --- | --- | --- |\n| A | B | C | D |\n\n```sql\nSELECT " + "campo_muito_longo_".repeat(20) + " FROM tabela;\n```") });
+    });
+    await page.route("**/api/student-account/library/items/redes", route => route.fulfill({ json: content("redes", "Conteúdo de redes") }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/learn/library");
+    const catalogue = page.getByRole("region", { name: "Materiais salvos" });
+    const reader = page.getByRole("region", { name: "Leitura do material" });
+    const search = page.getByRole("searchbox", { name: "Buscar material" });
+    await expect(catalogue.getByText("Banco de dados",{exact:true})).toBeVisible();
+    await expect(catalogue.getByText(/972efa96|<aside>/)).toHaveCount(0);
+    await search.fill("banco");
+    await expect(catalogue.getByRole("link", { name: "Consultas SQL" })).toBeVisible();
+    await expect(catalogue.getByRole("link", { name: "Redes" })).toHaveCount(0);
+    await search.fill("");
+    try {
+      await catalogue.getByRole("link", { name: "Consultas SQL" }).click();
+      await expect.poll(() => sqlRequests).toBe(1);
+      await catalogue.getByRole("link", { name: "Redes" }).click();
+      await expect(reader.getByTestId("library-material")).toContainText("Conteúdo de redes");
+      releaseFirst();
+      await expect(reader.getByTestId("library-material")).not.toContainText("Material anterior");
+      await expect(page).toHaveURL(/\/learn\/library$/);
+      await expect(catalogue.getByRole("link", { name: "Redes" })).toHaveAttribute("aria-current", "true");
+      await catalogue.getByRole("link", { name: "Consultas SQL" }).click();
+      await expect(reader.getByRole("alert")).toContainText("temporariamente indisponível");
+      await expect(reader.getByTestId("library-material")).toHaveCount(0);
+      await reader.getByRole("button", { name: "Tentar novamente" }).click();
+      await expect(reader.getByRole("region", { name: "Bloco de código" })).toBeVisible();
+      await expect(reader.getByTestId("library-material").getByText("Banco de dados",{exact:true})).toBeVisible();
+      await expect(reader.getByTestId("library-material").getByText(/972efa96|<aside>/)).toHaveCount(0);
+      await expect(reader.getByRole("region", { name: "Tabela do material com rolagem horizontal" })).toBeVisible();
+      for (const width of [1440, 1024, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(reader.getByTestId("library-material")).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+      }
+      await expect(catalogue).toBeHidden();
+      await reader.getByRole("link", { name: "← Minha Biblioteca" }).click();
+      await expect(catalogue).toBeVisible();
+      await expect(catalogue.getByRole("link", { name: "Consultas SQL" })).toBeFocused();
+      await page.goto("/learn/library/redes");
+      await expect(page.getByTestId("library-material")).toContainText("Conteúdo de redes");
+    } finally { releaseFirst(); }
+  });
+
   test("link SAVE sem conta pede login e não mostra o conteúdo", async ({ page }) => {
     await page.route("**/api/library/shares/preview", (route) => route.fulfill({
       status: 401, json: { status: 401, code: "ACCOUNT_REQUIRED", message: "Entre com sua conta de estudante para abrir e salvar este material." },
@@ -275,7 +351,8 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
     await expect(page.getByTestId("library-material")).toHaveCount(0);
   });
 
-  test("membro vê a aula ao vivo e entra sem digitar código", async ({ page }) => {
+  test("LEARN03: membro vê a sessão da Arena e entra sem digitar código", async ({ page }) => {
+    await page.route("**/api/student-account/classrooms", route => route.fulfill({json:[]}));
     await page.route("**/api/student-account/session", (route) => route.fulfill({ json: { ...session, studentId: "55555555-5555-4555-8555-555555555555" } }));
     await page.route("**/api/student-account/capabilities", (route) => route.fulfill({ json: { liveMemberJoin: true, personalLibrary: true } }));
     await page.route("**/api/student-account/study/journeys", (route) => route.fulfill({ json: [] }));
@@ -293,15 +370,69 @@ test.describe("I2/I3b — aluno com conta (endpoints de conta simulados)", () =>
         present: true, expiresAt: "2099-01-01T00:00:00Z", profileComplete: true,
       } });
     });
-    await page.route("**/api/join/ABC234**", (route) => route.fulfill({ status: 404, json: { message: "fim do teste" } }));
+    let guestCalls = 0;
+    await page.route("**/api/join/ABC234**", route => { guestCalls++; return route.fulfill({ status: 404 }); });
+    await page.route("**/api/join/ABC234/lesson-materials", route => route.fulfill({json:[]}));
+    await page.routeWebSocket(/\/ws\/sessions?\//, ws => {
+      ws.onMessage(raw => {
+        const msg=JSON.parse(String(raw));
+        const id="66666666-6666-4666-8666-666666666666";
+        const event=(type:string,payload:unknown={})=>JSON.stringify({type,sessionId:id,occurredAt:new Date().toISOString(),payload});
+        if (msg.type === "AUTH_PARTICIPANT") {
+          expect(msg.token).toBe("participant-token");
+          ws.send(event("RUNTIME_SNAPSHOT",{stage:emptyLiveStageState(id),buzzer:{status:"IDLE",presses:[]},timer:{timer:null},wordCloud:{round:null},poll:{round:null},quiz:{round:null},boss:null,ranking:emptyPublicRankingState(id),buzzerParticipant:{roundId:null,position:null},wordCloudParticipant:emptyWordCloudParticipantState(),pollParticipant:emptyPollParticipantState(),quizParticipant:emptyQuizParticipantState(),learningCheckParticipant:emptyLearningCheckParticipantState()}));
+          ws.send(event("AUTH_OK"));
+        }
+        if (msg.type === "PING") ws.send(JSON.stringify({type:"PONG"}));
+      });
+    });
     await page.route("**/api/auth/csrf", (route) => route.fulfill({ json: { token: "csrf-e2e" } }));
     await page.goto("/learn");
     const live = page.getByTestId("member-live");
     await expect(live).toContainText("Turma do membro");
     await expect(live).toContainText("não precisa digitar o código");
     await live.getByTestId("member-live-enter").click();
-    await expect(page).toHaveURL(/\/join\?code=ABC234/);
+    await expect(page).toHaveURL(/\/learn\/live\/66666666-6666-4666-8666-666666666666/);
+    await expect(page.getByRole("heading", {name:"Aluna",exact:true})).toBeVisible();
+    await page.setViewportSize({width:1440,height:900});
+    await expect(page.getByRole("navigation", { name: "Navegação de estudos", exact: true })).toBeVisible();
     expect(joinBody).toBe("{}");
-    expect(await page.evaluate(() => sessionStorage.getItem("arena-dev-student:ABC234"))).toContain("participant-token");
+    expect(await page.evaluate(() => sessionStorage.getItem("arena-dev-student:ABC234"))).toBeNull();
+    await expect(page.getByText("Conectado", {exact:true})).toBeVisible();
+    for (const width of [320,390,768,1440,1920]) {
+      await page.setViewportSize({width,height:900});
+      await expectNoHorizontalOverflow(page);
+      const navigation=page.getByRole("navigation",{name:width<=820?"Navegação principal":"Navegação de estudos",exact:true});
+      await expect(navigation).toBeVisible();
+      await expect(navigation.getByRole("link",{name:"Arena",exact:true})).toHaveAttribute("aria-current","page");
+      await page.getByRole("button",{name:"Modo foco",exact:true}).click();
+      await expect(navigation).toBeHidden();
+      await page.getByRole("button",{name:"Sair do modo foco",exact:true}).click();
+      await expect(navigation).toBeVisible();
+    }
+    const menu=page.getByRole("navigation",{name:"Navegação de estudos",exact:true});
+    await page.getByRole("button",{name:"Modo foco",exact:true}).click();
+    await expect(menu).toBeHidden();
+    await page.getByRole("button",{name:"Sair do modo foco",exact:true}).click();
+    await expect(menu).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button",{name:"Retomar sessão"})).toBeVisible();
+    await page.getByRole("button",{name:"Retomar sessão"}).click();
+    await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByRole("button",{name:"Sair da sessão"}).click();
+    await expect(page.getByText("Conectado",{exact:true})).toBeVisible();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Sair da sessão"}).click();
+    await expect(page).toHaveURL(/\/learn\/live$/);
+    expect(guestCalls).toBe(0);
+    await page.route("**/api/student-account/session",route=>route.fulfill({status:403}));
+    await page.goto("/learn/live/66666666-6666-4666-8666-666666666666");
+    await expect(page.getByRole("link",{name:"Entrar com sua conta"})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Retomar sessão"})).toHaveCount(0);
+    await expect(page.getByRole("heading",{name:"Aluna",exact:true})).toHaveCount(0);
+    expect(guestCalls).toBe(0);
+
+
   });
 });

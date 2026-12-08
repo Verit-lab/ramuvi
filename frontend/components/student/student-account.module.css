@@ -1,10 +1,8 @@
-.shell{min-height:100vh;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:16px;padding:16px 16px 12px;background:var(--bg,#f4f7f7);color:var(--text,#14282d)}
-.back{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px;border-radius:8px;color:var(--muted,#68787c);font-size:14px;font-weight:600;text-decoration:none}
-.back:hover{color:var(--text,#14282d)}
+.shell{min-height:100vh;display:grid;grid-template-rows:1fr auto;justify-items:center;gap:16px;padding:16px 16px 12px;background:var(--bg,#f4f7f7);color:var(--text,#14282d)}
 .legal{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;color:var(--muted,#68787c);font-size:12px}
 .legal a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;color:var(--muted,#68787c);text-underline-offset:3px}
 .legal a:hover{color:var(--text,#14282d)}
-.back:focus-visible,.legal a:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
+.legal a:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
 .card{align-self:center;width:min(560px,100%);min-width:0;display:grid;gap:15px;padding:clamp(24px,5vw,40px);border:1px solid var(--border,#d9e1e1);border-radius:20px;background:var(--surface,#fff);box-shadow:0 12px 36px #14282d12}
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-weight:750;font-size:16px;letter-spacing:-.01em;color:var(--text,#14282d)}
 .card h1{font-size:clamp(24px,5vw,30px);line-height:1.2;margin:0}
@@ -20,7 +18,7 @@
 .status strong{display:block;margin-bottom:8px}
 .error{margin:0;color:var(--ds-danger-text,#ff9da3);font-size:14px;line-height:1.5}
 .footer{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:flex-start;border-top:1px solid var(--border,#d9e1e1);padding-top:16px;margin-top:6px}
-.footer a{font-size:13px;color:var(--ds-accent-text,#126c64);text-decoration:underline;text-underline-offset:3px}
+.footer a{display:inline-flex;align-items:center;min-height:44px;font-size:13px;color:var(--ds-accent-text,#126c64);text-decoration:underline;text-underline-offset:3px}
 .primary:focus-visible,.secondary:focus-visible,.footer a:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:3px}
 @media(max-width:520px){.shell{padding:12px}.card{align-self:start;padding:24px 18px}.footer{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.footer a,.footer .linkButton{justify-self:start;text-align:left;max-width:100%;overflow-wrap:anywhere}}
 
@@ -33,7 +31,7 @@
 .claimForm label{font-size:14px;font-weight:650}
 .inviteInput{width:100%;min-width:0;min-height:46px;border:1px solid var(--border,#c3d0d0);border-radius:9px;background:var(--surface,#fff);color:var(--text,#14282d);padding:10px 12px;font-size:14px}
 .inviteInput:focus-visible{outline:3px solid var(--accent,#126c64);outline-offset:2px}
-.success{color:var(--ds-accent-text,#58f3a7);font-size:14px;line-height:1.5;margin:12px 0}
+.success{color:var(--ds-accent-text,var(--ds-accent));font-size:14px;line-height:1.5;margin:12px 0}
 
 /* First account linking: clear next action, without changing provider authorization. */
 .firstAccessSteps{display:grid;gap:8px;margin:14px 0;padding-left:22px;color:var(--muted,#a3b7ae)}

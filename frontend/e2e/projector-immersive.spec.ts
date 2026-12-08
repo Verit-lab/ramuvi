@@ -133,6 +133,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     if (!sessionStorage.getItem("e2e-prefs-cleared")) {
       localStorage.removeItem("ramuvi.projector.chromePinned");
       localStorage.removeItem("ramuvi.projector.materialScale");
+      localStorage.removeItem("ramuvi.projector.theme");
       sessionStorage.setItem("e2e-prefs-cleared", "1");
     }
   });
@@ -289,7 +290,7 @@ test("teclado: Tab revela os controles, foco visível os mantém e fixar persist
   await expect(page.getByRole("button", { name: "Fixar barras visíveis" })).toHaveAttribute("aria-pressed", "false");
   await pointerTo(page, "middle");
   await expect(view(page)).toHaveAttribute("data-chrome", "hidden", { timeout: HIDE_TIMEOUT });
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Palco da aula");
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Palco da sessão");
 });
 
 test("apresentando: QR alterna pelo cabeçalho e tela cheia continua funcionando", async ({ page }) => {
@@ -343,7 +344,7 @@ test("encerramento: status Encerrada, nenhum QR e barras retráteis", async ({ p
   await page.goto(`/projector?code=${CODE}`);
   await expect(page.getByTestId("projector-connection")).toHaveText("Sincronizado", { timeout: 15_000 });
   mock.send("SESSION_FINISHED", {});
-  await expect(page.getByRole("heading", { name: "A aula foi finalizada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A sessão foi encerrada" })).toBeVisible();
   await expect(page.getByTestId("projector-connection")).toHaveText("Encerrada");
   await expect(page.getByText("Offline")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /QR Code/ })).toHaveCount(0);
@@ -454,4 +455,30 @@ test("I7: simuladores independentes em dois projetores, navegação e retirada",
     secondMock.send("SESSION_FINISHED", {});
     await expect(second.getByRole("slider")).toHaveCount(0);
   } finally { await secondContext.close(); }
+});
+
+// The projector API and WebSocket are mocked; exclude service-worker interception
+// from this isolated theme contract, not from the existing PWA coverage.
+test.describe("I7: projector theme contract", () => {
+  test.use({ serviceWorkers: "block" });
+  test("I7: projector theme is reversible, independent and preserves the paused timer", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.addInitScript(() => localStorage.setItem("arena-dev-theme", "light"));
+    await mockProjector(page, { kind: "MATERIAL", timer: true });
+    await page.goto(`/projector?code=${CODE}`);
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "dark");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+    await pointerTo(page, "top");
+    await page.getByTestId("projector-theme-toggle").click();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+    await expect(page.getByTestId("projector-material-stage").getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
+    await page.reload();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "light");
+    await pointerTo(page, "top");
+    await page.getByTestId("projector-theme-toggle").click();
+    await expect(view(page)).toHaveAttribute("data-projector-theme", "dark");
+    await expect(page.getByRole("timer")).toContainText("05:00");
+  });
 });

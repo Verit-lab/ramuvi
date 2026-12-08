@@ -21,7 +21,7 @@ const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8"
 
 function session(overrides: Partial<HubSessionSummary> = {}): HubSessionSummary {
   return {
-    id: "s1", title: "Aula de 20/11", status: "ACTIVE", startedAt: "2026-11-20T12:00:00Z", endedAt: null,
+    id: "s1", title: "Sessão de 20/11", status: "ACTIVE", startedAt: "2026-11-20T12:00:00Z", endedAt: null,
     participantCount: 30, presentCount: 12, connectedCount: 10, activeMinutes: 25, stale: false, ...overrides,
   };
 }
@@ -41,7 +41,7 @@ function mockFetch(responses: Array<{ status: number; body: unknown }>) {
 }
 
 test("título sugerido usa dia/mês e pode ser editado; vazio vira padrão do servidor", () => {
-  assert.equal(suggestedSessionTitle(new Date(2026, 10, 5)), "Aula de 05/11");
+  assert.equal(suggestedSessionTitle(new Date(2026, 10, 5)), "Sessão de 05/11");
   assert.equal(normalizeSessionTitle("   "), null);
   assert.equal(normalizeSessionTitle("  Aula   de  revisão "), "Aula de revisão");
   assert.equal(normalizeSessionTitle("x".repeat(200))?.length, 160);
@@ -53,7 +53,7 @@ test("ação principal: iniciar, retomar, aula esquecida ou turma inativa — nu
   assert.equal(hubPrimaryAction({ classroom, activeSession: session() }).kind, "resume");
   const stale = hubPrimaryAction({ classroom, activeSession: session({ stale: true, activeMinutes: 60 * 50 }) });
   assert.equal(stale.kind, "stale");
-  assert.equal(stale.label, "Retomar aula");
+  assert.equal(stale.label, "Retomar sessão");
   assert.match(stale.hint, /há 2 dias/);
   assert.equal(hubPrimaryAction({ classroom: { ...classroom, active: false }, activeSession: null }).kind, "disabled");
 });
@@ -79,7 +79,7 @@ test("409 tipado expõe a aula realmente ativa", async () => {
   assert.equal(new Headers(post?.init?.headers).get("X-XSRF-TOKEN"), "csrf-hub");
 });
 
-test("trocar de aula envia a aula vista pelo professor e a confirmação explícita", async () => {
+test("trocar de sessão envia a aula vista pelo professor e a confirmação explícita", async () => {
   const calls = mockFetch([{ status: 201, body: { finished: { id: "s1" }, started: { id: "s2" } } }]);
   const result = await switchClassroomSession("c1", "s1", "Aula 2");
   assert.equal(result.started.id, "s2");
@@ -89,9 +89,11 @@ test("trocar de aula envia a aula vista pelo professor e a confirmação explíc
 
 test("capacidades falham fechadas quando o backend não tem a rota", async () => {
   mockFetch([{ status: 404, body: {} }]);
-  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: false, librarySharing: false, interactive: false });
+  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false, sessionTeams: false });
   mockFetch([{ status: 200, body: { classroomHub: true, librarySharing: "yes" } }]);
-  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: true, librarySharing: false, interactive: false });
+  assert.deepEqual(await fetchTeacherCapabilities(), { classroomHub: true, librarySharing: false, interactive: false, asyncActivities: false, sessionTeams: false });
+  mockFetch([{ status: 200, body: { sessionTeams: true } }]);
+  assert.equal((await fetchTeacherCapabilities()).sessionTeams, true);
 });
 
 test("a central não encerra aula por tempo e pede confirmação antes de trocar", () => {

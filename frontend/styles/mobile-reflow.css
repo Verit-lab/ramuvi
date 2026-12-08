@@ -1,4 +1,4 @@
-/* iOS/mobile reflow for Arena live and teacher overview.
+/* iOS/mobile reflow for Arena live and shared application surfaces.
  * Loaded after the legacy CSS so viewport-specific layout can override desktop tracks.
  * Do not hide overflowing content at document level: reflow the components instead.
  */
@@ -162,46 +162,6 @@
   }
 }
 
-@media (max-width: 32.5rem) {
-  .overview-page .overview-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .65rem;
-  }
-
-  .overview-page .overview-metrics .metric {
-    min-width: 0;
-    min-height: 0;
-    padding: .8rem;
-  }
-
-  .overview-page .overview-metrics .metric span,
-  .overview-page .overview-metrics .metric small {
-    overflow-wrap: anywhere;
-    line-height: 1.3;
-  }
-
-  .overview-page .overview-metrics .metric strong {
-    font-size: clamp(1.4rem, 5vw, 1.9rem);
-    margin: .4rem 0;
-  }
-
-  .overview-page .overview-toolbar-main .segmented-control {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .overview-page .overview-toolbar-main .segmented-control button {
-    min-width: 0;
-    padding-inline: .15rem;
-    font-size: .75rem;
-    white-space: nowrap;
-  }
-
-  .overview-page .overview-class-card-open {
-    min-height: 9rem;
-    gap: .7rem;
-  }
-}
-
 /* iOS: fixed-height navigation, compact profile and single-column session rail. */
 @media (max-width: 48rem) {
   .arena-content-full .arena-context-rail {
@@ -215,24 +175,22 @@
   }
 }
 
-/* Classroom: one-line tabs, no vertical pan, fully visible selected state. */
+/* Teach mobile: two compact levels, one global navigation tree. */
 @media (max-width: 48rem) {
   .contextual-topbar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto;
     align-items: center;
     width: 100%;
-  }
-  .contextual-topbar .app-topbar-actions {
-    grid-column: 3;
-    justify-self: end;
-    margin-left: auto;
-    flex: 0 0 auto;
+    min-height: 0;
+    gap: .375rem;
+    padding-block: .625rem;
   }
   .contextual-topbar .topbar-profile {
-    width: 3rem;
-    min-width: 3rem;
-    height: 3rem;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
     padding: .25rem;
     display: flex;
     align-items: center;
@@ -241,98 +199,56 @@
   }
   .contextual-topbar .topbar-profile-copy,
   .contextual-topbar .topbar-profile-chevron { display: none; }
-  .classroom-section-nav {
-    height: 4rem;
-    min-height: 4rem;
-    max-height: 4rem;
-    overflow: hidden;
-    padding: 0;
-  }
-  .classroom-section-tabs {
-    height: 4rem;
-    min-height: 4rem;
-    max-height: 4rem;
-    align-items: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
-    scroll-padding-inline: .5rem;
-  }
-  .classroom-section-tab {
-    flex: 0 0 auto;
-    min-width: max-content;
-    min-height: 3rem;
-    height: 3rem;
-    max-height: 3rem;
-    padding: .35rem .75rem;
-    box-sizing: border-box;
-    white-space: nowrap;
-    align-self: center;
-  }
-  .classroom-section-tab > strong { white-space: nowrap; overflow-wrap: normal; }
-  .classroom-section-tab.active::after { bottom: 0; }
-}
-
-/* Dashboard mobile: the hidden breadcrumb must not create an implicit grid row.
- * The same three-column topbar layout is shared by Turmas and classroom pages. */
-@media (max-width: 48rem) {
   .contextual-topbar .context-trail-spacer,
-  .contextual-topbar .context-trail {
-    display: none;
-  }
+  .contextual-topbar .context-trail { display: none; }
   .contextual-topbar .topbar-brand {
     grid-column: 1;
     grid-row: 1;
+    min-height: 44px;
+    justify-self: start;
   }
   .contextual-topbar .topbar-global-nav {
     grid-column: 2;
     grid-row: 1;
-    justify-self: center;
-    min-width: 0;
+    display: flex;
+    gap: .125rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .contextual-topbar .topbar-global-nav-item {
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+  }
+  .contextual-topbar .topbar-global-nav-item strong { display: none; }
+  .contextual-topbar .topbar-global-nav-item.active {
+    background: var(--ds-selected-surface);
+    color: var(--ds-accent-text);
+    box-shadow: none;
   }
   .contextual-topbar .app-topbar-actions {
     grid-column: 3;
     grid-row: 1;
     width: auto;
-    min-width: 3rem;
+    min-width: 2.75rem;
     margin: 0;
     justify-self: end;
-  }
-
-  /* Keep all three status filters on one line at narrow phone widths. */
-  .overview-page .overview-toolbar-main .segmented-control {
-    width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .overview-page .overview-toolbar-main .segmented-control button:first-child {
-    grid-column: auto;
   }
 
   /* Cards should be content-sized rather than enforcing desktop-height whitespace. */
   .overview-page .overview-class-card {
     min-height: 0;
   }
-  .overview-page .overview-class-card-open {
-    min-height: 0;
-    gap: .6rem;
-    padding: .8rem 3.2rem .8rem .85rem;
-  }
-  .overview-page .overview-class-meta {
-    margin-top: .25rem;
-  }
-  .overview-page .overview-class-card-foot {
-    min-height: 2rem;
-    padding-top: .45rem;
-  }
 }
 
 /* On touch screens, the card context menu is an actual 44px target. */
 @media (max-width: 48rem) {
-  .overview-page .overview-class-card-open {
-    padding-right: 3.8rem;
-  }
   .overview-page .overview-card-actions .classroom-card-menu-trigger {
     width: 2.75rem;
     min-width: 2.75rem;
@@ -366,10 +282,9 @@
   white-space: nowrap;
   font-weight: 700;
 }
-.arena-live-classroom-link > span {
+.arena-live-classroom-link > svg {
   flex: 0 0 auto;
   color: var(--ds-accent-text);
-  font-size: 1.1rem;
 }
 .arena-live-classroom-link:focus-visible {
   outline: 2px solid var(--ds-accent, var(--accent));
@@ -384,7 +299,9 @@
   }
 
   .arena-content-full .arena-live-topbar .arena-live-context {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
     width: 100%;
     margin-bottom: .5rem;
   }
@@ -392,16 +309,30 @@
     width: 100%;
     max-width: 100%;
   }
+  .arena-content-full .arena-live-classroom-link > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .arena-content-full .arena-live-classroom-link > strong {
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
-/* Arena navigation v0.10: a single command registry, desktop rail + mobile drawer. */
+/* Arena navigation: shared registry, desktop rail and mobile bottom sheet. */
 .arena-nav-panel { display: contents; }
 .arena-nav-mobile-projector,
+.arena-nav-contextual,
+.arena-nav-mobile-exit,
 .arena-nav-menu-trigger,
 .arena-nav-menu-backdrop,
 .arena-nav-panel-head,
 .arena-nav-mobile-session,
-.arena-nav-mobile-title { display: none; }
+.arena-nav-mobile-title,
+.arena-nav-access { display: none; }
 .arena-nav-slot { min-width: 0; }
 .arena-nav-slot > div { width: 100%; }
 .arena-nav-slot button {
@@ -438,76 +369,148 @@
 }
 
 @media (max-width: 48rem) {
+  /* I10 revises Option D: global projection precedes the contextual title-selector. */
   .arena-content-full .arena-cockpit-nav {
     position: relative;
     top: auto;
-    display: flex;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     height: auto;
-    min-height: 3.5rem;
+    min-height: 0;
     min-width: 0;
     width: 100%;
     max-width: 100%;
-    flex-direction: row;
     align-items: center;
-    justify-content: flex-start;
-    gap: .6rem;
-    margin: 0 0 .4rem;
-    padding: .45rem .6rem;
-    border-radius: .75rem;
+    gap: 8px;
+    margin: 0;
+    padding: .5rem 0 .75rem;
+    border: 0;
+    border-bottom: 1px solid var(--ds-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     overflow: visible;
   }
   .arena-content-full .arena-nav-brand {
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 2.75rem;
-    min-height: 2.75rem !important;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px !important;
     align-items: center;
     justify-content: center;
     padding: 0 !important;
     border: 0 !important;
   }
   .arena-nav-mobile-title {
+    grid-column: 2;
+    grid-row: 1;
     display: flex;
     min-width: 0;
     align-items: center;
+    justify-content: flex-end;
+  }
+  .arena-nav-mobile-title > .arena-live-classroom-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: .25rem 0 .25rem .4rem;
+    border: 0;
+    background: transparent;
     color: var(--ds-text-primary, var(--text));
-    font-size: 1rem;
+    text-align: right;
+    cursor: pointer;
+    font: inherit;
+    font-size: .875rem;
   }
-  .arena-content-full .arena-nav-mobile-projector {
+  .arena-nav-mobile-title > .arena-live-classroom-link > strong {
+    display: block;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    -webkit-line-clamp: unset;
+    line-height: 1.3;
+  }
+  .arena-content-full .arena-nav-contextual {
+    grid-column: 1 / -1;
+    grid-row: 3;
     display: flex;
-    align-items: center;
-    flex: 0 0 auto;
+    align-items: stretch;
+    gap: .5rem;
     min-width: 0;
-    margin-left: auto;
+    padding-block-start: .6rem;
+    border-top: 1px solid var(--ds-border);
   }
-  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.75rem;
-    width: auto;
-    min-width: 6.7rem;
-    max-width: 8rem;
-    padding-inline: .55rem;
-    font-size: .85rem;
+  .arena-nav-contextual-heading { flex: 1 1 0; min-width: 0; margin: 0; font: inherit; }
+  .arena-nav-context-settings {
+    flex: 0 0 48px; min-width: 44px; min-height: 52px;
+    display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--ds-border-control); border-radius: .65rem;
+    color: var(--ds-accent-text); background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface-raised));
+  }
+  .arena-nav-context-settings:focus-visible, .arena-nav-exit-dynamic:focus-visible {
+    outline: 3px solid var(--ds-accent, var(--accent)); outline-offset: 2px;
   }
   .arena-nav-menu-trigger {
-    display: inline-flex;
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) 1.5rem;
     align-items: center;
-    justify-content: center;
-    border: 1px solid var(--ds-border, var(--border));
+    gap: .6rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    height: 100%;
+    margin: 0;
+    padding: .5rem .6rem;
+    border: 1px solid var(--ds-border-control);
     border-radius: .65rem;
-    background: var(--ds-surface-raised, var(--surface));
-    color: var(--ds-text-primary, var(--text));
+    background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface-raised));
+    color: var(--ds-accent-text, var(--text));
+    text-align: left;
+    font: inherit;
     cursor: pointer;
   }
+  .arena-nav-selector-symbol, .arena-nav-selector-chevron { display: grid; place-items: center; }
+  .arena-nav-selector-symbol svg { width: 24px; height: 24px; }
+  .arena-nav-selector-copy { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
+  .arena-nav-selector-copy > span { font-size: .75rem; color: var(--ds-text-primary, var(--text)); }
+  .arena-nav-selector-copy > strong { font-size: clamp(1rem, 4.3vw, 1.3rem); line-height: 1.2; color: var(--ds-text-primary, var(--text)); }
+  .arena-nav-menu-trigger:hover, .arena-nav-menu-trigger[aria-expanded="true"], .arena-nav-context-settings[aria-expanded="true"] { background: color-mix(in srgb, var(--ds-accent) 16%, var(--ds-surface-raised)); }
+  .arena-nav-mobile-exit { display: block; padding: .3rem 0; border-bottom: 1px solid var(--ds-border, var(--border)); }
+  .arena-nav-exit-dynamic { display: flex; align-items: center; gap: .6rem; min-height: 44px; width: 100%; padding: .5rem .6rem; background: transparent; border: 0; border-radius: .55rem; text-align: left; color: var(--ds-text-primary, var(--text)); font: inherit; }
+  .arena-content-full:has(.arena-nav-context-settings) [data-draw-action="settings"] { display: none !important; }
+  .arena-content-full .arena-nav-mobile-projector {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 48px;
+    gap: 8px;
+    align-items: stretch;
+    min-width: 0;
+    margin: 0;
+  }
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: .3rem .65rem;
+    font-size: .8rem;
+    border-radius: .65rem;
+  }
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle-label { display: inline; }
+  .arena-content-full .arena-session-stop { min-height: 44px; min-width: 44px; height: auto; width: 48px; color: var(--ds-danger-text); background: var(--ds-danger-surface); border: 1px solid color-mix(in srgb, var(--ds-danger) 36%, var(--ds-border)); border-radius: .65rem; }
+  .arena-content-full .arena-session-stop svg[data-interface-symbol="stop"] { fill: currentColor; }
+  .arena-content-full .arena-session-stop:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+  .arena-projector-toggle-state { margin-left: auto; }
   .arena-nav-menu-backdrop {
     display: block;
     position: fixed;
@@ -524,25 +527,27 @@
   .arena-content-full .arena-nav-panel[data-open="true"] {
     display: flex;
     position: fixed;
-    top: 0;
+    top: auto;
     right: 0;
     bottom: 0;
+    left: 0;
     z-index: 10021;
-    width: min(24rem, 90vw);
-    height: 100dvh;
-    max-height: 100dvh;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 3rem);
     min-width: 0;
     flex-direction: column;
     gap: .5rem;
     overflow: hidden;
-    padding: max(.8rem,env(safe-area-inset-top)) max(.7rem,env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) .7rem;
-    border-left: 1px solid var(--ds-border, var(--border));
-    border-radius: .9rem 0 0 .9rem;
+    padding: .6rem max(.7rem,env(safe-area-inset-right)) 0 max(.7rem,env(safe-area-inset-left));
+    border-top: 1px solid var(--ds-border, var(--border));
+    border-radius: .9rem .9rem 0 0;
     background: var(--ds-surface-raised, var(--surface));
-    box-shadow: -1rem 0 3rem rgba(0,0,0,.35);
+    box-shadow: 0 -1rem 3rem rgba(0,0,0,.35);
   }
   .arena-nav-panel-head {
     display: flex;
+    flex: 0 0 auto;
     min-height: 2.75rem;
     align-items: center;
     justify-content: space-between;
@@ -571,9 +576,9 @@
     max-width: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: .85rem;
+    gap: .45rem;
     margin: 0;
-    padding: .25rem 0 1rem;
+    padding: .25rem 0 calc(1rem + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -584,19 +589,22 @@
     width: 100%;
     min-width: 0;
     flex: 0 0 auto;
-    grid-template-columns: minmax(0,1fr);
+    grid-template-columns: repeat(2, minmax(0,1fr));
     align-content: start;
     gap: .2rem;
-    padding: 0 0 .75rem;
+    padding: 0 0 .35rem;
     border: 0;
     border-bottom: 1px solid var(--ds-border, var(--border));
   }
   .arena-content-full .arena-nav-panel .arena-cockpit-nav-label {
     display: block;
+    grid-column: 1 / -1;
     position: static;
     width: auto;
     height: auto;
     padding: .35rem .5rem;
+    font-size: .7rem;
+    letter-spacing: .06em;
     clip: auto;
     overflow: visible;
   }
@@ -607,8 +615,8 @@
     min-height: 2.75rem;
     align-items: center;
     justify-content: flex-start;
-    gap: .65rem;
-    padding: .55rem .7rem;
+    gap: .5rem;
+    padding: .4rem .5rem;
     text-align: left;
   }
   .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > strong {
@@ -618,15 +626,52 @@
     height: auto;
     clip: auto;
     overflow: visible;
-    font-size: .9rem;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.35;
     white-space: normal;
   }
   .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > span { flex: 0 0 1.25rem; }
+  .arena-content-full .arena-nav-panel .arena-nav-wide { grid-column: 1 / -1; }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button > span {
+    background: transparent; border: 0; box-shadow: none;
+  }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button.active {
+    border: 1px solid transparent;
+    box-shadow: none;
+    background: var(--ds-selected-surface, var(--surface-2));
+    color: var(--ds-accent-text);
+  }
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group > button.active > span {
+    background: transparent; border: 0; box-shadow: none;
+  }
+  .arena-nav-access {
+    display: flex; align-items: center; gap: .25rem; flex: 0 0 auto;
+    padding: .5rem .5rem .5rem .75rem;
+    border: 1px solid var(--ds-border, var(--border));
+    border-radius: .65rem; background: var(--ds-surface-subtle, var(--surface-2));
+  }
+  .arena-nav-access-code { display: grid; gap: .15rem; flex: 1; min-width: 0; }
+  .arena-nav-access-code small { font-size: .75rem; color: var(--ds-text-secondary, var(--muted)); }
+  .arena-nav-access-code strong { font-size: 1rem; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+  .arena-nav-access button {
+    display: grid; place-items: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem;
+    background: transparent; border: 1px solid transparent; border-radius: .5rem;
+    color: var(--ds-accent-text); cursor: pointer;
+  }
+  .arena-nav-access button:focus-visible { outline: 2px solid var(--ds-focus, var(--accent)); outline-offset: -2px; }
   .arena-nav-mobile-session { display: grid; }
   .arena-nav-mobile-session .arena-nav-elapsed {
-    padding: .5rem .7rem;
+    grid-column: 1 / -1;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+    padding: .35rem .5rem;
     color: var(--ds-text-secondary, var(--muted));
-    font-size: .85rem;
+    font-size: .75rem;
+  }
+  .arena-nav-mobile-session .arena-nav-elapsed strong { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .arena-content-full .arena-nav-panel .arena-nav-mobile-session > button.arena-nav-danger {
+    margin-top: .35rem; border: 1px solid color-mix(in srgb, var(--ds-danger, #ff8a92) 35%, transparent);
+    justify-content: center;
   }
   .arena-nav-mobile-session .arena-nav-danger,
   .arena-nav-mobile-session .arena-nav-danger strong {
@@ -639,8 +684,278 @@
     padding: .55rem .7rem;
     font-size: .9rem;
   }
-  /* The projector command moves next to the hamburger, leaving the session header one line. */
+  /* The desktop session header is replaced by the mobile context row. */
+  .arena-content-full .arena-live-topbar,
   .arena-content-full .arena-session-actions { display: none; }
-  .arena-content-full .arena-live-topbar { margin-top: 0; padding: .2rem 0 .4rem; }
+  /* The viewport is configured with viewport-fit=cover. The shell owns safe area
+     exactly once; the two in-flow header rows contain no fixed offsets. */
+  .app-shell-no-sidebar .content.arena-content-full {
+    box-sizing: border-box;
+    padding: calc(env(safe-area-inset-top, 0px) + .5rem)
+      max(var(--arena-mobile-gutter, 1rem), env(safe-area-inset-right, 0px))
+      calc(env(safe-area-inset-bottom, 0px) + 1rem)
+      max(var(--arena-mobile-gutter, 1rem), env(safe-area-inset-left, 0px));
+  }
+  .arena-content-full .arena-live-shell { padding: 0; }
+  .arena-content-full .arena-live-shell,
+  .arena-content-full .arena-session-workspace { gap: .5rem; }
+  .arena-content-full .arena-live-context > .arena-live-classroom-link { padding-inline: 0; font-size: .875rem; }
+  .arena-content-full .arena-live-context { overflow: visible; }
   .arena-content-full .arena-live-topbar .arena-live-context { margin-bottom: 0; }
+}
+@media (max-width: 21.5rem) {
+  .arena-content-full .arena-nav-panel .arena-cockpit-nav-group { grid-template-columns: minmax(0,1fr); }
+}
+
+/* I2.2: cinco destinos em qualquer largura; apenas a disposição muda.
+ * Ranking e histórico preservam rotas e atalhos contextuais. */
+.classroom-context { display: block; }
+.classroom-context-link {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .625rem .875rem;
+  box-sizing: border-box;
+  border: 1px solid var(--ds-border, var(--border));
+  border-radius: .75rem;
+  background: var(--ds-surface-subtle, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.classroom-context-link:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.classroom-context-copy { display: grid; flex: 1; min-width: 0; gap: .125rem; }
+.classroom-context-copy small { color: var(--ds-text-secondary); }
+@media (min-width: 1024px) {
+  .classroom-workspace .classroom-section-nav {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding-inline: var(--classroom-content-gutter);
+  }
+  .classroom-workspace .classroom-section-tabs { min-width: 0; overflow: visible; }
+  .classroom-workspace .classroom-section-arena {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .875rem;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--radius-md);
+    background: var(--ds-surface-raised);
+    color: var(--ds-accent-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .classroom-workspace .classroom-section-arena > span { display: grid; place-items: center; }
+  .classroom-workspace .classroom-section-arena > strong { font-size: var(--font-size-xs); }
+  .classroom-workspace .classroom-section-arena:disabled { opacity: .45; cursor: not-allowed; }
+  .classroom-workspace .classroom-section-arena:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .classroom-workspace .classroom-section-arena-live { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ds-live); }
+  .classroom-workspace .classroom-section-tab.parent-active { color: var(--text); background: var(--ds-selected-surface); }
+  .classroom-workspace .classroom-section-tab.parent-active::after { background: var(--accent); }
+}
+@media (max-width: 1023.98px) {
+  /* Match the compact workspace header to the profile inset contract at
+     tablet widths as well as phones. Keep the desktop gutter untouched. */
+  .contextual-topbar { padding-inline: min(var(--content-gutter), 1rem); grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto; }
+  .contextual-topbar .context-trail-spacer { display:none; }
+  .contextual-topbar .topbar-global-nav { grid-column:2; grid-row:1; }
+  /* The classroom breadcrumb is hidden at tablet widths, unlike the
+     dashboard spacer. Explicit placement avoids an empty final grid track. */
+  .contextual-topbar .app-topbar-actions {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    width: auto;
+    justify-self: end;
+  }
+  .classroom-workspace {
+    --classroom-nav-height: 3.25rem;
+    padding-bottom: 0;
+  }
+  .classroom-workspace .classroom-section-nav {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    align-items: stretch;
+    min-height: var(--classroom-nav-height);
+    margin: 0;
+    padding: .5rem max(.25rem, env(safe-area-inset-right, 0px)) .5rem max(.25rem, env(safe-area-inset-left, 0px));
+    border-bottom: 1px solid var(--ds-border, var(--border));
+    background: transparent;
+  }
+  .classroom-workspace .classroom-section-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .classroom-workspace .classroom-section-tab,
+  .classroom-workspace .classroom-section-arena {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .125rem;
+    width: 100%;
+    min-width: 0;
+    height: var(--classroom-nav-height);
+    min-height: 2.75rem;
+    max-height: none;
+    padding: .375rem .125rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: .625rem;
+    background: transparent;
+    color: var(--ds-text-secondary);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .classroom-workspace .classroom-section-tab > span,
+  .classroom-workspace .classroom-section-arena > span {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.5rem;
+    border-radius: .5rem;
+    color: var(--ds-text-tertiary);
+  }
+  .classroom-workspace .classroom-section-tab > strong,
+  .classroom-workspace .classroom-section-arena > strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .6875rem;
+    font-weight: var(--font-bold);
+    line-height: 1.1;
+    letter-spacing: 0;
+  }
+  /* Totals are not pending-work badges. Keep totals in the content. */
+  .classroom-workspace .classroom-section-tab > small { display: none; }
+  .classroom-workspace .classroom-section-tab::after { top: auto; bottom: 0; left: 30%; right: 30%; }
+  .classroom-workspace .classroom-section-tab.active,
+  .classroom-workspace .classroom-section-tab.parent-active { color: var(--text); background: var(--ds-selected-surface); }
+  .classroom-workspace .classroom-section-tab.active > span,
+  .classroom-workspace .classroom-section-tab.parent-active > span { color: var(--ds-accent-text); }
+  .classroom-workspace .classroom-section-tab.parent-active::after { background: var(--accent); }
+  .classroom-workspace .classroom-section-arena > span { color: var(--ds-accent-text); }
+  .classroom-workspace .classroom-section-arena:disabled { opacity: .45; cursor: not-allowed; }
+  .classroom-workspace .classroom-section-tab:focus-visible,
+  .classroom-workspace .classroom-section-arena:focus-visible {
+    outline: 2px solid var(--ds-focus);
+    outline-offset: -2px;
+  }
+  .classroom-section-arena-live {
+    position: absolute;
+    top: .45rem;
+    left: calc(50% + .55rem);
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: var(--ds-live);
+  }
+  /* The activity footer owns its own bottom inset; navigation is in flow. */
+}
+@media (max-width: 22.5rem) {
+  .classroom-workspace .classroom-section-tab > strong,
+  .classroom-workspace .classroom-section-arena > strong { font-size: .625rem; }
+}
+
+/* C4.3 single signature. Preserve global navigation and profile at 320px. */
+.topbar-brand .topbar-brand-lockup {
+  display: block;
+  width: clamp(8rem, 14vw, 12rem);
+  max-width: 100%;
+  height: auto;
+  flex: none;
+}
+@media (max-width: 48rem) {
+  .contextual-topbar .topbar-brand { padding-inline: 0; min-width: 0; }
+  .contextual-topbar .topbar-brand-lockup { width: min(100%, clamp(7.25rem, 36vw, 10rem)); }
+}
+
+/* Pilot: no interception of browser edges, scrolling, pinch zoom or embedded content. */
+@media (max-width: 40rem) {
+  html[data-teach-gestures="true"] [data-teach-gesture-surface] {
+    touch-action: pan-y pinch-zoom;
+    transform: translateX(var(--teach-gesture-offset, 0px));
+    transition: transform var(--motion-base, 180ms) var(--ease-standard, ease-out);
+  }
+  html[data-teach-gestures="true"] [data-teach-gesture-dragging="true"] { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-teach-gestures="true"] [data-teach-gesture-surface] { transform: none; transition: none; }
+}
+
+@media (max-width: 430px) {
+  .app-shell-no-sidebar .content.arena-content-full { --arena-mobile-gutter: .75rem; }
+}
+
+/* I10.2: one outline, two independent hit targets. */
+@media (max-width: 48rem) {
+  .arena-content-full .arena-nav-split {
+    display: flex; align-items: stretch; width: 100%; min-width: 0;
+    min-height: 60px; border: 1px solid var(--ds-border-control);
+    border-radius: .65rem; background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface-raised));
+  }
+  .arena-content-full .arena-nav-split .arena-nav-menu-trigger {
+    min-height: 60px; border: 0; background: transparent; border-radius: .6rem;
+  }
+  .arena-content-full .arena-nav-split .arena-nav-context-settings {
+    flex: 0 0 52px; min-height: 60px; border: 0; border-inline-start: 1px solid var(--ds-border-control);
+    border-radius: 0 .6rem .6rem 0; background: transparent;
+  }
+  .arena-content-full .arena-nav-split button[aria-expanded="true"],
+  .arena-content-full .arena-nav-split button:hover { background: color-mix(in srgb, var(--ds-accent) 12%, transparent); }
+  .arena-content-full .arena-nav-split button:focus-visible { outline-offset: -3px; }
+  .arena-content-full .arena-nav-mobile-projector {
+    grid-template-columns: auto minmax(0, 1fr) 48px;
+  }
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle { gap: .3rem; padding-inline: .5rem; }
+}
+@media (max-width: 350px) {
+  .arena-content-full .arena-nav-mobile-projector .arena-projector-toggle-label { display: none; }
+}
+
+@media (max-width: 48rem) {
+  .app-shell-no-sidebar .content.arena-content-full:has([data-testid="arena-draw-dock"]) { padding-block-end: 0; }
+  .arena-content-full:has([role="dialog"][aria-modal="true"]) [data-testid="arena-draw-dock"] { pointer-events: none; }
+}
+
+/* I10.2: keep the global controls adjacent on the desktop/tablet rail too.
+   At narrow desktop widths, classroom identity gets its own row rather than
+   breaking the Timer, projection and stop controls into unrelated rows. */
+@media (min-width: 48.01rem) {
+  .arena-content-full .arena-live-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    gap: .5rem;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions > * { flex-shrink: 0; }
+}
+@media (min-width: 48.01rem) and (max-width: 64rem) {
+  .arena-content-full .arena-live-topbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .35rem;
+  }
+  .arena-content-full .arena-live-topbar .arena-session-actions { width: 100%; }
 }

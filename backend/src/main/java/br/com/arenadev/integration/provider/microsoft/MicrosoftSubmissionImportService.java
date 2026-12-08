@@ -68,6 +68,15 @@ public class MicrosoftSubmissionImportService {
 
         if (existingExternal.isPresent()) {
             var link = existingExternal.get();
+            // An idempotent return must stay inside the requested connection/classroom/activity context.
+            // Same external submission ID under another activity link must not leak a local submission.
+            activityLinks.findById(activityLinkId)
+                    .filter(candidate -> candidate.getConnectionId().equals(connectionId))
+                    .filter(candidate -> candidate.getExternalClassroomLinkId().equals(classroomLinkId))
+                    .filter(candidate -> link.getExternalActivityLinkId().equals(activityLinkId))
+                    .orElseThrow(() -> new IntegrationNotFoundException(
+                            "Entrega Microsoft não encontrada na atividade vinculada."
+                    ));
             var local = submissions.findById(link.getSubmissionId())
                     .orElseThrow(() -> new IntegrationNotFoundException(
                             "Vínculo externo aponta para uma entrega local inexistente."

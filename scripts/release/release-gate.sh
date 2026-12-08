@@ -114,6 +114,8 @@ node_line="$(node --version)"
 [[ "$node_line" == v22.* ]] || fail "Node.js 22 é obrigatório; encontrado: $node_line"
 
 "$SCRIPT_DIR/check-metadata.sh"
+# The redesign has a structural CI contract, but no approved release gate yet.
+[[ "$RELEASE_VERSION" != "0.14.0" ]] || fail "candidata v0.14 exige homologação operacional e contrato de recuperação antes de habilitar o gate de release"
 # v0.12.7 (ADR-0079): V74/V75 used to fall into the V73 branch below, so a V75
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.

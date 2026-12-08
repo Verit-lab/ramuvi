@@ -19,6 +19,7 @@ type Props = {
   resource?: LearningResource;
   notify: Notify;
   onCancel: () => void;
+  compactEntry?: boolean;
   /** Materializes the reviewed draft as a DRAFT Journey (same endpoint for both entry points). */
   onUseDraft: (classroomId: string, draft: ContentDraft) => Promise<void>;
 };
@@ -29,7 +30,7 @@ type Props = {
  * (DraftReviewWorkspace) → DRAFT Journey. Nothing is persisted before the explicit confirmation,
  * and the material itself stays in the Library.
  */
-export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedClassroomId, resource: initialResource, notify, onCancel, onUseDraft }: Props) {
+export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedClassroomId, resource: initialResource, notify, onCancel, onUseDraft, compactEntry = false }: Props) {
   const [resource, setResource] = useState<LearningResource | null>(initialResource ?? null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<LearningResource[]>([]);
@@ -100,6 +101,20 @@ export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedCl
   }
 
   const classroomName = classrooms.find((item) => item.id === classroomId)?.name;
+  const organizationOptions = (
+      <fieldset className={styles.organizationChoice}>
+        <legend>Como organizar</legend>
+        <label>
+          <input type="radio" name={ids + "-organization"} checked={organization === "STRUCTURED"} onChange={() => setOrganization("STRUCTURED")} />
+          <span><strong>Estruturar em etapas</strong><small>Os títulos do material sugerem módulos (H2) e etapas (H3). Ideal para apostilas, guias e páginas do Notion.</small></span>
+        </label>
+        <label>
+          <input type="radio" name={ids + "-organization"} checked={organization === "WHOLE"} onChange={() => setOrganization("WHOLE")} />
+          <span><strong>Material integral</strong><small>Uma etapa com o material completo. Ideal para atividades, enunciados e textos curtos.</small></span>
+        </label>
+        {resource && organizationHint(resource, organization) && <p className={styles.notice}>{organizationHint(resource, organization)}</p>}
+      </fieldset>
+  );
   return (
     <div className={styles.formPanel}>
       {!initialResource && (
@@ -130,21 +145,10 @@ export default function LibraryJourneyBuilder({ classrooms, classroomId: fixedCl
         </label>
       )}
 
-      <fieldset className={styles.organizationChoice}>
-        <legend>Como organizar</legend>
-        <label>
-          <input type="radio" name={`${ids}-organization`} checked={organization === "STRUCTURED"} onChange={() => setOrganization("STRUCTURED")} />
-          <span><strong>Estruturar em etapas</strong><small>Os títulos do material sugerem módulos (H2) e etapas (H3). Ideal para apostilas, guias e páginas do Notion.</small></span>
-        </label>
-        <label>
-          <input type="radio" name={`${ids}-organization`} checked={organization === "WHOLE"} onChange={() => setOrganization("WHOLE")} />
-          <span><strong>Material integral</strong><small>Uma etapa com o material completo. Ideal para atividades, enunciados e textos curtos.</small></span>
-        </label>
-        {resource && organizationHint(resource, organization) && <p className={styles.notice}>{organizationHint(resource, organization)}</p>}
-      </fieldset>
+      {compactEntry ? <details className={styles.advancedImport}><summary>Opções de organização</summary>{organizationOptions}</details> : organizationOptions}
 
       <div className={styles.footer}>
-        <button type="button" className={styles.secondary} onClick={onCancel}>Cancelar</button>
+        <button type="button" className={styles.secondary} disabled={busy} onClick={onCancel}>Cancelar</button>
         <button type="button" className={styles.primary} disabled={!resource || !classroomId || busy} onClick={() => void preview()}>
           {busy ? "Preparando..." : classroomName && !fixedClassroomId ? `Revisar Jornada para ${classroomName}` : "Revisar estrutura"}
         </button>

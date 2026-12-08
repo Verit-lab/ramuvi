@@ -108,7 +108,9 @@ jobs:
           # (v0.12.3 -> v0.6) as the registered heir; before, CI stopped at v0.10.
           # v0.13.1 shares schema head V76 with v0.13.0: the artifact version selects the contract.
           release_version="$(node -p "require('./frontend/package.json').version")"
-          if [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql && "$release_version" == "0.13.7" ]]; then
+          if [[ "$release_version" == "0.14.0" ]]; then
+            scripts/release/verify-v0.14.0-contract.sh
+          elif [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql && "$release_version" == "0.13.7" ]]; then
             scripts/release/verify-v0.13.7-contract.sh
           elif [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql && "$release_version" == "0.13.6" ]]; then
             scripts/release/verify-v0.13.6-contract.sh
@@ -146,6 +148,7 @@ jobs:
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.5/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.5 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.6/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.6 --check-template
           python3 scripts/release/v011-readiness.py --attestation docs/v0.13.7/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.13.7 --check-template
+          python3 scripts/release/v011-readiness.py --attestation docs/v0.14/RELEASE_ACCEPTANCE_TEMPLATE.json --expected-version 0.14.0 --check-template
 
       - name: Install locked frontend dependencies
         working-directory: frontend
@@ -186,22 +189,50 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Validate offline reader with real HTTP, OIDC and PostgreSQL
+      - name: Validate offline reader and async activities with real HTTP, OIDC and PostgreSQL
         working-directory: backend
         env:
           RAMUVI_OFFLINE_BROWSER_FRONTEND: http://127.0.0.1:3000
-        run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT verify
+          RAMUVI_ASYNC_BROWSER_FRONTEND: http://127.0.0.1:3000
+        run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT,AsyncActivityBrowserIT verify
 
       - name: Run Chromium critical flows
         run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
 
       - name: Validate iOS-like WebKit mobile presentation and security
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|LEARN01:|LEARN03:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar|materiais da sessão: liberar|MAT03–05:|I4b.T:|I4.R2:|I4.R1:|I4.R3:|I4.R5:|I4.R5d:|I4.R5e:|I4b.3:|I4c:|I4a:|MOB07:|MOB14:|MOB16:|MOB20:|H06:|MOB: compact overview|I04:|Catalog I03|Library I05|Journey I05.2|Activity I05.3|Arena I05.4|Learn I05.5|Transversal I05.6|I5.6:|I7.2: Arena|MOB24 refinement|Activities empty state|Teach catalogs:|Library reader:|I7 reader:|Audit I0|Open Workspace|Contextual management action|Gesture pilot:|v0.14 / PUB:|projector: global toggle|v0.10 headers:|iOS mobile: a single drawer'
 
       - name: Run WebKit critical flows and PWA recovery
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile e2e/activities-workspace.spec.ts e2e/arena-timer-import.spec.ts e2e/critical-flows.spec.ts e2e/pwa-upgrade-recovery.spec.ts --output=test-results/webkit-critical
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile e2e/activities-workspace.spec.ts e2e/arena-timer-import.spec.ts e2e/critical-flows.spec.ts e2e/pwa-upgrade-recovery.spec.ts e2e/journey-published-edit.spec.ts --output=test-results/webkit-critical
+
+      # Run the opt-in real Teams test against the synthetic CI stack only.
+      # The legacy suite above intentionally keeps Teams OFF. Reuse the database
+      # when switching ON and OFF so Flyway and existing data remain exercised.
+      - name: Validate Teams OFF with real HTTP and WebSocket
+        env:
+          E2E_TEAMS_INTEGRATED: "off"
+          E2E_FRONTEND_URL: http://127.0.0.1:3000
+          E2E_API_URL: http://127.0.0.1:8080
+          APP_SESSION_TEAMS_ENABLED: "false"
+        run: |
+          docker compose up --detach --no-deps --no-build --wait backend
+          bash scripts/ci/run-playwright.sh e2e/teams-integrated-real.spec.ts --output=test-results/teams-off
+
+      - name: Validate Teams ON with real HTTP and WebSocket
+        env:
+          E2E_TEAMS_INTEGRATED: "on"
+          E2E_FRONTEND_URL: http://127.0.0.1:3000
+          E2E_API_URL: http://127.0.0.1:8080
+          APP_SESSION_TEAMS_ENABLED: "true"
+        run: |
+          docker compose up --detach --no-deps --no-build --wait backend
+          bash scripts/ci/run-playwright.sh e2e/teams-integrated-real.spec.ts --output=test-results/teams-on
+
+      - name: Validate Teams accessibility in Chromium and WebKit
+        run: |
+          bash scripts/ci/run-playwright.sh e2e/learn-own-team.spec.ts e2e/arena-teams-projector.spec.ts e2e/teach-mobile-top-nav.spec.ts --grep 'I5\.[234]' --output=test-results/teams-a11y
 
       - name: Upload Playwright evidence
         if: always()

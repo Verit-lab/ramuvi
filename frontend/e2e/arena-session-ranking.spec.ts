@@ -113,11 +113,11 @@ async function loginAndOpenArena(page: Page, classroomName: string, _sessionTitl
   });
   await expectOk(loginResponse, "Login do navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
   const card = page.locator("article.overview-class-card").filter({ hasText: classroomName });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await card.getByRole("button", { name: new RegExp(`Abrir turma ${classroomName}`) }).click();
-  await page.getByRole("button", { name: "Continuar Arena" }).click();
+  await page.getByRole("button", { name: "Retomar sessão" }).click();
   await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Turma atual" }).getByRole("button", { name: `Voltar para a turma ${classroomName}` })).toBeVisible();
 }

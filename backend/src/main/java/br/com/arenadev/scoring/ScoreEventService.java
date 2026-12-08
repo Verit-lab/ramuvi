@@ -19,6 +19,9 @@ import java.util.Map;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionParticipantRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
+import br.com.arenadev.session.SessionParticipant;
+import br.com.arenadev.team.SessionTeamMemberRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +48,8 @@ public class ScoreEventService {
     private final SessionRankingService rankingService;
     private final SessionEventService sessionEvents;
     private final JdbcTemplate jdbc;
+    private final SessionTeamMemberRepository teamMemberRepository;
+    private final boolean teamsEnabled;
 
     public ScoreEventService(
             ScoreEventRepository scoreEventRepository,
@@ -57,7 +62,9 @@ public class ScoreEventService {
             ActivityQuestionRepository activityQuestionRepository,
             SessionRankingService rankingService,
             SessionEventService sessionEvents,
-            JdbcTemplate jdbc
+            JdbcTemplate jdbc,
+            SessionTeamMemberRepository teamMemberRepository,
+            @Value("${app.session-teams.enabled:false}") boolean teamsEnabled
     ) {
         this.scoreEventRepository = scoreEventRepository;
         this.classroomRepository = classroomRepository;
@@ -70,6 +77,8 @@ public class ScoreEventService {
         this.rankingService = rankingService;
         this.sessionEvents = sessionEvents;
         this.jdbc = jdbc;
+        this.teamMemberRepository = teamMemberRepository;
+        this.teamsEnabled = teamsEnabled;
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +97,7 @@ public class ScoreEventService {
     @Transactional
     public ScoreEventView create(CreateScoreEvent command) {
         if (command == null) throw new IllegalArgumentException("Lançamento de XP inválido.");
+        lockTeamSession(command.sessionId());
         // PostgreSQL transaction advisory lock serializes concurrent requests with the same
         // client UUID. The unique index remains the final protection across all writers.
         if (command.requestId() != null) {
@@ -133,6 +143,12 @@ public class ScoreEventService {
             throw new IllegalArgumentException("Lançamento de XP inválido.");
         }
 
+        // Lock every affected session before taking request locks or reading membership.
+        if (teamsEnabled) {
+            commands.stream().map(CreateScoreEvent::sessionId).filter(java.util.Objects::nonNull)
+                    .distinct().sorted().forEach(this::lockTeamSession);
+        }
+
         // A batch can be retried after a lost HTTP response. Acquire every keyed
         // lock in stable order, before reading/inserting, to avoid deadlocks when
         // two concurrent batches contain the same IDs in different order.
@@ -142,8 +158,9 @@ public class ScoreEventService {
                 .distinct()
                 .sorted(Comparator.naturalOrder())
                 .toList();
-        for (UUID key : keys) {
-            jdbc.queryForList("select pg_advisory_xact_lock(?, ?)", 0x53434f52, key.hashCode());
+        // Order the actual lock keys (UUID hashes may collide).
+        for (int key : keys.stream().map(UUID::hashCode).distinct().sorted().toList()) {
+            jdbc.queryForList("select pg_advisory_xact_lock(?, ?)", 0x53434f52, key);
         }
 
         // Read committed keys with a single query after the ordered locks;
@@ -196,6 +213,11 @@ public class ScoreEventService {
     /** Serializes corrections against the original row; the V3 unique constraint is a second guard. */
     @Transactional
     public ScoreEventView reverse(UUID eventId, UUID requestId) {
+        // Session before ledger row: the same order as formation and creation.
+        if (teamsEnabled) {
+            jdbc.queryForList("select session_id from score_events where id = ?", UUID.class, eventId)
+                    .stream().filter(java.util.Objects::nonNull).forEach(this::lockTeamSession);
+        }
         ScoreEvent original = scoreEventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lançamento de XP não encontrado."));
         if (original.getReversalOf() != null) {
@@ -224,6 +246,8 @@ public class ScoreEventService {
                 original.getQuestionRef(),
                 original
         );
+        // A reversão herda a equipe do original, mesmo que a formação tenha mudado depois.
+        reversal.assignTeam(original.getTeam());
         if (requestId != null) reversal.setReversalRequestId(requestId);
         ScoreEvent saved = scoreEventRepository.saveAndFlush(reversal);
         if (original.getSession() != null) {
@@ -235,6 +259,17 @@ public class ScoreEventService {
         }
         rankingService.publishScoreChange(saved.getSession() == null ? null : saved.getSession().getId());
         return ScoreEventView.from(saved, false);
+    }
+
+    /** Same transaction-level row lock used by formation and session finish.
+     * Call before request/ledger locks; batch callers acquire sessions in UUID order.
+     * Historic adjustments remain supported, and the disabled path is unchanged.
+     */
+    private void lockTeamSession(UUID sessionId) {
+        if (teamsEnabled && sessionId != null) {
+            sessionRepository.findByIdForUpdate(sessionId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."));
+        }
     }
 
     private ScoreEvent build(CreateScoreEvent command) {
@@ -256,22 +291,22 @@ public class ScoreEventService {
         }
 
         ClassSession session = null;
+        SessionParticipant participant = null;
         if (command.sessionId() != null) {
             session = sessionRepository.findById(command.sessionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada."));
             if (!session.getClassroom().getId().equals(classroom.getId())) {
                 throw new IllegalArgumentException("Sessão não pertence à turma informada.");
             }
-            if (!participantRepository.existsBySessionIdAndStudentId(session.getId(), student.getId())) {
-                throw new IllegalArgumentException("Aluno não pertence à sessão informada.");
-            }
+            participant = participantRepository.findBySessionIdAndStudentId(session.getId(), student.getId())
+                    .orElseThrow(() -> new IllegalArgumentException("Aluno não pertence à sessão informada."));
         }
 
         String activityRef = validateActivityReference(classroom, command.activityId());
         String questionRef = validateQuestionReference(activityRef, command.questionId());
 
         ScoreSource source = command.source() == null ? ScoreSource.MANUAL : command.source();
-        return new ScoreEvent(
+        ScoreEvent event = new ScoreEvent(
                 classroom,
                 student,
                 session,
@@ -283,6 +318,13 @@ public class ScoreEventService {
                 questionRef,
                 null
         );
+        // ADR-0099: instantâneo da equipe atual. Sem equipe (ou flag desligada) fica nulo,
+        // sem atribuição retroativa quando o aluno entrar numa equipe depois.
+        if (teamsEnabled && participant != null) {
+            teamMemberRepository.findActiveTeam(session.getId(), participant.getId())
+                    .ifPresent(event::assignTeam);
+        }
+        return event;
     }
 
     private String validateActivityReference(Classroom classroom, String value) {

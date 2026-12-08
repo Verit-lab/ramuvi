@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ActivityQuestion } from "@/lib/types";
 import type { JoinCode } from "@/lib/realtime-api";
 import { deriveQuizFeedback } from "@/lib/quiz-feedback";
@@ -52,22 +52,20 @@ export default function QuizPanel({
     ),
     [questions],
   );
-  const [questionId, setQuestionId] = useState(supported[0]?.id ?? "");
+  const [chosenQuestionId, setQuestionId] = useState(supported[0]?.id ?? "");
+  const questionId = supported.some(question => question.id === chosenQuestionId)
+    ? chosenQuestionId : supported[0]?.id ?? "";
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(!state.round);
   const [pedagogyMode, setPedagogyMode] = useState<"explain" | "discussion" | null>(null);
   const round = state.round;
 
-  useEffect(() => {
-    if (!supported.some((question) => question.id === questionId)) {
-      setQuestionId(supported[0]?.id ?? "");
-    }
-  }, [supported, questionId]);
-
-  useEffect(() => {
-    if (!round) setCreating(true);
+  const [previousRoundId, setPreviousRoundId] = useState(round?.id);
+  if (previousRoundId !== round?.id) {
+    setPreviousRoundId(round?.id);
+    setCreating(!round);
     setPedagogyMode(null);
-  }, [round?.id]);
+  }
 
   const pending = Math.max(0, presentCount - (round?.totalAnswers ?? 0));
   const responseProgress = presentCount > 0
@@ -93,8 +91,10 @@ export default function QuizPanel({
     try {
       onStateChange(await action());
       notify(successMessage);
+      return true;
     } catch (error) {
       notify(error instanceof Error ? error.message : fallback, "error");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -102,12 +102,12 @@ export default function QuizPanel({
 
   async function prepare() {
     if (!questionId) return;
-    await run(
+    const prepared = await run(
       () => prepareQuiz(sessionId, questionId),
       "Quiz preparado. Abra a rodada quando a turma estiver pronta.",
       "Não foi possível preparar o Quiz.",
     );
-    setCreating(false);
+    if (prepared) setCreating(false);
   }
 
   async function close() {

@@ -71,8 +71,12 @@ test("Professor Arena cockpit exposes dynamics and transversal tools together", 
   const chrome = read("components/arena/live/ArenaLiveChrome.tsx");
   const registry = read("components/arena/live/arena-navigation.ts");
   // v0.12.6: one canonical, grouped registry rendered by the single sidebar (desktop + mobile).
-  assert.match(chrome, /ARENA_NAV_GROUPS\.map\(\(group\)/);
+  assert.match(chrome, /ARENA_NAV_GROUPS\.flatMap\(\(group\)/);
   assert.match(chrome, /group\.entries\.map\(renderEntry\)/);
+  // I5.6: the secondary block comes from the same registry and reuses the same entry renderer.
+  assert.match(chrome, /ARENA_NAV_SECONDARY\.map\(renderSecondary\)/);
+  assert.match(chrome, /section\.entries\.map\(renderEntry\)/);
+  assert.doesNotMatch(chrome, /item\.id === "groups" \? "Equipes"/, "Teams labels live in the registry");
 
   for (const label of [
     "Sorteio",
@@ -149,10 +153,10 @@ test("Smart Draw workspace uses a participant Grid, transient Spotlight and cont
 
   assert.match(app, /className="smart-draw-workspace"/);
   assert.match(app, /onOpenSettings=\{openDrawSettings\}/);
-  assert.match(toolState, /openDrawSettings:\s*\(\) => setDrawSettingsOpen\(true\)/);
+  assert.match(toolState, /setDrawSettingsOpen\(value => !value\)/);
   assert.match(app, /<DrawSettingsDrawer/);
-  assert.match(settings, /title="Configurações do Sorteio"/);
-  assert.match(settings, /REGRAS DA SELEÇÃO/);
+  assert.match(settings, /aria-label="Ajustes do sorteio"/);
+  assert.match(settings, /Entenda as regras/);
   assert.match(selection, /className=\{styles\.grid\}/);
   assert.match(selection, /className=\{styles\.spotlightLayer\}/);
   assert.match(rail, /Últimos sorteados/);
@@ -203,10 +207,14 @@ test("Arena tool drawer is modal, keyboard dismissible, focus-contained and mobi
 
   assert.match(drawer, /role="dialog"/);
   assert.match(drawer, /aria-modal="true"/);
-  assert.match(drawer, /event\.key === "Escape"/);
-  assert.match(drawer, /event\.key !== "Tab"/);
-  assert.match(drawer, /drawerRef\.current\?\.querySelectorAll<HTMLElement>/);
-  assert.match(drawer, /openerRef\.current\?\.focus\(\)/);
+  const keyboard = read("lib/use-modal-keyboard.ts");
+  assert.match(drawer, /useModalKeyboard\(open, .*drawerRef, closeButtonRef\)/);
+  assert.match(keyboard, /event\.key === "Escape"/);
+  assert.match(keyboard, /event\.key !== "Tab"/);
+  assert.match(keyboard, /focusableItems\(dialog\)/);
+  assert.match(keyboard, /opener\.focus/);
+  assert.match(keyboard, /topLayer\(\) === layer/);
+  assert.match(keyboard, /sibling\.setAttribute\("inert"/);
   assert.match(drawer, /ref=\{drawerRef\}/);
   assert.match(css, /@media \(max-width: 48rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
@@ -278,7 +286,7 @@ test("Votação 2.0 preserves reveal and explicit close control", () => {
   assert.match(poll, /Revelar resultados/);
   assert.match(poll, /Encerrar enquete/);
   assert.match(poll, /window\.confirm/);
-  assert.match(poll, /Resultados ao vivo/);
+  assert.match(poll, /Resultados em tempo real/);
   assert.match(poll, /Resultados protegidos/);
 });
 
@@ -364,14 +372,14 @@ test("Draw settings separate selection criterion, presentation and selection rul
   const settings = read("components/arena/selection/DrawSettingsDrawer.tsx");
   const mechanics = read("lib/mechanics-api.ts");
 
-  assert.match(settings, /CRITÉRIO DE SELEÇÃO/);
-  assert.match(settings, /APRESENTAÇÃO/);
-  assert.match(settings, /REGRAS DA SELEÇÃO/);
+  assert.match(settings, />Critério</);
+  assert.match(settings, />Apresentação</);
+  assert.match(settings, /Entenda as regras/);
   assert.match(settings, /Grid \+ Spotlight/);
   assert.match(settings, /Roleta/);
   assert.match(settings, /Balanceado/);
-  assert.match(settings, /Apenas presentes/);
-  assert.match(settings, /Evita repetição imediata/);
+  assert.match(settings, /todos os presentes/);
+  assert.match(settings, /evita repetição imediata/);
   assert.match(app, /setDrawPresentationApi/);
   assert.match(mechanics, /mechanics\/draw\/presentation/);
 });
@@ -697,7 +705,7 @@ test("Unstarted dynamics omit redundant prepare badge but share the same header 
   for (const source of [quiz, poll, wordCloud]) {
     assert.doesNotMatch(source, /status="PREPARAR"/);
   }
-  assert.match(header, /DINÂMICA AO VIVO/);
+  assert.match(header, /\{category && <span/);
   assert.match(header, /data-testid="dynamic-header"/);
   assert.match(headerCss, /\.copy h2/);
   assert.match(headerCss, /align-items: center/);
@@ -714,7 +722,7 @@ test("Arena dynamics use a shared lifecycle vocabulary without erasing domain-sp
   assert.match(poll, /status=\{pollPhase\(round\.status\)\}/);
   assert.match(wordCloud, /status=\{wordCloudPhase\(round\.status\)\}/);
 
-  assert.match(app, /buzzerState\.status === "OPEN" \? "AO VIVO"/);
+  assert.match(app, /buzzerState\.status === "OPEN" \? "EM ANDAMENTO"/);
   assert.match(app, /buzzerState\.status === "CLOSED" \? "ENCERRADO" : undefined/);
   assert.match(app, /const bossLifecycle = bossLifecyclePhase\(currentSession\?\.boss\)/);
   assert.match(app, /<small>\{bossPhase\}<\/small>/);
@@ -794,7 +802,7 @@ test("Live Arena replaces the duplicated root header with one operational topbar
 
   assert.match(app, /arena-root-topbar-hidden/);
   assert.match(chrome, /className="topbar app-topbar arena-live-topbar"/);
-  assert.match(chrome, /projectorActive \? "Projetando" : "Projetar"/);
+  assert.match(chrome, /projectorPending \? "Conectando\.\.\." : "Projeção"/);
   assert.match(chrome, /Encerrar sessão/);
   assert.doesNotMatch(app, /arena-desktop-session-header/);
   assert.match(css, /\.topbar\.arena-root-topbar-hidden\s*\{\s*display:\s*none/);
@@ -819,7 +827,7 @@ test("Nuvem de Palavras centralizes reveal policy in its header and question set
   const cloud = read("components/WordCloudPanel.tsx");
   const question = read("components/arena/dynamics/QuestionComposer.tsx");
   assert.match(cloud, /secondaryActions=\{\(/);
-  assert.match(cloud, /label="Exibir resultados ao vivo"/);
+  assert.match(cloud, /label="Exibir resultados em tempo real"/);
   assert.match(cloud, /labelAccessory=\{\(/);
   assert.match(cloud, /Respostas por aluno/);
   assert.doesNotMatch(cloud, /PERGUNTA DA RODADA/);

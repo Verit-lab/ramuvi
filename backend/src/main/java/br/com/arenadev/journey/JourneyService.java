@@ -13,8 +13,6 @@ import br.com.arenadev.content.LearningResourceFormat;
 import br.com.arenadev.content.ingestion.ContentIngestionLimits;
 import br.com.arenadev.content.LearningResourceRepository;
 import br.com.arenadev.shared.ResourceNotFoundException;
-import br.com.arenadev.submission.ActivitySubmissionRepository;
-import br.com.arenadev.submission.ActivitySubmissionStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +27,7 @@ public class JourneyService {
     private final LearningResourceRepository learningResourceRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final JourneyStageProgressRepository progressRepository;
-    private final ActivitySubmissionRepository submissionRepository;
+    private final JourneyCompletionPolicy completionPolicy;
     private final ContentCanonicalizer canonicalizer;
     private final br.com.arenadev.content.interactive.LibraryInteractiveCompositionService libraryComposition;
     private final JourneyInteractiveCompositionService composition;
@@ -41,7 +39,7 @@ public class JourneyService {
             LearningResourceRepository learningResourceRepository,
             EnrollmentRepository enrollmentRepository,
             JourneyStageProgressRepository progressRepository,
-            ActivitySubmissionRepository submissionRepository,
+            JourneyCompletionPolicy completionPolicy,
             ContentCanonicalizer canonicalizer,
             JourneyInteractiveCompositionService composition,
             br.com.arenadev.content.interactive.LibraryInteractiveCompositionService libraryComposition
@@ -52,7 +50,7 @@ public class JourneyService {
         this.learningResourceRepository = learningResourceRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.progressRepository = progressRepository;
-        this.submissionRepository = submissionRepository;
+        this.completionPolicy = completionPolicy;
         this.canonicalizer = canonicalizer;
         this.composition = composition;
         this.libraryComposition = libraryComposition;
@@ -422,6 +420,7 @@ public class JourneyService {
         progressRepository.findByStageJourneyIdAndEnrollmentId(journey.getId(), enrollment.getId())
                 .forEach(item -> persisted.put(item.getStage().getId(), item));
 
+        var automatic = completionPolicy.automatic(enrollment, journey.getStages());
         List<StageProgressView> result = new ArrayList<>();
         boolean previousCompleted = true;
         int completedCount = 0;
@@ -429,7 +428,8 @@ public class JourneyService {
         for (int index = 0; index < journey.getStages().size(); index++) {
             JourneyStage stage = journey.getStages().get(index);
             JourneyStageProgress stored = persisted.get(stage.getId());
-            boolean completed = isCompleted(stage, enrollment, stored);
+            Instant completedAt = completionPolicy.completedAt(stage, stored == null ? null : stored.getCompletedAt(), automatic);
+            boolean completed = completedAt != null;
             Integer released = journey.getReleasedChapterCount();
             int chapterIndex = chapterPositions.computeIfAbsent(stage.getSection(), ignored -> chapterPositions.size());
             boolean teacherLocked = released != null && chapterIndex >= released;
@@ -450,7 +450,7 @@ public class JourneyService {
                     stage.getActivity() == null ? null : stage.getActivity().getId(),
                     stage.getUnlockRule(), stage.getCompletionRule(), status,
                     stored == null ? null : stored.getStartedAt(),
-                    completed ? completionTimestamp(stage, enrollment, stored) : null,
+                    completedAt,
                     teacherLocked ? "WAIT_FOR_TEACHER" : nextAction(stage, status)
             ));
             previousCompleted = completed;
@@ -458,35 +458,6 @@ public class JourneyService {
         int total = result.size();
         int percent = total == 0 ? 0 : Math.round((completedCount * 100f) / total);
         return new JourneyProgressView(journey.getId(), enrollment.getId(), completedCount, total, percent, result);
-    }
-
-    private boolean isCompleted(JourneyStage stage, Enrollment enrollment, JourneyStageProgress stored) {
-        if (stage.getCompletionRule() == JourneyCompletionRule.MANUAL) {
-            return stored != null && stored.getCompletedAt() != null;
-        }
-        Activity activity = stage.getActivity();
-        if (activity == null) return false;
-        Collection<ActivitySubmissionStatus> accepted = stage.getCompletionRule() == JourneyCompletionRule.ACTIVITY_GRADED
-                ? List.of(ActivitySubmissionStatus.GRADED)
-                : List.of(ActivitySubmissionStatus.SUBMITTED, ActivitySubmissionStatus.UNDER_REVIEW, ActivitySubmissionStatus.GRADED);
-        return submissionRepository.existsByActivityIdAndEnrollmentIdAndStatusIn(activity.getId(), enrollment.getId(), accepted);
-    }
-
-    private Instant completionTimestamp(JourneyStage stage, Enrollment enrollment, JourneyStageProgress stored) {
-        if (stage.getCompletionRule() == JourneyCompletionRule.MANUAL) {
-            return stored == null ? null : stored.getCompletedAt();
-        }
-        if (stage.getActivity() == null) return null;
-        Collection<ActivitySubmissionStatus> accepted = stage.getCompletionRule() == JourneyCompletionRule.ACTIVITY_GRADED
-                ? List.of(ActivitySubmissionStatus.GRADED)
-                : List.of(ActivitySubmissionStatus.SUBMITTED, ActivitySubmissionStatus.UNDER_REVIEW, ActivitySubmissionStatus.GRADED);
-        return submissionRepository.findFirstByActivityIdAndEnrollmentIdAndStatusInOrderByUpdatedAtDesc(
-                        stage.getActivity().getId(), enrollment.getId(), accepted
-                )
-                .map(submission -> submission.getStatus() == ActivitySubmissionStatus.SUBMITTED && submission.getSubmittedAt() != null
-                        ? submission.getSubmittedAt()
-                        : submission.getUpdatedAt())
-                .orElse(null);
     }
 
     private String nextAction(JourneyStage stage, JourneyStageProgressStatus status) {

@@ -1,5 +1,6 @@
 package br.com.arenadev.dynamic;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import br.com.arenadev.activity.Activity;
 import br.com.arenadev.draw.DrawProtocolGuard;
 import br.com.arenadev.activity.ActivityQuestion;
@@ -40,6 +41,7 @@ public class MechanicsService {
     private final ParticipantSelectionService participantSelectionService;
     private final DrawProtocolGuard drawProtocolGuard;
     private final JsonMapper objectMapper;
+    private final br.com.arenadev.team.SessionTeamService teamService;
 
     public MechanicsService(
             ClassSessionRepository sessionRepository,
@@ -54,8 +56,10 @@ public class MechanicsService {
             SessionEventService sessionEventService,
             ParticipantSelectionService participantSelectionService,
             DrawProtocolGuard drawProtocolGuard,
-            JsonMapper objectMapper
+            JsonMapper objectMapper,
+            br.com.arenadev.team.SessionTeamService teamService
     ) {
+        this.teamService = teamService;
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
         this.dynamicRepository = dynamicRepository;
@@ -170,6 +174,8 @@ public class MechanicsService {
                 .toList();
         List<List<String>> groups = balancedGroups(ids, groupSize, history);
         saveState(session, DynamicType.GROUPS, new GroupsState(groups, groupSize));
+        // ADR-0099 rev. 2: com a flag ligada, os grupos formados viram as equipes da aula.
+        teamService.syncFromGroups(session, groups);
         if (groupSize > 1) {
             groupHistoryRepository.save(new GroupHistory(session.getClassroom(), session, writeJson(groups)));
         }
@@ -198,6 +204,8 @@ public class MechanicsService {
                 .orElse(1);
 
         saveState(session, DynamicType.GROUPS, new GroupsState(groups, groupSize));
+        // ADR-0099 rev. 2: com a flag ligada, os grupos formados viram as equipes da aula.
+        teamService.syncFromGroups(session, groups);
         if (groupSize > 1) {
             groupHistoryRepository.save(
                     new GroupHistory(
@@ -910,7 +918,7 @@ public class MechanicsService {
                 .map(json -> {
                     try { return objectMapper.readValue(json, klass); }
                     catch (RuntimeException ex) {
-                        log.warn("Unreadable {} state for session {}; using the empty state.", type, sessionId, ex);
+                        InternalFailureLog.warn(log, "Unreadable " + type + " state for session " + sessionId + "; using the empty state.", ex);
                         return fallback;
                     }
                 }).orElse(fallback);
@@ -931,7 +939,7 @@ public class MechanicsService {
     private <T> T readJson(String value, TypeReference<T> type, T fallback) {
         try { return objectMapper.readValue(value, type); }
         catch (RuntimeException ex) {
-            log.warn("Unreadable stored JSON ({}); using the default.", type.getType(), ex);
+            InternalFailureLog.warn(log, "Unreadable stored JSON; using the default.", ex);
             return fallback;
         }
     }

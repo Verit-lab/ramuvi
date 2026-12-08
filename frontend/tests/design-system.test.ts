@@ -37,3 +37,12 @@ test("globals imports design system files before legacy styles", () => {
   assert.ok(base > tokens);
   assert.ok(accessibility > base);
 });
+
+test("catalog layout has one CSS owner, not competing mobile and global overrides", () => {
+  const catalog = read("styles/classroom-overview.css");
+  assert.match(catalog, /\.overview-page \.overview-toolbar-main/);
+  assert.match(catalog, /\.overview-page \.classroom-card-grid/);
+  for (const file of ["styles/teach-mobile.css", "styles/mobile-reflow.css", "app/globals.css"]) {
+    assert.doesNotMatch(read(file), /\.overview-(?:toolbar-main|metrics)\b|\.classroom-card-grid\b/);
+  }
+});

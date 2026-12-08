@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import type { Notify } from "@/components/ui";
 import { createAndEnrollStudent, createClassroom as createClassroomApi } from "@/lib/classroom-api";
 import { createScoreEvents as createScoreEventsApi } from "@/lib/score-api";
 import type { ArenaData, Student } from "@/lib/types";
 import { errorMessage } from "./format";
-import { Panel } from "./ui";
 
 export function BackupView({ data, setData, notify, refreshClassroomDomain }: {
   data: ArenaData;
@@ -19,7 +19,7 @@ export function BackupView({ data, setData, notify, refreshClassroomDomain }: {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `ramuvi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.download = `ramuvi-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -31,11 +31,12 @@ export function BackupView({ data, setData, notify, refreshClassroomDomain }: {
       try {
         const parsed = JSON.parse(String(reader.result)) as Partial<ArenaData>;
         if (!Array.isArray(parsed.classrooms) || !Array.isArray(parsed.activities)) throw new Error();
-        notify("Snapshot válido. A restauração direta foi desativada porque o núcleo agora é autoritativo no PostgreSQL; a restauração server-side entra em um incremento próprio.");
+        notify("Estrutura básica do snapshot validada. Nenhum dado foi importado ou restaurado.");
       } catch {
         notify("Arquivo de snapshot inválido.", "error");
       }
     };
+    reader.onerror = () => notify("Não foi possível ler o arquivo.", "error");
     reader.readAsText(file);
   }
 
@@ -74,15 +75,15 @@ export function BackupView({ data, setData, notify, refreshClassroomDomain }: {
   }
 
   return (
-    <div className="two-col">
-      <Panel title="Backup dos dados" subtitle="Snapshot dos módulos atuais da Ramuvi">
-        <div className="backup-card"><span className="backup-icon">↓</span><div><h3>Exportar snapshot</h3><p>Inclui uma fotografia da visão atual carregada do backend/PostgreSQL.</p></div><button className="button primary" onClick={exportData}>Exportar JSON</button></div>
-        <div className="backup-card"><span className="backup-icon">↑</span><div><h3>Validar snapshot</h3><p>Confere o JSON exportado. Restauração server-side será implementada separadamente para não sobrescrever dados persistentes de forma insegura.</p></div><label className="button file-button">Validar JSON<input type="file" accept="application/json" onChange={(e) => importData(e.target.files?.[0])} /></label></div>
-      </Panel>
-      <Panel title="Ambiente de demonstração" subtitle="Teste o fluxo usando a persistência atual">
-        <div className="demo-block"><div className="target-mark small">A</div><h3>Carregar turma demonstrativa</h3><p>Cria turma, alunos e XP de demonstração diretamente no PostgreSQL.</p><button className="button" disabled={busy} onClick={() => { void loadDemo(); }}>{busy ? "Criando..." : "Carregar demonstração"}</button></div>
-        <div className="local-note"><strong>Persistência + tempo real</strong><p>Turmas, sessões, presença, XP, atividades, mecânicas, códigos de entrada e Buzzer ficam no backend/PostgreSQL. O WebSocket é usado somente para estado conectado e eventos ao vivo.</p></div>
-      </Panel>
+    <div className="settings-data-stack">
+      <div className="panel settings-content-panel">
+        <div className="backup-card"><span className="backup-icon"><InterfaceSymbol icon="download"/></span><div><h4>Exportar snapshot</h4><p>Exporta a visão atualmente carregada da aplicação em JSON. Não é um backup completo do banco de dados.</p></div><button className="button primary" onClick={exportData}>Exportar JSON</button></div>
+        <div className="backup-card"><span className="backup-icon"><InterfaceSymbol icon="validate"/></span><div><h4>Validar arquivo</h4><p>Verifica a estrutura básica do JSON exportado. Não restaura nem altera os dados.</p></div><label className="button file-button">Validar JSON<input aria-label="Validar JSON" type="file" accept="application/json,.json" onChange={(e) => { importData(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
+      </div>
+      {process.env.NODE_ENV === "development" && <details className="panel settings-content-panel">
+        <summary>Ferramentas de desenvolvimento</summary>
+        <div className="demo-block"><h3>Carregar turma demonstrativa</h3><p>Cria turma, alunos e XP no banco conectado. Utilize somente com dados de teste.</p><button className="button" disabled={busy} onClick={() => { void loadDemo(); }}>{busy ? "Criando…" : "Carregar demonstração"}</button></div>
+      </details>}
     </div>
   );
 }

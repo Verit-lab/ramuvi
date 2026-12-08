@@ -72,17 +72,16 @@ test("new journey onboarding is source-agnostic and review-first", () => {
   const wizard = readFileSync(resolve(process.cwd(), "components/JourneyCreationWizard.tsx"), "utf8");
   const ingestion = readFileSync(resolve(process.cwd(), "lib/content-ingestion-api.ts"), "utf8");
 
-  assert.match(wizard, /Criar com IA/);
-  assert.match(wizard, /Usar um modelo/);
+  assert.match(manager, /Criar com IA/);
+  assert.match(manager, /Usar um modelo/);
   assert.match(wizard, /Importar material/);
-  assert.match(wizard, /Começar em branco/);
-  assert.match(wizard, /PDF, Word e PowerPoint podem ser analisados/);
-  assert.match(wizard, /Arquivos Markdown preservam a hierarquia declarada sem depender de IA/);
-  assert.match(wizard, /H1, H2 e H3 orientam a divisão automática; outros formatos também são aceitos/);
-  assert.match(wizard, /Links do Notion são reconhecidos automaticamente/);
-  assert.match(wizard, /["notion", "Notion"]/);
+  assert.match(wizard, /Criar jornada/);
+  assert.match(wizard, /Da Biblioteca/);
+  assert.match(wizard, /PDF, Word, PowerPoint, Markdown e TXT/);
+  assert.match(wizard, /detectJourneyImportSource/);
+  assert.match(wizard, /Opções de importação/);
   assert.match(wizard, /Conecte seu Notion para importar páginas/);
-  assert.match(wizard, /Importar página/);
+  assert.doesNotMatch(wizard, /className=\{styles\.importTabs\}/);
   assert.match(wizard, /DraftReviewWorkspace/);
   assert.match(wizard, /handleDrop/);
   // rc.8: a screen, not a modal. Leaving with prepared material asks first.
@@ -121,8 +120,8 @@ test("16.3.7B converges the study shell and learning hierarchy with the product 
   const reader = readFileSync(resolve(process.cwd(), "app/learn/journeys/[journeyId]/content/[contentId]/page.tsx"), "utf8");
 
   assert.match(shell, /studySidebar/);
-  assert.match(shell, /RAMUVI/);
-  assert.match(shell, /LEARN/);
+  assert.match(shell, /<RamuviLockup environment="learn"/);
+  assert.match(shell, /aria-label="Ramuvi Learn — início dos estudos"/);
   assert.match(studyCss, /16\.3\.7B — Study experience visual convergence/);
   assert.match(studyCss, /studyModule:not\(:last-child\)>\.studyModuleIndex:after/);
   assert.match(studyCss, /border-left:2px solid var\(--study-accent\)/);
@@ -136,7 +135,9 @@ test("study journey view uses vertical modules instead of nested cards", () => {
   assert.match(studyView, /studyModule/);
   assert.match(studyView, /studyContentRow/);
   assert.match(studyView, /Conclua o conteúdo anterior para avançar/);
-  assert.match(studyView, /Continuar/);
+  assert.match(studyView, /Próximo conteúdo/);
+  assert.match(studyView, /Abrir conteúdo/);
+  assert.match(studyView, /progressBarAttributes/);
   assert.match(studyCss, /Journey Study View — structural hierarchy, not nested cards/);
   assert.doesNotMatch(studyView, /className=\{styles\.hero\}/);
   assert.doesNotMatch(studyView, /className=\{styles\.card\}/);
@@ -170,7 +171,8 @@ test("content reader supports study formats and explicit completion", () => {
 test("study home resumes the persisted current content directly", () => {
   const home = readFileSync(resolve(process.cwd(), "app/learn/page.tsx"), "utf8");
   const api = readFileSync(resolve(process.cwd(), "lib/study-api.ts"), "utf8");
-  assert.match(home, /journey\.started && journey\.progress\.percent < 100/);
+  assert.match(home, /status: journeyStudyStatus\(journey\)/);
+  assert.match(home, /pending\.find\(\(item\) => item\.status === "ACTIVE"\)/);
   assert.match(home, /current\.currentContentId/);
   assert.match(home, /Começar/);
   assert.match(home, /Continuar/);

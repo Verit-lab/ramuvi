@@ -84,14 +84,22 @@ test("UI: confirmação explícita, retry, convite como exceção e sem classroo
   assert.doesNotMatch(read("components/teacher/ClassroomManagementPage.tsx"), /selfEnrollment|classCode/);
 });
 
-test("Home oferece somente compartilhar via dois atalhos, sem card; gestão controla o ingresso", () => {
+test("Home mostra o estado do convite; gestão continua a controlar emissão e revogação", () => {
   const home = read("components/teacher/ClassroomHome.tsx");
   const quick = read("components/teacher/ClassroomJoinShareActions.tsx");
   const manage = read("components/teacher/ClassroomJoinLinkPanel.tsx");
   const app = read("components/ArenaApp.tsx");
   assert.match(home, /Identificação interna da turma/);
-  assert.match(home, /ClassroomJoinShareActions/);
-  assert.match(home, /<div className=\{classroomHomeStyles.headerActions\}>/);
+  const ingress = read("components/teacher/ClassroomHomeIngress.tsx");
+  assert.match(home, /ClassroomHomeIngress/);
+  assert.match(ingress, /ClassroomJoinShareActions/);
+  assert.match(ingress, /fetchJoinLinkCapabilities/);
+  assert.match(ingress, /fetchJoinLinkStatus/);
+  // v0.14 I2: mensagens em lib/classroom-home-ingress.ts (ver classroom-home-ingress.test.ts).
+  assert.match(read("lib/classroom-home-ingress.ts"), /O link continua válido para quem já o recebeu/);
+  assert.match(ingress, /view\.canShare && shareLink/);
+  assert.doesNotMatch(ingress, /issueJoinLink|revokeJoinLink|revealJoinLink|localStorage|sessionStorage/);
+  assert.match(home, /<footer className=\{classroomHomeStyles.managementFooter\}/);
   assert.doesNotMatch(home, /joinCard|classroom-join-quick-card/);
   assert.match(quick, /Copiar link/);
   assert.match(quick, /QR Code/);
@@ -108,11 +116,12 @@ test("Home oferece somente compartilhar via dois atalhos, sem card; gestão cont
   assert.doesNotMatch(manage, /(?:window\.)?(?:localStorage|sessionStorage)\.(?:setItem|getItem)/);
 });
 
-test("R-26: fila única de decisões em Gerenciar turma e Alunos; Home não exibe pedidos", () => {
+test("I2: fila única de decisões em Gerenciar turma, Alunos e diálogo da Home", () => {
   const queue = read("components/teacher/ClassroomJoinRequestQueue.tsx");
   const users = [
     "components/teacher/ClassroomJoinLinkPanel.tsx",
     "components/teacher/StudentsView.tsx",
+    "components/teacher/ClassroomHomeIngress.tsx",
   ];
   for (const file of users) {
     const source = read(file);

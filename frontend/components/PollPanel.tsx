@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import SessionAccessCard from "@/components/SessionAccessCard";
 import type { JoinCode } from "@/lib/realtime-api";
 import { closePoll, createPoll, revealPoll, type PollState } from "@/lib/poll-api";
@@ -35,9 +35,11 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
   const [creating, setCreating] = useState(!state.round);
   const round = state.round;
 
-  useEffect(() => {
-    if (!round) setCreating(true);
-  }, [round?.id]);
+  const [previousRoundId, setPreviousRoundId] = useState(round?.id);
+  if (previousRoundId !== round?.id) {
+    setPreviousRoundId(round?.id);
+    setCreating(!round);
+  }
 
   const validOptions = options.map((item) => item.trim()).filter(Boolean);
   const pending = Math.max(0, presentCount - (round?.totalVotes ?? 0));
@@ -140,7 +142,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
             <aside className={styles.modeCard}>
               <span className={styles.cardLabel}>EXIBIÇÃO DOS RESULTADOS</span>
               <ToggleField
-                label="Exibir resultados ao vivo"
+                label="Exibir resultados em tempo real"
                 checked={liveResults}
                 onChange={setLiveResults}
                 description={liveResults
@@ -184,7 +186,7 @@ export default function PollPanel({ sessionId, state, onStateChange, notify, joi
             </div>
 
             <div className={styles.voteModeInfo}>
-              <span>{round.liveResults ? "◉ Resultados ao vivo" : round.publicResultsVisible ? "◉ Resultados liberados" : "◉ Resultados protegidos"}</span>
+              <span>{round.liveResults ? "◉ Resultados em tempo real" : round.publicResultsVisible ? "◉ Resultados liberados" : "◉ Resultados protegidos"}</span>
               <small>
                 {round.liveResults
                   ? "A distribuição é atualizada em tempo real."

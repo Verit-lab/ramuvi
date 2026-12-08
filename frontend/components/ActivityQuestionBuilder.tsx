@@ -5,6 +5,7 @@ import {
   buildQuestionPrompt,
   EMPTY_QUESTION_COUNTS,
   parseQuestionPackage,
+  validateQuestionPackage,
   QUESTION_DIFFICULTIES,
   QUESTION_DIFFICULTY_LABEL,
   QUESTION_PRESETS,
@@ -64,7 +65,8 @@ export default function ActivityQuestionBuilder({
   const hasPendingManual = Boolean(manualStatement.trim() || manualAnswer.trim() || manualExplanation.trim()
     || manualCode.trim() || manualLanguage.trim() || manualCriteria.trim()
     || manualOptions.some((option) => option.trim()));
-  useEffect(() => { onPendingManualChange?.(hasPendingManual); }, [hasPendingManual, onPendingManualChange]);
+  const hasPendingQuestion = hasPendingManual || Boolean(jsonInput.trim());
+  useEffect(() => { onPendingManualChange?.(hasPendingQuestion); }, [hasPendingQuestion, onPendingManualChange]);
 
   function resetManual() {
     setManualStatement("");
@@ -111,6 +113,9 @@ export default function ActivityQuestionBuilder({
       expectedOutcome: manualType === "PRACTICAL" ? manualAnswer.trim() || undefined : undefined,
       evaluationCriteria: criteria.length ? criteria : undefined,
     };
+    const validated = validateQuestionPackage({ version: "1.0", questions: [question] });
+    if (!validated.package) { notify(validated.errors[0], "error"); return; }
+    if (!Number.isInteger(question.points) || question.points > 2147483647) { notify("XP da questão deve ser um inteiro não negativo.", "error"); return; }
     setQuestions([...questions, question]);
     resetManual();
     notify("Questão adicionada à atividade.");
@@ -141,6 +146,7 @@ export default function ActivityQuestionBuilder({
       setImportErrors([]);
       setImportWarnings([]);
     };
+    reader.onerror = () => notify("Não foi possível ler o arquivo JSON.", "error");
     reader.readAsText(file);
   }
 
@@ -241,11 +247,12 @@ export default function ActivityQuestionBuilder({
           {lastImportedCount > 0 && (
             <div className="inline-note">
               <strong>{lastImportedCount} questão(ões) adicionada(s) ao rascunho.</strong>
-              <span>Agora use <b>Salvar atividade</b> para persistir a atividade no PostgreSQL.</span>
+              <span>Agora use <b>Salvar atividade</b> para persistir o rascunho.</span>
             </div>
           )}
           <div className="inline-actions solid-actions">
             <label className="button file-button">Carregar .json<input type="file" accept="application/json,.json" onChange={(event) => readJsonFile(event.target.files?.[0])} /></label>
+            <button type="button" className="button ghost" disabled={!jsonInput.trim()} onClick={() => { setJsonInput(""); setImportErrors([]); setImportWarnings([]); }}>Limpar JSON</button>
             <button className="button primary" onClick={importJson} disabled={!jsonInput.trim()}>Validar e importar</button>
           </div>
         </div>
@@ -264,7 +271,7 @@ export default function ActivityQuestionBuilder({
             <div className="manual-options">
               {manualOptions.map((option, index) => {
                 const id = String.fromCharCode(65 + index);
-                return <label key={id}><span>{id}</span><input className="input" value={option} onChange={(event) => setManualOptions((current) => current.map((value, optionIndex) => optionIndex === index ? event.target.value : value))} /><input type="radio" name="correct-option" checked={correctOption === id} onChange={() => setCorrectOption(id)} title="Alternativa correta" /></label>;
+                return <label key={id}><span>{id}</span><input className="input" value={option} onChange={(event) => setManualOptions((current) => current.map((value, optionIndex) => optionIndex === index ? event.target.value : value))} /><input type="radio" name="correct-option" checked={correctOption === id} onChange={() => setCorrectOption(id)} aria-label={`Marcar alternativa ${id} como correta`} title="Alternativa correta" /></label>;
               })}
             </div>
           )}
@@ -279,7 +286,7 @@ export default function ActivityQuestionBuilder({
 
           {["OPEN", "ANALYSIS", "SCENARIO", "PRACTICAL"].includes(manualType) && <label>Critérios de avaliação <small>um por linha</small><textarea className="input textarea" rows={3} value={manualCriteria} onChange={(event) => setManualCriteria(event.target.value)} /></label>}
           <label>Explicação / apoio ao professor<textarea className="input textarea" rows={2} value={manualExplanation} onChange={(event) => setManualExplanation(event.target.value)} /></label>
-          <button className="button primary" onClick={addManualQuestion}>Adicionar questão</button>
+          <div className="inline-actions solid-actions"><button type="button" className="button ghost" disabled={!hasPendingManual} onClick={resetManual}>Limpar questão</button><button className="button primary" onClick={addManualQuestion}>Adicionar questão</button></div>
         </div>
       )}
 
@@ -293,7 +300,7 @@ export default function ActivityQuestionBuilder({
               <strong>{question.statement}</strong>
               {question.code && <pre>{question.code}</pre>}
             </div>
-            <button className="icon-button danger" title="Remover questão" onClick={() => setQuestions(questions.filter((item) => item.id !== question.id))}>×</button>
+            <button className="icon-button danger" title="Remover questão" aria-label={`Remover questão ${index + 1}`} onClick={() => setQuestions(questions.filter((item) => item.id !== question.id))}>×</button>
           </div>
         ))}
         {!questions.length && <div className="mini-empty">Adicione manualmente, importe JSON ou gere um prompt para sua IA preferida.</div>}

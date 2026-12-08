@@ -20,8 +20,7 @@ public class LearnerConfidenceController {
     public OwnView record(@PathVariable String code,@PathVariable UUID runId,
                           @Valid @RequestBody OwnRequest request) {
         var session=join.lookup(code);
-        var participant=join.validateParticipantToken(session.sessionId(),request.token());
-        return new OwnView(service.record(session.sessionId(),runId,participant.getId(),request.level()));
+        return new OwnView(service.recordAuthenticated(session.sessionId(),runId,request.token(),request.level()));
     }
 
     @GetMapping("/api/join/{code}/learning-check/{runId}/confidence")

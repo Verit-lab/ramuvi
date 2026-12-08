@@ -105,7 +105,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeVisible();
     await check("login");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     const card = page.locator("article.overview-class-card").filter({ hasText: classroomName });
     await expect(card).toBeVisible();
@@ -123,7 +123,11 @@ for (const theme of ["dark", "light"] as const) {
     await card.click();
     await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
     await check("turma-inicio");
-    for (const tab of ["Alunos", "Atividades", "Jornadas"]) {
+    await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
+    await check("turma-alunos");
+    await page.getByRole("button", {name:"Voltar ao gerenciamento"}).click();
+    await page.getByRole("button", {name: /Voltar para a turma/}).click();
+    for (const tab of ["Atividades", "Jornadas"]) {
       await page.locator(".classroom-section-tab").filter({ hasText: tab }).click();
       await check(`turma-${tab.toLowerCase()}`);
     }
@@ -133,7 +137,7 @@ for (const theme of ["dark", "light"] as const) {
     await check("gerenciar-turma");
 
     await page.getByRole("button", { name: /^Biblioteca$/ }).first().click();
-    await expect(page.getByRole("heading", { name: "Seus materiais" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
     await check("biblioteca");
     await page.getByRole("button", { name: "Abrir menu do professor" }).click();
     await page.getByRole("menuitem", { name: /Configurações/ }).click();
@@ -142,11 +146,16 @@ for (const theme of ["dark", "light"] as const) {
 
     await page.getByRole("button", { name: /^Turmas$/ }).first().click();
     await page.locator("article.overview-class-card").filter({ hasText: classroomName }).click();
-    await page.getByRole("button", { name: "Continuar Arena" }).click();
+    await page.getByRole("button", { name: "Retomar sessão" }).click();
     await expect(page.getByRole("navigation", { name: "Turma atual" })).toBeVisible();
     await check("arena-sorteio");
     for (const option of ["Quiz", "Enquete", "Presença e acesso"]) {
-      await page.locator(".arena-nav-scroll").getByRole("button", { name: option, exact: true }).click();
+      const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
+      if (await trigger.isVisible() && await trigger.getAttribute("aria-expanded") !== "true") {
+        await trigger.click({ timeout: 8000 });
+        await expect(page.getByRole("dialog", { name: "Menu da Arena" })).toBeVisible();
+      }
+      await page.locator(".arena-nav-scroll").getByRole("button", { name: option, exact: true }).click({ timeout: 8000 });
       await check(`arena-${option.toLowerCase().replace(/\s+/g, "-")}`);
       await page.keyboard.press("Escape");
     }
@@ -213,7 +222,7 @@ for (const theme of ["dark", "light"] as const) {
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
 
@@ -238,7 +247,7 @@ test("prévia do professor ocupa a coluna, setas navegam e Editar jornada abre a
   const page = await context.newPage();
   await page.goto("/teach");
   await page.getByLabel("Usuário").fill(teacherUsername);
-  await page.getByLabel("Senha").fill(teacherPassword);
+  await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
 
@@ -278,7 +287,7 @@ test("leitor da Jornada: cabeçalho compacto e rodapé truncado no celular", asy
   try {
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir menu do professor" })).toBeVisible();
     await page.goto("/learn/journeys/" + journeyId + "/content/" + nextContentId + "?preview=teacher");

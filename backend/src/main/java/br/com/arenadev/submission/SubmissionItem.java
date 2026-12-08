@@ -59,14 +59,17 @@ public class SubmissionItem {
         this.contentJson = contentJson;
     }
 
+    /** The question association is fixed at creation; complementary content
+     * may change its kind while remaining complementary. */
     public void update(
             SubmissionItemKind kind,
-            ActivityQuestion question,
             int position,
             String contentJson
     ) {
+        if ((question != null) != (kind == SubmissionItemKind.QUESTION_RESPONSE)) {
+            throw new IllegalArgumentException("O item não pode mudar sua associação à questão.");
+        }
         this.kind = kind;
-        this.question = question;
         this.position = position;
         this.contentJson = contentJson;
         this.updatedAt = Instant.now();

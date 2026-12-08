@@ -12,8 +12,8 @@ const controlCss = readFileSync("components/student/student-accessibility.module
 
 test("iPhone student menu has a single way to Minha conta (settings consolidated)", () => {
   assert.doesNotMatch(shell, /className=\{.*styles\.mobileProfile/);
-  assert.match(shell, /id="student-mobile-navigation"/);
-  assert.match(shell, /href="\/learn\/conta" aria-current=\{accountActive/);
+  assert.match(shell, /className=\{styles\.mobileAccount\}/);
+  assert.match(shell, /href="\/learn\/conta"[^>]*aria-current=\{accountActive/);
   assert.doesNotMatch(shell, /href="\/learn\/profile"|href="\/learn\?account=1"/);
 });
 
@@ -27,10 +27,11 @@ test("Journey filters are mobile-friendly and absent for a truly empty catalog",
 });
 
 test("Reader retains native semantic table with independently scrollable and keyboard reachable overflow", () => {
-  assert.match(reader, /table: \(\{ children \}\) => <div className=\{styles\.readerTableFrame\}/);
-  assert.match(reader, /className=\{styles\.readerTableScroll\} role="region"/);
-  assert.match(reader, /tabIndex=\{0\}/);
-  assert.match(reader, /<table>\{children\}<\/table>/);
+  const table = readFileSync("components/study/ReaderTable.tsx", "utf8");
+  assert.match(reader, /table: ReaderTable/);
+  assert.match(table, /className=\{styles\.readerTableScroll\} role="region"/);
+  assert.match(table, /tabIndex=\{0\}/);
+  assert.match(table, /<table>\{children\}<\/table>/);
   assert.match(css, /\.readerMarkdown \.readerTableScroll\{[^}]*overflow-x:auto/);
   assert.match(css, /\.readerMarkdown \.readerTableScroll th,[^\n]*\.readerMarkdown \.readerTableScroll td\{[^}]*overflow-wrap:normal;word-break:normal/);
 });

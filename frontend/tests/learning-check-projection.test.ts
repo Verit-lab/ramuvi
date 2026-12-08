@@ -58,7 +58,7 @@ test("only an opened check is projectable; prepared or empty ones stay private",
 test("teacher panel and projector share the formative phase labels", () => {
   assert.equal(learningCheckPhase(null), "PREPARAR");
   assert.equal(learningCheckPhase({ status: "CREATED", acceptsResponses: false, resultsVisiblePublicly: false }), "PREPARADA");
-  assert.equal(learningCheckPhase({ status: "ACTIVE", acceptsResponses: true, resultsVisiblePublicly: false }), "AO VIVO");
+  assert.equal(learningCheckPhase({ status: "ACTIVE", acceptsResponses: true, resultsVisiblePublicly: false }), "EM ANDAMENTO");
   assert.equal(learningCheckPhase({ status: "ACTIVE", acceptsResponses: false, resultsVisiblePublicly: false }), "RESPOSTAS BLOQUEADAS");
   assert.equal(learningCheckPhase({ status: "ACTIVE", acceptsResponses: false, resultsVisiblePublicly: true }), "CORREÇÃO REVELADA");
   assert.equal(learningCheckPhase({ status: "CLOSED", acceptsResponses: false, resultsVisiblePublicly: true }), "ENCERRADA");

@@ -11,7 +11,7 @@ const api = readFileSync(resolve(process.cwd(), "lib/learning-resource-api.ts"),
 const ingestionApi = readFileSync(resolve(process.cwd(), "lib/library-ingestion-api.ts"), "utf8");
 
 test("library workspace exposes editorial CRUD, search and archive lifecycle", () => {
-  assert.match(workspace, /Seus materiais/);
+  assert.match(workspace, /<h1>Biblioteca<\/h1>/);
   assert.match(workspace, /Buscar materiais/);
   assert.match(workspace, /Novo material/);
   assert.match(workspace, /Arquivados/);

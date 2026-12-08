@@ -2,9 +2,23 @@
  * Ramuvi Design Tokens
  * 12.3D.7A — fonte única para escala visual do produto.
  */
-:root {
+:root,
+/* v0.14: o projetor recalcula os aliases a partir do próprio tema (data-projector-theme). */
+[data-projector-theme] {
   --font-family-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  /* v0.14 C4.3: Bricolage Grotesque só em títulos; Inter no restante. */
+  --font-family-display: "Bricolage Grotesque", Inter, ui-sans-serif, system-ui, sans-serif;
+
+  /* v0.14 C4.3: escala-alvo 12/14/16/18/20/24/32. Componentes novos usam
+     --type-*; os tamanhos legados 13 e 15 (--font-size-xs/sm) migram por tela. */
+  --type-caption: 0.75rem;
+  --type-label: 0.875rem;
+  --type-body: 1rem;
+  --type-lead: 1.125rem;
+  --type-h3: 1.25rem;
+  --type-h2: 1.5rem;
+  --type-h1: 2rem;
 
   --font-size-2xs: 0.75rem;
   --font-size-xs: 0.8125rem;
@@ -13,7 +27,7 @@
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
-  --font-size-3xl: 1.875rem;
+  --font-size-3xl: var(--type-h1);
   --font-size-display: clamp(2rem, 3vw, 2.75rem);
 
   /* 11.7 — papéis tipográficos: cada cabeçalho usa um papel, não um tamanho
@@ -120,6 +134,23 @@
   --ds-sticky-bottom: var(--theme-sticky-bottom);
   --ds-shadow-panel: var(--theme-shadow-panel);
   --ds-shadow-elevated: var(--theme-shadow-elevated);
+  /* v0.14 C4.3: papéis aditivos do contrato --theme-*. */
+  --ds-shell: var(--theme-shell);
+  --ds-on-shell: var(--theme-on-shell);
+  --ds-on-shell-muted: var(--theme-on-shell-muted);
+  --ds-focus: var(--theme-focus);
+  --ds-marco: var(--theme-marco);
+  --ds-marco-ink: var(--theme-marco-ink);
+  --ds-marco-mark: var(--theme-marco-mark);
+  --ds-success: var(--theme-success);
+  --ds-success-surface: var(--theme-success-surface);
+  --ds-warning-surface: var(--theme-warning-surface);
+  --ds-danger-surface: var(--theme-danger-surface);
+  --ds-info: var(--theme-info);
+  --ds-info-surface: var(--theme-info-surface);
+  --ds-live: var(--theme-live);
+  --ds-live-text: var(--theme-live-text);
+  --ds-live-surface: var(--theme-live-surface);
 
   --motion-fast: 120ms;
   --motion-base: 180ms;

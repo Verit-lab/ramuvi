@@ -15,21 +15,27 @@ public class TeacherCapabilitiesController {
     private final boolean classroomHub;
     private final boolean librarySharing;
     private final boolean interactive;
+    private final boolean sessionTeams;
+    private final br.com.arenadev.identity.account.AsyncActivityAccessPolicy asyncPolicy;
 
     public TeacherCapabilitiesController(
             @Value("${app.classroom-hub.enabled:false}") boolean classroomHub,
             @Value("${app.library.sharing.enabled:false}") boolean librarySharing,
-            @Value("${app.interactive.enabled:false}") boolean interactive) {
+            @Value("${app.interactive.enabled:false}") boolean interactive,
+            br.com.arenadev.identity.account.AsyncActivityAccessPolicy asyncPolicy,
+            @Value("${app.session-teams.enabled:false}") boolean sessionTeams) {
         this.classroomHub = classroomHub;
         this.librarySharing = librarySharing;
         this.interactive = interactive;
+        this.asyncPolicy = asyncPolicy;
+        this.sessionTeams = sessionTeams;
     }
 
     @GetMapping("/api/teacher/capabilities")
     public ResponseEntity<Capabilities> capabilities() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new Capabilities(classroomHub, librarySharing, interactive));
+                .body(new Capabilities(classroomHub, librarySharing, interactive, asyncPolicy.enabled(), sessionTeams));
     }
 
-    public record Capabilities(boolean classroomHub, boolean librarySharing, boolean interactive) { }
+    public record Capabilities(boolean classroomHub, boolean librarySharing, boolean interactive, boolean asyncActivities, boolean sessionTeams) { }
 }

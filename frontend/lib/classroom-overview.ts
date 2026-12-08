@@ -1,3 +1,5 @@
+import type { ArenaData } from "./types";
+
 export type ClassroomSortMode =
   | "RECENT"
   | "NAME_ASC"
@@ -96,6 +98,31 @@ export function orderOverviewClassrooms<T extends OverviewClassroom>(
   });
 }
 
+export type ClassroomCardCounts = { enrollments: number; activities: number };
+
+/** Builds per-classroom counts in one pass over each array (avoids O(cards × items)). */
+export function buildClassroomCardCounts(
+  enrollments: ReadonlyArray<{ classroomId: string; active?: boolean }>,
+  activities: ReadonlyArray<{ classroomId?: string | null }>,
+) {
+  const counts = new Map<string, ClassroomCardCounts>();
+  const entry = (id: string) => {
+    let current = counts.get(id);
+    if (!current) {
+      current = { enrollments: 0, activities: 0 };
+      counts.set(id, current);
+    }
+    return current;
+  };
+  for (const enrollment of enrollments) {
+    if (enrollment.active) entry(enrollment.classroomId).enrollments += 1;
+  }
+  for (const activity of activities) {
+    if (activity.classroomId) entry(activity.classroomId).activities += 1;
+  }
+  return counts;
+}
+
 export function loadRecentClassroomIds() {
   if (typeof window === "undefined") return [];
 
@@ -119,4 +146,16 @@ export function rememberClassroomAccess(classroomId: string) {
   ].slice(0, 30);
 
   window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+}
+
+/** Global teacher catalog counts are independent of search and status filters. */
+export function summarizeOverview(data: Pick<ArenaData, "classrooms" | "enrollments" | "activities" | "sessions">) {
+  const activeIds = new Set(data.classrooms.filter(item => item.active).map(item => item.id));
+  return {
+    activeCount: activeIds.size,
+    inactiveCount: data.classrooms.length - activeIds.size,
+    activeEnrollmentCount: data.enrollments.filter(item => item.active && activeIds.has(item.classroomId)).length,
+    activityCount: data.activities.length,
+    activeSessions: data.sessions.filter(item => item.status === "ACTIVE" && !item.endedAt),
+  };
 }

@@ -70,13 +70,24 @@ class MediaBackupTests(unittest.TestCase):
         with tarfile.open(archive) as tar:
             tar.extractall(work, filter="data")
         next(work.rglob(self.shas[1])).unlink()
-        with tarfile.open(archive, "w") as tar:
+        with tarfile.open(archive, "w", format=tarfile.GNU_FORMAT) as tar:
             tar.add(work / "objects", arcname="objects")
         checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
         pathlib.Path(str(archive) + ".sha256").write_text(f"{checksum}  {archive.name}\n")
         failed = run(SCRIPTS / "verify-media-backup.sh", archive)
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn("difere do manifesto", failed.stderr)
+
+    def test_sidecar_for_another_archive_is_refused(self):
+        archive = self.backup()
+        unrelated = archive.parent / "another.tar"
+        unrelated.write_bytes(b"unrelated")
+        archive.write_bytes(b"corrupt selected archive")
+        pathlib.Path(str(archive) + ".sha256").write_text(
+            f"{hashlib.sha256(unrelated.read_bytes()).hexdigest()}  {unrelated.name}\n")
+        result = run(SCRIPTS / "verify-media-backup.sh", archive)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum", result.stderr)
 
     def test_scripts_never_delete_and_inventory_is_report_only(self):
         for script in ("backup-media.sh", "verify-media-backup.sh", "media-inventory.sh"):

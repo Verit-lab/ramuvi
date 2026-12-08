@@ -13,22 +13,30 @@ import styles from "./AssessmentFeedbackPanel.module.css";
 export default function AssessmentFeedbackPanel({ activityId, submissionId }: { activityId: string; submissionId: string }) {
   const [feedback, setFeedback] = useState<AssessmentFeedback | null>(null);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Starts busy: the draft stays read-only until this submission's feedback is loaded.
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
-  async function load() {
+  useEffect(() => {
+    let active = true;
+    void fetchAssessmentFeedback(activityId, submissionId)
+      .then((next) => { if (active) { setFeedback(next); setDraft(next.feedbackDraft ?? ""); } },
+        (caught: unknown) => { if (active) setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback."); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [activityId, submissionId]);
+
+  async function retry() {
     setBusy(true); setError("");
     try {
       const next = await fetchAssessmentFeedback(activityId, submissionId);
       setFeedback(next); setDraft(next.feedbackDraft ?? "");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback.");
-    } finally { setBusy(false); }
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível carregar o feedback."); }
+    finally { setBusy(false); }
   }
 
-  useEffect(() => { void load(); }, [activityId, submissionId]);
-
   async function saveDraft() {
+    if (!feedback || busy) return;
     setBusy(true); setError("");
     try {
       const next = await saveAssessmentFeedbackDraft(activityId, submissionId, draft);
@@ -38,6 +46,7 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
   }
 
   async function fromAi() {
+    if (!feedback || busy) return;
     setBusy(true); setError("");
     try {
       const next = await fetchLatestAiFeedback(activityId, submissionId);
@@ -47,6 +56,7 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
   }
 
   async function publish() {
+    if (!feedback || busy) return;
     if (!window.confirm("Publicar este feedback para o aluno? O texto publicado ficará visível na atividade.")) return;
     setBusy(true); setError("");
     try {
@@ -57,7 +67,14 @@ export default function AssessmentFeedbackPanel({ activityId, submissionId }: { 
     finally { setBusy(false); }
   }
 
-  const canPublish = feedback?.submissionStatus === "GRADED" || feedback?.submissionStatus === "RETURNED";
+  if (!feedback) return <section className={styles.shell} aria-label="Feedback individual">
+    {busy ? <p role="status">Carregando feedback...</p> : <>
+      <p role="alert">{error || "Feedback indisponível."}</p>
+      <button type="button" className={styles.button} onClick={() => void retry()}>Tentar novamente feedback</button>
+    </>}
+  </section>;
+
+  const canPublish = feedback.submissionStatus === "GRADED" || feedback.submissionStatus === "RETURNED";
 
   return <section className={styles.shell} aria-label="Feedback individual">
     <div className={styles.head}><div><span className={styles.badge}>FEEDBACK AO ALUNO</span><h4>Devolutiva individual</h4><p>Rascunho supervisionado. Só fica visível para o aluno depois de publicação explícita.</p></div></div>

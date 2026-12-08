@@ -1,13 +1,16 @@
 "use client";
 
+import ReaderTable from "@/components/study/ReaderTable";
 import { SegmentedMarkdown } from "@/components/SegmentedMarkdown";
 import { useMemo } from "react";
 import type { SnapshotInteractive } from "@/lib/student-library-api";
 import type { AssetResolver } from "@/lib/content-media";
 import { blockOutsideEditable } from "@/lib/copy-protection";
+import { contentStudyExcerpt, isExcerptOfBody } from "@/lib/study-excerpt";
 import { safeExternalUrl } from "@/lib/content-links";
 import { formatLabel, type LibraryFormat } from "@/lib/student-library-api";
 import styles from "@/components/study/study.module.css";
+import libraryStyles from "./MyLibrary.module.css";
 
 type Material = SnapshotInteractive & {
   title: string;
@@ -22,29 +25,33 @@ type Material = SnapshotInteractive & {
 };
 
 /**
- * Renders a delivered snapshot (ADR-0076 D9). Markdown goes through SafeMarkdown (raw HTML,
- * images and unsafe links never become DOM); plain text stays text; LINK is a reference whose
+ * Renders a delivered snapshot (ADR-0076 D9). Markdown goes through SafeMarkdown (raw HTML and unsafe links are excluded;
+ * managed images use the supplied resolver); plain text stays text; LINK is a reference whose
  * destination may change. Copy restriction is a UI deterrent, not DRM.
  */
-export default function LibraryMaterialView({ material, resolveAsset }: { material: Material; resolveAsset?: AssetResolver }) {
+export default function LibraryMaterialView({ material, resolveAsset, embedded = false }: { material: Material; resolveAsset?: AssetResolver; embedded?: boolean }) {
   const interactive=useMemo(()=>new Map((material.interactiveStatus === "AVAILABLE" ? material.interactive ?? [] : []).map(p=>[p.slot,p.documentJson])),[material.interactiveStatus,material.interactive]);
+  const Heading = embedded ? "h2" : "h1";
   const external = safeExternalUrl(material.sourceUrl);
+  const summary = isExcerptOfBody(material.summary, material.body) ? "" : contentStudyExcerpt(material.summary, material.title, 300);
   const protection = material.copyProtected ? {
     onCopy: blockOutsideEditable,
     onCut: blockOutsideEditable,
     onContextMenu: blockOutsideEditable,
     onDragStart: blockOutsideEditable,
   } : {};
-  return <article className={`${styles.readerArticle} ${material.copyProtected ? styles.readerProtected : ""}`}
+  return <article className={`${styles.readerArticle} ${styles.librarySnapshot} ${libraryStyles.material} ${material.copyProtected ? styles.readerProtected : ""}`}
     data-copy-protected={material.copyProtected ? "true" : undefined} data-testid="library-material" {...protection}>
     <header className={styles.readerHeading}>
       <p className={styles.eyebrow}>{formatLabel(material.format)} · versão {material.revision}</p>
-      <h1>{material.title}</h1>
-      {material.summary && <p>{material.summary}</p>}
+      <Heading>{material.title}</Heading>
+      {summary && <p>{summary}</p>}
     </header>
     {material.copyProtected && <p className={styles.readerProtectedNote}>A cópia deste material foi desativada por quem o compartilhou.</p>}
     {material.interactiveStatus === "UNAVAILABLE" && <p role="status">{material.interactiveNotice ?? "Simuladores indisponíveis."}</p>}
-    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SegmentedMarkdown resolveAsset={resolveAsset} interactive={interactive}>{material.body}</SegmentedMarkdown></div>}
+    {material.body && material.format === "MARKDOWN" && <div className={styles.readerMarkdown}><SegmentedMarkdown focusCodeBlocks showDiagramSource={false} resolveAsset={resolveAsset} interactive={interactive} components={{
+      table: ReaderTable,
+      }}>{material.body}</SegmentedMarkdown></div>}
     {material.body && material.format !== "MARKDOWN" && <div className={styles.readerPlainText} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{material.body}</div>}
     {external && <div className={styles.readerSource}>
       <div><span>Referência externa</span><strong>{material.sourceLabel || new URL(external).hostname}</strong>

@@ -11,3 +11,20 @@
 .batchPick{display:flex;align-items:center;justify-content:center}.batchPick input{width:18px;height:18px}
 @media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:28px minmax(160px,1.4fr) 120px 70px 90px 120px}.row{min-width:780px;grid-template-columns:28px minmax(160px,1.4fr) 120px 60px 65px 120px 100px}}
 @media(max-width:640px){.header{flex-direction:column}.table{overflow-x:auto}.row{min-width:780px}}
+
+/* I05.3: compact review list keeps the correction action and metadata in view. */
+.compactLabel{display:none}
+.button,.filter{min-height:44px}
+.student,.meta{min-width:0;overflow-wrap:anywhere}
+.button:focus-visible,.filter:focus-visible{outline:2px solid var(--ds-focus);outline-offset:2px}
+@media(max-width:900px){
+ .table{overflow:visible}
+ .head{display:none}
+ .row{min-width:0;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+ .batchPick{grid-column:1;grid-row:1}
+ .student{grid-column:2 / -1;grid-row:1}
+ .status{grid-column:2 / -1;max-width:100%;white-space:normal}
+ .meta{grid-column:2 / -1}
+ .compactLabel{display:inline;font-weight:600}
+ .row>.button{grid-column:2 / -1;justify-self:start}
+}

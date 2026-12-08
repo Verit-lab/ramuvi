@@ -1,4 +1,4 @@
-import { applyThemePreference, saveThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "./theme-preference";
+import { applyThemePreference, DARK_SCHEME_QUERY, saveThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "./theme-preference";
 
 export const STUDENT_SCALE_KEY = "arena-dev:study-text-scale";
 export const STUDENT_MOTION_KEY = "arena-dev:student-reduced-motion";
@@ -49,7 +49,7 @@ export function subscribeStudentPreferences(notify: () => void): () => void {
     }
   };
   // System theme follows OS changes without requiring a page reload.
-  const colorScheme = window.matchMedia("(prefers-color-scheme: light)");
+  const colorScheme = window.matchMedia(DARK_SCHEME_QUERY);
   const onColorScheme = () => {
     if (readStudentPreferences().theme === "system") applyThemePreference("system");
   };

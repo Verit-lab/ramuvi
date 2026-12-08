@@ -9,10 +9,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--ds-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--ds-surface-subtle);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .topbar-global-nav-item {
   min-height: var(--target-min);
@@ -72,10 +71,6 @@
   font-size: var(--button-font);
   font-weight: var(--button-weight);
 }
-.overview-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-}
 .overview-metrics .metric {
   min-height: 3.3rem;
   padding: var(--space-2) var(--space-3);
@@ -85,7 +80,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: var(--space-1);
 }
 .overview-metrics .metric span {
@@ -102,12 +99,6 @@
 }
 .overview-toolbar {
   display: block;
-}
-.overview-toolbar-main {
-  display: grid;
-  grid-template-columns: auto minmax(16rem, 1fr) minmax(10.5rem, 12rem);
-  align-items: center;
-  gap: var(--space-3);
 }
 .segmented-control {
   box-sizing: border-box;
@@ -135,6 +126,9 @@
 }
 .overview-search {
   box-sizing: border-box;
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:8px; padding:0 10px; border:1px solid var(--ds-border);
+  transition:background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
   min-width: 0;
   min-height: var(--control-height);
   border-radius: var(--control-radius);
@@ -150,21 +144,14 @@
   color: var(--ds-text-tertiary);
 }
 .overview-search input {
+  min-width:0; height:40px; padding:0; border:0; outline:0; background:transparent;
   color: var(--ds-text-primary);
   font-size: var(--control-font);
 }
 .overview-search button {
-  border: 0;
+  display:grid; place-items:center; border:0; border-radius:var(--radius-sm);
   background: var(--ds-surface-hover);
   color: var(--ds-text-secondary);
-}
-.overview-sort {
-  min-width: 0;
-  width: 100%;
-  height: var(--control-height);
-  border-radius: var(--control-radius);
-  font-size: var(--control-font);
-  font-weight: var(--font-regular);
 }
 .overview-results-meta {
   min-height: 1.75rem;
@@ -203,15 +190,6 @@
   color: var(--ds-text-secondary);
   font-size: var(--font-size-sm);
 }
-.classroom-card-grid {
-  width: 100%;
-  display: grid;
-  /* Cap the five-card row on ultrawide without stretching any card beyond 380px. */
-  max-width: min(100%, calc(5 * 23.75rem + 4 * var(--space-3)));
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--space-3);
-}
 .overview-class-card {
   position: relative;
   width: 100%;
@@ -249,20 +227,7 @@
     0 0 1.75rem color-mix(in srgb, var(--ds-accent) 7%, transparent),
     var(--ds-shadow-panel);
 }
-.overview-class-card.selected::before {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  left: -1px;
-  top: var(--space-3);
-  bottom: var(--space-3);
-  width: 0.25rem;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: var(--ds-accent);
-  box-shadow: 0 0 1rem color-mix(in srgb, var(--ds-accent) 44%, transparent);
-  transform: none;
-  pointer-events: none;
-}
+
 .overview-class-card.inactive {
   background: var(--ds-surface-subtle);
   opacity: 1;
@@ -441,11 +406,6 @@
 .classroom-card-menu > button.danger > span {
   color: var(--ds-danger-text);
 }
-@media (max-width: 80rem) {
-  .classroom-card-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 /* On wider desktops, the professor popover should not partially cover
    the 'Nova turma' action immediately underneath the topbar. */
 @media (min-width: 48rem) {
@@ -454,24 +414,9 @@
     right: calc(100% + var(--space-3));
   }
 }
-@media (max-width: 55rem) {
-  .classroom-card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 70rem) {
   .contextual-topbar {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
-  }
-  .overview-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-toolbar-main {
-    grid-template-columns: 1fr minmax(10.5rem, 12rem);
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-column: 1 / -1;
-    width: fit-content;
   }
 }
 @media (max-width: 45rem) {
@@ -480,17 +425,6 @@
     gap: var(--space-2);
   }
   .contextual-topbar .context-trail {
-    display: none;
-  }
-  .topbar-global-nav {
-    justify-self: center;
-  }
-  .topbar-global-nav-item {
-    width: var(--target-comfortable);
-    padding: 0;
-    justify-content: center;
-  }
-  .topbar-global-nav-item strong {
     display: none;
   }
   .contextual-topbar .app-topbar-actions {
@@ -505,28 +439,8 @@
   .overview-new-classroom {
     width: 100%;
   }
-  .overview-metrics {
-    grid-template-columns: 1fr 1fr;
-  }
-  .overview-toolbar-main {
-    grid-template-columns: 1fr;
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-column: auto;
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .classroom-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .overview-class-card-open {
     min-height: 11.5rem;
-  }
-}
-@media (max-width: 36rem) {
-  .classroom-card-grid {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 32.5rem) {
@@ -538,12 +452,6 @@
   }
   .overview-page-header h1 {
     font-size: var(--font-size-2xl);
-  }
-  .overview-metrics {
-    grid-template-columns: 1fr;
-  }
-  .overview-toolbar-main .segmented-control {
-    grid-template-columns: 1fr;
   }
   .overview-results-meta {
     align-items: flex-start;
@@ -582,6 +490,34 @@
   background: var(--ds-accent);
   box-shadow: none;
 }
+/* I3.1: live state uses the semantic live token, scoped to the overview page. */
+.overview-page .overview-class-card-foot .live-pill.compact {
+  color: var(--ds-live-text);
+  font-weight: 700;
+}
+.overview-page .overview-class-card-foot .live-pill.compact > span {
+  background: var(--ds-live);
+}
+.overview-page .overview-card-actions .icon-action,
+.overview-page .classroom-card-menu > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.overview-page .overview-class-card-open:focus-visible,
+.overview-page .overview-card-actions .icon-action:focus-visible,
+.overview-page .classroom-card-menu > button:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-page .live-pill.compact > span,
+  .overview-page .overview-class-card,
+  .overview-page .overview-class-card-open {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
 
 /* Shared teacher topbar: long classroom names must never widen the viewport. */
 .context-trail {
@@ -605,4 +541,417 @@
 
 .context-trail-spacer {
   min-width: 0;
+}
+
+/* Signature v2: continuous color field, large curves and independent actions.
+   The approved reference is the layout contract, not just a color treatment. */
+/* Only OverviewView owns this grid. Signature preview keeps its own layout. */
+.overview-page .classroom-card-grid {
+  display:grid; width:100%; max-width:none; gap:var(--space-3);
+  align-items:stretch; grid-template-columns:repeat(2,minmax(0,42rem));
+}
+@media (max-width:72rem) {
+  /* A single-column catalog does not need equal row heights. WebKit can retain
+     a stale stretched row height after resize while wrapping the card text. */
+  .overview-page .classroom-card-grid { grid-template-columns:minmax(0,42rem); align-items:start; }
+}
+.overview-page .classroom-card-grid:has(> .overview-class-card:only-child) {
+  grid-template-columns:minmax(0,42rem);
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card {
+  --signature-field: var(--ds-surface-raised);
+  --signature-ink: var(--ds-text-primary);
+  --signature-secondary: var(--ds-text-secondary);
+  --signature-live: var(--ds-live-text);
+  --signature-accent: var(--classroom-accent);
+  container-type: inline-size;
+  overflow: visible;
+  isolation: isolate;
+  min-height: 0;
+  border: 1px solid var(--ds-border);
+  border-top: 3px solid var(--signature-accent);
+  border-radius: 20px;
+  background: var(--signature-field);
+  box-shadow: none;
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card.inactive {
+  --signature-accent: color-mix(in srgb, var(--classroom-accent) 60%, var(--ds-text-secondary));
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card.selected {
+  border-color: var(--classroom-accent);
+  background: var(--signature-field);
+  box-shadow: none;
+}
+
+:is(.overview-page,.classroom-create-preview) .overview-class-card:hover,
+:is(.overview-page,.classroom-create-preview) .overview-class-card:focus-within {
+  border-color: var(--classroom-accent);
+  box-shadow: var(--ds-shadow-panel);
+}
+.overview-class-card-arcs {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  min-height: 9rem;
+  height: 100%;
+  gap: 12px 14px;
+  padding: 16px;
+  color: var(--signature-ink);
+  background: transparent;
+  box-sizing: border-box;
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
+  grid-column: 1;
+  grid-row: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 17px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--signature-accent) 12%, var(--signature-field));
+  color: var(--signature-accent);
+  font-size: 1.6rem;
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 5px;
+}
+.overview-class-title {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+  line-height: 1.25;
+  font-weight: 750;
+  font-family: inherit;
+}
+.overview-class-code { font-size: .75rem; overflow-wrap: anywhere; }
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta {
+  margin: 7px 0 0;
+  gap: 5px 18px;
+  color: var(--signature-secondary);
+  font-size: .8rem;
+}
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta > span {
+  align-items: center;
+  gap: 6px;
+}
+.overview-class-meta svg { flex-shrink: 0; }
+:is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+.overview-class-card-cta {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 88px;
+  height: 36px;
+  color: var(--signature-accent);
+  pointer-events: none;
+}
+.overview-class-card-arrow { position: relative; display: block; width: 100%; height: 100%; }
+.overview-class-card-corner { position: absolute; inset: 0; width: 100%; height: 100%; }
+.overview-class-card-chevron { fill: currentColor; position: absolute; right: 15px; bottom: 7px; transition: transform var(--motion-base) var(--ease-standard); }
+.overview-class-card-open:hover .overview-class-card-chevron { transform: translateX(2px); }
+:is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 0;
+  display: flex;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 10px 72px 0 0;
+  min-height: 29px;
+  border-top: 1px solid var(--ds-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  color: var(--signature-ink);
+  font-size: .75rem;
+}
+.overview-class-session { display: inline-flex; gap: 8px; align-items: center; }
+.overview-class-session > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.overview-class-session { color: var(--signature-secondary); }
+.overview-class-session-live { color: var(--signature-live); font-weight: 600; }
+.overview-class-inactive { font-weight: 600; color: var(--signature-secondary); }
+:is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-card-foot { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+
+/* The entire card is one keyboard-accessible action. */
+:is(.overview-page,.classroom-create-preview) .overview-class-card-open:focus-visible { outline-color: var(--ds-focus); outline-offset: -5px; border-radius: inherit; }
+
+/* Single-column cards size the clickable action from its content. */
+@media (max-width:72rem) {
+  .overview-page .overview-class-card > .overview-class-card-open { height:auto; }
+}
+
+/* A card-width query keeps the same layout even with a narrower content area. */
+@container (max-width: 34rem) {
+  :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 12px;
+    padding: 17px;
+    min-height: 0;
+  }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
+    grid-column: 1;
+    grid-row: 1;
+    width: 48px;
+    height: 48px;
+    font-size: 1.25rem;
+    border-radius: 13px;
+  }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-identity { display: contents; }
+  .overview-class-title { grid-column: 2 / -1; grid-row: 1; align-self: start; font-size: 1.125rem; }
+  .overview-class-code { grid-column: 2 / -1; grid-row: auto; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .overview-class-meta { grid-column: 1 / -1; grid-row: auto; margin: 0; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-integration-badges { grid-column: 1 / -1; grid-row: auto; }
+  :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open > .overview-class-card-foot {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    position: relative;
+    align-self: stretch;
+    border-top: 1px solid var(--ds-border-subtle);
+    padding: 10px 64px 0;
+    padding-inline-start: 0;
+  }
+  .overview-class-card-arcs { object-position: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-class-card-chevron,
+  .overview-class-card-open:hover .overview-class-card-chevron { transition: none; transform: none; }
+}
+
+/* Compact circular Teach profile trigger + noninteractive menu header. */
+.app-topbar-actions .topbar-profile.topbar-profile-compact {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  grid-template-columns: none;
+  border-radius: 50%;
+}
+.app-topbar-actions .topbar-profile-compact .topbar-profile-avatar,
+.app-topbar-actions .topbar-profile-menu-header .topbar-profile-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+}
+.app-topbar-actions .topbar-profile-menu-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  overflow-wrap: anywhere;
+}
+.app-topbar-actions .topbar-profile-menu-header strong,
+.app-topbar-actions .topbar-profile-menu-header small { display: block; }
+.app-topbar-actions .topbar-profile-menu-header strong {
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-sm);
+}
+.app-topbar-actions .topbar-profile-menu-header small {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+
+/* Creation: one-step form and the same Signature rendered as a preview. */
+.classroom-create-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:24px;align-items:start}
+.classroom-create-fields,.classroom-create-appearance,.classroom-create-preview{display:grid;gap:16px;min-width:0}
+.classroom-create-layout h3{font-size:var(--font-size-sm);margin:0}
+.classroom-create-fields .field{min-width:0}
+.classroom-create-fields .input{min-width:0;width:100%;box-sizing:border-box}
+.classroom-create-fields small,.classroom-create-preview>small{color:var(--ds-text-secondary);line-height:1.5}
+.classroom-create-customize{display:flex;justify-content:space-between;align-items:center;min-height:44px;background:none;color:var(--ds-text-primary);border:0;border-top:1px solid var(--ds-border);font:inherit;text-align:left;cursor:pointer;padding:10px 0}
+.classroom-create-appearance fieldset{margin:0;border:0;padding:0;min-width:0}
+.classroom-create-appearance legend{font-size:var(--font-size-sm);margin-bottom:10px}
+.classroom-create-palette,.classroom-create-symbols{display:flex;gap:8px;flex-wrap:wrap}
+.classroom-create-color,.classroom-create-symbol{position:relative;display:grid;place-items:center;cursor:pointer;min-height:44px;min-width:44px;border:1px solid var(--ds-border);border-radius:10px}
+.classroom-create-color{border-radius:50%;color:#fff;font-weight:700}
+.classroom-create-symbol{flex:0 1 76px;gap:4px;padding:8px;box-sizing:border-box;text-align:center;background:var(--ds-surface)}
+.classroom-create-symbol small{font-size:.68rem}
+.classroom-create-color input,.classroom-create-symbol input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.classroom-create-color:has(input:checked),.classroom-create-symbol:has(input:checked){outline:2px solid var(--ds-focus);outline-offset:2px}
+.classroom-create-color:focus-within,.classroom-create-symbol:focus-within{outline:2px solid var(--ds-focus);outline-offset:3px}
+.classroom-create-preview{background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:14px;padding:16px}
+.classroom-create-preview .overview-class-card{width:100%;box-sizing:border-box}
+.classroom-create-preview .overview-class-card-open{cursor:default}
+.classroom-create-error{color:var(--ds-danger-text,var(--ds-text-primary));overflow-wrap:anywhere}
+@media(max-width:780px){.classroom-create-layout{grid-template-columns:minmax(0,1fr);gap:20px}.classroom-create-preview{padding:12px}}
+
+/* Keep the submit action visible within the scrollable creation dialog. */
+.classroom-create-modal .modal-footer{position:sticky;bottom:-20px;z-index:2;background:var(--ds-surface-control);margin-inline:-20px;padding:12px 20px 20px;margin-bottom:-20px}
+@media(max-width:520px){.classroom-create-modal .modal-footer{bottom:-15px;margin-inline:-15px;margin-bottom:-15px;padding:12px 15px 15px}}
+
+/* MOB20: global destinations, classroom context and account are distinct zones.
+   The switcher owns truncation, so its popover must not be clipped by the trail. */
+@media (min-width: 1024.01px) {
+  .contextual-topbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .contextual-topbar .context-trail {
+    display: flex;
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: visible;
+  }
+  .contextual-topbar .context-trail span:has(> [data-testid="classroom-context-switcher"]) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .contextual-topbar .app-topbar-actions {
+    grid-column: 4;
+    grid-row: 1;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--ds-border-subtle);
+  }
+  @container (max-width: 34rem) {
+    :is(.overview-page,.classroom-create-preview) .overview-class-card > .overview-class-card-open {
+      grid-template-columns: 48px minmax(0, 1fr);
+    }
+    :is(.overview-page,.classroom-create-preview) .overview-class-card .classroom-monogram {
+      width: 48px; height: 48px; font-size: 1.25rem;
+    }
+  }
+}
+
+/* Session status is independent of the card navigation action. */
+.overview-class-session-live svg{flex:none}
+.overview-class-card-corner path:first-child{transition:fill-opacity var(--motion-base) var(--ease-standard)}
+@media (hover:hover) and (pointer:fine){
+  .overview-class-card-open:hover .overview-class-card-corner path:first-child{fill-opacity:.22}
+}
+.overview-class-card-open:active .overview-class-card-corner path:first-child{fill-opacity:.28}
+@media(prefers-reduced-motion:reduce){.overview-class-card-corner path:first-child{transition:none}}
+
+/* Catalog affordance: a label, never a second nested action. */
+.overview-class-access-label { display:none; }
+.overview-page .overview-metrics[data-live="true"] .metric:last-child strong,
+.overview-page .overview-metrics[data-live="true"] .metric:last-child > span { color:var(--ds-live-text); }
+.overview-page .overview-metrics .metric small {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; display:block;
+}
+.overview-page .overview-results-meta[data-filtered="false"] {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.overview-page .overview-results-meta button { min-height:44px; }
+.overview-page .overview-search input::-webkit-search-cancel-button { display:none; }
+.overview-page .overview-search button { min-width:32px; min-height:32px; }
+.overview-page .overview-empty-filter { overflow-wrap:anywhere; }
+
+
+/* Catalog layout is owned here across all viewport sizes. */
+.overview-page .overview-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+.overview-page .overview-toolbar-main {
+  display:grid; min-width:0; width:100%; align-items:center;
+  grid-template-columns:minmax(0,1fr) 44px 44px; gap:8px;
+}
+.overview-page .overview-toolbar-main .overview-search { grid-column:1; grid-row:1; min-height:44px; }
+.overview-page .overview-toolbar-main > [data-status-filter="filter"] { grid-column:2; grid-row:1; }
+.overview-page .overview-toolbar-main > [data-status-filter="sort"] { grid-column:3; grid-row:1; }
+@media (max-width:70rem) {
+  .overview-page .overview-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:640px) {
+  .overview-page { gap: 14px; }
+  .overview-page .overview-page-header { flex-direction: row; align-items: center; gap: 8px; }
+  .overview-page-header > div { min-width: 0; }
+  .overview-page-header .eyebrow { display: block; font-size: var(--font-size-2xs); line-height: 1.4; overflow-wrap: anywhere; }
+  .overview-page-header h1 { font-size: 1.4rem; }
+  .overview-page .overview-new-classroom { width: auto; min-height: 44px; padding-inline: 12px; white-space: nowrap; }
+  .overview-page .overview-metrics {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 0;
+    border-block: 1px solid var(--ds-border);
+  }
+  .overview-page .overview-metrics .metric {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+    gap: 2px; padding: 6px 8px; min-width: 0; min-height: 48px;
+    border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  .overview-page .overview-metrics .metric:nth-child(-n+2) { border-bottom: 1px solid var(--ds-border); }
+  .overview-page .overview-metrics .metric:nth-child(odd) { border-right: 1px solid var(--ds-border); }
+  .overview-page .overview-metrics .metric span { font-size: var(--font-size-2xs); letter-spacing: 0; text-transform: none; }
+  .overview-page .overview-metrics .metric strong { font-size: 1.05rem; margin: 0; flex-shrink: 0; }
+  .overview-page .overview-results-meta { flex-direction: row; align-items: center; margin: 0; min-height: 0; }
+}
+@media (max-width:32.5rem) {
+  .overview-page .overview-metrics .metric span,
+  .overview-page .overview-metrics .metric small { overflow-wrap:anywhere; line-height:1.3; }
+}
+/* Desktop catalog: shared canvas, compact global metrics and intrinsic tracks. */
+@media (min-width:1200px) {
+  .overview-page .overview-metrics {
+    grid-template-columns:repeat(4,minmax(0,1fr)); gap:0;
+    border-block:1px solid var(--ds-border-subtle);
+  }
+  .overview-page .overview-metrics .metric {
+    position:relative; display:grid; grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto; align-content:center; align-items:center;
+    gap:2px var(--space-3); min-height:60px;
+    padding:var(--space-2) var(--space-4);
+    border:0; border-radius:0; background:transparent; box-shadow:none;
+  }
+  .overview-page .overview-metrics .metric + .metric { border-inline-start:1px solid var(--ds-border-subtle); }
+  .overview-page .overview-metrics .metric:first-child { padding-inline-start:0; }
+  .overview-page .overview-metrics .metric > strong {
+    grid-column:1; grid-row:1 / 3; font-size:var(--font-size-2xl); font-variant-numeric:tabular-nums;
+  }
+  .overview-page .overview-metrics .metric > span {
+    grid-column:2; grid-row:1; text-transform:none; letter-spacing:0; font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-metrics .metric small {
+    position:static; grid-column:2; grid-row:2; width:auto; height:auto; margin:0;
+    overflow:visible; clip-path:none; white-space:normal; font-size:var(--font-size-2xs); color:var(--ds-text-secondary);
+  }
+  .overview-page .overview-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); justify-content:space-between; }
+  .overview-page .overview-toolbar-main {
+    flex:0 1 42rem; max-width:100%; width:min(100%,42rem); grid-template-columns:minmax(0,1fr) 44px 44px;
+  }
+  .overview-page .overview-results-meta[data-filtered="false"] {
+    position:static; width:auto; height:auto; margin:0; overflow:visible; clip-path:none; white-space:normal;
+  }
+  .overview-page .classroom-card-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,30rem),1fr)); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:only-child) { grid-template-columns:minmax(0,42rem); }
+  .overview-page .classroom-card-grid:has(> .overview-class-card:nth-child(2)):not(:has(> .overview-class-card:nth-child(3))) {
+    grid-template-columns:repeat(2,minmax(0,42rem));
+  }
+  .overview-page .overview-class-card { max-width:42rem; }
+  .overview-page .overview-class-access-label {
+    display:inline; visibility:hidden; margin-inline-start:auto; color:var(--ds-accent-text); font-weight:var(--font-semibold);
+  }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-access-label { visibility:visible; }
+  .overview-page .overview-class-card-open:focus-visible .overview-class-card-corner path:first-child { fill-opacity:.22; }
+  @media (hover:hover) and (pointer:fine) {
+    .overview-page .overview-class-card-open:hover .overview-class-access-label { visibility:visible; }
+  }
 }

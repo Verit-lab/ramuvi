@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ActivityAvailabilityPanel from "./ActivityAvailabilityPanel";
 import ActivityQuestionBuilder from "@/components/ActivityQuestionBuilder";
 import { parseActivityImport } from "@/lib/activity-import";
 import { CLIPBOARD_FORMATTING_WARNING } from "@/lib/activity-questions";
@@ -6,19 +7,22 @@ import ActivityStepEditor from "@/components/ActivityStepEditor";
 import ActivitySubmissionDashboard from "@/components/ActivitySubmissionDashboard";
 import ObjectiveKeyRevisionPanel from "@/components/ObjectiveKeyRevisionPanel";
 import ExternalResultImportModal from "@/components/ExternalResultImportModal";
-import { type Notify } from "@/components/ui";
+import { Menu, MenuItem, type Notify } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { StatusFilter } from "@/components/ui/StatusFilter";
 import { copyActivity as copyActivityApi, createActivity as createActivityApi, fetchActivity, updateActivity as updateActivityApi, type ActivityUpsertInput } from "@/lib/activity-api";
 import { fetchActivitySteps, replaceActivitySteps } from "@/lib/activity-step-api";
 import { validateActivitySteps } from "@/lib/activity-steps";
 import { createScoreEvents as createScoreEventsApi, ScoreApiError, type CreateScoreEventInput } from "@/lib/score-api";
 import { prepareScoreBatch, type PendingScoreBatch } from "@/lib/score-batch-idempotency";
 import { errorMessage } from "./format";
-import { Avatar, EmptyState, Metric, MiniEmpty, Modal, Panel } from "./ui";
+import { Avatar, EmptyState, MiniEmpty, Modal, Panel } from "./ui";
 import type { Activity, ActivityQuestion, ActivityStep, ArenaData, Student } from "@/lib/types";
 import ToggleField from "@/components/arena/dynamics/ToggleField";
 import { INDIVIDUAL_OPTION_ORDER_LABEL, INDIVIDUAL_ORDER_HELP, INDIVIDUAL_ORDER_LOCKED, INDIVIDUAL_ORDER_SECTION, INDIVIDUAL_QUESTION_ORDER_LABEL, individualOrderLabel } from "@/lib/activity-order";
 
-export function ActivitiesView({ data, classroomId, classroomName, students, onUseInArena, patch, notify }: {
+export function ActivitiesView({ asyncActivities, data, classroomId, classroomName, students, onUseInArena, patch, notify }: {
+  asyncActivities: boolean;
   data: ArenaData;
   classroomId: string;
   classroomName: string;
@@ -56,6 +60,8 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const [activitySteps, setActivitySteps] = useState<ActivityStep[]>([]);
   const [stepsActivityId, setStepsActivityId] = useState<string | undefined>();
   const [stepsLoading, setStepsLoading] = useState(false);
+  const [stepsError, setStepsError] = useState("");
+  const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [stepsDirty, setStepsDirty] = useState(false);
   const [deliveryActivityId, setDeliveryActivityId] = useState<string | undefined>();
   const [dashboardActivityId, setDashboardActivityId] = useState<string | undefined>();
@@ -70,11 +76,16 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const [sourceClassroomId, setSourceClassroomId] = useState("");
   const [sourceActivityId, setSourceActivityId] = useState("");
   const [activityBusy, setActivityBusy] = useState(false);
+  const editorBusy = activityBusy || stepsLoading || availabilityBusy;
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogKind, setCatalogKind] = useState<"all" | "internal" | "external">("all");
   const lastClassroomId = useRef(classroomId);
   useEffect(() => {
     // Do not carry an unfinished draft to a different classroom.
     if (lastClassroomId.current !== classroomId) {
       lastClassroomId.current = classroomId;
+      setCatalogQuery("");
+      setCatalogKind("all");
       resetDraft();
       setEditorOpen(false);
       setModal(null);
@@ -93,6 +104,23 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   const activityEvents = data.scoreEvents.filter((event) => event.classroomId === classroomId && (event.source === "ACTIVITY" || event.category === "SUBMISSION"));
   const totalQuestions = classActivities.reduce((sum, activity) => sum + (activity.questions?.length ?? 0), 0);
   const activityXp = activityEvents.reduce((sum, event) => sum + event.points, 0);
+  // Contagem deriva de registros de entrega ("Entrega:"), não de conclusão curricular.
+  const deliveredStudentsByActivity = new Map<string, Set<string>>();
+  for (const event of activityEvents) {
+    if (!event.activityId || !event.description.startsWith("Entrega:")) continue;
+    const set = deliveredStudentsByActivity.get(event.activityId) ?? new Set<string>();
+    set.add(event.studentId);
+    deliveredStudentsByActivity.set(event.activityId, set);
+  }
+  const normalizedQuery = catalogQuery.trim().toLocaleLowerCase("pt-BR");
+  const visibleActivities = classActivities.filter((activity) => {
+    const isExternal = activity.resource?.kind === "EXTERNAL";
+    if (catalogKind === "internal" && isExternal) return false;
+    if (catalogKind === "external" && !isExternal) return false;
+    if (!normalizedQuery) return true;
+    return [activity.title, activity.topic, activity.resource?.platform]
+      .some((value) => value?.toLocaleLowerCase("pt-BR").includes(normalizedQuery));
+  });
 
   function draftInput(): ActivityUpsertInput {
     return {
@@ -151,6 +179,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
     setActivitySteps([]);
     setStepsActivityId(undefined);
     setStepsLoading(false);
+    setStepsError("");
     setStepsDirty(false);
     setEditorTab("general");
     setImportNotice(null);
@@ -164,7 +193,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   }
 
   function closeEditor() {
-    if (activityBusy || stepsLoading) return;
+    if (editorBusy) return;
     if ((JSON.stringify(draftInput()) !== editorBaseline.current || stepsDirty || pendingManualQuestion)
       && !window.confirm("Voltar às atividades? Alterações não salvas serão descartadas.")) return;
     setEditorOpen(false);
@@ -172,8 +201,12 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   }
 
   function goToEditorStep(step: "general" | "questions" | "review") {
-    if (step === "review" && pendingManualQuestion) { notify("Conclua a edição clicando em Adicionar questão antes de conferir.", "error"); return; }
-    if (editorTab === "flow" && stepsDirty && !window.confirm("Descartar as alterações não salvas do roteiro?")) return;
+    if (editorBusy) return;
+    if (step === "review" && pendingManualQuestion) { notify("Conclua a questão ou a importação pendente antes de conferir.", "error"); return; }
+    if (editorTab === "flow" && stepsDirty) {
+      if (!window.confirm("Descartar as alterações não salvas do roteiro?")) return;
+      setActivitySteps([]); setStepsActivityId(undefined); setStepsDirty(false);
+    }
     setEditorTab(step);
   }
 
@@ -251,14 +284,24 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
     setActivitySteps([]);
     setStepsActivityId(undefined);
     setStepsLoading(false);
+    setStepsError("");
     setStepsDirty(false);
     setEditorTab(tab);
     setEditorOpen(true);
   }
 
   function validateDraft() {
+    if (pendingManualQuestion) {
+      notify("Conclua a questão ou a importação pendente antes de salvar.", "error");
+      setEditorTab("questions");
+      return false;
+    }
     if (!title.trim()) {
       notify("Informe o título da atividade.");
+      return false;
+    }
+    if (![points, bonus].every(value => Number.isInteger(value) && value >= 0 && value <= 2147483647)) {
+      notify("XP e bônus devem ser números inteiros não negativos.", "error");
       return false;
     }
     if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 0 || timeLimitMinutes > 480) {
@@ -267,7 +310,8 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
     }
     if (resourceKind === "EXTERNAL" && resourceUrl.trim()) {
       try {
-        new URL(resourceUrl.trim());
+        const url = new URL(resourceUrl.trim());
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error("Protocolo inválido");
       } catch {
         notify("Informe um link externo válido.", "error");
         return false;
@@ -277,10 +321,14 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   }
 
   async function saveActivity(closeAfter = true): Promise<Activity | undefined> {
-    if (!validateDraft() || activityBusy) return undefined;
+    if (editorBusy || !validateDraft()) return undefined;
     setActivityBusy(true);
     try {
       const existing = activityId ? data.activities.find((activity) => activity.id === activityId) : undefined;
+      if (activityId && !existing) {
+        notify("A atividade não está mais disponível. Volte ao catálogo e atualize os dados.", "error");
+        return undefined;
+      }
       const saved = existing
         ? await updateActivityApi(existing.id, draftInput())
         : await createActivityApi(draftInput());
@@ -290,11 +338,9 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           ? current.activities.map((item) => item.id === saved.id ? saved : item)
           : [...current.activities, saved],
       }));
-      setActivityId(saved.id);
-      setQuestions(saved.questions ?? []);
-      editorBaseline.current = JSON.stringify({ ...draftInput(), questions: saved.questions ?? [] });
+      openActivity(saved, editorTab);
       setImportNotice(null);
-      notify(existing ? "Atividade atualizada no PostgreSQL." : "Atividade criada no PostgreSQL.");
+      notify(existing ? "Atividade atualizada." : "Atividade criada.");
       if (closeAfter) setEditorOpen(false);
       return saved;
     } catch (error) {
@@ -307,33 +353,32 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
 
   async function loadFlow(activityIdToLoad: string) {
     setStepsLoading(true);
+    setStepsError("");
+    setActivitySteps([]);
+    setStepsActivityId(undefined);
+    setStepsDirty(false);
     try {
       const steps = await fetchActivitySteps(activityIdToLoad);
       setActivitySteps(steps);
       setStepsActivityId(activityIdToLoad);
-      setStepsDirty(false);
     } catch (error) {
-      notify(errorMessage(error), "error");
+      setStepsError(errorMessage(error));
     } finally {
       setStepsLoading(false);
     }
   }
 
   async function openFlowTab() {
-    if (activityBusy || stepsLoading) return;
-
-    const saved = await saveActivity(false);
-    if (!saved) return;
-
-    if (stepsActivityId !== saved.id) {
-      await loadFlow(saved.id);
-    }
-
+    if (editorBusy || !validateDraft()) return;
+    const unchanged = activityId && JSON.stringify(draftInput()) === editorBaseline.current;
+    const savedId = unchanged ? activityId : (await saveActivity(false))?.id;
+    if (!savedId) return;
     setEditorTab("flow");
+    await loadFlow(savedId);
   }
 
   async function saveFlow() {
-    if (!activityId || activityBusy || stepsLoading) return;
+    if (!activityId || editorBusy || stepsActivityId !== activityId || stepsError || !stepsDirty) return;
 
     const errors = validateActivitySteps(activitySteps, questions);
     if (errors.length) {
@@ -347,7 +392,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       setActivitySteps(saved);
       setStepsActivityId(activityId);
       setStepsDirty(false);
-      notify("Roteiro ao Vivo salvo no PostgreSQL.");
+      notify("Roteiro da Arena salvo.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -470,7 +515,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
       const copy = await copyActivityApi(source.id, classroomId);
       patch((current) => ({ ...current, activities: [...current.activities, copy] }));
       setModal(null);
-      notify(`Atividade "${source.title}" copiada para ${classroomName} no PostgreSQL.`);
+      notify(`Atividade "${source.title}" copiada para ${classroomName}.`);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -479,30 +524,33 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
   }
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg teach-activities-workspace">
       {!editorOpen && <>
-      <header className="page-action-bar classroom-page-header">
-        <div>
-          <span className="eyebrow accent">CONTEXTO DA TURMA</span>
-          <h2>{classroomName}</h2>
-          <p>Atividades, questões e XP desta página pertencem à turma selecionada no topo.</p>
-        </div>
-        <div className="page-action-buttons">
+      <header className="teach-catalog-header">
+        <h1 className="sr-only">Atividades</h1>
+        <p className="teach-class-context"><InterfaceSymbol icon="people" size={18} /> <span>{classroomName}</span></p>
+        <div className="teach-catalog-actions">
+          <button type="button" className="button primary teach-primary-action" onClick={openNewActivity}>+ Nova atividade</button>
           <input ref={fileInputRef} type="file" accept=".json,application/json" hidden aria-label="Arquivo JSON para importar atividade"
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void importQuestionFile(file); }} />
-          <button type="button" className="button" title="Selecionar arquivo JSON versionado com questões para revisar e salvar" onClick={() => fileInputRef.current?.click()}>Importar questões (.json)</button>
-          <button type="button" className="button" onClick={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</button>
-          <button type="button" className="button" onClick={openImport}>Copiar de outra turma</button>
-          <button className="button primary" onClick={openNewActivity}>+ Nova atividade</button>
+          <Menu align="start" trigger={props => <button {...props} type="button" className="button teach-secondary-action"><InterfaceSymbol icon="upload" size={18} /> Importar <InterfaceSymbol icon={props["aria-expanded"] ? "collapse" : "expand"} size={18} /></button>}>
+            <MenuItem icon={<InterfaceSymbol icon="upload" />} description="Selecionar arquivo JSON" onSelect={() => fileInputRef.current?.click()}>Importar arquivo</MenuItem>
+            <MenuItem icon={<InterfaceSymbol icon="clipboard" />} description="Colar pacote de questões" onSelect={() => { setPasteImportOpen(true); setPasteError(""); }}>Colar JSON</MenuItem>
+          </Menu>
+          <button type="button" className="button teach-secondary-action" aria-label="Copiar de outra turma" onClick={openImport}><InterfaceSymbol icon="copy" size={18} /> Copiar de turma</button>
         </div>
       </header>
 
-      <div className="metrics-grid activity-metrics">
-        <Metric label="Atividades" value={classActivities.length.toString()} hint="nesta turma" />
-        <Metric label="Questões" value={totalQuestions.toString()} hint="conteúdo reutilizável na Arena" />
-        <Metric label="XP de atividades" value={activityXp.toString()} hint="entregas e bônus registrados" />
-        <Metric label="Integração" value="Arena" hint="atividades podem alimentar desafios" />
-      </div>
+      <dl className="teach-metric-group" aria-label="Indicadores de atividades">
+        {([
+          { label: "Atividades", value: classActivities.length, icon: "activities" },
+          { label: "Questões", value: totalQuestions, icon: "question" },
+          { label: "XP", value: activityXp, icon: "xp" },
+        ] as const).map(metric => <div key={metric.label}>
+          <dt>{metric.label === "XP" ? <><span aria-hidden="true">XP</span><span className="sr-only">XP de atividades</span></> : metric.label}</dt>
+          <dd><InterfaceSymbol icon={metric.icon} size={18} /><strong>{metric.value.toLocaleString("pt-BR")}</strong></dd>
+        </div>)}
+      </dl>
 
       {dashboardActivity && (
         <ActivitySubmissionDashboard
@@ -512,11 +560,25 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
         />
       )}
 
-      <Panel title="Atividades da turma" subtitle="Abra para editar, acompanhar entregas ou usar as questões diretamente na Arena">
-        {classActivities.length ? (
+      <Panel title="Atividades da turma">
+        {classActivities.length ? (<>
+          <div className="activity-catalog-filters" role="search" aria-label="Filtrar atividades da turma">
+            <label className="teach-catalog-search">
+              <span className="sr-only">Buscar atividades</span>
+              <InterfaceSymbol icon="search" size={18} />
+              <input type="search" value={catalogQuery} placeholder="Buscar atividades..."
+                onChange={(event) => setCatalogQuery(event.currentTarget.value)} />
+            </label>
+            <StatusFilter label="Tipo de atividade" groupLabel="Tipo" value={catalogKind} defaultValue="all"
+              options={[{ value: "all", label: "Todos" }, { value: "internal", label: "Internas" }, { value: "external", label: "Externas" }]}
+              onChange={setCatalogKind} />
+            {(catalogQuery || catalogKind !== "all") && <button type="button" className="button ghost" onClick={() => { setCatalogQuery(""); setCatalogKind("all"); }}>Limpar filtros</button>}
+            <p className="activity-catalog-count" aria-live="polite">{catalogQuery.trim() || catalogKind !== "all" ? `${visibleActivities.length} de ${classActivities.length} atividades` : `${classActivities.length} ${classActivities.length === 1 ? "atividade" : "atividades"}`}</p>
+          </div>
+          {visibleActivities.length ? (
           <div className="activity-catalog">
-            {classActivities.map((activity) => {
-              const submissionCount = new Set(activityEvents.filter((event) => event.activityId === activity.id && event.description.startsWith("Entrega:")).map((event) => event.studentId)).size;
+            {visibleActivities.map((activity) => {
+              const submissionCount = deliveredStudentsByActivity.get(activity.id)?.size ?? 0;
               return (
                 <article className="activity-catalog-card" key={activity.id}>
                   <div className="activity-card-head">
@@ -529,9 +591,9 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
                   </div>
                   <div className="activity-card-stats">
                     <span>{activity.questions?.length ?? 0} questões</span>
-                    {activity.timeLimitMinutes != null && <span>{activity.timeLimitMinutes} min por tentativa</span>}
+                    {(activity.timeLimitMinutes ?? 0) > 0 && <span>{activity.timeLimitMinutes} min por tentativa</span>}
                     {activity.individualOptionOrder && <span>{individualOrderLabel(activity.individualQuestionOrder)}</span>}
-                    <span>{submissionCount}/{students.length} entregaram</span>
+                    <span title="Alunos com registro de entrega; não indica conclusão curricular">{submissionCount}/{students.length} com entrega registrada</span>
                     {activity.copiedFromClassroomId && <span>Cópia reutilizada</span>}
                   </div>
                   {activity.resource?.kind === "EXTERNAL" && activity.resource.url && <a className="activity-resource-link" href={activity.resource.url} target="_blank" rel="noreferrer">Abrir recurso externo ↗</a>}
@@ -546,7 +608,10 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
               );
             })}
           </div>
-        ) : (
+          ) : (
+            <MiniEmpty text="Nenhuma atividade corresponde à busca ou ao filtro selecionado." />
+          )}
+        </>) : (
           <EmptyState title="Nenhuma atividade nesta turma" text="Crie uma atividade do zero ou importe uma cópia de outra turma. Questões podem ser reutilizadas depois na Arena." actionLabel="Criar atividade" onAction={openNewActivity} />
         )}
       </Panel>
@@ -557,11 +622,11 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           <div>
             <span className="eyebrow accent">ATIVIDADES · {classroomName}</span>
             <h2>{activityId ? "Editar atividade" : "Nova atividade"}</h2>
-            <p>Cadastre os dados, adicione questões e confira antes de salvar. Roteiro ao vivo é opcional.</p>
+            <p>Cadastre os dados, adicione questões e confira antes de salvar. Roteiro da Arena é opcional.</p>
           </div>
           <span className="activity-editor-count">{questions.length} questões</span>
         </header>
-        <div className="activity-editor-body">
+        <fieldset className="activity-editor-body activity-editor-interaction" disabled={editorBusy}>
         <nav className="activity-editor-steps" aria-label="Etapas do cadastro">
           {([
             ["general", "1", "Dados da atividade"],
@@ -574,7 +639,7 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
               <span className="activity-editor-step-number">{number}</span><span>{label}</span>
             </button>
           ))}
-          {editorTab === "flow" && <span className="activity-editor-flow-indicator">Roteiro ao vivo (opcional)</span>}
+          {editorTab === "flow" && <span className="activity-editor-flow-indicator">Roteiro da Arena (opcional)</span>}
         </nav>
         {importNotice && <div className="activity-import-notice" role="status"><span>{importNotice}</span><button type="button" className="button" onClick={() => { setEditorTab("questions"); requestAnimationFrame(() => document.getElementById("activity-existing-questions")?.scrollIntoView({ block: "start" })); }}>Revisar questões importadas</button></div>}
         {editorTab === "general" ? (
@@ -649,16 +714,21 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
                 </fieldset>
               </section>
             </div>
+            {asyncActivities && activityId && <ActivityAvailabilityPanel key={activityId} activityId={activityId}
+              dirty={JSON.stringify(draftInput()) !== editorBaseline.current || pendingManualQuestion || activityBusy} onBusyChange={setAvailabilityBusy}/>}
+            {asyncActivities && !activityId && resourceKind === "INTERNAL" && <p className="activity-editor-warning">Salve a atividade antes de configurar a disponibilização assíncrona.</p>}
             <div className="activity-editor-optional">
-              <div><strong>Roteiro ao vivo (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
+              <div><strong>Roteiro da Arena (opcional)</strong><p>Organize a sequência de apresentação apenas se for conduzir esta atividade na Arena. O cadastro comum não exige roteiro.</p></div>
               <button type="button" className="button" disabled={activityBusy || stepsLoading} onClick={() => { void openFlowTab(); }}>
-                {activityId ? "Editar roteiro ao vivo" : "Salvar dados e preparar roteiro"}
+                {activityId && JSON.stringify(draftInput()) === editorBaseline.current ? "Editar roteiro da Arena" : "Salvar dados e preparar roteiro"}
               </button>
             </div>
           </div>
         ) : editorTab === "flow" && stepsLoading ? (
           <div className="loading-screen compact">Carregando roteiro...</div>
-        ) : editorTab === "flow" ? (
+        ) : editorTab === "flow" && stepsError ? (
+          <div className="activity-flow-error" role="alert"><p>Não foi possível carregar o roteiro: {stepsError}</p><button type="button" className="button" disabled={editorBusy} onClick={() => activityId && void loadFlow(activityId)}>Tentar novamente</button></div>
+        ) : editorTab === "flow" && activityId && stepsActivityId === activityId ? (
           <ActivityStepEditor
             steps={activitySteps}
             questions={questions}
@@ -686,30 +756,28 @@ export function ActivitiesView({ data, classroomId, classroomName, students, onU
           </>}
 
         </div>
-        </div>
+        </fieldset>
         <div className="modal-footer activity-editor-footer">
-          {editorTab !== "flow" && <button type="button" className="button ghost" onClick={closeEditor}>Cancelar</button>}
+          {editorTab !== "flow" && <button type="button" className="button ghost" disabled={editorBusy} onClick={closeEditor}>Cancelar</button>}
           {editorTab === "general" ? (
-            <button type="button" className="button primary" onClick={() => {
+            <button type="button" className="button primary" disabled={editorBusy} onClick={() => {
                 if (!title.trim()) { notify("Informe o título para continuar.", "error"); document.getElementById("activity-editor-title")?.focus(); return; }
-                setEditorTab(resourceKind === "EXTERNAL" ? "review" : "questions");
-              }}>{resourceKind === "EXTERNAL" ? "Conferir atividade →" : "Continuar para questões →"}</button>
+                if (resourceKind === "EXTERNAL") goToEditorStep("review");
+                else goToEditorStep("questions");
+              }}>{resourceKind === "EXTERNAL" ? "Conferir atividade" : "Continuar para questões"} <InterfaceSymbol icon="forward" /></button>
           ) : editorTab === "questions" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab("general")}>← Dados</button>
-              <button type="button" className="button primary" onClick={() => goToEditorStep("review")}>Conferir atividade →</button></>
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep("general")}><InterfaceSymbol icon="back" /> Dados</button>
+              <button type="button" className="button primary" disabled={editorBusy} onClick={() => goToEditorStep("review")}>Conferir atividade <InterfaceSymbol icon="forward" /></button></>
           ) : editorTab === "review" ? (
-            <><button type="button" className="button ghost" onClick={() => setEditorTab(resourceKind === "EXTERNAL" ? "general" : "questions")}>{resourceKind === "EXTERNAL" ? "← Dados" : "← Questões"}</button>
-              <button type="button" className="button primary" disabled={activityBusy} onClick={() => {
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep(resourceKind === "EXTERNAL" ? "general" : "questions")}><InterfaceSymbol icon="back" /> {resourceKind === "EXTERNAL" ? "Dados" : "Questões"}</button>
+              <button type="button" className="button primary" disabled={editorBusy} onClick={() => {
                 if (!title.trim()) { setEditorTab("general"); notify("Informe o título da atividade para salvar.", "error"); return; }
                 void saveActivity(true);
               }}>{activityBusy ? "Salvando..." : title.trim() ? "Salvar atividade" : "Definir título e salvar"}</button></>
           ) : (
-            <><button type="button" className="button ghost" disabled={activityBusy || stepsLoading} onClick={() => {
-              if (stepsDirty && !window.confirm("Descartar alterações não salvas no roteiro?")) return;
-              setEditorTab("review");
-            }}>← Voltar à revisão</button>
-              <button type="button" className="button primary" disabled={!activityId || activityBusy || stepsLoading || !stepsDirty} onClick={() => { void saveFlow(); }}>
-                {activityBusy ? "Salvando..." : stepsDirty ? "Salvar roteiro" : "Roteiro salvo"}
+            <><button type="button" className="button ghost" disabled={editorBusy} onClick={() => goToEditorStep("review")}><InterfaceSymbol icon="back" /> Voltar à revisão</button>
+              <button type="button" className="button primary" disabled={!activityId || editorBusy || stepsActivityId !== activityId || Boolean(stepsError) || !stepsDirty} onClick={() => { void saveFlow(); }}>
+                {activityBusy ? "Salvando..." : stepsLoading ? "Carregando..." : stepsError ? "Roteiro não carregado" : stepsDirty ? "Salvar roteiro" : "Roteiro salvo"}
               </button></>
           )}
         </div>

@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import Image from "next/image";
+import { createPortal } from "react-dom";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import LiveFlowConductor from "@/components/LiveFlowConductor";
 import TimerPanel from "@/components/TimerPanel";
 import { useTimerSound } from "@/components/arena/live/useTimerSound";
@@ -6,6 +9,8 @@ import ArenaToolDrawer from "@/components/ArenaToolDrawer";
 import ParticipantSelectionExperience from "@/components/arena/selection/ParticipantSelectionExperience";
 import DrawSettingsDrawer from "@/components/arena/selection/DrawSettingsDrawer";
 import RankingPanel from "@/components/arena/ranking/RankingPanel";
+import TeamIdentityEditor from "@/components/arena/teams/TeamIdentityEditor";
+import { fetchSessionTeams, matchingTeam, updateSessionTeam, type SessionTeam, type TeamIdentityInput } from "@/lib/session-teams-api";
 import ArenaContextRail from "@/components/arena/live/ArenaContextRail";
 import { useArenaRealtime } from "@/components/arena/live/useArenaRealtime";
 import { useProjectorControl } from "@/components/arena/live/useProjectorControl";
@@ -18,7 +23,7 @@ import { presentationToSelectorMode, selectorModeToPresentation } from "@/compon
 import type { ParticipantSelectorMode } from "@/components/arena/selection/selection.types";
 import { useDrawSession } from "@/components/arena/selection/useDrawSession";
 import DrawOutcomeActions from "@/components/arena/selection/DrawOutcomeActions";
-import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar } from "@/components/arena/live/ArenaLiveChrome";
+import { ArenaLiveShell, ArenaProjectorButton, ArenaSessionHeader, ArenaSidebar, ArenaTimerButton } from "@/components/arena/live/ArenaLiveChrome";
 import WordCloudPanel from "@/components/WordCloudPanel";
 import DynamicHeader from "@/components/arena/dynamics/DynamicHeader";
 import QuizModeSwitch from "@/components/arena/dynamics/QuizModeSwitch";
@@ -28,18 +33,25 @@ import PollPanel from "@/components/PollPanel";
 import QuizPanel from "@/components/QuizPanel";
 import LearningCheckPanel from "@/components/LearningCheckPanel";
 import SessionAccessCard from "@/components/SessionAccessCard";
-import { DialogCloseButton, type Notify } from "@/components/ui";
+import { Button, DialogCloseButton, type Notify } from "@/components/ui";
+import { useModalKeyboard } from "@/lib/use-modal-keyboard";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { QUESTION_DIFFICULTY_LABEL, QUESTION_TYPE_LABEL } from "@/lib/activity-questions";
 import { xpForStudent } from "@/lib/game";
-import { createSession as createSessionApi, fetchSessionParticipants, finishSession as finishSessionApi, releaseParticipantDevice, setParticipantPresence } from "@/lib/session-api";
+import { createSession as createSessionApi, fetchSessionParticipants, fetchSessionStatus, finishSession as finishSessionApi, releaseParticipantDevice, setParticipantPresence } from "@/lib/session-api";
 import { damageBoss as damageBossApi, fetchLiveFlow, fetchSessionMechanics, mergeSessionMechanics, nextArenaQuestion as nextArenaQuestionApi, nextLiveFlow, organizeGroups as organizeGroupsApi, saveGroups as saveGroupsApi, previousLiveFlow, restartArenaQuestions as restartArenaQuestionsApi, setArenaActivity as setArenaActivityApi, setDrawPresentation as setDrawPresentationApi, startBoss as startBossApi, startLiveFlow, type LiveFlowState } from "@/lib/mechanics-api";
 import { fetchScoreEvents } from "@/lib/score-api";
 import { closeBuzzer as closeBuzzerApi, joinQrImageUrl, openBuzzer as openBuzzerApi, rotateJoinCode } from "@/lib/realtime-api";
 import { fetchSessionEventsBySession, type SessionEvent } from "@/lib/session-event-api";
-import { updateRankingPresentation, type RankingPresentationInput } from "@/lib/ranking-api";
+import { reconcileRankingState, updateRankingPresentation, type RankingPresentationInput } from "@/lib/ranking-api";
 import { dateTime, errorMessage, formatSessionElapsed, todayTitle } from "./format";
-import { Avatar, MiniEmpty, Panel, Step } from "./ui";
+import { Avatar, MiniEmpty, Modal, Panel, Step } from "./ui";
 import type { ArenaData, ScoreCategory, SessionParticipant, Student } from "@/lib/types";
+
+// The browser origin is immutable for the lifetime of this document.
+const subscribeOrigin = () => () => {};
+const readOrigin = () => window.location.origin;
+const serverOrigin = () => "";
 
 const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[] = [
   { points: 5, label: "Parcial / complemento", category: "QUESTION" },
@@ -48,15 +60,18 @@ const SCORE_PRESETS: { points: number; label: string; category: ScoreCategory }[
   { points: 20, label: "Desafio avançado", category: "CHALLENGE" },
 ];
 
-export function ArenaView({ data, classroomId, students, currentSession, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+export function ArenaView({ teamsEnabled = false, data, classroomId, students, currentSession, gestureEnabled = false, sessionParticipants, preferredActivityId, onPreferredActivityChange, onBack, onManageStudents, onGoDashboard, teacherUsername, onOpenSettings, onLogout, onSessionEnded, patch, notify }: {
+  teamsEnabled?: boolean;
   data: ArenaData;
   classroomId: string;
   students: Student[];
   currentSession?: ArenaData["sessions"][number];
+  gestureEnabled?: boolean;
   sessionParticipants: SessionParticipant[];
   preferredActivityId?: string;
   onPreferredActivityChange: (activityId?: string) => void;
   onBack: () => void;
+  onManageStudents: () => void;
   onGoDashboard: () => void;
   teacherUsername: string;
   onOpenSettings: () => void;
@@ -66,7 +81,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   notify: Notify;
 }) {
   const [presentIds, setPresentIds] = useState<string[]>(students.map((s) => s.id));
-  const [title, setTitle] = useState(`Aula · ${todayTitle()}`);
+  const [title, setTitle] = useState(`Sessão · ${todayTitle()}`);
   const [drawPresentationBusy, setDrawPresentationBusy] = useState(false);
   const {
     activeDynamic,
@@ -85,35 +100,69 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   const [groups, setGroups] = useState<string[][]>(currentSession?.groups ?? []);
   const [groupSize, setGroupSize] = useState(currentSession?.groupSize ?? 2);
   const [groupsDirty, setGroupsDirty] = useState(false);
+  const [teamSnapshot, setTeamSnapshot] = useState<{ key: string; teams: SessionTeam[]; error: boolean } | null>(null);
+  const [teamReload, setTeamReload] = useState(0);
   const [bossName, setBossName] = useState("Spaghetti Code");
   const [bossHp, setBossHp] = useState(100);
   const [sessionBusy, setSessionBusy] = useState(false);
   const finishedSessionRef = useRef<string | undefined>(undefined);
+  const [endTarget, setEndTarget] = useState<{ id: string; title: string } | null>(null);
+  const [endRequest, setEndRequest] = useState<string | null>(null);
+  const [endUncertain, setEndUncertain] = useState<string | null>(null);
+  const [endError, setEndError] = useState("");
+  const endLock = useRef<string | null>(null);
+  const liveSessionRef = useRef(currentSession?.id);
+  const cancelEndRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    liveSessionRef.current = currentSession?.id;
+    return () => { liveSessionRef.current = undefined; };
+  }, [currentSession?.id]);
   const [presenceBusyId, setPresenceBusyId] = useState<string | undefined>();
   const [mechanicsBusy, setMechanicsBusy] = useState(false);
-  const [publicBaseUrl, setPublicBaseUrl] = useState("");
+  const publicBaseUrl = useSyncExternalStore(subscribeOrigin, readOrigin, serverOrigin);
   const [realtimeBusy, setRealtimeBusy] = useState(false);
+  const [timerCommandBusy, setTimerCommandBusy] = useState(false);
   const [rankingBusy, setRankingBusy] = useState(false);
-  const [liveFlowState, setLiveFlowState] = useState<LiveFlowState | null>(null);
+  const [loadedLiveFlow, setLiveFlowState] = useState<LiveFlowState | null>(null);
+  const sessionId = currentSession?.id;
+  const sessionActivityId = currentSession?.activityId;
+  const liveFlowState = loadedLiveFlow && loadedLiveFlow.sessionId === sessionId
+    && loadedLiveFlow.activityId === sessionActivityId ? loadedLiveFlow : null;
   const [liveFlowBusy, setLiveFlowBusy] = useState(false);
-  const [sessionEvents, setSessionEvents] = useState<SessionEvent[]>([]);
+  const [loadedSessionEvents, setSessionEvents] = useState<SessionEvent[]>([]);
+  const sessionEvents = loadedSessionEvents.filter(event => event.sessionId === sessionId);
   const [sessionNow, setSessionNow] = useState(() => Date.now());
   const classroom = data.classrooms.find((item) => item.id === classroomId);
   const classActivities = useMemo(
     () => data.activities.filter((activity) => activity.classroomId === classroomId),
     [data.activities, classroomId],
   );
-  const [activityId, setActivityId] = useState<string>(currentSession?.activityId ?? preferredActivityId ?? "");
+  const [setupActivityId, setActivityId] = useState<string>(preferredActivityId ?? "");
+  const [previousPreferred, setPreviousPreferred] = useState(preferredActivityId);
+  if (previousPreferred !== preferredActivityId) {
+    setPreviousPreferred(preferredActivityId);
+    if (preferredActivityId && !sessionId) setActivityId(preferredActivityId);
+  }
+  const activityId = sessionId ? sessionActivityId ?? "" : setupActivityId;
   const selectorMode = presentationToSelectorMode(currentSession?.selectorPresentation);
-  const [selectedId, setSelectedId] = useState<string | undefined>();
+  // Reset a local selection in the same render as a new authoritative draw/session,
+  // rather than briefly offering the preceding session's selection for scoring.
+  const selectionAnchor = JSON.stringify([sessionId, currentSession?.lastDrawnStudentId]);
+  const [previousSelectionAnchor, setPreviousSelectionAnchor] = useState(selectionAnchor);
+  const [selectedId, setSelectedId] = useState<string | undefined>(currentSession?.lastDrawnStudentId);
+  if (previousSelectionAnchor !== selectionAnchor) {
+    setPreviousSelectionAnchor(selectionAnchor);
+    setSelectedId(currentSession?.lastDrawnStudentId);
+  }
+  const rosterAnchor = JSON.stringify([classroomId, sessionId, students.map(student => student.id)]);
+  const [previousRosterAnchor, setPreviousRosterAnchor] = useState(rosterAnchor);
+  if (previousRosterAnchor !== rosterAnchor) {
+    setPreviousRosterAnchor(rosterAnchor);
+    if (!sessionId) setPresentIds(students.map(student => student.id));
+  }
   const drawSession = useDrawSession(currentSession?.id);
   const drawBusy = drawSession.busy || drawSession.loading || drawSession.needsReconciliation;
   const currentDrawAttempt = drawSession.state?.currentAttempt;
-  useEffect(() => {
-    setSelectedId(undefined);
-  // A identidade da sessão define o contexto da seleção do professor.
-  }, [currentSession?.id]);
-
   const {
     reason,
     setReason,
@@ -155,6 +204,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     rankingState,
     setRankingState,
     realtimeStatus,
+    syncFailures, retrySync, timerSyncStatus, refreshTimer, channels, canRetrySync,
   } = useArenaRealtime({
     sessionId: currentSession?.id,
     notify,
@@ -166,89 +216,61 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   const timerSound = useTimerSound(timerState, currentSession?.id);
   const projectorControl = useProjectorControl(joinCode?.code, notify);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") setPublicBaseUrl(window.location.origin);
-  }, []);
+  const qrDialogRef = useRef<HTMLElement>(null);
+  const qrCloseRef = useRef<HTMLButtonElement>(null);
+  const qrVisible = Boolean(sessionQrOpen && joinCode && publicBaseUrl);
+  useBodyScrollLock(qrVisible);
+  useModalKeyboard(qrVisible, closeSessionQr, qrDialogRef, qrCloseRef);
 
   useEffect(() => {
-    if (!sessionQrOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSessionQr();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sessionQrOpen]);
-
-  useEffect(() => {
-    if (!currentSession) return;
-    setSessionNow(Date.now());
+    // Keep the existing clock current even during session setup, without resetting it in an effect.
     const intervalId = window.setInterval(() => setSessionNow(Date.now()), 1000);
     return () => window.clearInterval(intervalId);
-  }, [currentSession?.id]);
+  }, []);
 
-  // The dashboard loads only session summaries. Hydrate authoritative mechanics for the
-  // single session actually opened by the teacher, never for hundreds of historical runs.
+  const applyHydratedMechanics = useEffectEvent((runtime: import("@/lib/types").SessionRuntimeState) => {
+    patch(current => ({
+      ...current,
+      sessions: current.sessions.map(session => session.id === runtime.sessionId
+        ? mergeSessionMechanics(session, runtime) : session),
+    }));
+  });
+  const reportHydrationFailure = useEffectEvent((error: unknown) => notify(errorMessage(error), "error"));
+
+  // Hydrate only the open session. Late responses cannot populate another session's view.
   useEffect(() => {
-    if (!currentSession) return;
+    if (!sessionId) return;
     let active = true;
-    void fetchSessionMechanics(currentSession.id)
-      .then((runtime) => {
-        if (!active) return;
-        patch((current) => ({
-          ...current,
-          sessions: current.sessions.map((session) => session.id === runtime.sessionId
-            ? mergeSessionMechanics(session, runtime) : session),
-        }));
-      })
-      .catch((error) => { if (active) notify(errorMessage(error), "error"); });
+    void fetchSessionMechanics(sessionId)
+      .then(runtime => { if (active && runtime.sessionId === sessionId) applyHydratedMechanics(runtime); })
+      .catch(error => { if (active) reportHydrationFailure(error); });
     return () => { active = false; };
-  }, [currentSession?.id]);
+  }, [sessionId]);
 
   useEffect(() => {
-    if (!currentSession) {
-      setSessionEvents([]);
-      return;
-    }
-
+    if (!sessionId) return;
     let active = true;
-    void fetchSessionEventsBySession(currentSession.id)
-      .then((events) => {
-        if (active) setSessionEvents(events);
-      })
-      .catch(() => {
-        if (active) setSessionEvents([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [currentSession?.id]);
+    void fetchSessionEventsBySession(sessionId)
+      .then(events => { if (active) setSessionEvents(events.filter(event => event.sessionId === sessionId)); })
+      .catch(() => { if (active) setSessionEvents([]); });
+    return () => { active = false; };
+  }, [sessionId]);
 
   useEffect(() => {
-    if (!currentSession) {
-      setLiveFlowState(null);
-      return;
-    }
-
+    if (!sessionId) return;
     let active = true;
-    void fetchLiveFlow(currentSession.id)
-      .then((flow) => {
-        if (active) setLiveFlowState(flow);
-      })
-      .catch((error) => {
-        if (active) notify(errorMessage(error), "error");
-      });
+    void fetchLiveFlow(sessionId)
+      .then(flow => { if (active && flow.sessionId === sessionId && flow.activityId === sessionActivityId) setLiveFlowState(flow); })
+      .catch(error => { if (active) reportHydrationFailure(error); });
+    return () => { active = false; };
+  }, [sessionId, sessionActivityId]);
 
-    return () => {
-      active = false;
-    };
-  }, [currentSession?.id, currentSession?.activityId]);
-
+  const participantReadRevision = useRef(0);
   async function refreshRealtimeParticipants(sessionId: string) {
+    const revision = ++participantReadRevision.current;
     try {
       const participants = await fetchSessionParticipants(sessionId);
+      if (revision !== participantReadRevision.current) return;
       patch((current) => ({
         ...current,
         sessionParticipants: [
@@ -266,27 +288,45 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
 
+  const consumePreferredActivity = useEffectEvent((preferredId: string) => {
+    if (currentSession && currentSession.activityId !== preferredId) void changeArenaActivity(preferredId);
+    onPreferredActivityChange(undefined);
+  });
   useEffect(() => {
-    if (preferredActivityId) {
-      if (currentSession && currentSession.activityId !== preferredActivityId) void changeArenaActivity(preferredActivityId);
-      else if (!currentSession) setActivityId(preferredActivityId);
-      onPreferredActivityChange(undefined);
-      return;
-    }
-    if (currentSession?.activityId) setActivityId(currentSession.activityId);
-  }, [currentSession?.activityId, currentSession?.id, preferredActivityId]);
-
-  useEffect(() => {
-    if (!currentSession) setPresentIds(students.map((s) => s.id));
-  }, [students, currentSession]);
-
-  useEffect(() => {
-    setSelectedId(currentSession?.lastDrawnStudentId);
-  }, [currentSession?.id, currentSession?.lastDrawnStudentId]);
+    if (preferredActivityId) consumePreferredActivity(preferredActivityId);
+  }, [preferredActivityId]);
 
   // Every mechanics update builds a new groups array, so compare by value, and
   // never overwrite a composition the teacher has not saved yet (rc.6).
   const savedGroupsKey = JSON.stringify(currentSession?.groups ?? []);
+  const teamSessionId = currentSession?.id;
+  const teamKey = JSON.stringify([teamSessionId, savedGroupsKey, teamReload]);
+  const teamState = teamsEnabled && teamSnapshot?.key === teamKey ? teamSnapshot : null;
+  const persistedTeams = teamState?.teams ?? [];
+  useEffect(() => {
+    if (!teamsEnabled || !teamSessionId || activeTool !== "groups") return;
+    const controller = new AbortController();
+    void fetchSessionTeams(teamSessionId, controller.signal).then(
+      teams => { if (!controller.signal.aborted) setTeamSnapshot({key: teamKey, teams, error: false}); },
+      () => { if (!controller.signal.aborted) setTeamSnapshot({key: teamKey, teams: [], error: true}); },
+    );
+    return () => controller.abort();
+  }, [teamsEnabled, teamSessionId, activeTool, teamKey]);
+
+  async function saveTeamIdentity(id: string, input: TeamIdentityInput) {
+    if (!teamsEnabled || !teamSessionId || mechanicsBusy || groupsDirty || !teamState || teamState.error) return false;
+    setMechanicsBusy(true);
+    try {
+      const updated = await updateSessionTeam(teamSessionId, id, input);
+      setTeamSnapshot(previous => previous?.key === teamKey
+        ? {...previous, teams: previous.teams.map(team => team.id === id ? updated : team)} : previous);
+      notify("Identidade da equipe salva.");
+      return true;
+    } catch (error) {
+      notify(errorMessage(error), "error");
+      return false;
+    } finally { setMechanicsBusy(false); }
+  }
   const groupsSessionId = useRef(currentSession?.id);
   useEffect(() => {
     const sessionChanged = groupsSessionId.current !== currentSession?.id;
@@ -303,7 +343,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     try {
       const result = await createSessionApi({
         classroomId,
-        title: title.trim() || `Aula · ${todayTitle()}`,
+        title: title.trim() || `Sessão · ${todayTitle()}`,
         presentStudentIds: presentIds,
       });
       let started = result.session;
@@ -321,7 +361,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         currentSessionId: started.id,
       }));
       resetNavigation(activityId ? "runbook" : "draw");
-      notify("Arena iniciada. Sessão e mecânicas estão no PostgreSQL.");
+      notify("Sessão iniciada. Os participantes já podem entrar.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -333,6 +373,9 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     if (finished.status !== "FINISHED" || finished.id !== currentSession?.id
       || finishedSessionRef.current === finished.id) return;
     finishedSessionRef.current = finished.id;
+    setEndTarget(null);
+    setEndUncertain(null);
+    setEndError("");
     patch((current) => ({
       ...current,
       sessions: current.sessions.map((session) => session.id === finished.id ? {
@@ -350,29 +393,76 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     window.setTimeout(onSessionEnded, 0);
   }
 
-  async function endSession() {
-    if (!currentSession || sessionBusy) return;
-    const confirmed = window.confirm(
-      `Encerrar a sessão "${currentSession.title}"?\n\n`
-      + "Participantes deixarão a sessão ativa. Histórico, XP e atividades permanecem salvos."
-    );
-    if (!confirmed) return;
-    setSessionBusy(true);
+  function requestEndSession() {
+    if (!currentSession || currentSession.status !== "ACTIVE" || sessionBusy || endLock.current) return;
+    closeDrawSettings();
+    setEndError(endUncertain === currentSession.id ? "Não foi possível confirmar o encerramento. Sincronize a sessão antes de tentar novamente." : "");
+    setEndTarget({ id: currentSession.id, title: currentSession.title });
+  }
+
+  async function endSession(reconcileOnly = false) {
+    const target = endTarget;
+    if (!target || target.id !== currentSession?.id || currentSession.status !== "ACTIVE"
+      || sessionBusy || endLock.current || finishedSessionRef.current === target.id) return;
+    if (!reconcileOnly && endUncertain === target.id) return;
+    endLock.current = target.id;
+    setEndRequest(target.id);
+    setEndError("");
+    const isCurrent = () => liveSessionRef.current === target.id && finishedSessionRef.current !== target.id;
+    // Bound the entire promise, including a CSRF lookup. Abort prevents a delayed
+    // fetch from issuing a mutation after the local deadline; reconcile commit ambiguity.
+    async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([operation(controller.signal), new Promise<T>((_, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(new Error("Tempo limite de conexão.")); }, 15000);
+        })]);
+      } finally { clearTimeout(timer); }
+    }
     try {
-      const finished = await finishSessionApi(currentSession.id);
-      applyFinishedSession(finished, "Sessão encerrada e persistida.");
-    } catch (error) {
-      notify(errorMessage(error), "error");
+      if (!reconcileOnly) {
+        try {
+          const result = await bounded(signal => finishSessionApi(target.id, signal));
+          if (result.id === target.id && result.status === "FINISHED") {
+            if (isCurrent()) applyFinishedSession(result, "Sessão encerrada e persistida.");
+            return;
+          }
+        } catch { /* A failed response does not establish that the mutation failed. */ }
+      }
+      if (!isCurrent()) return;
+      try {
+        const status = await bounded(signal => fetchSessionStatus(target.id, signal));
+        if (!isCurrent()) return;
+        if (status.id === target.id && status.status === "FINISHED") {
+          applyFinishedSession(status, "Sessão encerrada e persistida.");
+          return;
+        }
+        if (status.id === target.id && status.status === "ACTIVE") {
+          setEndUncertain(null);
+          setEndError(reconcileOnly ? "A sessão continua ativa. Confirme se deseja encerrá-la." : "A sessão continua ativa. Não foi possível concluir o encerramento. Tente novamente.");
+          return;
+        }
+      } catch { /* Keep the result uncertain; require explicit read reconciliation. */ }
+      if (isCurrent()) {
+        setEndUncertain(target.id);
+        setEndError("Não foi possível confirmar o encerramento. Sincronize a sessão antes de tentar novamente.");
+      }
     } finally {
-      setSessionBusy(false);
+      if (endLock.current === target.id) {
+        endLock.current = null;
+        setEndRequest(null);
+      }
     }
   }
 
   async function changePresence(participant: SessionParticipant, present: boolean) {
     if (!currentSession || presenceBusyId) return;
+    participantReadRevision.current += 1;
     setPresenceBusyId(participant.id);
     try {
       const updated = await setParticipantPresence(currentSession.id, participant.id, present);
+      participantReadRevision.current += 1;
       patch((current) => ({
         ...current,
         sessionParticipants: current.sessionParticipants.map((item) => item.id === updated.id ? updated : item),
@@ -392,9 +482,11 @@ export function ArenaView({ data, classroomId, students, currentSession, session
 
   async function releaseDevice(participant: SessionParticipant) {
     if (!currentSession || presenceBusyId) return;
+    participantReadRevision.current += 1;
     setPresenceBusyId(participant.id);
     try {
       const updated = await releaseParticipantDevice(currentSession.id, participant.id);
+      participantReadRevision.current += 1;
       patch((current) => ({
         ...current,
         sessionParticipants: current.sessionParticipants.map((item) => item.id === updated.id ? updated : item),
@@ -470,8 +562,8 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   async function changeArenaActivity(nextActivityId: string) {
-    setActivityId(nextActivityId);
-    if (!currentSession || mechanicsBusy) return;
+    if (!currentSession) { setActivityId(nextActivityId); return; }
+    if (mechanicsBusy || liveFlowBusy) return;
     setMechanicsBusy(true);
     try {
       const runtime = await setArenaActivityApi(
@@ -487,16 +579,12 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         ),
       }));
 
-      const flow = await fetchLiveFlow(currentSession.id);
-      setLiveFlowState(flow);
-
       notify(
         nextActivityId
           ? "Atividade conectada à Arena e persistida."
           : "Arena em modo livre.",
       );
     } catch (error) {
-      setActivityId(currentSession.activityId ?? "");
       notify(errorMessage(error), "error");
     } finally {
       setMechanicsBusy(false);
@@ -521,11 +609,11 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   async function startPreparedFlow() {
-    if (!currentSession || liveFlowBusy) return;
+    if (!currentSession || liveFlowBusy || mechanicsBusy) return;
     setLiveFlowBusy(true);
     try {
       applyLiveFlowResult(await startLiveFlow(currentSession.id));
-      notify("Roteiro ao Vivo iniciado.");
+      notify("Roteiro da Arena iniciado.");
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -534,7 +622,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   async function movePreparedFlow(direction: "previous" | "next") {
-    if (!currentSession || liveFlowBusy) return;
+    if (!currentSession || liveFlowBusy || mechanicsBusy) return;
     setLiveFlowBusy(true);
     try {
       const result = direction === "next"
@@ -562,7 +650,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   async function nextActivityQuestion() {
-    if (!currentSession?.activityId || mechanicsBusy) {
+    if (!currentSession?.activityId || mechanicsBusy || liveFlowBusy) {
       if (!currentSession?.activityId) notify("Selecione uma atividade com questões ou use o modo livre.");
       return;
     }
@@ -584,7 +672,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   async function restartActivityQuestions() {
-    if (!currentSession || mechanicsBusy) return;
+    if (!currentSession || mechanicsBusy || liveFlowBusy) return;
     setMechanicsBusy(true);
     try {
       const runtime = await restartArenaQuestionsApi(currentSession.id);
@@ -604,6 +692,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
 
   async function createGroups() {
     if (!currentSession || mechanicsBusy) return;
+    if (teamsEnabled && groupsDirty && !window.confirm("Substituir a composição ainda não salva?")) return;
     setMechanicsBusy(true);
     try {
       const result = await organizeGroupsApi(currentSession.id, groupSize);
@@ -615,6 +704,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           ? mergeSessionMechanics(session, result.runtime)
           : session),
       }));
+      setTeamReload(value => value + 1);
       notify(groupSize === 1 ? "Organização individual ativada." : `${result.groups.length} grupo(s) organizado(s) com histórico persistido.`);
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -624,7 +714,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   function moveGroupMember(studentId: string, sourceIndex: number, targetIndex: number) {
-    if (sourceIndex === targetIndex || targetIndex < 0 || targetIndex >= groups.length) return;
+    if (mechanicsBusy || sourceIndex === targetIndex || targetIndex < 0 || targetIndex >= groups.length) return;
     if ((groups[targetIndex]?.length ?? 0) >= 12) {
       notify("Um grupo pode ter no máximo 12 participantes.");
       return;
@@ -639,6 +729,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
   }
 
   function addManualGroup() {
+    if (mechanicsBusy || (teamsEnabled && groups.length >= 12)) return;
     setGroups((current) => [...current, []]);
     setGroupsDirty(true);
   }
@@ -663,6 +754,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           ? mergeSessionMechanics(session, result.runtime)
           : session),
       }));
+      setTeamReload(value => value + 1);
       notify("Composição dos grupos salva.");
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -755,7 +847,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     setRankingBusy(true);
     try {
       const next = await updateRankingPresentation(currentSession.id, input);
-      setRankingState(next);
+      setRankingState(previous => previous ? reconcileRankingState(previous, next) : next);
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -765,7 +857,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
 
   const selected = students.find((student) => student.id === (currentDrawAttempt?.studentId ?? selectedId));
   const selectedXp = selected ? xpForStudent(data.scoreEvents, classroomId, selected.id) : 0;
-  const activeActivity = data.activities.find((activity) => activity.id === (currentSession?.activityId ?? activityId));
+  const activeActivity = data.activities.find((activity) => activity.id === activityId);
   const currentQuestion = activeActivity?.questions?.find((question) => question.id === currentSession?.currentQuestionId);
   const recentDrawEvents = sessionEvents
     .filter((event) => event.eventType === "DRAW_COMPLETED")
@@ -818,18 +910,21 @@ export function ArenaView({ data, classroomId, students, currentSession, session
       {panel}
     </QuizModeSwitch>
   );
+  const dynamicUnconfirmed = !canRetrySync || ((activeDynamic === "wordcloud" && channels.wordCloud !== "ready") || (activeDynamic === "poll" && channels.poll !== "ready") || (activeDynamic === "buzzer" && channels.buzzer !== "ready") || (activeDynamic === "quiz" && (channels.quiz !== "ready" || channels.learningCheck !== "ready")) || (activeDynamic === "learning-check" && (channels.learningCheck !== "ready" || channels.quiz !== "ready")));
+  const needsDynamicSync = ["wordcloud","poll","buzzer","quiz","learning-check"].includes(activeDynamic) && dynamicUnconfirmed;
   if (!currentSession) {
     return (
-      <div className="two-col uneven">
+      <div className="arena-setup">
         <Panel title="Abrir nova sessão" subtitle="A sessão encerra automaticamente após 4 horas. A presença define quem participa dos sorteios.">
           <div className="form-grid">
-            <label className="field-label">Título da sessão</label>
-            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <label className="field-label">Fonte dos desafios</label>
-            <select className="select full" value={activityId} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
-              <option value="">Modo livre — pergunta oral ou conteúdo externo</option>
+            <label className="field-label" htmlFor="arena-setup-title">Título da sessão</label>
+            <input id="arena-setup-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <label className="field-label" htmlFor="arena-setup-source">Fonte dos desafios</label>
+            <select id="arena-setup-source" className="select full" value={activityId} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
+              <option value="">Modo livre</option>
               {classActivities.map((activity) => <option key={activity.id} value={activity.id}>{activity.title} · {activity.questions?.length ?? 0} questões</option>)}
             </select>
+            {!activityId && <p className="arena-setup-reason">Use perguntas orais ou conteúdos externos.</p>}
             {activeActivity && (
               <div className="arena-source-note">
                 <strong>{activeActivity.title}</strong>
@@ -844,26 +939,37 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             )}
           </div>
           <div className="attendance-head"><strong>Presença</strong><span>{presentIds.length}/{students.length} presentes</span></div>
-          <div className="attendance-list">
-            {students.map((student) => (
-              <label key={student.id} className="check-row">
-                <input type="checkbox" checked={presentIds.includes(student.id)} onChange={(e) => setPresentIds((current) => e.target.checked ? [...current, student.id] : current.filter((id) => id !== student.id))} />
-                <Avatar student={student} />
-                <span>{student.name}</span>
-              </label>
-            ))}
-          </div>
-          <div className="inline-actions"><button className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
-          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy}>{sessionBusy ? "Iniciando..." : "Iniciar Arena"}</button>
+          {students.length === 0 ? (
+            <div className="arena-setup-empty">
+              <strong>Nenhum aluno ativo nesta turma</strong>
+              <button type="button" className="button ghost" onClick={onManageStudents}>Gerenciar alunos</button>
+            </div>
+          ) : (
+            <>
+              <div className="attendance-list">
+                {students.map((student) => (
+                  <label key={student.id} className="check-row">
+                    <input type="checkbox" checked={presentIds.includes(student.id)} onChange={(e) => setPresentIds((current) => e.target.checked ? [...current, student.id] : current.filter((id) => id !== student.id))} />
+                    <Avatar student={student} />
+                    <span>{student.name}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="inline-actions"><button type="button" className="text-button" onClick={() => setPresentIds(students.map((s) => s.id))}>Marcar todos</button><button type="button" className="text-button" onClick={() => setPresentIds([])}>Limpar</button></div>
+            </>
+          )}
+          <button className="button primary large full" onClick={() => { void startSession(); }} disabled={!presentIds.length || sessionBusy} aria-describedby={!presentIds.length ? "arena-setup-start-reason" : undefined}><InterfaceSymbol icon="play" size={18} /> {sessionBusy ? "Iniciando..." : "Iniciar sessão"}</button>
+          {!presentIds.length && <p id="arena-setup-start-reason" className="arena-setup-reason">{students.length === 0 ? "Cadastre ou ative alunos para iniciar a sessão." : "Marque ao menos um aluno presente para iniciar a sessão."}</p>}
         </Panel>
-        <Panel title="Como funciona" subtitle="Fluxo recomendado em aula">
+        <details className="arena-setup-help">
+          <summary>Como funciona a Arena</summary>
           <div className="steps">
             <Step n="01" title="Todos pensam" text="Apresente a questão antes do sorteio para manter a turma inteira ativa." />
             <Step n="02" title="Sorteio inteligente" text="Quem foi menos sorteado ganha mais peso; a repetição imediata é evitada." />
             <Step n="03" title="Registre XP" text="Resposta, debug, desafio, colaboração ou ajuste ficam no histórico." />
             <Step n="04" title="Varie a dinâmica" text="Use Boss Battle e duplas/grupos para alternar competição e cooperação." />
           </div>
-        </Panel>
+        </details>
       </div>
     );
   }
@@ -872,21 +978,42 @@ export function ArenaView({ data, classroomId, students, currentSession, session
     <ArenaLiveShell
       sidebar={
         <ArenaSidebar
+          teamsEnabled={teamsEnabled}
+          classroomName={classroom?.name ?? "Turma"}
+          gestureEnabled={gestureEnabled && activeDynamic === "draw" && Boolean(drawSession.state) &&
+            !activeTool && !drawSettingsOpen && !sessionQrOpen && endTarget?.id !== currentSession.id && !drawBusy && !currentDrawAttempt &&
+            !groupsDirty && !sessionBusy && !scoreBusy && !drawPresentationBusy && !mechanicsBusy &&
+            !realtimeBusy && !timerCommandBusy && !rankingBusy && !liveFlowBusy && !presenceBusyId && !projectorControl.pending}
+          onBack={onBack}
           activeDynamic={activeDynamic}
           activeTool={activeTool}
+          wheelDraw={selectorMode !== "grid-spotlight"}
+          onOpenDrawSettings={drawSession.state && !drawSession.error && !drawSession.needsReconciliation ? openDrawSettings : undefined}
+          drawSettingsOpen={drawSettingsOpen}
+          onCloseDrawSettings={closeDrawSettings}
+          /* I5.6: secondary entries with a running round are never collapsed. */
+          inProgressDynamics={[
+            ...(buzzerState.status === "OPEN" ? ["buzzer" as const] : []),
+            ...(bossLifecycle === "EM ANDAMENTO" ? ["boss" as const] : []),
+          ]}
           teacherUsername={teacherUsername}
           sessionElapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
-          sessionBusy={sessionBusy}
+          sessionBusy={sessionBusy || endRequest === currentSession.id}
+          sessionCode={joinCode?.code}
+          onCopyCode={() => { void copySessionCode(); }}
+          onOpenQr={publicBaseUrl ? openSessionQr : undefined}
           materialAction={<ArenaContextualMaterial sessionId={currentSession.id} notify={notify} />}
           evidenceAction={<TeacherLearningOverview key={currentSession.id} sessionId={currentSession.id}
             onOpenLearningCheck={() => selectDynamic("learning-check")} />}
+          timerAction={<ArenaTimerButton state={timerState} syncStatus={timerSyncStatus} nowMs={sessionNow} expanded={activeTool === "timer"} onOpen={() => selectTool("timer")} />}
           projectorAction={<ArenaProjectorButton
+            compact
             canProject={Boolean(joinCode)}
             onToggleProjector={projectorControl.toggle}
             projectorActive={projectorControl.projecting}
             projectorPending={projectorControl.pending}
           />}
-          onEndSession={() => { void endSession(); }}
+          onEndSession={requestEndSession}
           onGoDashboard={onGoDashboard}
           onOpenSettings={onOpenSettings}
           onLogout={onLogout}
@@ -905,20 +1032,36 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         <ArenaSessionHeader
           classroomName={classroom?.name ?? "Turma"}
           elapsed={formatSessionElapsed(currentSession.startedAt, sessionNow)}
-          sessionBusy={sessionBusy}
+          timerAction={<ArenaTimerButton state={timerState} syncStatus={timerSyncStatus} nowMs={sessionNow} expanded={activeTool === "timer"} onOpen={() => selectTool("timer")} />}
+          sessionBusy={sessionBusy || endRequest === currentSession.id}
           canProject={Boolean(joinCode)}
-
           onBack={onBack}
           onToggleProjector={projectorControl.toggle}
           projectorActive={projectorControl.projecting}
           projectorPending={projectorControl.pending}
-          onEndSession={() => { void endSession(); }}
+          onEndSession={requestEndSession}
         />
       }
     >
-      <div className="arena-cockpit">
+      <div className="arena-cockpit" data-realtime-status={realtimeStatus}>
       <main className="arena-cockpit-main">
+      <DrawSettingsDrawer
+        open={drawSettingsOpen && activeDynamic === "draw"}
+        mode={selectorMode}
+        busy={drawPresentationBusy || drawBusy}
+        policy={drawSession.state?.policy ?? "ROUND_ROBIN_SHUFFLED"}
+        policyLocked={Boolean(currentDrawAttempt)}
+        onPolicyChange={(policy) => { void changeDrawPolicy(policy); }}
+        onClose={closeDrawSettings}
+        onPresentationChange={(mode) => { void changeDrawPresentation(mode); }}
+      />
+      {!needsDynamicSync && (realtimeStatus !== "online" || syncFailures.length > 0) && <div className="arena-sync-notice" role="status">
+        <div><strong>{realtimeStatus === "online" ? "Sincronização parcial" : realtimeStatus === "connecting" ? "Conectando à sessão" : "Conexão em tempo real interrompida"}</strong>
+        <small>{syncFailures.length ? "Consultas não confirmadas: " + syncFailures.join(", ") + "." : "Os dados exibidos podem estar desatualizados."}</small></div>
+        <button className="button ghost" type="button" disabled={!canRetrySync} onClick={retrySync}>Sincronizar</button>
+      </div>}
 
+      {needsDynamicSync && <section className="arena-sync-notice" aria-label="Estado da dinâmica" role="status"><div><strong>Estado da dinâmica não confirmado</strong><small>Sincronize a sessão antes de iniciar ou alterar a dinâmica.</small></div><button type="button" className="button" disabled={!canRetrySync} onClick={retrySync}>Sincronizar dinâmica</button></section>}
       {activeDynamic === "runbook" && (
         <div className="stack-lg arena-tab-content">
           <div className="arena-activity-strip">
@@ -926,7 +1069,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               <span className="eyebrow accent">FONTE DA ARENA</span>
               <strong>{activeActivity?.title ?? "Modo livre"}</strong>
             </div>
-            <select className="select" value={currentSession.activityId ?? ""} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
+            <select className="select" disabled={mechanicsBusy || liveFlowBusy} value={currentSession.activityId ?? ""} onChange={(e) => { void changeArenaActivity(e.target.value); }}>
               <option value="">Modo livre</option>
               {classActivities.map((activity) => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
             </select>
@@ -938,7 +1081,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               <LiveFlowConductor
                 flow={liveFlowState}
                 currentQuestion={currentQuestion}
-                busy={liveFlowBusy}
+                busy={liveFlowBusy || mechanicsBusy}
                 onStart={() => { void startPreparedFlow(); }}
                 onPrevious={() => { void movePreparedFlow("previous"); }}
                 onNext={() => { void movePreparedFlow("next"); }}
@@ -993,7 +1136,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                   </button>
                 </div>
               </Panel>
-            ) : null}
+            ) : <MiniEmpty text="Selecione uma atividade para conduzir o roteiro ou escolha outra dinâmica no menu da Arena." />}
 
         </div>
       )}
@@ -1032,6 +1175,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                 onDraw={() => { void drawParticipant(); }}
                 onResolve={(outcome, points) => { void resolveParticipant(outcome, points); }}
                 onOpenSettings={openDrawSettings}
+                settingsOpen={drawSettingsOpen}
               />
             ) : (
             <div className="smart-draw-hero">
@@ -1040,7 +1184,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                 description="Escolha um aluno de forma justa e dinâmica, mantendo toda a turma em jogo."
                 actions={(
                   <>
-                    <button type="button" className="smart-draw-settings" onClick={openDrawSettings}>
+                    <button type="button" className="smart-draw-settings" data-draw-action="settings" aria-label="Ajustes do sorteio" aria-expanded={drawSettingsOpen} aria-controls="arena-draw-settings" onClick={openDrawSettings}>
                       ⚙ Ajustes
                     </button>
                     {drawSession.state?.canStartNextRound && (
@@ -1144,7 +1288,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             {/* Manual XP lives in Tools → Pontuação rápida. Draw outcome XP is separate. */}
           </div>
           ) : activeDynamic === "wordcloud" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               <WordCloudPanel
                 sessionId={currentSession.id}
                 state={wordCloudState}
@@ -1159,7 +1303,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               />
             </div>
           ) : activeDynamic === "poll" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               <PollPanel
                 sessionId={currentSession.id}
                 state={pollState}
@@ -1174,7 +1318,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               />
             </div>
           ) : activeDynamic === "quiz" ? (
-            <div className="arena-quiz-workspace">
+            <div hidden={needsDynamicSync} className="arena-quiz-workspace">
               {quizModeSwitch(<QuizPanel
                 sessionId={currentSession.id}
                 state={quizState}
@@ -1188,7 +1332,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               />)}
             </div>
           ) : activeDynamic === "learning-check" ? (
-            <div className="arena-dynamic-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace">
               {quizModeSwitch(<LearningCheckPanel
                 sessionId={currentSession.id}
                 state={learningCheckState}
@@ -1199,11 +1343,11 @@ export function ArenaView({ data, classroomId, students, currentSession, session
               />)}
             </div>
           ) : activeDynamic === "buzzer" ? (
-            <div className="arena-dynamic-workspace buzzer-workspace">
+            <div hidden={needsDynamicSync} className="arena-dynamic-workspace buzzer-workspace">
                 <DynamicHeader dynamic="buzzer"
                   title="Buzzer"
                   description="Velocidade com ordem oficial definida pelo servidor."
-                  status={buzzerState.status === "OPEN" ? "AO VIVO" : buzzerState.status === "CLOSED" ? "ENCERRADO" : undefined}
+                  status={buzzerState.status === "OPEN" ? "EM ANDAMENTO" : buzzerState.status === "CLOSED" ? "ENCERRADO" : undefined}
                   />
               <section className="buzzer-hero">
                 <div className="buzzer-stage">
@@ -1298,7 +1442,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                   <div className="buzzer-empty-state">
                     <span aria-hidden="true">⚡</span>
                     <strong>{buzzerState.status === "OPEN" ? "Aguardando o primeiro clique" : "Nenhuma rodada disputada ainda"}</strong>
-                    <p>{buzzerState.status === "OPEN" ? "Assim que alguém apertar, a ordem aparecerá aqui em tempo real." : "Abra o Buzzer quando quiser transformar uma pergunta em disputa ao vivo."}</p>
+                    <p>{buzzerState.status === "OPEN" ? "Assim que alguém apertar, a ordem aparecerá aqui em tempo real." : "Abra o Buzzer quando quiser transformar uma pergunta em disputa em tempo real."}</p>
                   </div>
                 )}
               </section>
@@ -1478,13 +1622,16 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           onClick={closeSessionQr}
         >
           <section
+            ref={qrDialogRef}
             className="arena-session-qr-dialog"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="arena-session-qr-title"
             onClick={(event) => event.stopPropagation()}
           >
             <DialogCloseButton
+              ref={qrCloseRef}
               className="arena-session-qr-close"
               onClick={closeSessionQr}
               label="Fechar QR Code ampliado"
@@ -1492,7 +1639,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
             <span className="arena-session-qr-eyebrow">ENTRE NA ARENA</span>
             <h2 id="arena-session-qr-title">Escaneie para participar</h2>
             <div className="arena-session-qr-large">
-              <img
+              <Image unoptimized loading="eager" width={720} height={720}
                 src={joinQrImageUrl(currentSession.id, publicBaseUrl, joinCode.code, 720)}
                 alt={`QR Code ampliado da sessão ${joinCode.code}`}
               />
@@ -1503,16 +1650,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         </div>
       )}
 
-      <DrawSettingsDrawer
-        open={drawSettingsOpen}
-        mode={selectorMode}
-        busy={drawPresentationBusy || drawBusy}
-        policy={drawSession.state?.policy ?? "ROUND_ROBIN_SHUFFLED"}
-        policyLocked={Boolean(currentDrawAttempt)}
-        onPolicyChange={(policy) => { void changeDrawPolicy(policy); }}
-        onClose={closeDrawSettings}
-        onPresentationChange={(mode) => { void changeDrawPresentation(mode); }}
-      />
+
 
       <ArenaToolDrawer
         open={activeTool === "timer"}
@@ -1520,6 +1658,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
         subtitle="Controle o tempo sem sair da dinâmica atual."
         size="wide"
         hideScrollbar
+        closeDisabled={timerCommandBusy}
         onClose={closeTool}
       >
         <TimerPanel
@@ -1527,36 +1666,57 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           state={timerState}
           onStateChange={setTimerState}
           sound={timerSound}
+          syncStatus={timerSyncStatus}
+          canRetry={canRetrySync}
+          onBusyChange={setTimerCommandBusy}
+          refreshTimer={refreshTimer}
           notify={notify}
         />
       </ArenaToolDrawer>
 
       <ArenaToolDrawer
         open={activeTool === "groups"}
-        title="Organizar turma"
-        subtitle="Monte duplas e grupos mantendo a dinâmica principal visível."
+        title={teamsEnabled ? "Equipes" : "Organizar turma"}
+        subtitle={teamsEnabled ? "Organize os presentes e personalize as equipes desta sessão." : "Monte duplas e grupos mantendo a dinâmica principal visível."}
+        size={teamsEnabled ? "wide" : "default"}
         onClose={closeTool}
       >
         <div className="arena-tool-groups">
           <div className="group-controls">
             <label>
               Formato
-              <select className="select" value={groupSize} onChange={(event) => setGroupSize(Number(event.target.value))}>
+              <select className="select" value={groupSize} disabled={mechanicsBusy} onChange={(event) => setGroupSize(Number(event.target.value))}>
                 <option value={1}>Individual</option>
                 <option value={2}>Duplas</option>
                 <option value={3}>Trios</option>
                 <option value={4}>Grupos de 4</option>
                 <option value={5}>Grupos de 5</option>
+                {teamsEnabled && [6,7,8,9,10,11,12].map(size => <option key={size} value={size}>Grupos de {size}</option>)}
               </select>
             </label>
             <button className="button primary" disabled={mechanicsBusy} onClick={() => { void createGroups(); }}>
-              {groupSize === 1 ? "Ativar individual" : "Organizar turma"}
+              {groupSize === 1 ? "Ativar individual" : teamsEnabled ? "Formar equipes" : "Organizar turma"}
             </button>
           </div>
+          {teamsEnabled && <>
+            <p className="arena-team-help">De 2 a 12 equipes por sessão. O XP anterior permanece com a equipe original. Formação individual, grupo único ou mais de 12 grupos não geram equipes.</p>
+            {!teamState && <p role="status">Carregando identidades…</p>}
+            {teamState?.error && <div role="alert">Não foi possível carregar as identidades. <button type="button" className="button ghost" onClick={() => setTeamReload(value => value + 1)}>Tentar novamente</button></div>}
+            {groupsDirty && <p role="status">Salve a composição antes de editar as identidades.</p>}
+            {teamState && !teamState.error && !groupsDirty && groups.length > 0 && persistedTeams.length === 0 && <p role="status">{groups.length >= 2 && groups.length <= 12 && groups.some(group => group.length > 1) ? "Nenhuma equipe registrada nesta formação. Forme equipes novamente para criar identidades." : "Esta organização não possui equipes coletivas."}</p>}
+            {groups.length > 0 && sessionParticipants.filter(p => p.present && !groups.flat().includes(p.studentId)).map(p => {
+              const name = students.find(s => s.id === p.studentId)?.name ?? "Participante";
+              return <label key={p.studentId} className="arena-tool-group-member"><span>{name} · sem grupo</span><select className="select" aria-label={`Atribuir ${name}`} value="" disabled={mechanicsBusy} onChange={event => {
+                const index = Number(event.target.value);
+                if (event.target.value === "" || groups[index]?.length >= 12) return;
+                setGroups(current => current.map((group,i) => i === index ? [...group,p.studentId] : group)); setGroupsDirty(true);
+              }}><option value="">Atribuir a…</option>{groups.map((group,i)=><option key={i} value={i} disabled={group.length >= 12}>Grupo {i+1}</option>)}</select></label>;
+            })}
+          </>}
           {groups.length > 0 ? (
             <>
               <div className="arena-tool-groups-actions">
-                <button type="button" className="button ghost" disabled={mechanicsBusy} onClick={addManualGroup}>
+                <button type="button" className="button ghost" disabled={mechanicsBusy || (teamsEnabled && groups.length >= 12)} onClick={addManualGroup}>
                   + Novo grupo
                 </button>
                 <button
@@ -1569,20 +1729,22 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                 </button>
               </div>
               <div className="groups-grid arena-tool-groups-grid">
-                {groups.map((group, index) => (
-                  <div className="group-card" key={index}>
-                    <b>{groupSize === 1 ? `INDIVIDUAL ${String(index + 1).padStart(2, "0")}` : `GRUPO ${String(index + 1).padStart(2, "0")}`}</b>
+                {groups.map((group, index) => {
+                  const team = teamsEnabled && !groupsDirty ? matchingTeam(persistedTeams, group) : undefined;
+                  return <div className="group-card" key={team?.id ?? index}>
+                    {team ? <TeamIdentityEditor key={team.id} team={team} disabled={mechanicsBusy} onSave={saveTeamIdentity}/> : <b>{groupSize === 1 ? `INDIVIDUAL ${String(index + 1).padStart(2, "0")}` : `GRUPO ${String(index + 1).padStart(2, "0")}`}</b>}
                     {group.length === 0 ? (
                       <span className="arena-tool-group-empty">Mova um participante para este grupo.</span>
                     ) : group.map((id) => {
                       const student = students.find((item) => item.id === id);
                       const name = student?.nickname || student?.name || "Participante";
                       return (
-                        <label className="arena-tool-group-member" key={id}>
+                        <div className="arena-tool-group-member" key={id}>
                           <span>{name}</span>
                           <select
                             className="select"
                             aria-label={`Mover ${name} para outro grupo`}
+                            disabled={mechanicsBusy}
                             value={index}
                             onChange={(event) => moveGroupMember(id, index, Number(event.target.value))}
                           >
@@ -1596,11 +1758,12 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                               </option>
                             ))}
                           </select>
-                        </label>
+                          {teamsEnabled && !sessionParticipants.some(p => p.studentId === id && p.present) && <button type="button" className="button ghost" disabled={mechanicsBusy} onClick={() => {setGroups(current => current.map((items,i)=>i === index ? items.filter(member=>member !== id):items));setGroupsDirty(true);}}>Retirar ausente</button>}
+                        </div>
                       );
                     })}
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             </>
           ) : (
@@ -1652,6 +1815,7 @@ export function ArenaView({ data, classroomId, students, currentSession, session
                   <label className="arena-checkin-presence-control">
                     <input
                       type="checkbox"
+                      aria-label={`${participant.present ? "Presente" : "Ausente"}: ${student.name}`}
                       checked={participant.present}
                       disabled={presenceBusyId === participant.id}
                       onChange={(event) => { void changePresence(participant, event.target.checked); }}
@@ -1679,14 +1843,15 @@ export function ArenaView({ data, classroomId, students, currentSession, session
 
       <ArenaToolDrawer
         open={activeTool === "ranking"}
-        title="Ranking da sessão"
-        subtitle="Classificação baseada nos pontos acumulados nas dinâmicas desta aula."
+        title={teamsEnabled ? "Placar da sessão" : "Ranking da sessão"}
+        subtitle={teamsEnabled ? "Acompanhe a pontuação e escolha o que compartilhar no projetor." : "Classificação baseada nos pontos acumulados nas dinâmicas desta sessão."}
         size="wide"
         onClose={closeTool}
       >
         <RankingPanel
           key={currentSession?.id ?? "no-session"}
-          state={rankingState}
+          state={rankingState?.sessionId === currentSession.id ? rankingState : null}
+          teamsEnabled={teamsEnabled}
           busy={rankingBusy}
           onPresentationChange={changeRankingPresentation}
         />
@@ -1729,6 +1894,22 @@ export function ArenaView({ data, classroomId, students, currentSession, session
           </div>
         </div>
       </ArenaToolDrawer>
+      {endTarget?.id === currentSession.id && typeof document !== "undefined" && createPortal(
+        <Modal open title="Encerrar sessão da Arena?" subtitle={endTarget.title}
+          bodyClassName="arena-end-session-dialog" initialFocusRef={cancelEndRef}
+          busy={endRequest === currentSession.id} onClose={() => { if (!endLock.current) setEndTarget(null); }}>
+          <p>Os participantes deixarão a sessão ativa. As dinâmicas serão encerradas e os temporizadores cancelados.</p>
+          <p>Histórico, XP e atividades já salvos permanecem disponíveis.</p>
+          {endError && <p role="alert">{endError}</p>}
+          <div className="modal-footer">
+            <button type="button" className="button secondary" ref={cancelEndRef} disabled={endRequest === currentSession.id} onClick={() => setEndTarget(null)}>Cancelar</button>
+            <Button variant={endUncertain === currentSession.id ? "secondary" : "danger"}
+              loading={endRequest === currentSession.id} loadingLabel={endUncertain === currentSession.id ? "Sincronizando..." : "Encerrando..."}
+              onClick={() => { void endSession(endUncertain === currentSession.id); }}>
+              {endUncertain === currentSession.id ? "Sincronizar sessão" : "Encerrar sessão"}
+            </Button>
+          </div>
+        </Modal>, document.body)}
     </ArenaLiveShell>
   );
 }

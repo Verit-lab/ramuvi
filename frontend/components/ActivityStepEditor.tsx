@@ -66,7 +66,7 @@ export default function ActivityStepEditor({
     <div className={styles.editor}>
       <div className={styles.intro}>
         <div>
-          <span>ROTEIRO AO VIVO</span>
+          <span>ROTEIRO DA ARENA</span>
           <strong>Monte a sequência pedagógica da aula</strong>
           <p>
             Organize conteúdo, interação e diagnóstico. A execução real será
@@ -304,7 +304,7 @@ export default function ActivityStepEditor({
                         }
                       />
                       <span>
-                        <strong>Revelação ao vivo</strong>
+                        <strong>Revelação em tempo real</strong>
                         <small>Desligada = coletar primeiro e revelar depois.</small>
                       </span>
                     </label>
@@ -422,7 +422,7 @@ export default function ActivityStepEditor({
                         }
                       />
                       <span>
-                        <strong>Resultados ao vivo</strong>
+                        <strong>Resultados em tempo real</strong>
                         <small>Desligado = resultado oculto até revelar.</small>
                       </span>
                     </label>

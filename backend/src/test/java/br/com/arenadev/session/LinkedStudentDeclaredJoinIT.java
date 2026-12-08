@@ -127,7 +127,7 @@ class LinkedStudentDeclaredJoinIT {
         UUID room = room();
         var member = students.create("MB-" + suffix, "Mara Membro " + suffix, null);
         classrooms.enroll(room, member.id());
-        linkActiveAccount(member.id());
+        UUID memberIdentity = linkActiveAccount(member.id());
         UUID session = sessions.start(room, "Aula", Set.of()).id();
         String code = joins.ensureCode(session).code();
 
@@ -136,7 +136,7 @@ class LinkedStudentDeclaredJoinIT {
                 .isInstanceOf(SessionJoinService.UnknownParticipantIdentityException.class);
         assertThat(participant(session, member.id()).get("present")).isEqualTo(false);
 
-        var access = joins.issueMemberAccess(session, member.id());
+        var access = joins.issueMemberAccess(session, member.id(), memberIdentity);
         joins.markConnected(session, access.token());
         assertThat(participant(session, member.id()).get("present")).isEqualTo(true);
 
@@ -173,7 +173,8 @@ class LinkedStudentDeclaredJoinIT {
         // Unlinked: the remembered device still works (the guest path is preserved).
         assertThat(joins.recognizeDevice(code, first.deviceToken()).displayName()).isNotBlank();
 
-        linkActiveAccount(student.id());
+        UUID memberIdentity = linkActiveAccount(student.id());
+        assertThatThrownBy(() -> joins.validateParticipantToken(session, first.access().token())).isInstanceOf(IllegalArgumentException.class);
         Object tokenBefore = participant(session, student.id()).get("access_token_hash");
 
         String unknownDevice = catchMessage(() -> joins.joinRememberedDevice(code, "token-que-nao-existe"));
@@ -187,9 +188,12 @@ class LinkedStudentDeclaredJoinIT {
                 .as("the refusals issue no new participant token").isEqualTo(tokenBefore);
 
         // The account remains the way in.
-        var member = joins.issueMemberAccess(session, student.id());
+        var member = joins.issueMemberAccess(session, student.id(), memberIdentity);
         assertThat(joins.validateParticipantToken(session, member.token()).getStudent().getId())
                 .isEqualTo(student.id());
+        assertThatThrownBy(() -> joins.validateParticipantToken(session, first.access().token())).isInstanceOf(IllegalArgumentException.class);
+        jdbc.update("update student_account_identities set revoked_at=now() where id=?", memberIdentity);
+        assertThatThrownBy(() -> joins.validateParticipantToken(session, member.token())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -237,7 +241,7 @@ class LinkedStudentDeclaredJoinIT {
     }
 
     @Test
-    void disabledAccountDoesNotCountAsLinkAndKeepsTheGuestPath() {
+    void disabledLinkedAccountDoesNotRestoreDeclaredIdentityAccess() {
         String suffix = suffix();
         UUID room = room();
         var student = students.create("DS-" + suffix, "Dora Desativada " + suffix, null);
@@ -247,7 +251,7 @@ class LinkedStudentDeclaredJoinIT {
         UUID session = sessions.start(room, "Aula", Set.of()).id();
         String code = joins.ensureCode(session).code();
 
-        assertThat(joins.join(code, "DS-" + suffix, false).access().studentId()).isEqualTo(student.id());
+        assertThatThrownBy(() -> joins.join(code, "DS-" + suffix, false)).isInstanceOf(SessionJoinService.UnknownParticipantIdentityException.class);
     }
 
     // ------------------------------------------------------------- helpers
@@ -257,9 +261,11 @@ class LinkedStudentDeclaredJoinIT {
     }
 
     /** Persisted effect of ADR-0070/0074 (invite or join link after OIDC): account.student_id FK. */
-    private void linkActiveAccount(UUID studentId) {
-        jdbc.update("insert into student_accounts (id, student_id, status) values (?, ?, 'ACTIVE')",
-                UUID.randomUUID(), studentId);
+    private UUID linkActiveAccount(UUID studentId) {
+        UUID accountId=UUID.randomUUID(), identityId=UUID.randomUUID();
+        jdbc.update("insert into student_accounts (id, student_id, status) values (?, ?, 'ACTIVE')", accountId, studentId);
+        jdbc.update("insert into student_account_identities(id,account_id,method,issuer,subject,verified_at) values (?,?,'OIDC','https://accounts.google.com',?,now())", identityId,accountId,identityId.toString());
+        return identityId;
     }
 
     private static String catchMessage(Runnable call) {

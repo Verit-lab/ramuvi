@@ -61,10 +61,10 @@ test("landing page is static, links both environments and carries Ramuvi metadat
   assert.doesNotMatch(landing, /ArenaApp|TeacherLogin|fetch\(/);
   assert.match(landing, /href=\{ENTRY_ROUTES\.learn\}/);
   assert.match(landing, /href=\{ENTRY_ROUTES\.teach\}/);
+  assert.match(landing, /Sou aluno/);
+  assert.match(landing, /Sou professor/);
   assert.match(landing, /Acessar como aluno/);
   assert.match(landing, /Acessar como professor/);
-  assert.match(landing, /Conhecer o Learn/);
-  assert.match(landing, /Conhecer o Teach/);
   assert.match(landing, /openGraph/);
   assert.match(landing, /<main id="conteudo"/);
   assert.match(landing, /aria-label="Navegação principal"/);
@@ -129,7 +129,7 @@ test("teacher preview links return to /teach instead of the landing page", () =>
     assert.match(source, /\/teach\?journey=\$\{encodeURIComponent\(journeyId\)\}/);
     assert.doesNotMatch(source, /href=\{`\/\?journey=/);
   }
-  assert.match(journey, /<Link href="\/teach" className=\{styles\.studyBack\}>/);
+  assert.match(journey, /const backHref = teacherPreview \? "\/teach" : "\/learn\/journeys"/);
 });
 
 test("root metadata, manifest and icons use the Ramuvi identity", () => {

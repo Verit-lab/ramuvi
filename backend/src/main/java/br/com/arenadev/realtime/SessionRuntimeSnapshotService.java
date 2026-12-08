@@ -8,6 +8,7 @@ import br.com.arenadev.quiz.QuizService;
 import br.com.arenadev.stage.LiveStageService;
 import br.com.arenadev.timer.SessionTimerService;
 import br.com.arenadev.wordcloud.WordCloudService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,8 +90,13 @@ public class SessionRuntimeSnapshotService {
                 wordCloudService.participantState(sessionId, participantId),
                 pollService.participantState(sessionId, participantId),
                 quizService.participantState(sessionId, participantId),
-                learningCheckService.participantState(sessionId, participantId)
+                learningCheckService.participantState(sessionId, participantId),
+                rankingService.ownTeam(sessionId, participantId)
         );
+    }
+
+    public SessionRankingService.OwnTeamState ownTeam(UUID sessionId, UUID participantId) {
+        return rankingService.ownTeam(sessionId, participantId);
     }
 
     public record PublicRuntimeSnapshot(
@@ -120,7 +126,8 @@ public class SessionRuntimeSnapshotService {
             WordCloudService.ParticipantStateView wordCloudParticipant,
             PollService.ParticipantStateView pollParticipant,
             QuizService.ParticipantStateView quizParticipant,
-            LearningCheckService.ParticipantStateView learningCheckParticipant
+            LearningCheckService.ParticipantStateView learningCheckParticipant,
+            @JsonInclude(JsonInclude.Include.NON_NULL) SessionRankingService.OwnTeamState ownTeam
     ) {
     }
 }

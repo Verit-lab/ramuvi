@@ -6,7 +6,7 @@ import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: { absolute: BRAND.learn, template: `%s · ${BRAND.learn}` },
-  description: "Ambiente do aluno: jornadas, atividades, progresso, conquistas e aulas ao vivo.",
+  description: "Ambiente do aluno: jornadas, atividades, progresso, conquistas e sessões da Arena.",
   robots: { index: false, follow: false },
 };
 

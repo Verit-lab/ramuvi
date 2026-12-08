@@ -84,7 +84,7 @@ async function createArenaFixture(
 async function openArena(page: Page, classroomName: string, _sessionTitle: string) {
   await page.goto("/teach");
   await page.getByLabel("Usuário").fill(teacherUsername);
-  await page.getByLabel("Senha").fill(teacherPassword);
+  await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 
   const classroomCard = page
@@ -92,7 +92,7 @@ async function openArena(page: Page, classroomName: string, _sessionTitle: strin
     .filter({ hasText: classroomName });
   await expect(classroomCard).toBeVisible();
   await classroomCard.click();
-  await page.getByRole("button", { name: "Continuar Arena" }).click();
+  await page.getByRole("button", { name: "Retomar sessão" }).click();
 
   await expect(
     page.getByRole("navigation", { name: "Turma atual" })
@@ -101,15 +101,28 @@ async function openArena(page: Page, classroomName: string, _sessionTitle: strin
 }
 
 async function openMobileArenaMenuIfNeeded(page: Page) {
-  const trigger = page.getByRole("button", { name: "Abrir menu da Arena" });
+  // After F5 the client cockpit must be hydrated before deciding which layout to use.
+  await expect(page.locator(".arena-cockpit-nav")).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
   if (await trigger.isVisible() && await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu da Arena" })).toBeVisible();
   }
 }
 
+// I5.6: Boss Battle lives behind the "Dinâmicas legadas" disclosure unless it is current or running.
+async function revealArenaNavigationEntry(page: Page, label: string) {
+  const nav = page.locator(".arena-nav-scroll");
+  if (await nav.getByRole("button", { name: label, exact: true }).count()) return;
+  const legacy = nav.getByRole("button", { name: "Dinâmicas legadas", exact: true });
+  await expect(legacy).toHaveAttribute("aria-expanded", "false");
+  await legacy.click();
+  await expect(legacy).toHaveAttribute("aria-expanded", "true");
+}
+
 async function selectArenaNavigation(page: Page, label: string) {
   await openMobileArenaMenuIfNeeded(page);
+  await revealArenaNavigationEntry(page, label);
   await page.locator(".arena-nav-scroll").getByRole("button", { name: label, exact: true }).click();
 }
 
@@ -469,18 +482,15 @@ test("Configurações do sorteio alternam Grid e Roleta sem afetar o critério d
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
 
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    const gridOption = dialog.getByRole("radio", { name: /Grid \+ Spotlight/ });
-    const wheelOption = dialog.getByRole("radio", { name: /Roleta/ });
+    const dialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    const presentation = dialog.getByLabel("Apresentação");
 
-    await expect(gridOption).toBeChecked();
-    await expect(dialog.getByText("Balanceado", { exact: true })).toBeVisible();
-    const fullRound = dialog.getByRole("radio", { name: /Rodada completa/ });
-    await expect(fullRound).toBeChecked();
-    await expect(dialog.getByText("REGRAS DA SELEÇÃO", { exact: true })).toBeVisible();
+    await expect(presentation).toHaveValue("grid-spotlight");
+    await expect(dialog.getByLabel("Critério")).toHaveValue("ROUND_ROBIN_SHUFFLED");
+    await expect(dialog.getByText("Entenda as regras", { exact: true })).toBeVisible();
 
-    await dialog.locator("label").filter({ hasText: "Roleta" }).click();
-    await expect(wheelOption).toBeChecked();
+    await presentation.selectOption("wheel");
+    await expect(presentation).toHaveValue("wheel");
 
     const runtimeResponse = await api.get(
       `/api/sessions/${fixture.session.id}/mechanics`,
@@ -489,17 +499,14 @@ test("Configurações do sorteio alternam Grid e Roleta sem afetar o critério d
     const runtime = (await runtimeResponse.json()) as { selectorPresentation: string };
     expect(runtime.selectorPresentation).toBe("WHEEL");
 
-    await dialog.getByRole("button", { name: "Fechar ferramenta" }).click();
-    await expect(page.getByText("Sorteio Inteligente", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
+    await expect(page.getByRole("heading", { name: "Sorteio Inteligente", exact: true })).toBeVisible();
     await expect(page.locator(".arena-participants-card")).toBeVisible();
     await expect(page.getByTestId("participant-selection-experience")).toHaveCount(0);
 
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const reopenedDialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await reopenedDialog
-      .locator("label")
-      .filter({ hasText: "Grid + Spotlight" })
-      .click();
+    const reopenedDialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await reopenedDialog.getByLabel("Apresentação").selectOption("grid-spotlight");
 
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
     await expect(page.getByTestId("draw-session-rail")).toBeVisible();
@@ -571,6 +578,7 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     await spotlight.getByRole("button", { name: "Confirmar +5 XP" }).click();
     await expect(spotlight).toBeHidden();
     await expect.poll(async () => (await readState()).confirmedCount).toBe(1);
+    await expect(drawButton).toHaveAccessibleDescription("1 de 3 chamado nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
@@ -578,6 +586,7 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     expect(second).not.toBe(first);
     await spotlight.getByRole("button", { name: "Passar a vez" }).click();
     await expect.poll(async () => (await readState()).passedCount).toBe(1);
+    await expect(drawButton).toHaveAccessibleDescription("2 de 3 chamados nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
@@ -586,15 +595,18 @@ test("v0.10 sorteio registra confirmação, passagem e anulação sem repetir na
     await spotlight.getByRole("button", { name: "Anular sorteio" }).click();
     await expect.poll(async () => (await readState()).voidedCount).toBe(1);
     expect((await readState()).calledUniqueCount).toBe(2);
+    await expect(drawButton).toHaveAccessibleDescription("2 de 3 chamados nesta rodada");
 
     await drawButton.click();
     await expect(spotlight).toBeVisible();
     expect((await readState()).currentAttempt?.studentId).toBe(third);
     await spotlight.getByRole("button", { name: "Confirmar sem XP", exact: true }).click();
     await expect.poll(async () => (await readState()).canStartNextRound).toBe(true);
+    await expect(page.getByRole("button", { name: "Iniciar próxima rodada" })).toHaveAccessibleDescription("3 de 3 chamados nesta rodada");
     await page.getByRole("button", { name: "Iniciar próxima rodada" }).click();
     await expect.poll(async () => (await readState()).roundNumber).toBe(2);
     expect((await readState()).calledUniqueCount).toBe(0);
+    await expect(drawButton).toHaveAccessibleDescription("0 de 3 chamados nesta rodada");
   } finally {
     await context.close();
     await api.dispose();
@@ -656,12 +668,10 @@ test("Selector permanece operável em viewport estreita equivalente a zoom alto"
     )).toBeLessThanOrEqual(1);
 
     await settingsButton.click();
-    const dialog = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await expect(dialog.getByRole("radio", { name: /Grid \+ Spotlight/ })).toBeVisible();
-    await expect(dialog.getByRole("radio", { name: /Roleta/ })).toBeVisible();
+    const dialog = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await expect(dialog.getByLabel("Apresentação")).toBeVisible();
 
-    const minTargetHeight = await dialog.getByRole("radio", { name: /Grid \+ Spotlight/ })
-      .evaluate((input) => input.closest("label")?.getBoundingClientRect().height ?? 0);
+    const minTargetHeight = await dialog.getByLabel("Apresentação").evaluate(input => input.getBoundingClientRect().height);
     expect(minTargetHeight).toBeGreaterThanOrEqual(44);
 
     expect(await page.evaluate(
@@ -739,10 +749,11 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     await expectOk(created, "Material da Biblioteca");
     const resource = (await created.json()) as { id: string; revision: number };
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
+    await openMobileArenaMenuIfNeeded(page);
     const open = page.getByRole("button", { name: "Selecionar material" });
     await expect(open).toBeVisible();
     await open.click();
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     await dialog.getByRole("button", { name: new RegExp(title) }).click();
@@ -777,11 +788,13 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     console.log("A11Y_CONTEXT_MATERIAL_LIGHT", JSON.stringify(lightIssues));
     expect(lightIssues.filter((issue) => ["critical", "serious"].includes(issue.impact))).toEqual([]);
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-    await expect(page.getByRole("button", { name: "Abrir material" })).toBeVisible();
+    // In mobile the navigation sheet closes when the material dialog opens.
+    // The persisted reference is checked below after reopening the sheet.
+    await expect(dialog.getByRole("heading", { name: title })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    if (await page.getByRole("button", { name: "Abrir menu da Arena" }).isVisible()) {
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    if (await page.getByRole("button", { name: "Dinâmicas da Arena" }).isVisible()) {
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     } else {
       await expect(page.getByRole("button", { name: "Abrir material" })).toBeFocused();
     }
@@ -792,15 +805,16 @@ test("Biblioteca contextual mantém a mesma referência na Arena e retorna ao pa
     expect(await linked.json()).toMatchObject({ resourceId: resource.id, revision: resource.revision, available: true });
     await page.reload();
     // rc.8: F5 keeps the teacher in the same Arena (the screen lives in the URL).
+    await openMobileArenaMenuIfNeeded(page);
     await expect(page.getByRole("button", { name: "Abrir material" })).toBeVisible();
     await openArenaMaterial(page);
-    await expect(page.getByRole("dialog", { name: "Biblioteca nesta aula" })
+    await expect(page.getByRole("dialog", { name: "Biblioteca nesta sessão" })
       .getByRole("heading", { name: title })).toBeVisible();
     // No duplication of material body. The same canonical resource also remains usable by a Journey.
     const canonical = await api.get(`/api/library/resources/${resource.id}`);
     await expectOk(canonical, "Material canônico preservado");
     expect((await canonical.json()) as { body: string }).toMatchObject({ body: "# WHERE\nCritérios em SQL." });
-    await dialog.getByRole("button", { name: "Desvincular desta aula" }).click();
+    await dialog.getByRole("button", { name: "Desvincular desta sessão" }).click();
     await expect(dialog.getByText("Selecione um material publicado.", { exact: false })).toBeVisible();
     const absent = await api.get(`/api/sessions/${fixture.session.id}/contextual-material`);
     await expectOk(absent, "Desvinculação");
@@ -820,7 +834,7 @@ test("Material é um modal centralizado no viewport real, sem corte em desktop, 
         subject: "Banco de Dados",
         summary: "Material extenso para testar rolagem e foco",
         format: "MARKDOWN", sourceType: "MANUAL", language: "pt-BR", tags: ["SQL"],
-        body: `# Material da aula\n${Array.from({ length: 70 }, (_, i) => `## Seção ${i + 1}\nExemplo de consulta SQL e revisão.`).join("\n")}`,
+        body: `# Material da sessão\n${Array.from({ length: 70 }, (_, i) => `## Seção ${i + 1}\nExemplo de consulta SQL e revisão.`).join("\n")}`,
       },
       headers: csrfHeaders,
     });
@@ -828,7 +842,7 @@ test("Material é um modal centralizado no viewport real, sem corte em desktop, 
     await page.setViewportSize({ width: 1792, height: 854 });
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     await openArenaMaterial(page);
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(materialTitle);
     await dialog.getByRole("button", { name: new RegExp(materialTitle) }).click();
@@ -871,7 +885,7 @@ test("Material é um modal centralizado no viewport real, sem corte em desktop, 
       expect(geometry.modal.bottom, `Rodapé cortado em ${JSON.stringify(viewport)}`).toBeLessThanOrEqual(geometry.innerHeight + 1);
       expect(Math.abs(geometry.modal.centerX - geometry.innerWidth / 2)).toBeLessThanOrEqual(2);
       expect(Math.abs(geometry.modal.centerY - geometry.innerHeight / 2)).toBeLessThanOrEqual(2);
-      await expect(dialog.getByRole("heading", { name: "Biblioteca nesta aula" })).toBeInViewport();
+      await expect(dialog.getByRole("heading", { name: "Biblioteca nesta sessão" })).toBeInViewport();
       await expect(dialog.getByRole("button", { name: "Fechar biblioteca" })).toBeInViewport();
     }
     await page.setViewportSize({ width: 390, height: 844 });
@@ -884,7 +898,7 @@ test("Material é um modal centralizado no viewport real, sem corte em desktop, 
     await expect(dialog.getByRole("button", { name: "Fechar biblioteca" })).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
   } finally {
     await api.dispose();
@@ -938,7 +952,7 @@ test("Painel pedagógico conserva o cockpit e explica ausência de evidências e
     await expect(dialog.getByText("Sem ciclos de aprendizagem registrados nesta sessão.")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     await expect(page.getByTestId("participant-selection-experience")).toBeVisible();
     await openArenaEvidence(page);
     await dialog.getByRole("button", { name: "Abrir verificação" }).click();
@@ -1030,6 +1044,12 @@ test("sorteio não envia comando offline e só é liberado após sincronizar ao 
   try {
     const fixture = await createArenaFixture(api, csrfHeaders, 2);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online");
+    // Complete the initial QR request before intentionally disconnecting.
+    await expect.poll(() => page.locator('img[src*="/join-code/qr"]').evaluateAll(images =>
+      images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)
+    )).toBe(true);
+    page.on("requestfailed", request => console.log("OFFLINE_REQUEST_FAILED", new URL(request.url()).pathname, request.failure()?.errorText));
     await context.setOffline(true);
     await page.getByRole("button", { name: "Sortear participante" }).click();
     const warning = page.getByTestId("draw-reconciliation-warning");
@@ -1060,6 +1080,12 @@ test("professor não repete consultas em loop offline e retoma snapshot ao recon
     page.on("request", (req) => {
       if (req.method() === "GET" && new URL(req.url()).pathname === joinCodeApi) seenQueries.push(req.url());
     });
+    await expect(page.locator(".arena-cockpit")).toHaveAttribute("data-realtime-status", "online");
+    // Complete the initial QR request before intentionally disconnecting.
+    await expect.poll(() => page.locator('img[src*="/join-code/qr"]').evaluateAll(images =>
+      images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)
+    )).toBe(true);
+    page.on("requestfailed", request => console.log("OFFLINE_REQUEST_FAILED", new URL(request.url()).pathname, request.failure()?.errorText));
     await context.setOffline(true);
     await page.waitForTimeout(3400); // Exceeds two of the old fixed 1500ms WS retry cycles.
     expect(seenQueries).toHaveLength(0);
@@ -1084,18 +1110,46 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     for (const width of [320, 375, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 844 });
-      const trigger = page.getByRole("button", { name: "Abrir menu da Arena" });
+      const trigger = page.getByRole("button", { name: "Dinâmicas da Arena" });
       await expect(trigger).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      // I10.1: global projection and stop above contextual selector.
+      // The old 56px limit described the superseded single-row header.
+      const chrome = await page.locator(".arena-cockpit-nav").evaluate(el => {
+        const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+        const shell = el.getBoundingClientRect();
+        const brand = rect(".arena-nav-brand");
+        const title = rect(".arena-nav-mobile-title");
+        const dynamics = rect(".arena-nav-contextual");
+        const projector = rect(".arena-nav-mobile-projector");
+        return { left: shell.left, right: shell.right, brandHeight: brand.height,
+          titleBottom: title.bottom, dynamicsHeight: dynamics.height, dynamicsTop: dynamics.top,
+          dynamicsBottom: dynamics.bottom, dynamicsWidth: dynamics.width, projectorTop: projector.top,
+          projectorHeight: projector.height, projectorWidth: projector.width,
+          projectorInside: projector.left >= shell.left-1 && projector.right <= shell.right+1 };
+      });
+      expect(chrome.left).toBeGreaterThanOrEqual(-1);
+      expect(chrome.right).toBeLessThanOrEqual(width + 1);
+      expect(chrome.brandHeight).toBeGreaterThanOrEqual(44);
+      expect(chrome.dynamicsTop).toBeGreaterThanOrEqual(chrome.titleBottom);
+      expect(chrome.dynamicsHeight).toBeGreaterThanOrEqual(52);
+      expect(chrome.dynamicsTop).toBeGreaterThanOrEqual(chrome.projectorTop + chrome.projectorHeight);
+      expect(chrome.projectorHeight).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(chrome.projectorWidth-chrome.dynamicsWidth)).toBeLessThanOrEqual(1);
+      expect(chrome.projectorInside).toBe(true);
+      await expect(trigger).toBeInViewport();
       await trigger.click();
       const drawer = page.getByRole("dialog", { name: "Menu da Arena" });
       await expect(drawer).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator(".arena-session-workspace")).toHaveAttribute("inert", "");
       await expect(drawer.getByRole("button", { name: "Sorteio" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Presença e acesso" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Selecionar material" })).toBeVisible();
       await expect(drawer.getByRole("button", { name: "Evidências da aprendizagem" })).toBeVisible();
-      await expect(drawer.getByRole("button", { name: "Encerrar sessão da Arena" })).toBeVisible();
+      await expect(drawer.getByRole("button", { name: "Encerrar sessão da Arena" })).toHaveCount(0);
+      await expect(drawer.getByRole("button", { name: /^Copiar código da sessão / })).toBeInViewport();
+      await expect(drawer.getByRole("button", { name: "Mostrar QR Code da sessão" })).toBeInViewport();
       const bounds = await drawer.boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(-1);
@@ -1105,6 +1159,7 @@ test("iOS mobile: a single drawer exposes dynamics, tools, material and evidence
       await page.keyboard.press("Escape");
       await expect(drawer).toHaveCount(0);
       await expect(trigger).toBeFocused();
+      await expect(page.locator(".arena-session-workspace")).not.toHaveAttribute("inert", "");
       await selectArenaNavigation(page, "Quiz");
       await expect(page.getByRole("heading", { name: "Quiz", exact: true })).toBeVisible();
       await selectArenaNavigation(page, "Sorteio");
@@ -1121,14 +1176,14 @@ test("iOS mobile: Biblioteca usa apenas o fechamento do cabeçalho", async ({ pa
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await openArenaMaterial(page);
-      const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+      const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Fechar biblioteca" })).toHaveCount(1);
       await expect(dialog.getByRole("button", { name: "Voltar à aula" })).toHaveCount(0);
       await expect(dialog.getByRole("button", { name: /Fechar e voltar à Arena/ })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Fechar biblioteca" }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeFocused();
     }
   } finally { await api.dispose(); }
 });
@@ -1202,7 +1257,7 @@ test("Modal contract: Arena evidence, material and draw settings use one X and n
       await expect(evidence).toHaveCount(0);
 
       await openArenaMaterial(page);
-      const material = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+      const material = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
       await checkClose(material, "Fechar biblioteca", width);
       await expect(material.getByRole("button", { name: /Voltar à aula|Voltar à Arena/ })).toHaveCount(0);
       await testInfo.attach(`modal-library-${width}`, { body: await page.screenshot(), contentType: "image/png" });
@@ -1210,9 +1265,9 @@ test("Modal contract: Arena evidence, material and draw settings use one X and n
       await expect(material).toHaveCount(0);
 
       await page.getByRole("button", { name: /Ajustes/ }).click();
-      const drawSettings = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-      await checkClose(drawSettings, "Fechar ferramenta", width);
-      await drawSettings.getByRole("button", { name: "Fechar ferramenta" }).click();
+      const drawSettings = page.getByRole("region", { name: "Ajustes do sorteio" });
+      await expect(drawSettings.getByRole("button", { name: "Fechar ajustes do sorteio" })).toBeVisible();
+      await drawSettings.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
       await expect(drawSettings).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }
@@ -1229,34 +1284,46 @@ test("Modal contract: QR Code ampliado usa o fechamento compartilhado sem perder
       await selectArenaNavigation(page, "Presença e acesso");
       const attendance = page.getByRole("dialog", { name: "Presença e acesso" });
       await expect(attendance).toBeVisible();
-      await attendance.getByRole("button", { name: "Ampliar QR Code da sessão" }).click();
+      const expandQr = attendance.getByRole("button", { name: "Ampliar QR Code da sessão" });
+      await expandQr.click();
       const dialog = page.getByRole("dialog", { name: "Escaneie para participar" });
       await expect(dialog).toBeVisible();
       await expect(dialog.locator("img[alt^='QR Code ampliado']")).toBeVisible();
       const close = dialog.getByRole("button", { name: "Fechar QR Code ampliado" });
       await expect(close.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      await expect(close).toBeFocused();
+      await expect(page.locator('[role="presentation"]').filter({has:page.locator('[role="dialog"][aria-labelledby="arena-tool-title"]')})).toHaveAttribute("inert", "");
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
       const box = await close.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(43.9);
       expect(box?.height).toBeGreaterThanOrEqual(43.9);
       await close.click();
       await expect(dialog).toHaveCount(0);
+      await expect(expandQr).toBeFocused();
+      await expandQr.click();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(attendance).toBeVisible();
+      await expect(expandQr).toBeFocused();
       await attendance.getByRole("button", { name: "Fechar ferramenta" }).click();
       await expect(attendance).toHaveCount(0);
     }
   } finally { await api.dispose(); }
 });
 
-test("Mobile Arena uses one hamburger; desktop retains the shared persistent sidebar", async ({ page }) => {
+test("Mobile Arena uses one dynamics selector; desktop retains the shared persistent sidebar", async ({ page }) => {
   const { api, csrfHeaders } = await authenticatedApi();
   try {
     const fixture = await createArenaFixture(api, csrfHeaders);
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     for (const width of [320, 375, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeVisible();
       await expect(page.locator(".arena-nav-scroll")).toBeHidden();
       await expect(page.getByRole("button", { name: "Ativar projetor" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Encerrar sessão", exact: true })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Encerrar sessão da Arena", exact: true })).toBeVisible();
       await selectArenaNavigation(page, "Timer");
       const timer = page.getByRole("dialog", { name: "Timer" });
       await expect(timer).toBeVisible();
@@ -1264,11 +1331,11 @@ test("Mobile Arena uses one hamburger; desktop retains the shared persistent sid
       await expect(timer).toHaveCount(0);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.getByRole("button", { name: "Abrir menu da Arena" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Dinâmicas da Arena" })).toBeHidden();
     await expect(page.locator(".arena-nav-scroll")).toBeVisible();
     const desktopNav = page.locator(".arena-nav-scroll");
     await expect(desktopNav.getByRole("button", { name: "Selecionar material" })).toBeVisible();
-    for (const label of ["Roteiro da aula", "Sorteio", "Evidências da aprendizagem"]) {
+    for (const label of ["Roteiro da Arena", "Sorteio", "Evidências da aprendizagem"]) {
       await expect(desktopNav.getByRole("button", { name: label, exact: true })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Encerrar sessão", exact: true })).toBeVisible();
@@ -1297,6 +1364,7 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
       for (const dynamic of dynamics) {
         const nav = page.locator('.arena-nav-scroll button').filter({ hasText: dynamic.navigation });
         await openMobileArenaMenuIfNeeded(page);
+        await revealArenaNavigationEntry(page, dynamic.navigation);
         await nav.click();
         if (dynamic.mode) await page.getByRole("tab", { name: new RegExp(`^${dynamic.mode}`) }).click();
         if (dynamic.mode) {
@@ -1317,18 +1385,24 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         }
         const header = page.getByTestId("dynamic-header");
         await expect(header).toHaveCount(1);
-        await expect(header.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: dynamic.title, exact: true })).toHaveCount(1);
+        await expect(page.getByRole("heading", { name: dynamic.title, exact: true })).toBeVisible();
         await expect(header).toHaveAttribute("data-dynamic", dynamic.icon);
         const headerGlyph = header.getByTestId("dynamic-header-icon");
-        await expect(headerGlyph).toBeVisible();
+        if (width <= 768) {
+          await expect(headerGlyph).toBeHidden();
+          await expect(page.getByTestId("arena-current-dynamic-icon")).toBeVisible();
+        } else await expect(headerGlyph).toBeVisible();
         const iconConsistency = await page.evaluate((navigation) => {
           const nav = Array.from(document.querySelectorAll<HTMLElement>('.arena-nav-scroll button'))
             .find((button) => button.getAttribute('aria-label') === navigation);
-          const svg = document.querySelector<SVGElement>('[data-testid="dynamic-header-icon"] svg');
+          const mobile = innerWidth <= 768;
+          const glyphSelector = mobile ? '[data-testid="arena-current-dynamic-icon"]' : '[data-testid="dynamic-header-icon"]';
+          const svg = document.querySelector<SVGElement>(glyphSelector + " svg");
           const navSvg = nav?.querySelector<SVGElement>('svg');
           if (!svg || !navSvg) return { matches: false, iconCentered: false };
-          const icon = svg.closest<HTMLElement>('[data-testid="dynamic-header-icon"]')!.getBoundingClientRect();
-          const copy = document.querySelector<HTMLElement>('[data-testid="dynamic-header"] [class*="copy"]')!.getBoundingClientRect();
+          const icon = svg.closest<HTMLElement>(glyphSelector)!.getBoundingClientRect();
+          const copy = document.querySelector<HTMLElement>(mobile ? ".arena-nav-selector-copy" : '[data-testid="dynamic-header"] [class*="copy"]')!.getBoundingClientRect();
           return {
             matches: svg.innerHTML === navSvg.innerHTML,
             iconCentered: Math.abs(icon.top + icon.height / 2 - (copy.top + copy.height / 2)) <= 3,
@@ -1353,7 +1427,7 @@ test("v0.10 dynamic visual contract: seven dynamics share full-width, semantic h
         expect(geometry.headerWidth, `${dynamic.title} excessively narrow at ${width}`).toBeGreaterThan(geometry.mainRight - geometry.mainX - 95);
         expect(geometry.docOverflow, `${dynamic.title} overflows at ${width}`).toBeLessThanOrEqual(1);
         if (dynamic.navigation === "Boss Battle" && width <= 430) {
-          const titleWidth = await header.getByRole("heading", { name: "Boss Battle" }).evaluate(el => el.getBoundingClientRect().width);
+          const titleWidth = await page.getByRole("heading", { name: "Boss Battle" }).evaluate(el => el.getBoundingClientRect().width);
           expect(titleWidth, "Boss Battle text must not be squeezed by status/projector").toBeGreaterThan(160);
         }
         if (dynamic.navigation === "Sorteio" && width <= 430) {
@@ -1396,7 +1470,7 @@ test("v0.10 cloud/poll composer: compact auto-growing question, binary visibilit
       await question.fill("Qual palavra melhor representa esta aula?");
       const amount = page.getByRole("combobox", { name: "Respostas por aluno" });
       const cloudHeader = page.getByTestId("dynamic-header");
-      await expect(cloudHeader.getByRole("switch", { name: "Exibir resultados ao vivo" })).toHaveCount(1);
+      await expect(cloudHeader.getByRole("switch", { name: "Exibir resultados em tempo real" })).toHaveCount(1);
       await expect(page.getByText("PERGUNTA DA RODADA", { exact: true })).toHaveCount(0);
       await expect(page.getByText("As palavras ficam ocultas até você revelar.", { exact: true })).toHaveCount(0);
       const configurationLayout = await page.evaluate(() => {
@@ -1416,7 +1490,7 @@ test("v0.10 cloud/poll composer: compact auto-growing question, binary visibilit
       expect(configurationLayout.aboveTextarea).toBe(true);
       expect(configurationLayout.noOverflow).toBe(true);
       await amount.selectOption("2");
-      const toggle = page.getByRole("switch", { name: "Exibir resultados ao vivo" });
+      const toggle = page.getByRole("switch", { name: "Exibir resultados em tempo real" });
       await expect(toggle).not.toBeChecked();
       await toggle.check();
       await expect(toggle).toBeChecked();
@@ -1434,7 +1508,7 @@ test("v0.10 cloud/poll composer: compact auto-growing question, binary visibilit
       expect(positions.widthMatches).toBe(true);
       await selectArenaNavigation(page, "Enquete");
       await expect(page.getByTestId("dynamic-question-input")).toBeVisible();
-      const pollToggle = page.getByRole("switch", { name: "Exibir resultados ao vivo" });
+      const pollToggle = page.getByRole("switch", { name: "Exibir resultados em tempo real" });
       await expect(pollToggle).not.toBeChecked();
       await pollToggle.check();
       await expect(pollToggle).toBeChecked();
@@ -1453,16 +1527,27 @@ test("v0.10 headers: Sorteio has one consolidated header; Enquete remains compac
       await page.setViewportSize({ width, height: 844 });
       await selectArenaNavigation(page, "Sorteio");
       const drawHeader = page.getByTestId("dynamic-header");
-      await expect(drawHeader.getByRole("heading", { name: "Sorteio da turma" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Sorteio da turma", exact: true })).toBeVisible();
       await expect(drawHeader.getByRole("button", { name: "Sortear participante" })).toHaveCount(1);
-      await expect(drawHeader.getByRole("button", { name: /Ajustes/ })).toHaveCount(1);
-      await expect(drawHeader.getByLabel(/participantes já sorteados/)).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /Ajustes do sorteio/ })).toHaveCount(1);
+      await expect(drawHeader.getByRole("button", { name: "Sortear participante" })).toHaveAccessibleDescription(/chamados nesta rodada/);
       const structure = await drawHeader.evaluate((element) => {
         const grid = element.parentElement?.querySelector('[data-testid="participant-grid-viewport"]');
         return { immediatelyFollowedByGrid: element.nextElementSibling === grid, headerHeight: element.getBoundingClientRect().height };
       });
       expect(structure.immediatelyFollowedByGrid, "Sorteio should not introduce a second toolbar card").toBe(true);
       expect(structure.headerHeight, `Sorteio header too tall at ${width}px`).toBeLessThan(225);
+      if (width <= 768) {
+        const draw = drawHeader.getByRole("button", { name: "Sortear participante" });
+        const settings = page.getByRole("button", { name: /Ajustes do sorteio/ });
+        const [headerBox, drawBox, settingsBox] = await Promise.all([drawHeader.boundingBox(), draw.boundingBox(), settings.boundingBox()]);
+        expect(drawBox!.width).toBeGreaterThanOrEqual(headerBox!.width - 2);
+        expect(drawBox!.height).toBeGreaterThanOrEqual(44);
+        expect(settingsBox!.width).toBeGreaterThanOrEqual(44);
+        expect(settingsBox!.height).toBeGreaterThanOrEqual(44);
+        expect(await page.getByTestId("participant-grid-viewport").evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
+      }
+
       await selectArenaNavigation(page, "Enquete");
       const pollHeader = page.getByTestId("dynamic-header");
       const size = await pollHeader.boundingBox();
@@ -1489,7 +1574,18 @@ test("v0.10 projector: global toggle tracks a real projector tab and closes it",
     await enable.click();
     const projector = await opened;
     await projector.waitForLoadState("domcontentloaded");
-    await expect(projector.getByText("Modo Projetor", { exact: true })).toBeVisible();
+    await expect(projector.getByTestId("projector-view")).toBeVisible();
+    // Chrome may auto-retract; the compact brand hides its text below 761px.
+    // Verify the actual projector connection instead of a decorative label.
+    await expect(projector.getByTestId("projector-connection")).toHaveText("Sincronizado", { timeout: 15000 });
+    const view = projector.getByTestId("projector-view");
+    const brandText = projector.getByText("Modo Projetor", { exact: true });
+    await expect(brandText).toHaveCount(1);
+    if (await projector.evaluate(() => innerWidth) <= 760) {
+      await expect(brandText).toBeHidden();
+    } else if (await view.getAttribute("data-header") === "visible") {
+      await expect(brandText).toBeVisible();
+    }
     const disable = page.getByRole("button", { name: "Desativar projetor" });
     await expect(disable).toHaveAttribute("aria-pressed", "true", { timeout: 9000 });
     await selectArenaNavigation(page, "Quiz");
@@ -1593,7 +1689,8 @@ test("v0.10 Spotlight: uma ação primária confirma sem XP ou com XP explicitam
   } finally { await api.dispose(); }
 });
 
-test("materiais da aula: liberar e retirar consulta sem modificar o palco", async ({ page, browser }) => {
+test("materiais da sessão: liberar e retirar consulta sem modificar o palco", async ({ page, browser }) => {
+  test.setTimeout(100_000);
   const { api, csrfHeaders } = await authenticatedApi();
   const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const student = await studentContext.newPage();
@@ -1606,7 +1703,7 @@ test("materiais da aula: liberar e retirar consulta sem modificar o palco", asyn
       data: { title, summary: "Material de apoio", body: "# Consulta\n\n" + body,
         format: "MARKDOWN", sourceType: "MANUAL", subject: "Estudo", tags: [], language: "pt-BR" },
     });
-    await expectOk(created, "Material da aula");
+    await expectOk(created, "Material da sessão");
     const codeResponse = await api.get(`/api/sessions/${fixture.session.id}/join-code`);
     await expectOk(codeResponse, "Código de sessão");
     const { code } = await codeResponse.json() as { code: string };
@@ -1618,31 +1715,39 @@ test("materiais da aula: liberar e retirar consulta sem modificar o palco", asyn
     await student.goto(`/join?code=${code}`);
     await student.getByPlaceholder("Matrícula, e-mail ou nome").fill("Aluno Shell 01");
     await student.getByRole("button", { name: "Entrar na sessão" }).click();
-    await student.getByRole("navigation", { name: "Seções da aula" }).getByRole("button", { name: "Materiais" }).click();
-    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await student.getByRole("navigation", { name: "Seções da sessão" }).getByRole("button", { name: "Materiais" }).click();
+    await expect(student.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
 
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     await openArenaMaterial(page);
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     await dialog.getByRole("button", { name: new RegExp(title) }).click();
     await expect(dialog.getByRole("button", { name: "Liberar para os alunos" })).toBeEnabled();
     await student.getByRole("button", { name: "Atualizar materiais" }).click();
-    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await expect(student.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
 
+    await student.getByRole("button", { name: "Dinâmica", exact: true }).click();
     await dialog.getByRole("button", { name: "Liberar para os alunos" }).click();
     await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toBeVisible();
-    await student.getByRole("button", { name: "Atualizar materiais" }).click();
+    await expect(student.getByText("Novo material disponível na sessão.", { exact: false })).toBeVisible({ timeout: 20_000 });
+    const materialTab = student.getByRole("navigation", { name: "Seções da sessão" }).getByRole("button", { name: "Materiais", exact: true });
+    await expect(materialTab).toHaveAccessibleDescription("1 material disponível");
+    await materialTab.click();
     await student.getByRole("button", { name: new RegExp(title) }).click();
     await expect(student.getByTestId("library-material").getByText(body)).toBeVisible();
-    expect(await student.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    for (const width of [320, 390, 768, 1440, 1920]) {
+      await student.setViewportSize({width,height:900});
+      expect(await student.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      const top = await student.locator(".student-live-header").boundingBox();
+      expect(top!.y).toBeLessThanOrEqual(60);
+    }
     expect(await (await api.get(stagePath)).json()).toEqual(before);
 
     await dialog.getByRole("button", { name: `Retirar acesso a ${title}` }).click();
     await expect(dialog.getByRole("button", { name: `Retirar acesso a ${title}` })).toHaveCount(0);
-    await student.getByRole("button", { name: "Atualizar materiais" }).click();
-    await expect(student.getByTestId("library-material")).toHaveCount(0);
-    await expect(student.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await expect(student.getByTestId("library-material")).toHaveCount(0, { timeout: 20_000 });
+    await expect(student.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
     expect(await (await api.get(stagePath)).json()).toEqual(before);
   } finally {
     await studentContext.close();
@@ -1690,7 +1795,7 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
 
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     await openArenaMaterial(page);
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     // The GET returns an empty body until the UI's PUT commits; wait for it.
     const linked = page.waitForResponse((response) =>
@@ -1701,10 +1806,10 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
     const placed = await api.get(`/api/sessions/${fixture.session.id}/contextual-material`);
     await expectOk(placed, "Vínculo de material");
     expect((await placed.json() as { resourceId: string }).resourceId).toBe(resource.id);
-    await expect(dialog.getByRole("button", { name: "Apresentar na aula" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Apresentar na sessão" })).toBeVisible();
     await expect(dialog.getByText("Material vinculado · ainda não apresentado")).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Apresentar na aula" }).click();
+    await dialog.getByRole("button", { name: "Apresentar na sessão" }).click();
     await expect(dialog.getByText(/Publicado no palco · revisão 1/)).toBeVisible();
     const stage = await api.get(`/api/sessions/${fixture.session.id}/stage`);
     await expectOk(stage, "Palco após publicação");
@@ -1756,7 +1861,7 @@ test("v0.11 / 11.2: professor publica leitura segura e o projetor recebe somente
     await expect(studentReader.getByText("Acompanhando professor")).toBeVisible();
     await expect(studentReader.getByText(publishedText)).toBeVisible();
     await expect(studentReader.locator("iframe,script,img,form,a[href]")).toHaveCount(0);
-    const sectionSelect = dialog.getByLabel("Seção apresentada na aula");
+    const sectionSelect = dialog.getByLabel("Seção apresentada na sessão");
     await expect(sectionSelect).toBeVisible();
     await sectionSelect.selectOption("exemplo-30");
     await expect(sectionSelect).toHaveValue("exemplo-30");
@@ -1835,10 +1940,10 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
     const { code } = await codeResponse.json() as { code: string };
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     await openArenaMaterial(page);
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     await dialog.getByRole("button", { name: new RegExp(title) }).click();
-    await dialog.getByRole("button", { name: "Apresentar na aula" }).click();
+    await dialog.getByRole("button", { name: "Apresentar na sessão" }).click();
     await expect(dialog.getByText(/Publicado no palco/)).toBeVisible();
     await Promise.all([
       projectorA.goto(`/projector?code=${code}`),
@@ -1848,7 +1953,7 @@ test("v0.11 / 11.6: dois projetores conciliam seção, perda de rede e revogaç�
       await expect(projector.getByTestId("projector-material-stage")).toBeVisible();
       await expect(projector.getByRole("heading", { name: title })).toBeVisible();
     }
-    const select = dialog.getByLabel("Seção apresentada na aula");
+    const select = dialog.getByLabel("Seção apresentada na sessão");
     await select.selectOption("topico-20");
     await expect.poll(async () => {
       const currentStage = await api.get(`/api/sessions/${fixture.session.id}/stage`);
@@ -1945,7 +2050,7 @@ test("v0.11 / 11.4: CSP, Markdown inerte, modal responsivo e navegação por tec
     await expectOk(saved, "Criar material não confiável para validar leitores");
     await openArena(page, fixture.classroomName, fixture.sessionTitle);
     await openArenaMaterial(page);
-    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta aula" });
+    const dialog = page.getByRole("dialog", { name: "Biblioteca nesta sessão" });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Encontrar material na Biblioteca").fill(title);
     await dialog.getByRole("button", { name: new RegExp(title) }).click();
@@ -2003,10 +2108,10 @@ test("v0.11.0-rc.6: grupos não salvos sobrevivem a outra atualização da Arena
 
     // Any other mechanics update replaces the session's runtime state.
     await page.getByRole("button", { name: /Ajustes/ }).click();
-    const settings = page.getByRole("dialog", { name: "Configurações do Sorteio" });
-    await settings.locator("label").filter({ hasText: "Roleta" }).click();
-    await expect(settings.getByRole("radio", { name: /Roleta/ })).toBeChecked();
-    await settings.getByRole("button", { name: "Fechar ferramenta" }).click();
+    const settings = page.getByRole("region", { name: "Ajustes do sorteio" });
+    await settings.getByLabel("Apresentação").selectOption("wheel");
+    await expect(settings.getByLabel("Apresentação")).toHaveValue("wheel");
+    await settings.getByRole("button", { name: "Fechar ajustes do sorteio" }).click();
 
     await selectArenaNavigation(page, "Organizar turma");
     await expect(drawer.locator(".group-card")).toHaveCount(3);
@@ -2015,4 +2120,76 @@ test("v0.11.0-rc.6: grupos não salvos sobrevivem a outra atualização da Arena
     await context.close();
     await api.dispose();
   }
+});
+
+test("I10.1 real finish: cancellation preserves timer and confirmation persists exactly once", async ({page}) => {
+  const {api,csrfHeaders}=await authenticatedApi();
+  try {
+    const fixture=await createArenaFixture(api,csrfHeaders,2);
+    const base="/api/sessions/"+fixture.session.id;
+    const timerResponse=await api.post(base+"/timers",{headers:csrfHeaders,data:{title:"Timer I10.1",durationSeconds:300}});
+    await expectOk(timerResponse,"Criar timer");
+    const timer=await timerResponse.json() as {id:string};
+    await expectOk(await api.post(base+"/timers/"+timer.id+"/start",{headers:csrfHeaders}),"Iniciar timer");
+    await openArena(page,fixture.classroomName,fixture.sessionTitle);
+    await page.setViewportSize({width:390,height:844});
+    const stop=page.getByRole("button",{name:"Encerrar sessão da Arena",exact:true});
+    await expect(stop).toBeVisible();
+    let finishes=0;
+    page.on("request",req=>{if(req.method()==="POST" && req.url().endsWith(base+"/finish")) finishes++;});
+    await stop.click();
+    const dialog=page.getByRole("dialog",{name:"Encerrar sessão da Arena?"});
+    await expect(dialog.getByRole("button",{name:"Cancelar",exact:true})).toBeFocused();
+    await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+    expect(finishes).toBe(0);
+    expect((await (await api.get(base)).json()).status).toBe("ACTIVE");
+    expect((await (await api.get(base+"/timers")).json()).find((row:{id:string})=>row.id===timer.id).status).toBe("RUNNING");
+    await stop.click();
+    await dialog.getByRole("button",{name:"Encerrar sessão",exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async ()=>(await (await api.get(base)).json()).status).toBe("FINISHED");
+    expect(finishes).toBe(1);
+    const timers=await (await api.get(base+"/timers")).json() as {id:string;status:string}[];
+    expect(timers.find(row=>row.id===timer.id)?.status).toBe("CANCELLED");
+    const events=await (await api.get(base+"/events")).json() as {eventType:string}[];
+    expect(events.filter(row=>row.eventType==="SESSION_FINISHED")).toHaveLength(1);
+    await expect(page.getByTestId("classroom-home-hero")).toBeVisible();
+  } finally {await api.dispose();}
+});
+
+test("I10.2 real Timer: global shortcut tracks server state and survives dynamic changes", async ({page}) => {
+  const {api,csrfHeaders}=await authenticatedApi();
+  try {
+    const fixture=await createArenaFixture(api,csrfHeaders,2);
+    const base="/api/sessions/"+fixture.session.id+"/timers";
+    await openArena(page,fixture.classroomName,fixture.sessionTitle);
+    await page.setViewportSize({width:390,height:844});
+    const shortcut=page.getByRole("button",{name:/Abrir Timer/});
+    await expect(shortcut).toHaveAttribute("data-state","idle");
+    const result=await api.post(base,{headers:csrfHeaders,data:{title:"Timer I10.2",durationSeconds:300}});
+    await expectOk(result,"Preparar timer");
+    const timer=await result.json() as {id:string};
+    await expect(shortcut).toHaveAttribute("data-state","READY");
+    await expectOk(await api.post(base+"/"+timer.id+"/start",{headers:csrfHeaders}),"Iniciar timer");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    const before=await shortcut.innerText();
+    await expect.poll(()=>shortcut.innerText()).not.toBe(before);
+    await selectArenaNavigation(page,"Enquete");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expect(page.getByTestId("arena-draw-dock")).toHaveCount(0);
+    await shortcut.click();
+    const panel=page.getByRole("dialog",{name:"Timer",exact:true});
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button",{name:"Fechar ferramenta"}).click();
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expectOk(await api.post(base+"/"+timer.id+"/pause",{headers:csrfHeaders}),"Pausar timer");
+    await expect(shortcut).toHaveAttribute("data-state","PAUSED");
+    await expectOk(await api.post(base+"/"+timer.id+"/resume",{headers:csrfHeaders}),"Retomar timer");
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await page.setViewportSize({width:1440,height:900});
+    await expect(shortcut).toHaveCount(1);
+    await expect(shortcut).toHaveAttribute("data-state","RUNNING");
+    await expectOk(await api.post(base+"/"+timer.id+"/cancel",{headers:csrfHeaders}),"Cancelar timer");
+    await expect(shortcut).toHaveAttribute("data-state","CANCELLED");
+  } finally {await api.dispose();}
 });

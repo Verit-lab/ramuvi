@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   fetchStudyJourneyCatalog,
   redeemJourneyCode,
@@ -9,15 +9,24 @@ import {
   type MultiClassroomJourneySummary,
 } from "@/lib/study-api";
 import styles from "@/components/study/study.module.css";
+import { useShellStudentCapabilities } from "@/components/study/StudentCapabilitiesContext";
 import { apiFetch } from "@/lib/auth-api";
-import { AccountJourneysUnavailable } from "@/lib/verified-study-api";
+import { supportsOfflineV3 } from "@/lib/offline-capabilities";
+import { fetchStudentClassrooms, type StudentActiveClassroom } from "@/lib/student-oidc-api";
+import { journeyStudyStatus, studyCatalogRecovery, learnEmptyState, JOURNEY_STATUS_LABELS, journeyCardDescription } from "@/lib/learn-home-state";
+import EmptyStudyState from "@/components/study/EmptyStudyState";
 
 export default function JourneysPage() {
+  const capabilities = useShellStudentCapabilities();
   const [journeys, setJourneys] = useState<MultiClassroomJourneySummary[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
+  const [accountRequired, setAccountRequired] = useState(false);
   const [studyMode, setStudyMode] = useState<"ACCOUNT" | "DEVICE">("DEVICE");
   const [offlineFeatureEnabled, setOfflineFeatureEnabled] = useState(false);
+  const [accountClassrooms, setAccountClassrooms] = useState<StudentActiveClassroom[] | null | undefined>(undefined);
+  const [classroomsFailed, setClassroomsFailed] = useState(false);
+  const requestRevision = useRef(0);
   const [query, setQuery] = useState("");
   const [classroom, setClassroom] = useState("ALL");
   const [status, setStatus] = useState("ALL");
@@ -25,65 +34,66 @@ export default function JourneysPage() {
   const [redeemCode, setRedeemCode] = useState("");
   const [redeemMessage, setRedeemMessage] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+  const redemptionInFlight = useRef(false);
   // ADR-0075: a Journey code plus a typed name/registration never identifies a student.
   const [needsAccount, setNeedsAccount] = useState(false);
 
   async function refreshJourneys() {
+    const revision = ++requestRevision.current;
+    const current = () => revision === requestRevision.current;
+    setState("loading");
+    setAccountClassrooms(undefined);
+    setClassroomsFailed(false);
+    setOfflineFeatureEnabled(false);
+    setLoadError("");
+    setAccountRequired(false);
+    setJourneys([]);
     try {
       const catalog = await fetchStudyJourneyCatalog();
+      if (!current()) return null;
       setStudyMode(catalog.mode);
+      if (catalog.mode === "ACCOUNT" && catalog.journeys.length === 0) {
+        void fetchStudentClassrooms()
+          .then(items => { if (current()) setAccountClassrooms(items); })
+          .catch(() => { if (current()) setClassroomsFailed(true); });
+      }
       if (catalog.mode === "ACCOUNT") {
         void apiFetch("/api/student-account/study/offline/capabilities")
-          .then((response) => setOfflineFeatureEnabled(response.ok))
-          .catch(() => setOfflineFeatureEnabled(false));
+          .then(async response => response.ok && supportsOfflineV3(await response.json()))
+          .then(enabled => { if (current()) setOfflineFeatureEnabled(enabled); })
+          .catch(() => { if (current()) setOfflineFeatureEnabled(false); });
       } else setOfflineFeatureEnabled(false);
       setJourneys(catalog.journeys);
       setState("ready");
       return catalog.mode;
     } catch (caught) {
-      setLoadError(caught instanceof AccountJourneysUnavailable ? caught.message : "");
+      if (!current()) return null;
+      const recovery = studyCatalogRecovery(caught);
+      setAccountRequired(recovery.accountRequired);
+      setLoadError(recovery.message);
       setState("error");
       return null;
     }
   }
 
-  useEffect(() => {
-    // Do not redeem a device code into a profile while a verified account is active.
-    void (async () => {
-      const mode = await refreshJourneys();
-      const incoming = new URLSearchParams(window.location.search).get("redeem");
-      if (incoming && mode === "DEVICE") {
-        const normalized = incoming.toUpperCase();
-        setRedeemCode(normalized);
-        setRedeemOpen(true);
-        window.history.replaceState(null, "", "/learn/journeys");
-        void redeem(normalized);
-      }
-    })();
-  }, []);
-
   const classrooms = useMemo(
     () => Array.from(new Map(journeys.map((journey) => [journey.classroomId, journey.classroomName || "Turma"]))).entries(),
     [journeys],
   );
+  const normalizedQuery = query.trim().toLowerCase();
   const filtered = journeys.filter((journey) =>
     (classroom === "ALL" || journey.classroomId === classroom)
-    && (status === "ALL"
-      || (status === "DONE"
-        ? journey.progress.percent === 100
-        : status === "ACTIVE"
-          ? journey.progress.percent > 0 && journey.progress.percent < 100
-          : journey.progress.percent === 0))
-    && journey.title.toLowerCase().includes(query.toLowerCase()));
-  const groups = Array.from(new Map(
-    filtered.map((journey) => [
-      journey.classroomId,
-      {
-        name: journey.classroomName || "Sua turma",
-        items: filtered.filter((item) => item.classroomId === journey.classroomId),
-      },
-    ]),
-  ).values());
+    && (status === "ALL" || journeyStudyStatus(journey) === status)
+    && journey.title.toLowerCase().includes(normalizedQuery));
+  // Single pass grouping by classroom, preserving the API order of first appearance.
+  const groupMap = new Map<string, { name: string; items: MultiClassroomJourneySummary[] }>();
+  for (const journey of filtered) {
+    const group = groupMap.get(journey.classroomId);
+    if (group) group.items.push(journey);
+    else groupMap.set(journey.classroomId, { name: journey.classroomName || "Sua turma", items: [journey] });
+  }
+  const groups = Array.from(groupMap.values());
+  const filtersActive = classroom !== "ALL" || status !== "ALL" || normalizedQuery !== "";
 
   function resetRedemption() {
     setNeedsAccount(false);
@@ -92,7 +102,8 @@ export default function JourneysPage() {
 
   async function redeem(codeValue = redeemCode) {
     const code = codeValue.trim().toUpperCase();
-    if (!code) return;
+    if (!code || redemptionInFlight.current) return;
+    redemptionInFlight.current = true;
     setRedeeming(true);
     setRedeemMessage("");
     setNeedsAccount(false);
@@ -114,22 +125,46 @@ export default function JourneysPage() {
         setRedeemMessage(error instanceof Error ? error.message : "Não foi possível adicionar a Jornada.");
       }
     } finally {
+      redemptionInFlight.current = false;
       setRedeeming(false);
     }
   }
 
+  // One-shot consumption of ?redeem=: the URL is cleaned before the single POST is sent.
+  const redeemIncomingCode = useEffectEvent((code: string) => {
+    setRedeemCode(code);
+    setRedeemOpen(true);
+    window.history.replaceState(null, "", "/learn/journeys");
+    void redeem(code);
+  });
+
+  useEffect(() => {
+    let active = true;
+    // Do not redeem a device code into a profile while a verified account is active.
+    void (async () => {
+      const mode = await refreshJourneys();
+      // A superseded run (StrictMode replay, unmount) never consumes the link; only the live run does.
+      if (!active || mode !== "DEVICE") return;
+      const incoming = new URLSearchParams(window.location.search).get("redeem");
+      if (incoming) redeemIncomingCode(incoming.toUpperCase());
+    })();
+    return () => { active = false; requestRevision.current += 1; };
+  }, []);
+
   return <>
-    <p className={styles.eyebrow}>Jornadas</p>
     <h1 className={styles.title}>Seus percursos de estudo</h1>
     <div className={styles.journeyHeading}>
       <p className={styles.lead}>Encontre conteúdos das suas turmas e materiais adicionados ao seu perfil.</p>
-      {studyMode === "DEVICE" && state === "ready" && <button type="button" className={styles.redeemButton} onClick={() => {
+      {studyMode === "DEVICE" && state === "ready" && <button type="button" className={styles.redeemButton} disabled={redeeming} onClick={() => {
         setRedeemOpen((value) => !value);
         resetRedemption();
       }} aria-expanded={redeemOpen} aria-controls="journey-redeem-form">{redeemOpen ? "Fechar formulário" : "+ Adicionar com código"}</button>}
     </div>
 
-    {studyMode === "ACCOUNT" && <p role="status">Acesso pela sua conta verificada. Para participar de outra turma, abra o link de ingresso da turma ou use o convite individual em <Link href="/learn/conta#entrar-em-turma">Minha conta</Link>.</p>}
+    {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.redeemButton} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
+
+    <div className={styles.journeyOfflineEntry}><a className={styles.sectionLink} href="/learn/offline">Jornadas baixadas neste dispositivo</a></div>
+    {studyMode === "ACCOUNT" && state === "ready" && <p role="status">Acesso pela sua conta verificada. <Link prefetch={false} href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
     {studyMode === "DEVICE" && redeemOpen && !needsAccount && <form id="journey-redeem-form" className={styles.redeemPanel} onSubmit={(event) => {
       event.preventDefault();
       void redeem();
@@ -142,6 +177,7 @@ export default function JourneysPage() {
         <input
           aria-label="Código da Jornada"
           placeholder="J-ABC123"
+          disabled={redeeming}
           value={redeemCode}
           onChange={(event) => {
             setRedeemCode(event.target.value.toUpperCase());
@@ -159,13 +195,13 @@ export default function JourneysPage() {
       <div>
         <strong>Entre com sua conta para estudar</strong>
         <span>Por segurança, Jornadas não são mais liberadas informando nome, matrícula ou e-mail com um código.
-          Acesse <Link href="/learn?account=1">Minha conta</Link>, entre com Google e use o link de ingresso da turma
+          Acesse <Link prefetch={false} href="/learn?account=1">Minha conta</Link>, entre com Google e use o link de ingresso da turma
           ou o convite individual enviado pelo professor. Depois disso, as Jornadas publicadas da turma aparecem sem outro código.</span>
       </div>
       <button type="button" className={styles.liveBack} onClick={resetRedemption}>← tentar outro código</button>
     </div>}
 
-    {journeys.length > 0 && <div className={styles.libraryFilters} role="group" aria-label="Filtros de Jornadas">
+    {state === "ready" && journeys.length > 0 && <div className={styles.libraryFilters} role="group" aria-label="Filtros de Jornadas">
       <label className={styles.libraryFilterField}>
         <span>Buscar</span>
         <input aria-label="Buscar jornadas" type="search" placeholder="Nome da Jornada" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -192,22 +228,27 @@ export default function JourneysPage() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </span>
       </label>
+      {filtersActive && <div className={styles.journeyFilterSummary}>
+        <span role="status">{filtered.length} de {journeys.length} {journeys.length === 1 ? "jornada" : "jornadas"}</span>
+        <button type="button" className={styles.journeyFilterClear} onClick={() => { setQuery(""); setClassroom("ALL"); setStatus("ALL"); }}>Limpar filtros</button>
+      </div>}
     </div>}
 
-    {state === "loading" && <div className={styles.empty}>Carregando jornadas…</div>}
-    {state === "error" && <div className={styles.error} role="status">
-      {loadError || <>Não foi possível carregar suas Jornadas. Verifique sua conta ou <Link href="/learn">entre novamente</Link>.</>}
+    {state === "loading" && <div role="status" className={styles.empty}>Carregando jornadas…</div>}
+    {state === "error" && <div className={styles.error} role="alert">
+      <p>Não foi possível carregar suas Jornadas.</p>
+      <p>{loadError}</p>
+      <div className={styles.journeyRecovery}>
+        <button type="button" className={styles.button} onClick={() => void refreshJourneys()}>Tentar novamente</button>
+        {accountRequired && <Link prefetch={false} href="/learn?account=1">Verificar minha conta</Link>}
+      </div>
     </div>}
     {state === "ready" && groups.map((group) => <section className={styles.journeyGroup} key={group.items[0].classroomId}>
       <div className={styles.sectionHead}><div><span className={styles.groupLabel}>TURMA</span><h2>{group.name}</h2></div></div>
       <div className={styles.list}>{group.items.map((journey) => (
         <div className={styles.offlineJourneyRow} key={journey.classroomId + ":" + journey.id}>
-          <Link href={"/learn/journeys/" + journey.id} className={styles.card}>
-            <div><h3>{journey.title}</h3><p>{journey.progress.percent === 100
-              ? "Jornada concluída"
-              : journey.currentContentTitle
-                ? (journey.started ? "Continuar: " : "Começar: ") + journey.currentContentTitle
-                : journey.description || "Percurso de estudo"}</p></div>
+          <Link prefetch={false} href={"/learn/journeys/" + journey.id} className={styles.card}>
+            <div><span className={journeyStudyStatus(journey) === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{JOURNEY_STATUS_LABELS[journeyStudyStatus(journey)]}</span><h3>{journey.title}</h3>{journeyStudyStatus(journey) !== "DONE" && <p>{journeyCardDescription(journey)}</p>}</div>
             <span className={styles.percent}>{journey.progress.percent}%</span>
           </Link>
           {studyMode === "ACCOUNT" && offlineFeatureEnabled && journey.offlineAllowed && (
@@ -219,6 +260,9 @@ export default function JourneysPage() {
         </div>
       ))}</div>
     </section>)}
-    {state === "ready" && !filtered.length && <div className={styles.empty}>{studyMode === "ACCOUNT" ? "Não há Jornadas publicadas e liberadas para suas matrículas atuais." : "Nenhuma jornada corresponde aos filtros atuais."}</div>}
+    {state === "ready" && journeys.length > 0 && !filtered.length && <div role="status" className={styles.empty}>Nenhuma jornada corresponde aos filtros atuais.</div>}
+    {state === "ready" && journeys.length === 0 && (studyMode === "ACCOUNT"
+      ? <EmptyStudyState state={learnEmptyState(accountClassrooms, classroomsFailed)} onRetry={() => void refreshJourneys()} />
+      : <div className={styles.empty}>Nenhuma Jornada disponível neste dispositivo.</div>)}
   </>;
 }

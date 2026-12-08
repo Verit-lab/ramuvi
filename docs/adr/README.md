@@ -143,5 +143,16 @@ Use [TEMPLATE.md](TEMPLATE.md) para novas decisões.
 - [ADR-0097 — Limite absoluto da sessão ao vivo](ADR-0097-live-session-expiry.md) — **Proposto**; limite de quatro horas solicitado, implementação candidata, aceite operacional pendente.
 
 - [ADR-0098 — Materiais independentes do palco](ADR-0098-live-lesson-material-grants.md) — **Proposto**; V85 candidata, dependente de V84 e novo contrato de release.
+- [ADR-0099 — Equipes na aula e placar por equipe](ADR-0099-equipes-na-aula-e-placar-por-equipe.md) — **Aprovado (rev. 1)**, revisão 2 unifica com os grupos da aula; V87 candidata, atrás de `APP_SESSION_TEAMS_ENABLED` (desligada).
 
 - [ADR-0096 — Backup cifrado por streaming e pontos de recuperação pareados](ADR-0096-encrypted-recovery-points.md) — **Proposto**; implementação local, aceite operacional pendente.
+
+- [ADR-0100 — Arena de membros dentro do Learn](ADR-0100-learn-member-arena.md)
+
+- [ADR-0101 — Histórico de entregas e devolutivas no Learn](ADR-0101-learn-submission-history.md)
+
+- [ADR-0102 — Disponibilização assíncrona e autorização contextual](ADR-0102-async-activity-authorization.md)
+
+- [ADR-0103 — Proveniência das credenciais e autorização transacional assíncrona](ADR-0103-participant-credential-provenance-and-async-locks.md)
+
+- [ADR-0104 — Identidade docente, propriedade e isolamento institucional (proposto)](ADR-0104-teacher-ownership-and-institutional-isolation.md)

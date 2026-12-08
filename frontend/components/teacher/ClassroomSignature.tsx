@@ -1,0 +1,71 @@
+import { useId } from "react";
+import { Badge } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
+import { CLASSROOM_ACCENT_SCOPE_CLASS, classroomThemePresentation } from "@/lib/classroom-theme";
+import type { Classroom } from "@/lib/types";
+
+export function ClassroomSignature({ classroom, studentCount = 0, activityCount = 0, sessionActive = false, selected = false, platforms = [], onOpen }: {
+  classroom: Classroom; studentCount?: number; activityCount?: number; sessionActive?: boolean;
+  selected?: boolean; platforms?: string[]; onOpen?: () => void;
+}) {
+  const theme = classroomThemePresentation(classroom);
+  const statusId = useId();
+  const body = <>
+                  <span className="classroom-monogram" aria-hidden="true"><ClassroomSymbol icon={theme.icon} size="1.4em" /></span>
+                  <span className="overview-class-identity">
+                    <span className="overview-class-title">{classroom.name}</span>
+                    {classroom.code ? <span className="overview-class-code">{classroom.code}</span> : null}
+                    <span className="overview-class-meta">
+                      <span title="Matrículas ativas nesta turma"><InterfaceSymbol icon="people" size={16} />{studentCount} {studentCount === 1 ? "matrícula" : "matrículas"}</span>
+                      <span><InterfaceSymbol icon="activities" size={16} />{activityCount} {activityCount === 1 ? "atividade" : "atividades"}</span>
+                    </span>
+                  {platforms?.length ? (
+                    <span className="classroom-integration-badges" aria-label="Plataformas vinculadas">
+                      {platforms.map((platform) => (
+                        <Badge key={platform} variant="success" dot>
+                          {platform === "MICROSOFT_TEAMS"
+                            ? "Microsoft Teams"
+                            : platform === "GOOGLE_CLASSROOM"
+                              ? "Google Classroom"
+                              : platform}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : null}
+
+
+                  </span>
+                  <span className="overview-class-card-foot" id={statusId}>
+                    {!classroom.active && <span className="overview-class-inactive">Turma inativa</span>}
+                    {sessionActive ? (
+                      <span className="overview-class-session overview-class-session-live"><InterfaceSymbol icon="live" size={16} />Sessão em andamento</span>
+                    ) : classroom.active ? (
+                      <span className="overview-class-session"><span aria-hidden="true" />Sem sessão ativa</span>
+                    ) : null}
+                    {onOpen && <span className="overview-class-access-label" aria-hidden="true">Acessar turma</span>}
+                  </span>
+                  <span className="overview-class-card-cta" aria-hidden="true">
+                    <span className="overview-class-card-arrow">
+                      <svg className="overview-class-card-corner" viewBox="0 0 88 36" preserveAspectRatio="none" focusable="false">
+                        <path d="M0 36C29 36 24 1 50 1H88V17Q88 36 69 36Z" fill="currentColor" fillOpacity=".12"/>
+                        <path d="M0 35.5C29 35.5 24 1 50 1H88" fill="none" stroke="currentColor" strokeWidth="1.2" strokeOpacity=".8"/>
+                      </svg>
+                      <InterfaceSymbol icon="access-caret" size={24} className="overview-class-card-chevron" />
+                    </span>
+                  </span>
+
+  </>;
+  return (
+    <article className={`overview-class-card ${CLASSROOM_ACCENT_SCOPE_CLASS} ${classroom.active ? "" : "inactive"} ${selected ? "selected" : ""}`}
+      style={theme.style} data-testid={onOpen ? "classroom-overview-card" : "classroom-signature-preview"}>
+                <svg className="overview-class-card-arcs" viewBox="0 0 640 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                  <path d="M0 20C145 13 265 68 310 180H0Z" fill="var(--signature-accent)" opacity=".035" />
+                  <path d="M0 43C125 31 205 94 228 180H0Z" fill="var(--signature-accent)" opacity=".025" />
+                  <path d="M480 0H640V125C556 114 509 61 480 0Z" fill="var(--signature-accent)" opacity=".045" />
+                </svg>
+
+      {onOpen ? <button type="button" className="overview-class-card-open" aria-label={`Abrir turma ${classroom.name}`} aria-describedby={statusId} onClick={onOpen}>{body}</button> : <div className="overview-class-card-open">{body}</div>}
+    </article>
+  );
+}

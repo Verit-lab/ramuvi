@@ -51,6 +51,7 @@ class ProjectorSocketHandlerTest {
 
         when(socket.getUri()).thenReturn(URI.create("ws://localhost/ws/projector/" + sessionId));
         when(socket.getAttributes()).thenReturn(new HashMap<>());
+        when(socket.isOpen()).thenReturn(true);
         when(joinService.validateProjectorAccess(sessionId, code)).thenReturn(access);
         when(runtimeSnapshotService.projector(sessionId)).thenReturn(runtimeSnapshot);
 

@@ -3,6 +3,7 @@
 # database AND the media pass together. Read-only; nothing is restored over live data.
 set -Eeuo pipefail
 umask 077
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 fail() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 
@@ -30,19 +31,16 @@ done
 MANIFEST="${TAR%.tar}.manifest"
 [[ -f "$MANIFEST" ]] || fail "manifesto ausente: $MANIFEST"
 [[ -f "$TAR.sha256" ]] || fail "checksum ausente: $TAR.sha256"
-(cd "$(dirname "$TAR")" && sha256sum --check --status "$(basename "$TAR").sha256") || fail "checksum do .tar não confere"
+python3 "$SCRIPT_DIR/verify-artifact-checksum.py" "$TAR" >/dev/null || fail "checksum do .tar não confere"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-tar -C "$work" -xf "$TAR" || fail "não foi possível ler o .tar"
-[[ -d "$work/objects" ]] || fail "o .tar não contém objects/"
-
-find "$work/objects" -type f -print0 | sort -z | while IFS= read -r -d '' object; do
-  name="$(basename "$object")"
-  [[ "$name" =~ ^[0-9a-f]{64}$ ]] || fail "objeto com nome inválido: $name"
-  [[ "$(sha256sum "$object" | cut -d' ' -f1)" == "$name" ]] || fail "objeto corrompido (hash difere do nome): $name"
-  printf '%s\t%s\n' "$name" "$(stat -c %s "$object")"
-done > "$work/actual" || exit 1
+# Use the same canonical streaming validator as encrypted recovery, rather
+# than extracting an archive before checking its entries. No member path is
+# ever opened on the host. The budget is shared with the encrypted path.
+python3 "$SCRIPT_DIR/validate-media-stream.py" --inspect \
+  --max-bytes "${BACKUP_MEDIA_STREAM_MAX_BYTES:-4294967296}" < "$TAR" > "$work/actual" ||
+  fail "não foi possível ler o .tar canônico"
 # v0.13.2: a valid manifest of an empty volume has only comment lines. grep exits 1 when it
 # selects nothing — that is "zero objects", not an error; any other status (2 = unreadable)
 # still fails. Structure is checked first so an arbitrary file is never accepted as empty.

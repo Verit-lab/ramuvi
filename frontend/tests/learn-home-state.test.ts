@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { learnEmptyState, progressBarAttributes, shouldOpenStudyAfterJoin } from "../lib/learn-home-state";
-import { joinResultMessage, type ClassroomJoinStatus, type StudentActiveClassroom, type StudentOidcSession } from "../lib/student-oidc-api";
+import { journeyStudyStatus, learnEmptyState, progressBarAttributes, shouldOpenStudyAfterJoin, studyCatalogRecovery, journeyDescription, journeyCardDescription, JOURNEY_STATUS_LABELS } from "../lib/learn-home-state";
+import { StudyApiError } from "../lib/study-api";
+import { AccountJourneysUnavailable, VerifiedStudyCatalogError } from "../lib/verified-study-api";
+import { StudentAccountSessionUnavailable, joinResultMessage, type ClassroomJoinStatus, type StudentActiveClassroom, type StudentOidcSession } from "../lib/student-oidc-api";
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
 const classroom = (name: string, studentStudyAccessEnabled: boolean): StudentActiveClassroom => ({
@@ -40,8 +42,11 @@ test("R-03: painel consulta turmas só em modo ACCOUNT, sem tokens DEVICE, e man
   assert.match(home, /fetchStudentClassrooms\(\)/);
   assert.doesNotMatch(home, /studyDeviceClaims|studyToken/);
   assert.match(home, /<MemberLiveClasses \/>/);
-  assert.match(home, /Acesso aos estudos ainda não liberado/);
-  assert.match(home, /Não foi possível verificar suas turmas/);
+  const empty = read("components/study/EmptyStudyState.tsx");
+  assert.match(home, /<EmptyStudyState /);
+  assert.match(read("app/learn/journeys/page.tsx"), /<EmptyStudyState /);
+  assert.match(empty, /Acesso aos estudos ainda não liberado/);
+  assert.match(empty, /Não foi possível verificar suas turmas/);
   // No claim about publication when the API only says the classroom is open.
   const allEnabled = home.slice(home.indexOf('case "no-available-journeys"'), home.indexOf('case "unknown":'));
   assert.doesNotMatch(allEnabled, /publicad/i);
@@ -119,5 +124,37 @@ test("R-18: visitante com convite capturado vê aviso curto sem nome da turma ne
   assert.match(guest, /Você recebeu um convite\. Entre com sua conta para continuar\./);
   assert.doesNotMatch(guest, /classroomName|linkPreview|\{pendingLink\}/);
   // Preview (which reveals the classroom) still requires a session.
-  assert.match(student, /if \(!session \|\| !pendingLink\) return;\s*void loadPreview/);
+  assert.match(student, /const accountKey = session\?\.accountId \?\? null/);
+  assert.match(student, /if \(!accountKey \|\| !pendingLink\) return;[\s\S]*?void previewClassroomLink\(pendingLink\)/);
+  assert.match(student, /previewRequest\.current === request && accountRef\.current === accountKey/);
+});
+
+
+test("I4a: status curricular considera início sem conclusão e preserva conclusão", () => {
+  const summary = (started: boolean, percent: number) => ({ started, progress: { completedContents: percent, totalContents: 100, percent } });
+  assert.equal(journeyStudyStatus(summary(false, 0)), "NEW");
+  assert.equal(journeyStudyStatus(summary(true, 0)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(true, 43)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(false, 43)), "ACTIVE");
+  assert.equal(journeyStudyStatus(summary(true, 100)), "DONE");
+  assert.equal(journeyStudyStatus(summary(false, 100)), "DONE");
+});
+
+test("I4.R3: shared recovery distinguishes unavailable account from transport errors", () => {
+  for (const error of [new StudentAccountSessionUnavailable(), new AccountJourneysUnavailable(),
+    new VerifiedStudyCatalogError("Conta não autorizada",403), new StudyApiError("Vínculo inválido",401)]) {
+    assert.deepEqual(studyCatalogRecovery(error), {accountRequired:true,message:error.message});
+  }
+  for (const error of [new Error("technical detail"),new VerifiedStudyCatalogError("Falha",503),new StudyApiError("Falha",429)]) {
+    assert.deepEqual(studyCatalogRecovery(error),{accountRequired:false,message:"Confira sua conexão e tente novamente."});
+  }
+});
+test("I4.R3: shared journey display preserves real status and suppresses import residues", () => {
+  const item = {id:"j",title:"Git",description:"Git !972efa96-1a1a-4c99-bc3e-108135b83103.webp <aside>Consulta rápida.</aside>",progress:{completedContents:0,totalContents:2,percent:0},currentContentId:null,currentContentTitle:null,started:true,lastStudiedAt:null};
+  assert.equal(journeyDescription(item),"Consulta rápida.");
+  assert.equal(journeyDescription({...item,description:"Estrutura preservada a partir do Notion fornecido."}),"");
+  assert.equal(journeyCardDescription(item),"Consulta rápida.");
+  assert.equal(journeyCardDescription({...item,currentContentId:"c",currentContentTitle:"Commits"}),"Continuar: Commits");
+  assert.equal(journeyCardDescription({...item,progress:{completedContents:2,totalContents:2,percent:100}}),"");
+  assert.equal(JOURNEY_STATUS_LABELS[journeyStudyStatus(item)],"Em andamento");
 });

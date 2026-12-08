@@ -17,6 +17,7 @@ import {
   startClassroomSession,
   switchClassroomSession,
 } from "@/lib/classroom-hub-api";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import styles from "./ClassroomSessionHub.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -88,10 +89,10 @@ export function ClassroomSessionHub({
     setBusy(true);
     try {
       await startClassroomSession(classroomId, normalizeSessionTitle(title));
-      notify("Aula iniciada. Os alunos já podem entrar.");
+      notify("Sessão iniciada. Os alunos já podem entrar.");
       await openArenaAfterRefresh();
     } catch (error) {
-      if (!(await handleConflict(error))) notify(error instanceof Error ? error.message : "Não foi possível iniciar a aula.", "error");
+      if (!(await handleConflict(error))) notify(error instanceof Error ? error.message : "Não foi possível iniciar a sessão.", "error");
     } finally {
       setBusy(false);
     }
@@ -115,11 +116,11 @@ export function ClassroomSessionHub({
     try {
       await switchClassroomSession(classroomId, active.id, normalizeSessionTitle(nextTitle));
       setConfirmOpen(false);
-      notify(`“${active.title}” foi encerrada e preservada no histórico. Nova aula iniciada.`);
+      notify(`“${active.title}” foi encerrada e preservada no histórico. Nova sessão iniciada.`);
       await openArenaAfterRefresh();
     } catch (error) {
       setConfirmOpen(false);
-      if (!(await handleConflict(error))) notify(error instanceof Error ? error.message : "Não foi possível trocar de aula.", "error");
+      if (!(await handleConflict(error))) notify(error instanceof Error ? error.message : "Não foi possível trocar de sessão.", "error");
     } finally {
       setBusy(false);
     }
@@ -128,14 +129,14 @@ export function ClassroomSessionHub({
   if (loadError && !hub) {
     return (
       <section className={styles.hub} aria-labelledby="hub-title" data-testid="classroom-hub">
-        <h3 id="hub-title">Aulas</h3>
+        <h3 id="hub-title">Sessões</h3>
         <p className={styles.error} role="alert">{loadError}</p>
         <div className={styles.actions}><Button onClick={() => { void load(); }}>Tentar novamente</Button></div>
       </section>
     );
   }
   if (!hub) {
-    return <section className={styles.hub} aria-busy="true" data-testid="classroom-hub"><p>Carregando aulas…</p></section>;
+    return <section className={styles.hub} aria-busy="true" data-testid="classroom-hub"><p>Carregando sessões…</p></section>;
   }
 
   const action = hubPrimaryAction(hub);
@@ -148,12 +149,12 @@ export function ClassroomSessionHub({
 
   return (
     <section className={styles.hub} aria-labelledby="hub-title" data-testid="classroom-hub">
-      <h3 id="hub-title">Aulas</h3>
+      <h3 id="hub-title">Sessões</h3>
       <div className={panelClass} data-testid="classroom-hub-primary" data-state={action.kind}>
         <span className={styles.kicker}>
-          {action.kind === "start" && "Nenhuma aula em andamento"}
-          {action.kind === "resume" && "Aula em andamento"}
-          {action.kind === "stale" && "Aula aberta há muito tempo"}
+          {action.kind === "start" && "Nenhuma sessão em andamento"}
+          {action.kind === "resume" && "Sessão em andamento"}
+          {action.kind === "stale" && "Sessão aberta há muito tempo"}
           {action.kind === "disabled" && "Turma inativa"}
         </span>
         {active && <p className={styles.title}>{active.title}</p>}
@@ -163,25 +164,25 @@ export function ClassroomSessionHub({
         {action.kind === "start" && (
           <form className={styles.startRow} onSubmit={(event) => { event.preventDefault(); void start(); }}>
             <label>
-              <span>Título da aula</span>
+              <span>Título da sessão</span>
               <input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} data-testid="hub-session-title" />
             </label>
             <Button type="submit" variant="primary" loading={busy} loadingLabel="Iniciando…" data-testid="hub-start">
-              Iniciar aula
+              <InterfaceSymbol icon="play" size={18} /> Iniciar sessão
             </Button>
           </form>
         )}
 
         {(action.kind === "resume" || action.kind === "stale") && (
           <div className={styles.actions}>
-            <Button variant="primary" onClick={() => { void resume(); }} disabled={busy} data-testid="hub-resume">Retomar aula</Button>
+            <Button variant="primary" onClick={() => { void resume(); }} disabled={busy} data-testid="hub-resume"><InterfaceSymbol icon="resume" size={18} /> Retomar sessão</Button>
             <Button
               variant={action.kind === "stale" ? "secondary" : "ghost"}
               onClick={() => { setNextTitle(suggestedSessionTitle()); setConfirmOpen(true); }}
               disabled={busy}
               data-testid="hub-switch"
             >
-              Encerrar e iniciar outra
+              <InterfaceSymbol icon="stop" size={18} /> Encerrar e iniciar outra
             </Button>
           </div>
         )}
@@ -192,13 +193,13 @@ export function ClassroomSessionHub({
         <div><dt>Jornadas publicadas</dt><dd>{hub.totals.publishedJourneys}</dd></div>
         <div><dt>Jornadas em rascunho</dt><dd>{hub.totals.draftJourneys}</dd></div>
         <div><dt>Atividades</dt><dd>{hub.totals.activities}</dd></div>
-        <div><dt>Aulas registradas</dt><dd>{hub.totals.sessions}</dd></div>
+        <div><dt>Sessões registradas</dt><dd>{hub.totals.sessions}</dd></div>
       </dl>
 
       <div>
-        <h4>Histórico de aulas</h4>
+        <h4>Histórico de sessões</h4>
         {hub.recentSessions.length === 0 ? (
-          <p className={styles.hint}>As aulas encerradas aparecem aqui, cada uma com sua própria presença.</p>
+          <p className={styles.hint}>As sessões encerradas aparecem aqui, cada uma com sua própria presença.</p>
         ) : (
           <ul className={styles.history} data-testid="hub-history">
             {hub.recentSessions.map((session) => (
@@ -216,15 +217,15 @@ export function ClassroomSessionHub({
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) closeConfirm(); }}>
           <section ref={dialogRef} tabIndex={-1} className="modal-card" role="dialog" aria-modal="true" aria-labelledby="hub-switch-title" aria-describedby="hub-switch-description" data-testid="hub-switch-dialog">
             <header className="modal-header">
-              <div><h2 id="hub-switch-title">Encerrar “{active.title}” e iniciar outra aula?</h2></div>
-              <DialogCloseButton onClick={closeConfirm} label="Cancelar troca de aula" />
+              <div><h2 id="hub-switch-title">Encerrar “{active.title}” e iniciar outra sessão?</h2></div>
+              <DialogCloseButton onClick={closeConfirm} label="Cancelar troca de sessão" />
             </header>
             <p id="hub-switch-description">
-              A aula atual começou {describeDuration(active.activeMinutes)}. Ela será encerrada e ficará no histórico com presença,
+              A sessão atual começou {describeDuration(active.activeMinutes)}. Ela será encerrada e ficará no histórico com presença,
               dinâmicas e XP preservados; o código projetado deixa de funcionar. Jornadas, matrículas e progresso não mudam.
             </p>
             <label className={styles.dialogField}>
-              <span>Título da nova aula</span>
+              <span>Título da nova sessão</span>
               <input value={nextTitle} maxLength={160} onChange={(event) => setNextTitle(event.target.value)} />
             </label>
             <div className={styles.actions}>

@@ -75,8 +75,8 @@ function mapSession(item: SessionView, participants: SessionParticipant[], runti
   };
 }
 
-export function fetchSessionStatus(sessionId: string): Promise<SessionView> {
-  return sessionRequest<SessionView>(`/api/sessions/${sessionId}`);
+export function fetchSessionStatus(sessionId: string, signal?: AbortSignal): Promise<SessionView> {
+  return sessionRequest<SessionView>(`/api/sessions/${sessionId}`, { signal });
 }
 
 export async function fetchSessionParticipants(sessionId: string): Promise<SessionParticipant[]> {
@@ -105,9 +105,9 @@ export async function createSession(input: {
   };
 }
 
-export async function finishSession(sessionId: string): Promise<GameSession> {
+export async function finishSession(sessionId: string, signal?: AbortSignal): Promise<GameSession> {
   const result = await sessionRequest<SessionView>(`/api/sessions/${sessionId}/finish`, {
-    method: "POST",
+    method: "POST", signal,
   });
   return mapSession(result, []);
 }

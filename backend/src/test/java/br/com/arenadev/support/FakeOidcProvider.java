@@ -31,7 +31,29 @@ public final class FakeOidcProvider implements AutoCloseable {
     private final HttpServer server;
     private final KeyPair keys;
     private final Map<String, Map<String, Object>> codes = new ConcurrentHashMap<>();
+    private final Map<String, String> challenges = new ConcurrentHashMap<>();
+    private final java.util.Set<String> invalidSignatures = ConcurrentHashMap.newKeySet();
+    private final Map<String, TokenPause> pauses = new ConcurrentHashMap<>();
     private final String clientId;
+
+    public enum InvalidProof { AUDIENCE, EXPIRED, SIGNATURE }
+    public record TokenPause(java.util.concurrent.CountDownLatch entered, java.util.concurrent.CountDownLatch release) { }
+
+    public TokenPause pauseToken(String code) {
+        var pause = new TokenPause(new java.util.concurrent.CountDownLatch(1), new java.util.concurrent.CountDownLatch(1));
+        pauses.put(code, pause);
+        return pause;
+    }
+
+    public String prepareInvalidProof(String issuer, String subject, String nonce, long authTime, String challenge, InvalidProof fault) {
+        String code = prepareCode(issuer, subject, nonce, null, null, "Synthetic", authTime, challenge);
+        switch (fault) {
+            case AUDIENCE -> codes.get(code).put("aud", "other-client");
+            case EXPIRED -> codes.get(code).put("exp", Instant.now().minusSeconds(3600).getEpochSecond());
+            case SIGNATURE -> invalidSignatures.add(code);
+        }
+        return code;
+    }
 
     public FakeOidcProvider(String clientId) {
         this.clientId = clientId;
@@ -55,7 +77,17 @@ public final class FakeOidcProvider implements AutoCloseable {
     /** Authorization code bound to the nonce Spring put in the authorization redirect. */
     public String prepareCode(String issuer, String subject, String nonce, String email,
                               Boolean emailVerified, String name) {
+        return prepareCode(issuer, subject, nonce, email, emailVerified, name, null, null);
+    }
+
+    /**
+     * Link-proof variant: optional signed {@code auth_time} (epoch seconds, null = claim absent) and optional
+     * PKCE S256 {@code code_challenge}; when given, the token endpoint rejects a wrong/missing code_verifier.
+     */
+    public String prepareCode(String issuer, String subject, String nonce, String email,
+                              Boolean emailVerified, String name, Long authTime, String codeChallenge) {
         Map<String, Object> claims = new LinkedHashMap<>();
+        if (authTime != null) claims.put("auth_time", authTime);
         Instant now = Instant.now();
         claims.put("iss", issuer);
         claims.put("sub", subject);
@@ -68,7 +100,20 @@ public final class FakeOidcProvider implements AutoCloseable {
         if (name != null) claims.put("name", name);
         String code = "code-" + UUID.randomUUID();
         codes.put(code, claims);
+        if (codeChallenge != null) challenges.put(code, codeChallenge);
         return code;
+    }
+
+    private static boolean pkceMatches(String challenge, String verifier) {
+        if (challenge == null) return true;
+        if (verifier == null) return false;
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            return URL.encodeToString(digest).equals(challenge);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** Opt-in browser fixture only. Use a single loopback callback and synthetic identity.
@@ -116,20 +161,41 @@ public final class FakeOidcProvider implements AutoCloseable {
 
     private void token(HttpExchange exchange) throws IOException {
         String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        String code = null;
+        String code = null, verifier = null;
         for (String pair : form.split("&")) {
             String[] parts = pair.split("=", 2);
             if (parts.length == 2 && parts[0].equals("code")) {
                 code = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
             }
+            if (parts.length == 2 && parts[0].equals("code_verifier")) {
+                verifier = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+            }
         }
         Map<String, Object> claims = code == null ? null : codes.remove(code); // single use
+        String challenge = code == null ? null : challenges.remove(code);
+        if (claims != null && !pkceMatches(challenge, verifier)) claims = null;
         if (claims == null) {
             respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
             return;
         }
+        TokenPause pause = pauses.remove(code);
+        if (pause != null) {
+            pause.entered().countDown();
+            try {
+                if (!pause.release().await(4, java.util.concurrent.TimeUnit.SECONDS)) {
+                    respond(exchange, 503, "{}"); return;
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt(); respond(exchange, 503, "{}"); return;
+            }
+        }
+        String signed = sign(claims);
+        if (invalidSignatures.remove(code)) {
+            int offset = signed.lastIndexOf('.') + 1;
+            signed = signed.substring(0, offset) + (signed.charAt(offset) == 'A' ? 'B' : 'A') + signed.substring(offset + 1);
+        }
         respond(exchange, 200, "{\"access_token\":\"at-" + UUID.randomUUID() + "\",\"token_type\":\"Bearer\","
-                + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\"" + sign(claims) + "\"}");
+                + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\"" + signed + "\"}");
     }
 
     private String sign(Map<String, Object> claims) {

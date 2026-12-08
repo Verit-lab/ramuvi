@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DialogCloseButton } from "@/components/ui";
 import { useModalKeyboard } from "@/lib/use-modal-keyboard";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import {
   SHARE_VALIDITY_DAYS,
   createLibraryShare,
@@ -46,7 +47,10 @@ export default function LibrarySharePanel({
   const [issued, setIssued] = useState<IssuedShare | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
-  useModalKeyboard(true, onClose, dialogRef);
+  const pending = useRef(false);
+  const close = () => { if (!pending.current) onClose(); };
+  useBodyScrollLock(true);
+  useModalKeyboard(true, close, dialogRef);
 
   const reload = useCallback(async () => {
     try {
@@ -68,6 +72,8 @@ export default function LibrarySharePanel({
   useEffect(() => () => { if (qrUrl) URL.revokeObjectURL(qrUrl); }, [qrUrl]);
 
   async function create() {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     try {
       const created = await createLibraryShare(resourceId, { permission, validDays, label });
@@ -83,6 +89,7 @@ export default function LibrarySharePanel({
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível criar o link.", "error");
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -98,7 +105,8 @@ export default function LibrarySharePanel({
   }
 
   async function revoke(share: ShareSummary) {
-    if (!window.confirm("Revogar este link? Novas aberturas e novos salvamentos param; itens já salvos pelos alunos continuam com eles.")) return;
+    if (pending.current || !window.confirm("Revogar este link? Novas aberturas e novos salvamentos param; itens já salvos pelos alunos continuam com eles.")) return;
+    pending.current = true;
     setBusy(true);
     try {
       await revokeLibraryShare(share.id);
@@ -107,6 +115,7 @@ export default function LibrarySharePanel({
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não foi possível revogar.", "error");
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -114,20 +123,20 @@ export default function LibrarySharePanel({
   const link = issued ? shareUrl(typeof window === "undefined" ? "" : window.location.origin, issued.path) : "";
 
   return (
-    <div className={libraryStyles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
+    <div className={libraryStyles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) close(); }}>
       <section ref={dialogRef} tabIndex={-1} className={`${libraryStyles.modal} ${styles.dialog}`} role="dialog" aria-modal="true" aria-labelledby="share-title" data-testid="library-share-dialog">
         <header className={libraryStyles.modalHeading}>
           <div>
             <span>COMPARTILHAR MATERIAL</span>
             <h3 id="share-title">{resourceTitle}</h3>
-            <p className={styles.note}>Gera um link ou QR para esta versão do material, sem turma. Não adiciona à Jornada nem apresenta na aula, e não revela quem abriu ou salvou.</p>
+            <p className={styles.note}>Gera um link ou QR para esta versão do material, sem turma. Não adiciona à Jornada nem libera na aba Materiais da Arena. Para consulta na sessão, use Material da sessão → Liberar para os alunos. Não revela quem abriu ou salvou.</p>
           </div>
-          <DialogCloseButton label="Fechar compartilhamento" onClick={onClose} />
+          <DialogCloseButton label="Fechar compartilhamento" disabled={busy} onClick={close} />
         </header>
 
         {!issued ? (
           <form onSubmit={(event) => { event.preventDefault(); void create(); }} className={styles.choices}>
-            <fieldset className={styles.choices}>
+            <fieldset className={styles.choices} disabled={busy}>
               <legend>Quem recebe o link pode</legend>
               <label className={styles.choice}>
                 <input type="radio" name="share-permission" value="VIEW" checked={permission === "VIEW"} onChange={() => setPermission("VIEW")} />
@@ -140,16 +149,16 @@ export default function LibrarySharePanel({
             </fieldset>
             <div className={styles.row}>
               <label><span>Validade</span>
-                <select value={validDays} onChange={(event) => setValidDays(Number(event.target.value))}>
+                <select disabled={busy} value={validDays} onChange={(event) => setValidDays(Number(event.target.value))}>
                   {SHARE_VALIDITY_DAYS.map((days) => <option key={days} value={days}>{days === 1 ? "1 dia" : `${days} dias`}</option>)}
                 </select>
               </label>
               <label><span>Identificação (opcional)</span>
-                <input value={label} maxLength={120} onChange={(event) => setLabel(event.target.value)} placeholder="Ex.: Grupo de estudos" />
+                <input disabled={busy} value={label} maxLength={120} onChange={(event) => setLabel(event.target.value)} placeholder="Ex.: Grupo de estudos" />
               </label>
             </div>
             <div className={libraryStyles.editorActions}>
-              <button type="button" onClick={onClose}>Cancelar</button>
+              <button type="button" disabled={busy} onClick={close}>Cancelar</button>
               <button className={libraryStyles.primary} type="submit" disabled={busy} data-testid="library-share-create">{busy ? "Gerando..." : "Gerar link"}</button>
             </div>
           </form>
@@ -164,7 +173,7 @@ export default function LibrarySharePanel({
             {qrUrl && <img src={qrUrl} alt="QR Code do link de compartilhamento" />}
             <div className={styles.actions}>
               <button type="button" className={libraryStyles.primary} onClick={() => void copy()}>Copiar link</button>
-              <button type="button" onClick={() => { setIssued(null); setQrUrl(null); }}>Gerar outro link</button>
+              <button type="button" disabled={busy} onClick={() => { setIssued(null); setQrUrl(null); }}>Gerar outro link</button>
             </div>
           </div>
         )}

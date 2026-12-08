@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import RamuviMark from "@/components/brand/RamuviMark";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { normalizeJoinCode } from "@/lib/app-state";
 import { reconcileStageVersion, stageFromEvent } from "@/lib/material-section-sync";
 import ProjectedMaterialReader from "@/components/ProjectedMaterialReader";
@@ -20,7 +21,8 @@ import type { TimerState } from "@/lib/timer-api";
 import type { WordCloudState } from "@/lib/word-cloud-api";
 import type { PollState } from "@/lib/poll-api";
 import { quizOptionMatchesAnswer, type QuizState } from "@/lib/quiz-api";
-import { emptyPublicRankingState, type PublicRankingState } from "@/lib/ranking-api";
+import { emptyPublicRankingState, reconcileRankingState, type PublicRankingState } from "@/lib/ranking-api";
+import { TeamMark } from "@/components/arena/teams/TeamIdentityEditor";
 import { reconnectDelayMs, type PublicBossState, type PublicBuzzerState, type PublicRuntimeSnapshot } from "@/lib/runtime-snapshot";
 import WordCloudTerms from "./WordCloudTerms";
 import {
@@ -39,6 +41,9 @@ import {
   PROJECTOR_FONT_SCALE_KEY,
   PROJECTOR_FONT_SCALES,
   PROJECTOR_PIN_KEY,
+  PROJECTOR_THEME_KEY,
+  normalizeProjectorTheme,
+  type ProjectorTheme,
   projectorBarVisible,
   projectorChromeCanAutoHide,
   projectorConnectionLabel,
@@ -48,7 +53,7 @@ import {
   stepProjectorFontScale,
   type ProjectorChromeBar,
 } from "@/lib/projector-chrome";
-import { CollapseIcon, ExpandIcon, MinusIcon, PinIcon, PlusIcon, QrIcon } from "@/components/ProjectorChromeIcons";
+import { CollapseIcon, ExpandIcon, MinusIcon, MoonIcon, PinIcon, PlusIcon, QrIcon, SunIcon } from "@/components/ProjectorChromeIcons";
 import { projectorCommandKey, projectorPresenceKey, PROJECTOR_HEARTBEAT_MS, type ProjectorCloseCommand, type ProjectorPresence } from "@/lib/projector-window-control";
 
 function errorMessage(error: unknown) {
@@ -59,7 +64,7 @@ function errorMessage(error: unknown) {
 
 // Projector-only wording: a closed buzzer round shows its official order as the result.
 function buzzerLifecycleLabel(status: string) {
-  if (status === "OPEN") return "AO VIVO";
+  if (status === "OPEN") return "EM ANDAMENTO";
   if (status === "CLOSED") return "RESULTADO";
   return "PREPARAR";
 }
@@ -71,12 +76,29 @@ function slideLines(content: string) {
     .filter(Boolean);
 }
 
+const subscribeBrowser = () => () => {};
+const browserSnapshot = () => true;
+const serverSnapshot = () => false;
+function initialProjectorCode(browser: boolean) {
+  return browser ? normalizeJoinCode(new URLSearchParams(window.location.search).get("code") ?? "") : "";
+}
+function storedProjectorPreference(browser: boolean, key: string) {
+  if (!browser) return null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
 export default function ProjectorView() {
-  const [code, setCode] = useState("");
+  const browser = useSyncExternalStore(subscribeBrowser, browserSnapshot, serverSnapshot);
+  // The SSR shell uses defaults. Mount the actual device workspace once the
+  // browser is available, so URL/storage initialization never needs an effect.
+  return <ProjectorRuntime key={browser ? "browser" : "server"} browser={browser} />;
+}
+
+function ProjectorRuntime({browser}: {browser: boolean}) {
+  const [code, setCode] = useState(() => initialProjectorCode(browser));
   const projectorMedia = useMemo(() => projectorAssets(code), [code]);
-  const [draftCode, setDraftCode] = useState("");
-  // Address the devices already reach this projector on; read after mount.
-  const [origin, setOrigin] = useState("");
+  const [draftCode, setDraftCode] = useState(code);
+  const [origin] = useState(() => browser ? window.location.origin : "");
   const [snapshot, setSnapshot] = useState<ProjectorSnapshot | null>(null);
   const [timerState, setTimerState] = useState<TimerState>({ timer: null });
   const [wordCloudState, setWordCloudState] = useState<WordCloudState>({ round: null });
@@ -88,21 +110,20 @@ export default function ProjectorView() {
   const [bossState, setBossState] = useState<PublicBossState | null>(null);
   const [rankingState, setRankingState] = useState<PublicRankingState>(() => emptyPublicRankingState());
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [connection, setConnection] = useState<"offline" | "connecting" | "reconnecting" | "online">("offline");
+  const [connection, setConnection] = useState<"offline" | "connecting" | "reconnecting" | "online">(code ? "connecting" : "offline");
   const [realtimeVersion, setRealtimeVersion] = useState(0);
-  const [presentedMaterial, setPresentedMaterial] = useState<PublicPresentedMaterial | null>(null);
-  const [materialLoading, setMaterialLoading] = useState(false);
-  const [materialError, setMaterialError] = useState("");
+  const [materialResult, setMaterialResult] = useState<{key: string; value: PublicPresentedMaterial | null; error: string} | null>(null);
   const [error, setError] = useState("");
   const [sessionFinished, setSessionFinished] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const reconnectAttemptRef = useRef(0);
   // Presentation chrome: local, per-device preferences only.
-  const [chromePinned, setChromePinned] = useState(false);
+  const [chromePinned, setChromePinned] = useState(() => storedProjectorPreference(browser, PROJECTOR_PIN_KEY) === "true");
   const [joinEnabled, setJoinEnabled] = useState(true);
-  const [fontScale, setFontScale] = useState(1);
-  const [fullscreen, setFullscreen] = useState(false);
-  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [fontScale, setFontScale] = useState(() => normalizeProjectorFontScale(storedProjectorPreference(browser, PROJECTOR_FONT_SCALE_KEY)));
+  const [projectorTheme, setProjectorTheme] = useState<ProjectorTheme>(() => normalizeProjectorTheme(storedProjectorPreference(browser, PROJECTOR_THEME_KEY)));
+  const [fullscreen, setFullscreen] = useState(() => browser && Boolean(document.fullscreenElement));
+  const [fullscreenSupported] = useState(() => browser && Boolean(document.fullscreenEnabled));
   // Each bar is revealed independently: pointer in its edge hot zone (or over
   // it) or keyboard focus inside it. Reading never brings either one back.
   const [chromeEngaged, setChromeEngaged] = useState<Record<ProjectorChromeBar, boolean>>({ header: true, footer: true });
@@ -115,24 +136,9 @@ export default function ProjectorView() {
   const headerFocusPending = useRef<"first" | "last" | null>(null);
 
   useEffect(() => {
-    try {
-      setChromePinned(window.localStorage.getItem(PROJECTOR_PIN_KEY) === "true");
-      setFontScale(normalizeProjectorFontScale(window.localStorage.getItem(PROJECTOR_FONT_SCALE_KEY)));
-    } catch { /* Storage blocked: defaults remain in memory for this tab. */ }
-    setFullscreenSupported(Boolean(document.fullscreenEnabled));
     const syncFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
-    syncFullscreen();
     document.addEventListener("fullscreenchange", syncFullscreen);
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
-
-  useEffect(() => {
-    const initial = normalizeJoinCode(
-      new URLSearchParams(window.location.search).get("code") ?? "",
-    );
-    setCode(initial);
-    setDraftCode(initial);
-    setOrigin(window.location.origin);
   }, []);
 
   // Only the actual projector tab may acknowledge activation. The teacher
@@ -185,26 +191,8 @@ export default function ProjectorView() {
   }, [code]);
 
   useEffect(() => {
-    if (!code) {
-      setSnapshot(null);
-      setTimerState({ timer: null });
-      setWordCloudState({ round: null });
-      setPollState({ round: null });
-      setQuizState({ round: null });
-      setLearningCheckState(emptyLearningCheckProjectorState());
-      setLiveStage(emptyLiveStageState());
-      setBuzzerState({ status: "IDLE", presses: [] });
-      setBossState(null);
-      setRankingState(emptyPublicRankingState());
-      setConnection("offline");
-      return;
-    }
-
+    if (!code) return;
     let active = true;
-    setError("");
-    setSessionFinished(false);
-    setConnection("connecting");
-
     void fetchProjectorSnapshot(code)
       .then((next) => {
         if (!active) return;
@@ -236,8 +224,9 @@ export default function ProjectorView() {
     };
   }, [code, loadAttempt]);
 
+  const snapshotSessionId = snapshot?.sessionId;
   useEffect(() => {
-    if (!snapshot || !code || sessionFinished) return;
+    if (!snapshotSessionId || !code || sessionFinished) return;
 
     let active = true;
     let finished = false;
@@ -248,16 +237,16 @@ export default function ProjectorView() {
     let reconnectTimer: number | undefined;
 
     const socket = connectProjectorSocket(
-      snapshot.sessionId,
+      snapshotSessionId,
       code,
       (event: SessionRealtimeEvent) => {
-        if (!active || networkLost || !navigator.onLine) return;
+        if (!active || networkLost || !navigator.onLine || event.sessionId !== snapshotSessionId) return;
 
         if (event.type === "AUTH_OK") {
           // Do not show previously delivered material until server authorization
           // and a fresh runtime snapshot have been checked after reconnection.
           authenticated = true;
-          setPresentedMaterial(null);
+          setMaterialResult(null);
           reconnectAttemptRef.current = 0;
           setError("");
           if (receivedSnapshot) setConnection("online");
@@ -279,7 +268,7 @@ export default function ProjectorView() {
           setQuizState(runtime.quiz);
           setLearningCheckState(runtime.learningCheck ?? emptyLearningCheckProjectorState());
           setBossState(runtime.boss ?? null);
-          setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshot.sessionId));
+          setRankingState(runtime.ranking ?? emptyPublicRankingState(snapshotSessionId));
           if (authenticated) setConnection("online");
           return;
         }
@@ -329,7 +318,10 @@ export default function ProjectorView() {
         }
 
         if (event.type === "PUBLIC_RANKING_STATE") {
-          setRankingState(event.payload as PublicRankingState);
+          if (authenticated && receivedSnapshot) {
+            const incoming = event.payload as PublicRankingState;
+            if (incoming.sessionId === snapshotSessionId) setRankingState(previous => reconcileRankingState(previous, incoming));
+          }
           return;
         }
 
@@ -358,12 +350,12 @@ export default function ProjectorView() {
     );
 
     socket.onerror = () => {
-      if (active && !networkLost) { setPresentedMaterial(null); setConnection("offline"); }
+      if (active && !networkLost) { setMaterialResult(null); setConnection("offline"); }
     };
 
     socket.onclose = () => {
       if (!active || finished || authFailed || networkLost) return;
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       if (!navigator.onLine) {
         setConnection("offline");
         return;
@@ -381,14 +373,14 @@ export default function ProjectorView() {
       networkLost = true;
       authenticated = false;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       setConnection("offline");
       socket.close();
     };
     const onOnline = () => {
       if (!active || finished || authFailed) return;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
-      setPresentedMaterial(null);
+      setMaterialResult(null);
       setConnection("connecting");
       reconnectAttemptRef.current = 0;
       setRealtimeVersion(value => value + 1);
@@ -404,44 +396,39 @@ export default function ProjectorView() {
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
       socket.close();
     };
-  }, [snapshot?.sessionId, code, realtimeVersion, sessionFinished]);
+  }, [snapshotSessionId, code, realtimeVersion, sessionFinished]);
 
+  const publicationId = liveStage.primary.type === "MATERIAL" ? liveStage.primary.sourceId : undefined;
+  const materialKey = code && snapshotSessionId && !sessionFinished && publicationId && connection === "online"
+    ? JSON.stringify([code, snapshotSessionId, publicationId, realtimeVersion, loadAttempt]) : null;
+  const [previousMaterialKey, setPreviousMaterialKey] = useState(materialKey);
+  if (previousMaterialKey !== materialKey) {
+    setPreviousMaterialKey(materialKey);
+    setMaterialResult(null);
+  }
+  // The render itself fails closed, not a later cleanup. A cached response
+  // cannot be displayed while disconnected or for another publication.
+  const currentMaterial = materialKey && materialResult?.key === materialKey ? materialResult : null;
+  const presentedMaterial = currentMaterial?.value ?? null;
+  const materialLoading = Boolean(materialKey && !currentMaterial);
+  const materialError = currentMaterial?.error ?? "";
   useEffect(() => {
-    const id = liveStage.primary.sourceId;
-    if (!code || !snapshot?.sessionId || sessionFinished
-        || liveStage.primary.type !== "MATERIAL" || !id || connection !== "online") {
-      // Fail closed: an inactive/revoked or disconnected projector never
-      // continues displaying a cached copy.
-      setPresentedMaterial(null);
-      setMaterialLoading(false);
-      setMaterialError("");
-      return;
-    }
-
+    if (!materialKey || !publicationId) return;
     let active = true;
     const controller = new AbortController();
-    setPresentedMaterial(null);
-    setMaterialError("");
-    setMaterialLoading(true);
     void fetchPublicPresentedMaterial(code, controller.signal)
-      .then((resource) => {
+      .then(resource => {
         if (!active) return;
-        if (resource.publicationId !== id) {
-          setMaterialError("A publicação mudou. Aguardando a versão atual do palco.");
-          return;
-        }
-        setPresentedMaterial(resource);
+        setMaterialResult(resource.publicationId === publicationId
+          ? {key: materialKey, value: resource, error: ""}
+          : {key: materialKey, value: null, error: "A publicação mudou. Aguardando a versão atual do palco."});
       })
       .catch((cause: unknown) => {
-        if (!active) return;
-        setMaterialError(cause instanceof Error
-          ? cause.message : "O material não está disponível para esta sessão.");
-      })
-      .finally(() => { if (active) setMaterialLoading(false); });
-
+        if (active) setMaterialResult({key: materialKey, value: null,
+          error: cause instanceof Error ? cause.message : "O material não está disponível para esta sessão."});
+      });
     return () => { active = false; controller.abort(); };
-  }, [code, snapshot?.sessionId, liveStage.primary.type, liveStage.primary.sourceId,
-    connection, sessionFinished, realtimeVersion]);
+  }, [code, materialKey, publicationId]);
 
   useEffect(() => {
     if (timerState.timer?.status !== "RUNNING") return;
@@ -470,7 +457,10 @@ export default function ProjectorView() {
       && status
       && !["FINISHED", "CANCELLED"].includes(status),
   );
-  const showRanking = rankingState.visible;
+  const teamRanking = rankingState.mode === "TEAMS";
+  const publicTeams = teamRanking ? rankingState.teams ?? [] : [];
+  const showRanking = connection === "online" && !sessionFinished && rankingState.visible
+    && rankingState.mode !== "OFF" && (!teamRanking || publicTeams.length > 0);
   const showWordCloud = primaryType === "WORD_CLOUD" && Boolean(wordCloudRound);
   const pollRound = pollState.round;
   const showPoll = primaryType === "POLL" && Boolean(pollRound);
@@ -620,6 +610,11 @@ export default function ProjectorView() {
     try { window.localStorage.setItem(PROJECTOR_PIN_KEY, String(next)); } catch { /* local only */ }
   }
 
+  function updateProjectorTheme(next: ProjectorTheme) {
+    setProjectorTheme(next);
+    try { window.localStorage.setItem(PROJECTOR_THEME_KEY, next); } catch { /* local only */ }
+  }
+
   function updateFontScale(next: number) {
     setFontScale(next);
     try { window.localStorage.setItem(PROJECTOR_FONT_SCALE_KEY, String(next)); } catch { /* local only */ }
@@ -660,6 +655,22 @@ export default function ProjectorView() {
       "",
       `/projector?code=${encodeURIComponent(normalized)}`,
     );
+    // Explicit submission is the context boundary, including same-code retry.
+    setSnapshot(null);
+    setTimerState({timer: null});
+    setWordCloudState({round: null});
+    setPollState({round: null});
+    setQuizState({round: null});
+    setLearningCheckState(emptyLearningCheckProjectorState());
+    setLiveStage(emptyLiveStageState());
+    setBuzzerState({status: "IDLE", presses: []});
+    setBossState(null);
+    setRankingState(emptyPublicRankingState());
+    setMaterialResult(null);
+    setError("");
+    setSessionFinished(false);
+    setConnection("connecting");
+    reconnectAttemptRef.current = 0;
     setCode(normalized);
     setDraftCode(normalized);
     setLoadAttempt((attempt) => attempt + 1);
@@ -679,9 +690,9 @@ export default function ProjectorView() {
 
   if (!code || (!snapshot && error)) {
     return (
-      <main className={styles.accessPage}>
+      <main className={styles.accessPage} data-projector-theme={projectorTheme}>
         <section className={styles.accessCard}>
-          <div className={styles.brandMark}>A</div>
+          <div className={styles.brandMark} aria-hidden="true"><RamuviMark size={28} /></div>
           <span className={styles.eyebrow}>RAMUVI · MODO PROJETOR</span>
           <h1>Abra a sessão no projetor</h1>
           <p>
@@ -722,6 +733,7 @@ export default function ProjectorView() {
     <main ref={mainRef}
       className={`${styles.projector} ${showMaterial ? styles.materialProjector : ""} ${chromeAutoHide ? styles.chromeOverlay : ""}`}
       data-testid="projector-view"
+      data-projector-theme={projectorTheme}
       data-chrome={chromeState}
       data-header={headerVisible ? "visible" : "hidden"}
       data-footer={footerVisible ? "visible" : "hidden"}
@@ -731,7 +743,7 @@ export default function ProjectorView() {
         inert={!headerVisible} aria-hidden={!headerVisible || undefined} onFocus={onChromeFocus} onBlur={onChromeBlur}>
           <header className={styles.header} data-testid="projector-header">
             <div className={styles.brand}>
-              <div className={styles.brandMark} aria-hidden="true">R</div>
+              <div className={styles.brandMark} aria-hidden="true"><RamuviMark size={28} /></div>
               <div>
                 <strong>RAMUVI</strong>
                 <span>Modo Projetor</span>
@@ -777,6 +789,13 @@ export default function ProjectorView() {
                     aria-label={chromePinned ? "Liberar barras para ocultar automaticamente" : "Fixar barras visíveis"}
                     data-tooltip={chromePinned ? "Liberar barras" : "Fixar barras"}
                     onClick={() => updateChromePinned(!chromePinned)}><PinIcon /></button>
+                  <button type="button" className={styles.tool} aria-pressed={projectorTheme === "light"}
+                    aria-label={projectorTheme === "light" ? "Voltar à projeção escura" : "Usar projeção clara"}
+                    data-tooltip={projectorTheme === "light" ? "Projeção escura" : "Projeção clara"}
+                    data-testid="projector-theme-toggle"
+                    onClick={() => updateProjectorTheme(projectorTheme === "light" ? "dark" : "light")}>
+                    {projectorTheme === "light" ? <MoonIcon /> : <SunIcon />}
+                  </button>
                   {fullscreenSupported && (
                     <button type="button" className={styles.tool} aria-pressed={fullscreen}
                       aria-label={fullscreen ? "Sair da tela cheia" : "Entrar em tela cheia"}
@@ -797,12 +816,12 @@ export default function ProjectorView() {
         </div>
       )}
 
-      <section ref={stageRef} tabIndex={-1} aria-label="Palco da aula"
+      <section ref={stageRef} tabIndex={-1} aria-label="Palco da sessão"
         className={`${styles.stage} ${showMaterial ? styles.materialFocus : ""} ${showRanking && !showMaterial ? styles.rankingFocus : ""} ${showWordCloud ? styles.wordCloudFocus : ""} ${showPoll ? styles.pollFocus : ""} ${showQuiz ? styles.quizFocus : ""}`}>
         {sessionFinished ? (
           <div className={styles.waiting}>
             <span className={styles.eyebrow}>SESSÃO ENCERRADA</span>
-            <h1>A aula foi finalizada</h1>
+            <h1>A sessão foi encerrada</h1>
             <p>O modo projetor pode ser fechado com segurança.</p>
           </div>
         ) : showMaterial ? (
@@ -814,8 +833,8 @@ export default function ProjectorView() {
           ) : (
             <div className={styles.waiting} role="status" aria-live="polite"
               data-testid="projector-material-unavailable">
-              <span className={styles.eyebrow}>MATERIAL DA AULA</span>
-              <h1>{connection !== "online" ? "Reconectando à aula" :
+              <span className={styles.eyebrow}>MATERIAL DA SESSÃO</span>
+              <h1>{connection !== "online" ? "Reconectando à sessão" :
                 materialLoading ? "Preparando a leitura" : "Material indisponível"}</h1>
               <p>{connection !== "online"
                 ? "O conteúdo permanece oculto até a conexão ser restabelecida."
@@ -827,20 +846,28 @@ export default function ProjectorView() {
           <div className={styles.rankingStage} data-testid="projector-session-ranking">
             <div className={styles.rankingHeading}>
               <div>
-                <span className={styles.eyebrow}>RANKING DA SESSÃO</span>
-                <h1>{rankingState.limit === "TOP_5" ? "Top 5 da aula" : "Classificação da aula"}</h1>
+                <span className={styles.eyebrow}>{teamRanking ? "PLACAR DA SESSÃO" : "RANKING DA SESSÃO"}</span>
+                <h1>{teamRanking ? "Placar por equipes" : rankingState.limit === "TOP_5" ? "Top 5 da sessão" : "Classificação da sessão"}</h1>
                 <p>
-                  {rankingState.anonymized
+                  {teamRanking ? "Pontuação coletiva acumulada nesta sessão." : rankingState.anonymized
                     ? "Identidades reduzidas no modo projetor."
                     : "Pontuação acumulada nas dinâmicas desta sessão."}
                 </p>
               </div>
-              <span className={styles.rankingMeta}>
+              {!teamRanking && <span className={styles.rankingMeta}>
                 {rankingState.scoredParticipantCount} participante(s) pontuado(s)
-              </span>
+              </span>}
             </div>
 
-            {rankingState.entries.length > 0 ? (
+            {teamRanking ? (
+              <ol className={`${styles.rankingList} ${styles.teamRankingList}`}>
+                {publicTeams.map((team,index) => <li key={`${team.name}-${index}`} className={`${styles.rankingRow} ${styles.teamRankingRow}`}>
+                  <strong className={styles.rankingPosition}>#{team.position}</strong>
+                  <span className={styles.teamRankingName}><TeamMark colorKey={team.colorKey} shapeKey={team.shapeKey}/><span>{team.name}</span></span>
+                  <strong className={styles.rankingScore}>{team.score} pts</strong>
+                </li>)}
+              </ol>
+            ) : rankingState.entries.length > 0 ? (
               <ol className={styles.rankingList}>
                 {rankingState.entries.map((entry) => (
                   <li key={`${entry.position}-${entry.displayName}-${entry.score}`} className={styles.rankingRow}>
@@ -879,7 +906,7 @@ export default function ProjectorView() {
           <div className={styles.preparedStage}>
             <div className={styles.preparedHeading}>
               <div>
-                <span className={styles.eyebrow}>ROTEIRO AO VIVO · SLIDE</span>
+                <span className={styles.eyebrow}>ROTEIRO DA ARENA · SLIDE</span>
                 <h1>{preparedStep.title || "Conteúdo da aula"}</h1>
                 {preparedStep.instructions && <p>{preparedStep.instructions}</p>}
               </div>
@@ -904,7 +931,7 @@ export default function ProjectorView() {
           <div className={styles.preparedStage}>
             <div className={styles.preparedHeading}>
               <div>
-                <span className={styles.eyebrow}>ROTEIRO AO VIVO · QUESTÃO</span>
+                <span className={styles.eyebrow}>ROTEIRO DA ARENA · QUESTÃO</span>
                 <h1>{preparedStep.question.statement}</h1>
                 {preparedStep.instructions && <p>{preparedStep.instructions}</p>}
               </div>
@@ -933,7 +960,7 @@ export default function ProjectorView() {
           <div className={styles.quizStage}>
             <div className={styles.quizTop}>
               <div>
-                <span className={styles.eyebrow}>QUIZ AO VIVO</span>
+                <span className={styles.eyebrow}>QUIZ DA ARENA</span>
                 <h1>{quizRound.question.statement}</h1>
               </div>
               <div className={styles.quizMeta}>
@@ -1170,7 +1197,7 @@ export default function ProjectorView() {
           </div>
         ) : (
           <div className={styles.waiting}>
-            <span className={styles.eyebrow}>AULA AO VIVO</span>
+            <span className={styles.eyebrow}>ARENA</span>
             <h1>Aguardando próxima dinâmica</h1>
             <p>Slides, questões, Sorteio, Nuvem, Poll, Buzzer e outras dinâmicas aparecerão aqui quando o professor as colocar no palco.</p>
           </div>

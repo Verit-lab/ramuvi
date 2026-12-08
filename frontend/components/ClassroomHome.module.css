@@ -1,40 +1,39 @@
+.home { display: grid; gap: var(--space-4); min-width: 0; }
+.eyebrow {
+  color: var(--ds-accent-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-bold);
+  letter-spacing: .06em;
+}
 .hero {
   position: relative;
   display: grid;
-  gap: var(--space-6);
-  min-height: 0;
-  padding: var(--space-6);
+  gap: var(--space-4);
+  --home-glyph-size: clamp(5.5rem, 6vw, 7rem);
+  min-height: calc(var(--home-glyph-size) + .5rem);
+  align-content: center;
+  padding: 0;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--classroom-accent, var(--accent)) 40%, var(--ds-border));
-  border-radius: var(--radius-xl);
-  background:
-    linear-gradient(
-      120deg,
-      color-mix(in srgb, var(--classroom-tint, var(--accent)) 12%, var(--ds-surface)) 0%,
-      transparent 58%
-    ),
-    var(--ds-surface);
-  box-shadow: var(--shadow);
+  isolation: isolate;
+  border: 0;
+  background: transparent;
 }
 
-/* Solid identity stripe: the tint alone (about 1.1:1) was nearly invisible. */
-.hero::before {
-  content: "";
+/* MOB23: restore the enlarged decorative symbol without adding a tile or
+   competing with the classroom title and operational controls. */
+.heroGlyph {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--classroom-accent, var(--accent));
-  pointer-events: none;
-}
-
-.watermark {
-  position: absolute;
-  right: var(--space-8);
-  top: var(--space-5);
+  z-index: 0;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: var(--home-glyph-size);
+  height: var(--home-glyph-size);
+  font-size: var(--home-glyph-size);
   color: var(--classroom-accent, var(--accent));
-  opacity: 0.03;
-  font-size: clamp(4.5rem, 7vw, 7.5rem);
-  font-weight: var(--font-black);
+  opacity: .07;
   line-height: 1;
   pointer-events: none;
   user-select: none;
@@ -43,10 +42,11 @@
 .heroHeader {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .identity {
@@ -57,13 +57,13 @@
 .identity h2 {
   margin: var(--page-title-margin);
   max-width: none;
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-display);
   font-size: var(--font-size-page-title);
   line-height: var(--line-tight);
   letter-spacing: var(--tracking-title);
 }
-.headerActions {
-  position: relative;
-  z-index: 2;
+.managementFooter {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -77,32 +77,28 @@
   flex: 0 0 auto;
   min-height: var(--control-md);
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
 }
 
 .sessionPanel {
   position: relative;
-  z-index: 1;
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-6);
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--classroom-accent, var(--accent)) 22%, var(--ds-border));
+  border: 1px solid var(--ds-border-subtle);
   border-radius: var(--radius-lg);
-  background: color-mix(
-    in srgb,
-    var(--classroom-tint, var(--accent)) 4%,
-    var(--ds-surface-inset)
-  );
+  background: var(--ds-surface-raised);
 }
 
 .sessionPanelLive {
-  border-color: color-mix(in srgb, var(--classroom-accent, var(--accent)) 38%, var(--ds-border));
-  background: color-mix(
-    in srgb,
-    var(--classroom-tint, var(--accent)) 7%,
-    var(--ds-surface-inset)
-  );
+  border-color: var(--ds-border);
+  background: var(--ds-surface-inset);
 }
 
 .sessionPanelDisabled {
@@ -121,20 +117,28 @@
   align-items: center;
   gap: var(--space-2);
   width: fit-content;
-  color: var(--classroom-accent, var(--accent));
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-extrabold);
-  letter-spacing: 0.08em;
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0;
+}
+
+/* v0.14 C4.3: estado ao vivo usa o par semântico live (texto e ponto), não danger
+   nem a cor da turma. */
+.sessionKickerLive {
+  color: var(--ds-live);
 }
 
 .liveDot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: var(--radius-pill);
-  background: currentColor;
-  box-shadow: 0 0 0.75rem color-mix(in srgb, currentColor 48%, transparent);
+  background: var(--ds-live);
+  box-shadow: 0 0 0 0.1875rem var(--ds-live-surface);
 }
 
+.sessionHeading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.sessionStatus { color: var(--ds-text-secondary); font-size: var(--font-size-sm); text-align: right; }
 .sessionTitle {
   color: var(--ds-text-primary);
   font-size: var(--font-size-xl);
@@ -162,13 +166,14 @@
   padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  color: #07110d;
-  text-align: left;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  /* Texto sobre o preenchimento de destaque vem do contrato, não de cor fixa. */
+  color: var(--ds-accent-contrast);
+  text-align: center;
+  box-shadow: none;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard),
@@ -181,28 +186,28 @@
   transform: translateY(-1px);
 }
 
-.sessionActionStart {
-  border-color: rgba(102, 255, 184, 0.58);
-  background: var(--accent);
+.sessionAction:focus-visible {
+  outline: var(--focus-width) solid var(--ds-focus);
+  outline-offset: var(--focus-offset);
 }
 
-.sessionActionStart:hover:not(:disabled),
-.sessionActionStart:focus-visible {
-  border-color: rgba(122, 255, 193, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+.sessionActionStart {
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 35%, var(--ds-accent));
+  background: var(--ds-accent);
 }
 
 .sessionActionResume {
-  border-color: rgba(91, 241, 169, 0.58);
-  background: var(--accent);
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 35%, var(--ds-accent));
+  background: var(--ds-accent);
 }
 
+.sessionActionStart:hover:not(:disabled),
+.sessionActionStart:focus-visible,
 .sessionActionResume:hover:not(:disabled),
 .sessionActionResume:focus-visible {
-  border-color: rgba(115, 255, 191, 0.72);
-  background: color-mix(in srgb, var(--accent) 86%, #ffffff);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  border-color: color-mix(in srgb, var(--ds-accent-strong) 55%, var(--ds-accent));
+  background: color-mix(in srgb, var(--ds-accent) 86%, var(--ds-surface));
+  box-shadow: var(--ds-shadow-panel);
 }
 
 .sessionActionDisabled {
@@ -212,22 +217,7 @@
   box-shadow: none;
 }
 
-.sessionActionIcon {
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: rgba(7, 17, 13, 0.12);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-extrabold);
-}
-
-.sessionActionDisabled .sessionActionIcon {
-  background: var(--ds-surface-raised);
-}
-
+.sessionAction > svg { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; }
 .sessionActionContent {
   min-width: 0;
   display: grid;
@@ -246,45 +236,154 @@
   letter-spacing: 0;
 }
 
-.summaryGrid {
+.overview, .summaryGrid { display: grid; gap: 0; min-width: 0; }
+.summaryCard { min-width: 0; }
+.shortcut {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  min-height: 60px;
+  padding: .75rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--ds-border);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: var(--ds-text-primary);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .shortcut:hover { background: var(--ds-surface-subtle); } }
+.shortcut:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.shortcutAction {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: .25rem; color: var(--ds-accent-text); font-size: var(--font-size-sm);
+  font-weight: var(--font-medium); text-align: right;
+  max-width: 9rem;
+}
+.shortcutAction svg { flex: 0 0 auto; }
+.summaryCopy {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
-.summaryCard {
+.summaryCopy > strong {
+  color: var(--ds-text-primary);
+  font-size: var(--font-size-md);
+}
+
+.summaryCopy > small {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.ingressCard {
   display: grid;
-  gap: var(--space-2);
-  min-height: 7.5rem;
-  align-content: center;
-  padding: var(--space-4) var(--space-5);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
   border: 1px solid var(--ds-border);
   border-radius: var(--radius-lg);
   background: var(--ds-surface);
 }
 
-.summaryCard > span {
-  color: var(--ds-text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-bold);
-  letter-spacing: 0.07em;
+.ingressRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.summaryCard > strong {
+.ingressCopy {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.ingressCopy h3, .ingressCopy p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ingressCopy h3 {
+  font-size: var(--font-size-md);
+}
+
+.ingressCopy h3 {
+  font-family: var(--font-family-display);
+}
+
+.ingressStatus {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.ingressMessage {
   color: var(--ds-text-primary);
-  font-size: var(--font-size-2xl);
-  line-height: 1;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-semibold);
 }
 
-.summaryCard > small {
-  color: var(--ds-text-tertiary);
-  font-size: var(--font-size-xs);
+.ingressMessage[data-tone="warning"] {
+  color: var(--ds-warning-text);
+}
+
+.ingressMessage[data-tone="danger"] {
+  color: var(--ds-danger-text);
+}
+
+.ingressDetail {
+  color: var(--ds-text-secondary);
+  font-size: var(--font-size-sm);
   line-height: var(--line-normal);
 }
+
+/* Tons do cartão: faixa lateral discreta, texto mantém o par de alto contraste. */
+.ingressCard[data-tone="info"] {
+  border-left: 4px solid var(--ds-info);
+}
+
+.ingressCard[data-tone="warning"] {
+  border-left: 4px solid var(--ds-warning-text);
+  background: color-mix(in srgb, var(--ds-warning-surface) 45%, var(--ds-surface));
+}
+
+.ingressCard[data-tone="danger"] {
+  border-left: 4px solid var(--ds-danger-text);
+  background: color-mix(in srgb, var(--ds-danger-surface) 45%, var(--ds-surface));
+}
+
+.pendingCount {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--ds-warning-surface);
+  color: var(--ds-warning-text);
+  font-weight: var(--font-semibold);
+}
+
+.ingressActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ingressPending {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--ds-border);
+}
+
 @media (max-width: 820px) {
-  .hero {
-    padding: var(--space-5);
-  }
 
   .sessionPanel {
     grid-template-columns: 1fr;
@@ -300,26 +399,20 @@
 @media (max-width: 640px) {
   .hero {
     gap: var(--space-5);
-    padding: var(--space-4);
+    padding: 0;
   }
 
   .heroHeader {
-    flex-direction: column;
-    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
   }
 
   .identity h2 {
     font-size: var(--font-size-3xl);
   }
 
-  .headerActions { width: 100%; justify-content: flex-start; }
-  .manageButton { align-self: flex-start; }
-
-  .watermark {
-    right: var(--space-4);
-    top: var(--space-4);
-    font-size: 4.5rem;
-  }
+  .managementFooter { width: 100%; }
 
   .sessionPanel {
     padding: var(--space-4);
@@ -329,14 +422,17 @@
     grid-template-columns: 1fr;
   }
 
-  .summaryCard {
-    min-height: 6.5rem;
-  }
+  .ingressActions { width: 100%; }
+  .ingressActions > button { flex: 1 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sessionAction {
     transition: none;
+  }
+  .sessionAction:hover:not(:disabled),
+  .sessionAction:focus-visible {
+    transform: none;
   }
 }
 
@@ -344,10 +440,66 @@
 .internalCode strong{color:var(--ds-text-primary);font-weight:700}
 .internalCode small{font-size:inherit}
 
-/* The classroom hub now spans the workspace; entry actions live in the hero. */
+/* The identity, session and supporting operations are sibling surfaces. */
 .operationsGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .operationsGrid > * { min-width: 0; }
+
+/* Mobile: the workspace is a document, not a card enclosing other cards. */
+@media (max-width: 640px) {
+  .hero { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 16px; }
+  .heroHeader { gap: 8px; }
+  .identity h2 { font-size: clamp(1.3rem, 5.7vw, 1.65rem); line-height: 1.2; overflow-wrap: anywhere; }
+  .hero { --home-glyph-size: 4.5rem; }
+  .heroGlyph { top: .25rem; transform: none; right: .5rem; }
+  .manageButton { width: 100%; flex: 1 1 100%; min-height: 44px; justify-content: center; }
+  .sessionPanel, .sessionPanelLive, .sessionPanelDisabled {
+    gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  }
+  .sessionPanel .sessionCopy { display: none; }
+  .sessionTitle { font-size: clamp(1.05rem, 4.5vw, 1.25rem); overflow-wrap: anywhere; }
+  .internalCode { margin-top: 6px; font-size: .8rem; }
+  .sessionPanelLive .sessionCopy p { display: none; }
+  .sessionAction { min-height: 48px; justify-content: center; gap: 8px; padding: 8px 12px; }
+  .sessionActionContent small { display: none; }
+  .summaryGrid { gap: 0; }
+  .shortcut { min-height: 60px; padding-block: 12px; }
+  .shortcutAction { max-width: 8rem; }
+  .home { gap: 16px; }
+  .ingressCard { border-radius: 0; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; padding: 12px 0; }
+  .ingressCard[data-tone="info"], .ingressCard[data-tone="warning"], .ingressCard[data-tone="danger"] { border-left: 0; background: transparent; }
+}
+
+/* The desktop action lives in contextual navigation; compact keeps the Home footer. */
+@media (min-width:1200px) {
+  .managementFooter { display:none; }
+}
+@media (min-width:641px) and (max-width:1199.98px) {
+  .managementFooter { width:100%; }
+  .managementFooter .manageButton { width:100%; min-height:44px; }
+}
+
+
+/* Home operational regions. Compact layouts retain their existing sequence. */
+.regionHeading { display:none; }
+.sessionIcon { display:none; }
+.sessionText { min-width:0; display:grid; gap:var(--space-2); }
+@media (min-width:1200px) {
+  .hero { min-height: max(5.5rem, var(--home-glyph-size)); }
+  .sessionCopy { display:flex; align-items:center; gap:var(--space-3); }
+  .sessionIcon {
+    flex:none; display:grid; place-items:center; width:2.75rem; height:2.75rem;
+    border-radius:var(--radius-md); background:var(--ds-selected-surface); color:var(--ds-accent-text);
+  }
+  .sessionIcon svg { width:1.5rem; height:1.5rem; }
+  .sessionText { gap:var(--space-1); }
+  .sessionHeading { flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:var(--space-1); }
+  .sessionStatus { text-align:left; }
+  .sessionAction { min-width:12rem; }
+  .overview { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--space-6); align-items:start; }
+  .rankingRegion { border-inline-start:1px solid var(--ds-border-subtle); padding-inline-start:var(--space-5); }
+  .regionHeading { display:block; margin:0 0 var(--space-2); font-size:var(--font-size-xs); font-weight:var(--font-semibold); color:var(--ds-text-secondary); text-transform:uppercase; letter-spacing:.04em; }
+}

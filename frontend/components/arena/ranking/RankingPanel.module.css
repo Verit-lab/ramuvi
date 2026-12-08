@@ -300,3 +300,8 @@
     text-align: left;
   }
 }
+
+.threeModes {grid-template-columns:repeat(3,minmax(0,1fr))}
+.threeModes button {font-size:var(--font-size-sm);padding:.4rem;overflow-wrap:anywhere}
+.teamName {display:flex;align-items:center;gap:.6rem;min-width:0}
+.teamName small {color:var(--ds-text-secondary);font-size:var(--font-size-xs);overflow-wrap:anywhere}

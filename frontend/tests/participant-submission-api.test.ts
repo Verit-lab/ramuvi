@@ -25,3 +25,29 @@ test("student can start one activity through the participant route", async () =>
   const activity = await startParticipantActivity("ABC123", "participant-token", "act-1");
   assert.equal(activity.submissionStatus, "IN_PROGRESS");
 });
+
+test("Arena runner adapter preserves every existing transport operation and scope", async () => {
+  const { arenaActivityRunnerClient } = await import("../lib/activity-runner-client");
+  const calls: Array<{ path: string; method: string; body: unknown }> = [];
+  globalThis.fetch = async (input, init) => {
+    assert.equal(init?.credentials, "omit");
+    assert.equal(new Headers(init?.headers).get("X-Participant-Token"),"opaque");
+    calls.push({path:new URL(String(input)).pathname,method:init?.method??"GET",body:init?.body?JSON.parse(String(init.body)):null});
+    return calls.length===5?new Response(null,{status:204}):Response.json(calls.length===1?[]:{id:"activity"});
+  };
+  const runner=arenaActivityRunnerClient("AB/C","opaque");
+  await runner.list();
+  await runner.start("a");
+  const answer={kind:"QUESTION_RESPONSE" as const,questionId:"q",position:0,content:{value:"resposta"}};
+  await runner.saveItem("a","s","i",answer);
+  await runner.submit("a","s");
+  await runner.recordPaste("a","s","i",12);
+  const base="/api/join/AB%2FC/activities";
+  assert.deepEqual(calls,[
+    {path:base,method:"GET",body:null},
+    {path:base+"/a/start",method:"POST",body:null},
+    {path:base+"/a/submissions/s/items/i",method:"PUT",body:answer},
+    {path:base+"/a/submissions/s/submit",method:"POST",body:null},
+    {path:base+"/a/submissions/s/evidence/paste",method:"POST",body:{itemId:"i",characterCount:12}},
+  ]);
+});

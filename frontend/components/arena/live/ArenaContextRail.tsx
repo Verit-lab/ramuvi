@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import DrawSessionRail from "@/components/arena/selection/DrawSessionRail";
 import type { ParticipantSelectorMode } from "@/components/arena/selection/selection.types";
@@ -212,7 +213,7 @@ export default function ArenaContextRail({
             aria-label="Ampliar QR Code da sessão"
             title="Ampliar QR Code"
           >
-            <img
+            <Image unoptimized loading="eager" width={180} height={180}
               src={joinQrImageUrl(sessionId, publicBaseUrl, joinCode.code, 180)}
               alt={`QR Code da sessão ${joinCode.code}`}
             />

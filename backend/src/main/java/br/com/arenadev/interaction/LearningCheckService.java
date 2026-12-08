@@ -12,6 +12,7 @@ import br.com.arenadev.realtime.SessionRealtimeGateway;
 import br.com.arenadev.session.ClassSession;
 import br.com.arenadev.session.ClassSessionRepository;
 import br.com.arenadev.session.SessionStatus;
+import br.com.arenadev.session.SessionJoinService;
 import br.com.arenadev.shared.ResourceNotFoundException;
 import br.com.arenadev.stage.LiveStageService;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class LearningCheckService {
     private final SessionRealtimeGateway realtimeGateway;
     private final LiveStageService liveStageService;
     private final JsonMapper json;
+    private final SessionJoinService joinService;
 
     public LearningCheckService(
             ClassSessionRepository sessionRepository,
@@ -53,7 +55,8 @@ public class LearningCheckService {
             InteractionResponseService responseService,
             SessionRealtimeGateway realtimeGateway,
             LiveStageService liveStageService,
-            JsonMapper json
+            JsonMapper json,
+            SessionJoinService joinService
     ) {
         this.sessionRepository = sessionRepository;
         this.targetRepository = targetRepository;
@@ -67,6 +70,7 @@ public class LearningCheckService {
         this.realtimeGateway = realtimeGateway;
         this.liveStageService = liveStageService;
         this.json = json;
+        this.joinService = joinService;
     }
 
     @Transactional
@@ -234,7 +238,20 @@ public class LearningCheckService {
             UUID participantId,
             String optionKey
     ) {
+        return saveResponse(runForSession(runId, sessionId), participantId, optionKey);
+    }
+
+    /** Transport boundary: run lock precedes contextual credential validation. */
+    @Transactional
+    public ParticipantStateView submitAuthenticated(UUID sessionId, UUID runId, String token, String optionKey) {
+        joinService.requireCurrentInteractionCredential(sessionId, token);
         InteractionRun run = runForSession(runId, sessionId);
+        UUID participantId = joinService.lockInteractionParticipant(sessionId, token).getId();
+        return saveResponse(run, participantId, optionKey);
+    }
+
+    private ParticipantStateView saveResponse(InteractionRun run, UUID participantId, String optionKey) {
+        UUID runId = run.getId();
         String normalizedKey = requireSubmittedOption(optionKey, run.getDefinition());
         responseService.submit(
                 runId,

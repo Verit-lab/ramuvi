@@ -14,9 +14,9 @@ const VIEWPORTS = [320, 360, 390, 430, 768, 1024, 1440, 1920];
 test("landing: code form opens /join with the typed code, without JavaScript of its own", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/");
-  const form = page.getByRole("form", { name: "Recebeu um código de aula?" });
-  await form.getByLabel("Código da aula").fill("abc123");
-  await form.getByRole("button", { name: "Entrar na aula" }).click();
+  const form = page.getByRole("form", { name: "Recebeu um código de sessão?" });
+  await form.getByLabel("Código da sessão").fill("abc123");
+  await form.getByRole("button", { name: "Participar da sessão" }).click();
   await expect(page).toHaveURL(/\/join\?code=abc123$/);
 });
 
@@ -38,7 +38,9 @@ test("landing with FAQ open: axe WCAG 2.2 AA has no serious or critical findings
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     // FAQ answers are part of the audit too.
-    for (const summary of await page.locator("details summary").all()) await summary.click();
+    for (const summary of await page.locator("main details summary").all()) await summary.click();
+    const menu = page.getByLabel("Menu de navegação");
+    if (await menu.isVisible()) await menu.click();
     await page.addScriptTag({ content: axeSource });
     const results = await page.evaluate(() => (window as unknown as { axe: { run: (context: string, options: object) =>
       Promise<{ violations: Array<{ id: string; impact: string; nodes: Array<{ target: string[] }> }> }> } }).axe
@@ -83,6 +85,8 @@ test("learner login: back link, account-first layout and a single legal line", a
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continuar com Google" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Voltar para a Ramuvi/ })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Página inicial" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: /Sou professor/ })).toHaveAttribute("href", "/teach");
   const legal = page.getByRole("navigation", { name: "Documentos legais" });
   await expect(legal.getByRole("link", { name: "Termos de Uso" })).toHaveAttribute("href", "/termos");
   await expect(legal.getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/privacidade");

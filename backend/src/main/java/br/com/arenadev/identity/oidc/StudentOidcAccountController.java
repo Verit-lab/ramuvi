@@ -32,10 +32,14 @@ public class StudentOidcAccountController {
     private final StudentAccountService accounts;
     private final ClientRegistrationRepository clients;
 
+    private final org.springframework.beans.factory.ObjectProvider<StudentOidcLinkAdapter> linkAdapter;
+
     public StudentOidcAccountController(StudentAccountService accounts,
-                                        ClientRegistrationRepository clients) {
+                                        ClientRegistrationRepository clients,
+                                        org.springframework.beans.factory.ObjectProvider<StudentOidcLinkAdapter> linkAdapter) {
         this.accounts = accounts;
         this.clients = clients;
+        this.linkAdapter = linkAdapter;
     }
 
     @GetMapping("/providers")
@@ -70,8 +74,34 @@ public class StudentOidcAccountController {
                         name, email, emailVerified && email != null, provider));
     }
 
+    /**
+     * I02 read model. canLink is true only when the I01 flow is enabled and the account has an active student.
+     * Removal requires a different active identity with a configured provider; the adapter rechecks both proofs.
+     */
+    @GetMapping("/access-methods")
+    public ResponseEntity<AccessMethodsView> accessMethods(@AuthenticationPrincipal OidcUser principal) {
+        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        String issuer = principal.getIdToken().getClaimAsString("iss");
+        String subject = principal.getIdToken().getClaimAsString("sub");
+        var snapshot = accounts.listAccessMethods(issuer, subject)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var adapter = linkAdapter.getIfAvailable();
+        boolean canLink = adapter != null && adapter.available()
+                && accounts.findActiveVerifiedOidcAccount(issuer, subject)
+                        .map(view -> view.studentId() != null).orElse(false);
+        boolean canRemove = canLink && snapshot.methods().stream().anyMatch(method ->
+                method.active() && !method.current() && adapter.supports(method.provider()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new AccessMethodsView(snapshot.accountId(), snapshot.methods(), canLink, canRemove));
+    }
+
+    public record AccessMethodsView(java.util.UUID accountId, List<StudentAccountService.AccessMethodView> methods,
+                                    boolean canLink, boolean canRemove) { }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest servletRequest) {
+        var adapter = linkAdapter.getIfAvailable();
+        if (adapter != null) adapter.invalidateSession(servletRequest);
         HttpSession session = servletRequest.getSession(false);
         if (session != null) session.invalidate();
         SecurityContextHolder.clearContext();

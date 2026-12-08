@@ -76,7 +76,7 @@ export default function StudentPresentedMaterial({ code, publicationId, anchor, 
   const outline = flattenMaterialOutline(material.outline);
   return <article className={styles.reader} data-testid="student-material-stage" aria-label={material.title}>
     <header className={styles.heading}>
-      <span>Material da aula</span>
+      <span>Material da sessão</span>
       <h2>{material.title}</h2>
     </header>
     <div className={styles.controls}>

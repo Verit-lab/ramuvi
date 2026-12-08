@@ -57,7 +57,7 @@ test("release manifests and version derivation stay aligned", () => {
   const version = backendVersion();
 
   assert.equal(pkg.version, version);
-  assert.match(version, /^0\.13\.7$/);
+  assert.equal(version, "0.14.0");
 
   assert.equal(lock.version, version);
   assert.equal(lock.packages[""]?.version, version);
@@ -248,4 +248,17 @@ test("V86 candidate checks the full predecessor chain and retains operational ap
   assert.match(contract, /V85__live_lesson_material_grants/);
   assert.match(contract, /V86__word_cloud_response_capacity/);
   assert.match(contract, /--check-template/);
+});
+
+test("v0.14 candidate pins V87 and preserves production release gate", () => {
+  const contract = readFileSync(resolve(root, "scripts/release/verify-v0.14.0-contract.sh"), "utf8");
+  const ci = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
+  assert.match(contract, /verify-v0\.13\.7-contract\.sh/);
+  assert.match(contract, /V87__expand_classroom_symbols\.sql/);
+  assert.match(ci, /verify-v0\.14\.0-contract\.sh/);
+  assert.match(gate, /candidata v0\.14 exige homologação operacional/);
+  const acceptance = JSON.parse(readFileSync(resolve(root, "docs/v0.14/RELEASE_ACCEPTANCE_TEMPLATE.json"), "utf8"));
+  assert.equal(acceptance.version, "0.14.0");
+  assert.equal(acceptance.decision, "NO-GO");
+  assert.ok(acceptance.gates.every((entry: {status:string}) => entry.status === "PENDING"));
 });

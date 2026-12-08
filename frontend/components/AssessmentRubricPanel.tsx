@@ -7,12 +7,17 @@ import {
   gradeStructuredAssessment,
   replaceActivityRubric,
   scoreAssessmentCriterion,
+  type ActivityRubric,
   type StructuredAssessment,
 } from "@/lib/assessment-rubric-api";
 import styles from "./AssessmentRubricPanel.module.css";
 import AiAssessmentAssistantPanel from "@/components/AiAssessmentAssistantPanel";
 
 type DraftCriterion = { title: string; description: string; maxPoints: string };
+
+function loadErrorMessage(caught: unknown) {
+  return caught instanceof Error ? caught.message : "Não foi possível carregar a avaliação.";
+}
 
 export default function AssessmentRubricPanel({
   activityId,
@@ -31,33 +36,59 @@ export default function AssessmentRubricPanel({
   ]);
   const [scores, setScores] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  // Starts busy: nothing can be scored or saved before this submission's rubric is loaded.
+  const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
+  // The rubric is applied as soon as it arrives, even if the assessment request then fails,
+  // so an existing rubric is never presented as an empty editor that could overwrite it.
+  function showRubric(rubric: ActivityRubric) {
+    setRubricExists(rubric.criteria.length > 0);
+    if (rubric.criteria.length > 0) {
+      setDraft(rubric.criteria.map((item) => ({
+        title: item.title,
+        description: item.description ?? "",
+        maxPoints: String(item.maxPoints),
+      })));
+    }
+  }
+
+  function showAssessment(next: StructuredAssessment) {
+    setAssessment(next);
+    setScores(Object.fromEntries(next.criteria.map((item) => [item.id, item.awardedPoints == null ? "" : String(item.awardedPoints)])));
+    setComments(Object.fromEntries(next.criteria.map((item) => [item.id, item.teacherComment ?? ""])));
+  }
+
   async function load() {
-    setBusy(true); setError("");
+    setBusy(true); setLoaded(false); setError("");
     try {
-      const rubric = await fetchActivityRubric(activityId);
-      setRubricExists(rubric.criteria.length > 0);
-      if (rubric.criteria.length > 0) {
-        setDraft(rubric.criteria.map((item) => ({
-          title: item.title,
-          description: item.description ?? "",
-          maxPoints: String(item.maxPoints),
-        })));
-      }
-      const next = await fetchStructuredAssessment(activityId, submissionId);
-      setAssessment(next);
-      setScores(Object.fromEntries(next.criteria.map((item) => [item.id, item.awardedPoints == null ? "" : String(item.awardedPoints)])));
-      setComments(Object.fromEntries(next.criteria.map((item) => [item.id, item.teacherComment ?? ""])));
+      showRubric(await fetchActivityRubric(activityId));
+      showAssessment(await fetchStructuredAssessment(activityId, submissionId));
+      setLoaded(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível carregar a avaliação.");
+      setError(loadErrorMessage(caught));
     } finally { setBusy(false); }
   }
 
-  useEffect(() => { void load(); }, [activityId, submissionId]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const rubric = await fetchActivityRubric(activityId);
+        if (!active) return;
+        showRubric(rubric);
+        const next = await fetchStructuredAssessment(activityId, submissionId);
+        if (active) { showAssessment(next); setLoaded(true); }
+      } catch (caught) {
+        if (active) setError(loadErrorMessage(caught));
+      } finally { if (active) setBusy(false); }
+    })();
+    return () => { active = false; };
+  }, [activityId, submissionId]);
 
   async function saveRubric() {
+    if (!loaded || busy) return;
     const criteria = draft.map((item) => ({
       title: item.title.trim(),
       description: item.description.trim() || null,
@@ -111,7 +142,14 @@ export default function AssessmentRubricPanel({
     } finally { setBusy(false); }
   }
 
-  return <section className={styles.shell}>
+  if (!loaded) return <section className={styles.shell} aria-label="Avaliação estruturada">
+    {busy ? <p role="status">Carregando avaliação...</p> : <>
+      <p role="alert">{error || "Avaliação indisponível."}</p>
+      <button type="button" className={styles.button} onClick={() => void load()}>Tentar novamente avaliação</button>
+    </>}
+  </section>;
+
+  return <section className={styles.shell} aria-label="Avaliação estruturada">
     <div className={styles.head}>
       <div><span className="eyebrow accent">{assessment?.questionBased ? "QUESTÕES" : "RUBRICA"}</span><h3>{assessment?.questionBased ? "Pontuação da atividade" : "Avaliação estruturada"}</h3><p>{assessment?.questionBased ? "Questões objetivas são corrigidas automaticamente; pontue apenas as demais. A soma é independente de XP." : "Nota pedagógica separada de XP. Cada critério fica auditável na entrega."}</p></div>
       <div className={styles.total}>{assessment?.criteria.length ? `${assessment.awardedPoints} / ${assessment.maxPoints}` : "—"}</div>

@@ -1,27 +1,66 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { type Notify } from "@/components/ui";
 import { deleteClassroom as deleteClassroomApi, updateClassroom as updateClassroomApi } from "@/lib/classroom-api";
-import { SettingsWorkspace } from "./SettingsWorkspace";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import type { InterfaceSymbolId } from "@/lib/interface-symbols";
+import type { ManagementTab } from "@/lib/teacher-location";
 import { ClassroomJoinLinkPanel } from "./ClassroomJoinLinkPanel";
 import { errorMessage } from "./format";
+import { ClassroomSymbol } from "@/components/ui/ClassroomSymbol";
 import type { ArenaData, Classroom, ClassroomThemeColor, ClassroomThemeIcon } from "@/lib/types";
 import { CLASSROOM_ACCENT_SCOPE_CLASS, CLASSROOM_THEME_COLORS, CLASSROOM_THEME_ICONS, classroomThemePresentation } from "@/lib/classroom-theme";
 
-const SETTINGS_SECTIONS = [
-  { id: "general", label: "Identificação", group: "Geral" },
-  { id: "appearance", label: "Aparência", group: "Geral" },
-  { id: "entry", label: "Primeiro acesso", group: "Geral" },
-  { id: "study", label: "Jornadas dos alunos", group: "Geral" },
-  { id: "status", label: "Status da turma", group: "Administração" },
-  { id: "lifecycle", label: "Arquivamento", group: "Administração" },
-  { id: "danger", label: "Zona de risco", group: "Administração" },
-] as const;
+const SETTINGS_SECTIONS: readonly {id: ManagementTab; label: string; description: string; group: string; icon: InterfaceSymbolId}[] = [
+  { id: "students", label: "Alunos", description: "Matrículas e participantes", group: "Pessoas", icon: "people" },
+  { id: "entry", label: "Ingresso", description: "Convites e solicitações", group: "Pessoas", icon: "entry" },
+  { id: "history", label: "Histórico", description: "Registros de sessões e XP", group: "Acompanhamento", icon: "history" },
+  { id: "identification", label: "Identificação", description: "Nome e código interno", group: "Configurações", icon: "identity" },
+  { id: "appearance", label: "Aparência", description: "Cor e símbolo da turma", group: "Configurações", icon: "appearance" },
+  { id: "study", label: "Espaço de estudo", description: "Disponibilidade das Jornadas", group: "Configurações", icon: "study" },
+  { id: "integrations", label: "Integrações", description: "Plataformas conectadas", group: "Configurações", icon: "integrations" },
+  { id: "administration", label: "Gerenciamento", description: "Status, arquivamento e exclusão", group: "Administração", icon: "settings" },
+];
+type ManagementSection = ManagementTab | "home";
+
+// Wide viewports expose the full document; narrow ones keep routed drill-down.
+const WIDE_MANAGEMENT = "(min-width: 1200px)";
+const sectionAnchor = (id: ManagementTab) => "classroom-settings-" + (
+  id === "identification" ? "general" : id === "administration" ? "status" : id
+);
+function subscribeWide(callback: () => void) {
+  const media = window.matchMedia(WIDE_MANAGEMENT);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const readWide = () => window.matchMedia(WIDE_MANAGEMENT).matches;
+const serverWide = () => false;
+
+
+/** Native button radios also support conventional arrow-key navigation. */
+function navigateAppearanceRadios(event: KeyboardEvent<HTMLDivElement>) {
+  const keys = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End"];
+  if (!keys.includes(event.key)) return;
+  const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  const index = radios.findIndex(radio => radio === event.target);
+  if (index < 0 || !radios.length) return;
+  event.preventDefault();
+  const next = event.key === "Home" ? 0 : event.key === "End" ? radios.length - 1
+    : (index + (event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1) + radios.length) % radios.length;
+  radios[next].focus();
+  radios[next].click();
+}
+
 
 export function ClassroomManagementPage({
   classroom,
   data,
   currentSession,
   initialAction = "general",
+  section = "home",
+  onSectionChange,
+  studentsContent,
+  historyContent,
+  integrationsContent,
   onBack,
   onDeleted,
   notify,
@@ -34,6 +73,11 @@ export function ClassroomManagementPage({
   data: ArenaData;
   currentSession?: ArenaData["sessions"][number];
   initialAction?: "general" | "delete";
+  section?: ManagementSection;
+  onSectionChange: (section: ManagementSection) => void;
+  studentsContent: ReactNode;
+  historyContent: ReactNode;
+  integrationsContent: ReactNode;
   onBack: () => void;
   onDeleted: () => void;
   notify: Notify;
@@ -42,6 +86,10 @@ export function ClassroomManagementPage({
   onShareLinkRevoked: () => void;
   refreshClassroomDomain: (preferredClassroomId?: string) => Promise<void>;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wide = useSyncExternalStore(subscribeWide, readWide, serverWide);
+  const [visibleSection, setVisibleSection] = useState<ManagementTab>("students");
+  const [lastSection, setLastSection] = useState(section);
   const [name, setName] = useState(classroom.name);
   const [code, setCode] = useState(classroom.code);
   const [themeColor, setThemeColor] = useState<ClassroomThemeColor>(classroom.themeColor ?? "emerald");
@@ -51,6 +99,58 @@ export function ClassroomManagementPage({
     initialAction === "delete" ? "delete" : null,
   );
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+
+  const previousFocusSection = useRef<ManagementSection | null>(null);
+  useEffect(() => {
+    const sectionChanged = previousFocusSection.current !== section;
+    previousFocusSection.current = section;
+    const frame = requestAnimationFrame(() => {
+      // A resize is not navigation. Keep an active control in the retained
+      // section instead of moving keyboard focus to its heading.
+      const retained = section !== "home" ? document.getElementById(sectionAnchor(section)) : null;
+      if (!sectionChanged && retained?.contains(document.activeElement)) return;
+      if (wide && section !== "home") {
+        const target = document.getElementById(sectionAnchor(section));
+        target?.scrollIntoView({ block: "start", behavior: "instant" });
+        target?.setAttribute("tabindex", "-1");
+        target?.focus({ preventScroll: true });
+      } else {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        heading.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [section, wide]);
+
+  useEffect(() => {
+    if (!wide) return;
+    let frame = 0;
+    const update = () => {
+      const offset = (document.querySelector(".app-topbar")?.getBoundingClientRect().height ?? 72) + 24;
+      let current: ManagementTab = "students";
+      for (const item of SETTINGS_SECTIONS) {
+        const target = document.getElementById(sectionAnchor(item.id));
+        if (target && target.getBoundingClientRect().top <= offset + 8) current = item.id;
+      }
+      const scroller = document.scrollingElement;
+      if (scroller && scroller.scrollTop > 0 && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 3) current = "administration";
+      setVisibleSection(current);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    const observer = new ResizeObserver(schedule);
+    const content = document.getElementById("classroom-settings-content");
+    if (content) observer.observe(content);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
+  }, [wide]);
+
+  function selectSection(id: ManagementTab) {
+    if (wide && section === id) {
+      document.getElementById(sectionAnchor(id))?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else onSectionChange(id);
+  }
 
   const hasActiveSession = Boolean(
     currentSession && currentSession.status === "ACTIVE" && !currentSession.endedAt,
@@ -66,21 +166,26 @@ export function ClassroomManagementPage({
     || themeIcon !== (classroom.themeIcon ?? "code");
   const appearancePreview = classroomThemePresentation({ ...classroom, themeColor, themeIcon });
 
-  useEffect(() => {
+  const savedIdentity = JSON.stringify([classroom.id, classroom.name, classroom.code, classroom.themeColor, classroom.themeIcon]);
+  const [previousIdentity, setPreviousIdentity] = useState(savedIdentity);
+  if (previousIdentity !== savedIdentity) {
+    setPreviousIdentity(savedIdentity);
     setName(classroom.name);
     setCode(classroom.code);
     setThemeColor(classroom.themeColor ?? "emerald");
     setThemeIcon(classroom.themeIcon ?? "code");
+  }
+  const actionContext = JSON.stringify([classroom.id, initialAction]);
+  const [previousActionContext, setPreviousActionContext] = useState(actionContext);
+  if (previousActionContext !== actionContext) {
+    setPreviousActionContext(actionContext);
     setDeleteConfirmation("");
     setManagementAction(initialAction === "delete" ? "delete" : null);
-  }, [
-    classroom.id,
-    classroom.name,
-    classroom.code,
-    classroom.themeColor,
-    classroom.themeIcon,
-    initialAction,
-  ]);
+  } else if (lastSection !== section && section !== "administration") {
+    setDeleteConfirmation("");
+    setManagementAction(null);
+  }
+  if (lastSection !== section) setLastSection(section);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -181,30 +286,22 @@ export function ClassroomManagementPage({
     }
   }
 
-  return (
-    <div className="classroom-settings-page stack-lg">
-      <header className="classroom-settings-heading">
-        <div>
-          <span className="eyebrow accent">GERENCIAR TURMA</span>
-          <h2>{classroom.name}</h2>
-          <p>Gerencie identidade, acesso dos alunos e ciclo de vida em um só lugar.</p>
-        </div>
-        <div className="classroom-settings-heading-actions">
-          <button className="button ghost" type="button" onClick={backToClassroom}>
-            ← Voltar para a turma
-          </button>
-          <button className="button primary" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
-            {busy ? "Salvando..." : "Salvar alterações"}
-          </button>
-        </div>
-      </header>
+  const saveControl = <button className="button primary management-save" type="button" disabled={busy || !name.trim() || !hasUnsavedChanges} onClick={() => { void save(); }}>
+    {busy ? "Salvando..." : "Salvar alterações"}
+  </button>;
 
-      <SettingsWorkspace sections={SETTINGS_SECTIONS} initialSection={initialAction === "delete" ? "danger" : "general"} sectionPrefix="classroom-settings-"
-        label="Seções das configurações da turma" contentId="classroom-settings-content">
-          <section id="classroom-settings-general" className="classroom-settings-card">
+  function renderSection(target: ManagementTab) {
+    return (
+      target === "students" ? <div id="classroom-settings-students" className="management-data-section stack-lg">{wide && <h3 className="management-section-title">Alunos</h3>}{studentsContent}</div>
+            : target === "history" ? <div id="classroom-settings-history" className="management-data-section stack-lg">{wide && <h3 className="management-section-title">Histórico</h3>}{historyContent}</div>
+            : target === "integrations" ? <section id="classroom-settings-integrations" className="management-data-section stack-lg">
+                <div className="classroom-settings-section-heading"><h3>Integrações</h3><p>Plataformas vinculadas a esta turma. Contas e sincronização são gerenciadas na central de integrações.</p></div>
+                {integrationsContent}
+              </section>
+            : target === "identification" ? <section id="classroom-settings-general" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">GERAL</span>
-              <h3>Identificação</h3>
+              <h3>Dados da turma</h3>
               <p>Defina como a turma é identificada na Ramuvi.</p>
             </div>
 
@@ -220,24 +317,28 @@ export function ClassroomManagementPage({
               </label>
             </div>
           </section>
-
-          <section id="classroom-settings-appearance" className="classroom-settings-card">
-            <div className="classroom-settings-section-heading">
-              <span className="eyebrow accent">APARÊNCIA</span>
-              <h3>Identidade visual da turma</h3>
-              <p>Cor e ícone funcionam como referência contextual sem alterar o tema inteiro da aplicação.</p>
-            </div>
-
+          : target === "appearance" ? <section id="classroom-settings-appearance" className="classroom-settings-card">
+            {wide && <h3 className="management-section-title">Aparência</h3>}
             <div className="classroom-settings-appearance">
+              <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
+                <span className="classroom-appearance-preview-icon" aria-hidden><ClassroomSymbol icon={appearancePreview.icon} size={28} /></span>
+                <div>
+                  <small>Pré-visualização</small>
+                  <strong>{name.trim() || classroom.name}</strong>
+                  {code.trim() && <span>{code.trim()}</span>}
+                </div>
+              </div>
+
               <div className="field">
-                <span>Cor da turma</span>
-                <div className="classroom-color-picker" role="radiogroup" aria-label="Cor da turma">
+                <span className="appearance-field-title">Cor da turma <small>{CLASSROOM_THEME_COLORS.find(option => option.id === themeColor)?.label}</small></span>
+                <div className="classroom-color-picker" role="radiogroup" aria-label="Cor da turma" onKeyDown={navigateAppearanceRadios}>
                   {CLASSROOM_THEME_COLORS.map((option) => (
                     <button
                       key={option.id}
                       type="button"
                       role="radio"
                       aria-checked={themeColor === option.id}
+                      tabIndex={themeColor === option.id ? 0 : -1}
                       aria-label={option.label}
                       title={option.label}
                       className={themeColor === option.id ? "classroom-color-swatch selected" : "classroom-color-swatch"}
@@ -251,47 +352,40 @@ export function ClassroomManagementPage({
               </div>
 
               <div className="field">
-                <span>Ícone da turma</span>
-                <div className="classroom-icon-picker classroom-settings-icon-picker" role="radiogroup" aria-label="Ícone da turma">
+                <span className="appearance-field-title">Símbolo da turma <small>{CLASSROOM_THEME_ICONS.find(option => option.id === themeIcon)?.label}</small></span>
+                <div className="classroom-icon-picker classroom-settings-icon-picker" role="radiogroup" aria-label="Ícone da turma" onKeyDown={navigateAppearanceRadios}>
                   {CLASSROOM_THEME_ICONS.map((option) => (
                     <button
                       key={option.id}
                       type="button"
                       role="radio"
                       aria-checked={themeIcon === option.id}
+                      tabIndex={themeIcon === option.id ? 0 : -1}
                       className={themeIcon === option.id ? "classroom-icon-choice selected" : "classroom-icon-choice"}
                       onClick={() => setThemeIcon(option.id)}
                       title={option.label}
+                      aria-label={option.label}
                     >
-                      <strong>{option.glyph}</strong>
+                      <strong><ClassroomSymbol icon={option.id} size={24} /></strong>
                       <small>{option.label}</small>
+                      {themeIcon === option.id && <span className="appearance-selected-mark"><InterfaceSymbol icon="check" size={12} /></span>}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className={`classroom-appearance-preview classroom-settings-preview ${CLASSROOM_ACCENT_SCOPE_CLASS}`} style={appearancePreview.style}>
-                <span className="classroom-appearance-preview-icon" aria-hidden>{appearancePreview.glyph}</span>
-                <div>
-                  <small>Pré-visualização</small>
-                  <strong>{name.trim() || classroom.name}</strong>
-                  <span>{code.trim() || classroom.code || "Sem código"}</span>
-                </div>
-              </div>
             </div>
           </section>
-
-          <div id="classroom-settings-entry" className="classroom-settings-join">
+          : target === "entry" ? <div id="classroom-settings-entry" className="classroom-settings-join">
             <ClassroomJoinLinkPanel classroomId={classroom.id} classroomActive={classroom.active !== false}
               notify={notify} shareUrl={shareUrl}
               onShareLinkIssued={onShareLinkIssued} onShareLinkRevoked={onShareLinkRevoked} />
           </div>
-
-          <section id="classroom-settings-study" className="classroom-settings-card">
+          : target === "study" ? <section id="classroom-settings-study" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">ESPAÇO DE ESTUDO</span>
               <h3>Jornadas dos alunos</h3>
-              <p>Disponibilize as Jornadas publicadas no espaço de estudo. As aulas ao vivo não são afetadas.</p>
+              <p>Disponibilize as Jornadas publicadas no espaço de estudo. As sessões da Arena não são afetadas.</p>
             </div>
             <button
               className="classroom-study-access"
@@ -308,7 +402,7 @@ export function ClassroomManagementPage({
               <i className={classroom.studentStudyAccessEnabled ? "active" : ""} aria-hidden><b /></i>
             </button>
           </section>
-
+          : <>
           <section id="classroom-settings-status" className="classroom-settings-card">
             <div className="classroom-settings-section-heading">
               <span className="eyebrow accent">STATUS</span>
@@ -356,6 +450,7 @@ export function ClassroomManagementPage({
                 {hasActiveSession ? (
                   <div className="inline-note warning">
                     Há uma sessão em andamento. Encerre-a antes de arquivar a turma.
+                    <button className="button ghost full" type="button" onClick={() => setManagementAction(null)}>Voltar</button>
                   </div>
                 ) : (
                   <>
@@ -436,7 +531,47 @@ export function ClassroomManagementPage({
               </div>
             )}
           </section>
-      </SettingsWorkspace>
+          </>
+    );
+  }
+
+  return (
+    <div className="classroom-settings-page classroom-management-page stack-lg" data-management-section={section} data-management-layout={wide ? "wide" : "compact"}>
+      <header className="management-heading">
+        <button type="button" className="management-back" onClick={section === "home" ? backToClassroom : () => onSectionChange("home")}>
+          <InterfaceSymbol icon="back" /> {section === "home" ? "Voltar para a turma" : "Voltar ao gerenciamento"}
+        </button>
+        <h2 ref={heading} tabIndex={-1}>{wide || section === "home" ? "Gerenciar turma" : SETTINGS_SECTIONS.find(item => item.id === section)?.label}</h2>
+        <p>{classroom.name}</p>
+        {!wide && (section === "identification" || section === "appearance" || hasUnsavedChanges) && saveControl}
+      </header>
+      <div className="management-layout">
+        <aside className="management-sidebar">
+        <nav className="management-navigation" aria-label="Seções das configurações da turma">
+          {[...new Set(SETTINGS_SECTIONS.map(item => item.group))].map(group => (
+            <div className="management-nav-group" key={group}>
+              <p>{group}</p>
+              {SETTINGS_SECTIONS.filter(item => item.group === group).map(item => (
+                <button type="button" key={item.id} aria-label={item.label}
+                  aria-current={wide ? (visibleSection === item.id ? "location" : undefined) : (section === item.id ? "page" : undefined)} aria-controls={wide || section === item.id ? sectionAnchor(item.id) : undefined} onClick={() => selectSection(item.id)}>
+                  <InterfaceSymbol icon={item.icon} />
+                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                  <InterfaceSymbol icon="chevron" size={16} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        {wide && saveControl}
+        </aside>
+        {(wide || section !== "home") && <div className="classroom-settings-main management-main" id="classroom-settings-content">
+          {SETTINGS_SECTIONS.filter(item => wide || item.id === section).map(item => (
+            // Keep the same keyed section across breakpoints: the current
+            // section must retain its input, filters and pending reads.
+            <Fragment key={item.id}>{renderSection(item.id)}</Fragment>
+          ))}
+        </div>}
+      </div>
     </div>
   );
 }

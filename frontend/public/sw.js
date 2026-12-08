@@ -1,7 +1,7 @@
 /* PWA shell only. The backend, student tokens and interaction state are NEVER cached. */
-// v0.12: Ramuvi identity; a new version and prefix invalidate the cached
-// pre-rebranding icons and offline page.
-const VERSION = "v0.13.7-offline-1";
+// v0.14: C4.3 identity (Marco symbol); a new version invalidates the cached
+// pre-C4.3 icons and offline page.
+const VERSION = "v0.14.0-c43-4";
 const CACHE_PREFIX = "ramuvi-";
 // Caches created by releases before the rebranding. Still owned by this app,
 // so they are removed on activation instead of being orphaned.
@@ -50,7 +50,9 @@ self.addEventListener("install", (event) => {
 
 /** Static chunks referenced by the reader HTML, stored cache-first like any /_next/static asset. */
 async function precacheChunks(html) {
-  const chunks = new Set(html.match(/\/_next\/static\/[^"'\s)<>]+/g) || []);
+  // Next Flight hydration serializes quotes as escaped quotes (\\").
+  // The escape backslash is a delimiter, not part of the asset URL.
+  const chunks = new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g) || []);
   const cache = await caches.open(STATIC_CACHE);
   await Promise.all([...chunks].map(async (url) => {
     if (await cache.match(url)) return;
@@ -122,7 +124,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         // Always fetch HTML, never store /join or SSR payloads across releases.
-        const response = await fetch(request);
+        const response = url.pathname === "/" || url.pathname === "/teach" || url.pathname.startsWith("/teach/")
+          ? await fetch(request, { cache: "no-store" })
+          : await fetch(request);
         if (url.pathname === OFFLINE_READER && response.ok) {
           // Keep the offline copy of the (static, data-free) reader on the current build.
           const copy = response.clone();

@@ -62,9 +62,9 @@ class WordCloudSocketHandlerTest {
                 .thenReturn(1);
         when(joinService.markConnected(sessionId, token)).thenReturn(connection);
         when(runtimeSnapshotService.participant(sessionId, participantId)).thenReturn(runtimeSnapshot);
-        when(wordCloudService.submit(
+        when(wordCloudService.submitAuthenticated(
                 sessionId,
-                participantId,
+                token,
                 List.of("Java", "API")
         )).thenReturn(participantState);
 
@@ -85,6 +85,7 @@ class WordCloudSocketHandlerTest {
                 URI.create("ws://localhost/ws/sessions/" + sessionId)
         );
         when(socket.getAttributes()).thenReturn(new HashMap<>());
+        when(socket.isOpen()).thenReturn(true);
 
         handler.afterConnectionEstablished(socket);
         handler.handleTextMessage(
@@ -103,9 +104,9 @@ class WordCloudSocketHandlerTest {
                 )
         );
 
-        verify(wordCloudService).submit(
+        verify(wordCloudService).submitAuthenticated(
                 sessionId,
-                participantId,
+                token,
                 List.of("Java", "API")
         );
         verify(gateway).send(
@@ -114,5 +115,12 @@ class WordCloudSocketHandlerTest {
                 sessionId,
                 participantState
         );
+        // A previously authenticated socket cannot send another command after revocation.
+        when(socket.isOpen()).thenReturn(true);
+        when(joinService.validateParticipantToken(sessionId, token)).thenThrow(new IllegalArgumentException("revoked"));
+        handler.handleTextMessage(socket,new TextMessage("{\"type\":\"WORD_CLOUD_SUBMIT\",\"words\":[\"Java\",\"API\"]}"));
+        verify(wordCloudService,org.mockito.Mockito.times(1)).submitAuthenticated(sessionId,token,List.of("Java","API"));
+        verify(socket).close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION.withReason("Credencial de participante inválida."));
+
     }
 }

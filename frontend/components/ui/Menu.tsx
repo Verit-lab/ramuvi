@@ -9,6 +9,7 @@ import {
   type Ref,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -17,6 +18,7 @@ import styles from "./ui.module.css";
 type TriggerProps = {
   "aria-haspopup": "menu";
   "aria-expanded": boolean;
+  "aria-controls"?: string;
   onClick: MouseEventHandler<HTMLButtonElement>;
   onKeyDown: KeyboardEventHandler<HTMLButtonElement>;
   ref: Ref<HTMLButtonElement>;
@@ -35,7 +37,7 @@ function enabledMenuItems(root: HTMLElement | null): HTMLButtonElement[] {
     root.querySelectorAll<HTMLButtonElement>(
       '[role="menuitem"]:not(:disabled)'
     )
-  );
+  ).filter(item => item.getClientRects().length > 0 && !item.closest("[inert], [hidden]"));
 }
 
 export function Menu({
@@ -48,8 +50,10 @@ export function Menu({
   align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
+  const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const focusOnOpen = useRef<"first" | "last">("first");
 
   function close(returnFocus = false) {
     setOpen(false);
@@ -58,19 +62,10 @@ export function Menu({
     }
   }
 
-  function focusFirst() {
-    queueMicrotask(() => enabledMenuItems(rootRef.current)[0]?.focus());
-  }
-
-  function focusLast() {
-    queueMicrotask(() => {
-      const items = enabledMenuItems(rootRef.current);
-      items.at(-1)?.focus();
-    });
-  }
-
   useEffect(() => {
     if (!open) return;
+    const items = enabledMenuItems(rootRef.current);
+    (focusOnOpen.current === "last" ? items.at(-1) : items[0])?.focus();
 
     const outside = (event: PointerEvent) => {
       if (
@@ -81,56 +76,51 @@ export function Menu({
       }
     };
 
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close(true);
-      }
-    };
-
     window.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape);
-
-    return () => {
-      window.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape);
-    };
+    return () => window.removeEventListener("pointerdown", outside);
   }, [open]);
 
   const triggerProps: TriggerProps = {
     ref: triggerRef,
     "aria-haspopup": "menu",
     "aria-expanded": open,
-    onClick: () => setOpen((value) => !value),
+    "aria-controls": open ? menuId : undefined,
+    onClick: () => { focusOnOpen.current = "first"; setOpen((value) => !value); },
     onKeyDown: (event) => {
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        setOpen(true);
-        focusFirst();
+        focusOnOpen.current = "first";
+        if (open) enabledMenuItems(rootRef.current)[0]?.focus();
+        else setOpen(true);
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
-        setOpen(true);
-        focusLast();
+        focusOnOpen.current = "last";
+        if (open) enabledMenuItems(rootRef.current).at(-1)?.focus();
+        else setOpen(true);
       }
     },
   };
 
   return (
-    <div className={styles.menuRoot} ref={rootRef}>
+    <div className={styles.menuRoot} ref={rootRef}
+      onBlur={event => { if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close(false); }}
+      onKeyDown={event => {
+        if (!open || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
+        // Menu items are outside sequential Tab order. Resume from the trigger.
+        if (event.key === "Tab") close(true);
+      }}>
       {trigger(triggerProps)}
 
       {open && (
         <div
           className={styles.menuPopover}
           role="menu"
+          id={menuId}
           style={align === "start" ? { right: "auto", left: 0 } : undefined}
-          onKeyDown={(event) => {
-            if (event.key === "Tab") {
-              close(false);
-            }
-          }}
+
         >
           <MenuContext.Provider value={{ close }}>
             {children}
@@ -192,6 +182,7 @@ export function MenuItem({
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       disabled={disabled}
       data-testid={testId}
       className={[

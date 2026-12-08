@@ -22,7 +22,7 @@ type Props = {
 /** Visual contract only. Projection belongs to the session header, never a dynamic. */
 export default function DynamicHeader({
   dynamic,
-  category = "DINÂMICA AO VIVO",
+  category,
   title,
   description,
   status,
@@ -46,7 +46,7 @@ export default function DynamicHeader({
           <ArenaGlyph name={dynamic} />
         </span>
         <div className={styles.copy}>
-          <span className={styles.category}>{category}</span>
+          {category && <span className={styles.category}>{category}</span>}
           <h2>{title}</h2>
           {description ? <p>{description}</p> : null}
         </div>

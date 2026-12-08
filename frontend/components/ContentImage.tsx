@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { useNativeReaderDialog } from "@/lib/use-native-reader-dialog";
 import type { AssetResolver } from "@/lib/content-media";
 import styles from "./ContentImage.module.css";
 
@@ -13,19 +14,24 @@ type State = { status: "pending" } | { status: "ready"; url: string } | { status
  * because Markdown places images inside paragraphs; the zoom dialog is portaled to <body>.
  * The image is fetched only near the viewport and only through the reader's resolver.
  */
-export function ContentImage({ assetId, alt, caption, resolve, fallback }: {
+export function ContentImage({ assetId, alt, caption, resolve, fallback, zoomHint }: {
   assetId: string;
   alt: string;
   caption?: string;
   resolve: AssetResolver;
   /** Shown instead of the generic "Imagem indisponível" when the image cannot be produced. */
   fallback?: ReactNode;
+  zoomHint?: string;
 }) {
   const frame = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<State>({ status: "pending" });
   const [visible, setVisible] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [zoom, setZoom] = useState(100);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const element = frame.current;
@@ -60,12 +66,7 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback }: {
     };
   }, [assetId, resolve, visible]);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (zoomOpen && !element.open) element.showModal();
-    if (!zoomOpen && element.open) element.close();
-  }, [zoomOpen]);
+  useNativeReaderDialog(zoomOpen, dialog, trigger, closeButton);
 
   const decorative = alt.trim() === "";
   const label = decorative ? "imagem" : alt;
@@ -75,9 +76,10 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback }: {
       aria-label={caption || (decorative ? undefined : alt)} data-asset-state={state.status}>
       <span className={styles.frame}>
         {state.status === "ready" ? (
-          <button type="button" className={styles.zoomTrigger} onClick={() => setZoomOpen(true)}
+          <button type="button" className={styles.zoomTrigger} ref={trigger} onClick={() => { setZoom(100); setZoomOpen(true); }}
             aria-label={`Ampliar ${label}`}>
             <Image className={styles.image} src={state.url} alt={alt} width={0} height={0} unoptimized />
+            {zoomHint && <span className={styles.zoomHint}>{zoomHint}</span>}
           </button>
         ) : state.status === "error" && fallback ? (
           fallback
@@ -92,12 +94,20 @@ export function ContentImage({ assetId, alt, caption, resolve, fallback }: {
       {caption && <span className={styles.caption}>{caption}</span>}
       {state.status === "ready" && typeof document !== "undefined" && createPortal(
         <dialog ref={dialog} className={styles.dialog} aria-label={caption || label}
-          onClose={() => setZoomOpen(false)}
+          onCancel={(event) => { event.preventDefault(); setZoomOpen(false); }}
+          onClose={(event) => { if (!event.currentTarget.open) setZoomOpen(false); }}
           onClick={(event) => { if (event.target === event.currentTarget) setZoomOpen(false); }}>
           <div className={styles.dialogBody}>
-            <Image className={styles.dialogImage} src={state.url} alt={alt} width={0} height={0} unoptimized />
+            <div className={styles.viewerToolbar} role="group" aria-label="Zoom da imagem">
+              <button type="button" onClick={() => setZoom(value => Math.max(100, value - 50))} disabled={zoom === 100} aria-label="Diminuir zoom">−</button>
+              <button type="button" onClick={() => { setZoom(100); viewport.current?.scrollTo(0, 0); }} aria-label="Ajustar à tela"><span aria-live="polite">{zoom}%</span></button>
+              <button type="button" onClick={() => setZoom(value => Math.min(400, value + 50))} disabled={zoom === 400} aria-label="Aumentar zoom">+</button>
+              <button type="button" ref={closeButton} className={styles.close} onClick={() => setZoomOpen(false)}>Fechar</button>
+            </div>
+            <div ref={viewport} className={styles.viewerViewport} role="region" aria-label="Imagem ampliada com rolagem" tabIndex={0}>
+              <Image className={styles.dialogImage} data-zoom={zoom} style={{ width: zoom === 100 ? "100%" : `${zoom}%` }} src={state.url} alt={alt} width={0} height={0} unoptimized />
+            </div>
             {caption && <p className={styles.dialogCaption}>{caption}</p>}
-            <button type="button" className={styles.close} onClick={() => setZoomOpen(false)} autoFocus>Fechar</button>
           </div>
         </dialog>,
         document.body,

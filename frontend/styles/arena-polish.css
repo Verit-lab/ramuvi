@@ -272,8 +272,8 @@
 
 .score-presets > button:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(88, 243, 167, .28);
-  background: rgba(88, 243, 167, .055);
+  border-color: color-mix(in srgb, var(--ds-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--ds-accent) 5.5%, transparent);
 }
 
 .score-presets > button:disabled {
@@ -621,7 +621,7 @@
   width: 100%;
   min-height: 3rem !important;
   display: grid;
-  grid-template-columns: 2.35rem minmax(0, 1fr) !important;
+  grid-template-columns: minmax(0, 1fr) !important;
   align-items: center;
   gap: .65rem;
   padding: 0 0 .7rem !important;
@@ -633,21 +633,21 @@
   text-align: left;
   cursor: pointer;
 }
-.arena-nav-brand .topbar-brand-mark {
+/* C4.3: complete environment lockup on the wide rail; only the official
+   symbol in compact rail/mobile. Never split Teach into a second label. */
+.arena-nav-brand .arena-brand-lockup {
+  width: 100%;
+  max-width: 12rem;
+  height: auto;
+}
+.arena-nav-brand .arena-brand-symbol {
+  display: none;
   width: 2.35rem;
   height: 2.35rem;
 }
-.arena-nav-brand-copy {
-  display: grid;
-  gap: .12rem;
-}
-.arena-nav-brand-copy strong {
-  font-size: .9rem !important;
-  letter-spacing: .04em;
-}
-.arena-nav-brand-copy small {
-  color: var(--muted);
-  font-size: .68rem;
+@media (max-width: 72rem) {
+  .arena-nav-brand .arena-brand-lockup { display: none; }
+  .arena-nav-brand .arena-brand-symbol { display: block; }
 }
 .arena-nav-professor {
   width: 100%;
@@ -1189,7 +1189,7 @@
   border: 0;
   border-radius: 10px;
   background: var(--accent);
-  color: #03100b;
+  color: var(--ds-accent-contrast);
   font: inherit;
   font-size: .72rem;
   font-weight: 800;
@@ -4441,18 +4441,53 @@ html[data-theme="dark"] [role="dialog"] select:focus {
   white-space: nowrap;
   cursor: pointer;
 }
-.arena-projector-toggle-indicator {
-  flex: 0 0 .5rem;
-  width: .5rem;
-  height: .5rem;
-  background: var(--ds-text-tertiary, var(--muted));
-  border-radius: 50%;
-}
+.arena-projector-toggle-icon { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; }
 .arena-projector-toggle[data-active="true"] {
   border-color: var(--ds-accent, var(--accent));
   color: var(--ds-accent-text);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.arena-projector-toggle[data-active="true"] .arena-projector-toggle-indicator { background: currentColor; }
 .arena-projector-toggle:focus-visible { outline: 3px solid var(--ds-accent, var(--accent)); outline-offset: 2px; }
 .arena-projector-toggle:disabled { opacity: .55; cursor: not-allowed; }
+
+/* I5.2b: supplementary context, not a second groups surface. */
+.arena-team-help {color:var(--muted);font-size:.85rem;line-height:1.5;margin:0}
+
+
+/* I05.4 — only show degraded synchronization, preserve the immersive chrome. */
+.arena-sync-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2); padding:var(--space-3); border-inline-start:2px solid var(--ds-warning-text); background:var(--ds-surface-raised); color:var(--ds-text-primary); min-width:0; overflow-wrap:anywhere; }
+.arena-sync-notice > div { display:grid; flex:1 1 12rem; gap:var(--space-1); min-width:0; }
+.arena-sync-notice small { color:var(--ds-text-secondary); }
+.arena-sync-notice button { min-height:44px; }
+
+.arena-dynamic-workspace[hidden], .arena-quiz-workspace[hidden] { display:none; }
+
+/* I10.1: the window state is not the dynamic state. */
+.arena-projector-toggle-state { display: inline-block; flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--ds-text-secondary); }
+.arena-projector-toggle-state[data-state="active"] { background: var(--ds-success); }
+.arena-projector-toggle-state[data-state="pending"] { background: transparent; border: 2px solid var(--ds-accent-text); }
+.arena-end-session-dialog .modal-footer { gap: .5rem; }
+.arena-end-session-dialog .modal-footer button { min-height: 44px; }
+body > .modal-backdrop:has(.arena-end-session-dialog) { z-index: 13000; }
+
+/* I10.2: Timer is the global pedagogical command, not a second session clock. */
+.arena-timer-shortcut {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 44px; min-width: 44px; padding: .35rem .55rem;
+  border: 1px solid var(--ds-border-control); border-radius: .65rem;
+  background: var(--ds-surface-raised); color: var(--ds-text-primary);
+  font: inherit; font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums;
+  white-space: nowrap; cursor: pointer;
+}
+.arena-timer-shortcut svg { flex-shrink: 0; }
+.arena-timer-shortcut[data-state="RUNNING"], .arena-timer-shortcut[data-state="PAUSED"] {
+  background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface-raised)); color: var(--ds-accent-text);
+}
+.arena-timer-shortcut[data-urgent], .arena-timer-shortcut[data-state="error"] {
+  background: var(--ds-warning-surface); color: var(--ds-warning-text);
+}
+.arena-timer-shortcut:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+.arena-session-elapsed-secondary { opacity: .85; }
+@media (min-width: 48.01rem) {
+  .arena-cockpit-nav .arena-nav-scroll button[aria-label="Timer"] { display: none; }
+}

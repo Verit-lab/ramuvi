@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,7 +9,6 @@ import {
   fetchStudentOidcSession,
   fetchStudentClassrooms,
   acceptClassroomLink,
-  captureJoinLinkFromLocation,
   clearPendingJoinLink,
   ClassroomLinkError,
   fetchOwnJoinRequests,
@@ -25,7 +24,8 @@ import {
   type StudentOidcProvider,
   type StudentOidcSession,
 } from "@/lib/student-oidc-api";
-import RamuviMark from "@/components/brand/RamuviMark";
+import RamuviLockup from "@/components/brand/RamuviLockup";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import LegalLinks from "@/components/legal/LegalLinks";
 import { BRAND, ENTRY_ROUTES } from "@/lib/brand";
 import styles from "./student-account.module.css";
@@ -37,6 +37,7 @@ import { IndividualInviteForm, JoinLinkEntryForm } from "./StudentJoinForms";
 
 type Props = {
   session: StudentOidcSession | null;
+  initialPendingJoinLink: string | null;
   sessionUnavailable: boolean;
   signedOut: boolean;
   sessionError: string;
@@ -63,7 +64,7 @@ const TITLES: Record<StudentAccessView["kind"], string> = {
  * classroom, follow a pending request, or paste a link. Account details, classrooms and
  * preferences live in /learn/conta. This component never grants study access by itself.
  */
-export default function StudentAccountAccess({ session, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
+export default function StudentAccountAccess({ session, initialPendingJoinLink, sessionUnavailable, signedOut, sessionError, oidcError, onBackToStudies, onSessionChange, onJoinedStudy, onLogout }: Props) {
   const router = useRouter();
   const hasDeviceClaim = studyDeviceClaims().length > 0;
   const accountKey = session?.accountId ?? null;
@@ -82,7 +83,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
   }, []);
   const [claimSuccess, setClaimSuccess] = useState("");
   // ADR-0074: a join link is shown for explicit confirmation; never accepted silently.
-  const [pendingLink, setPendingLink] = useState<string | null>(null);
+  // LearnEntry captures the fragment during its asynchronous session check,
+  // outside render. Local confirmation state never writes history during render.
+  const [pendingLink, setPendingLink] = useState<string | null>(initialPendingJoinLink);
   const [linkPreview, setLinkPreview] = useState<ClassroomLinkPreview | null>(null);
   const [linkError, setLinkError] = useState<LinkFailure | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
@@ -123,10 +126,6 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     headingRef.current?.focus();
   }, [view.kind]);
 
-  useEffect(() => {
-    setPendingLink(captureJoinLinkFromLocation());
-  }, []);
-
   // R-25: provider list only matters before sign-in; it is not requested for a session.
   const needsProviders = !session;
   const providersLoading = needsProviders && !providersLoaded;
@@ -150,11 +149,19 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     return () => { active = false; };
   }, [accountKey]);
 
-  useEffect(() => {
-    if (!session || !pendingLink) return;
-    void loadPreview(pendingLink);
-    return invalidatePreview;
-  }, [accountKey, pendingLink, invalidatePreview]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The preview (which reveals the classroom) requires a session and runs once per account and
+  // link, not on every session object refresh. Its "checking" state starts in the same render
+  // that observes a new account/link pair, so the previous preview or error is never shown.
+  const previewKey = accountKey && pendingLink ? `${accountKey}\n${pendingLink}` : null;
+  const [previewStartedFor, setPreviewStartedFor] = useState<string | null>(null);
+  if (previewStartedFor !== previewKey) {
+    setPreviewStartedFor(previewKey);
+    if (previewKey) {
+      setLinkBusy(true);
+      setLinkError(null);
+      setLinkPreview(null);
+    }
+  }
 
   function linkFailure(caught: unknown) {
     setLinkError(caught instanceof ClassroomLinkError
@@ -162,6 +169,40 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
       : { message: "Não foi possível usar o link de ingresso.", retryable: true, kind: "network" });
   }
 
+  function previewLoaded(preview: ClassroomLinkPreview) {
+    setLinkBusy(false);
+    // A verified existing membership is a read-only reentry, not a new enrollment.
+    if (preview.alreadyMember && session?.studentId) {
+      discardLink();
+      onJoinedStudy(session, "");
+      return;
+    }
+    setLinkPreview(preview);
+  }
+
+  function previewFailed(caught: unknown) {
+    setLinkBusy(false);
+    linkFailure(caught);
+    // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
+    if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
+  }
+
+  // Effect callbacks read the current session and parent callbacks without restarting the preview.
+  const onPreviewLoaded = useEffectEvent((preview: ClassroomLinkPreview) => previewLoaded(preview));
+  const onPreviewFailed = useEffectEvent((caught: unknown) => previewFailed(caught));
+
+  useEffect(() => {
+    if (!accountKey || !pendingLink) return;
+    const request = ++previewRequest.current;
+    const isCurrent = () => previewRequest.current === request && accountRef.current === accountKey;
+    void previewClassroomLink(pendingLink).then(
+      (preview) => { if (isCurrent()) onPreviewLoaded(preview); },
+      (caught: unknown) => { if (isCurrent()) onPreviewFailed(caught); },
+    );
+    return invalidatePreview;
+  }, [accountKey, pendingLink, invalidatePreview]);
+
+  /** Explicit retry from the error state (same request rules as the automatic preview). */
   async function loadPreview(token: string) {
     const owner = session?.accountId;
     if (!owner) return;
@@ -172,22 +213,9 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
     setLinkPreview(null);
     try {
       const preview = await previewClassroomLink(token);
-      if (!isCurrent()) return;
-      // A verified existing membership is a read-only reentry, not a new enrollment.
-      if (preview.alreadyMember && session?.studentId) {
-        setLinkBusy(false);
-        discardLink();
-        onJoinedStudy(session, "");
-        return;
-      }
-      setLinkPreview(preview);
+      if (isCurrent()) previewLoaded(preview);
     } catch (caught) {
-      if (!isCurrent()) return;
-      linkFailure(caught);
-      // R-17: an unusable link is not kept for a later retry; the student asks for a new one.
-      if (!(caught instanceof ClassroomLinkError && caught.retryable)) clearPendingJoinLink();
-    } finally {
-      if (isCurrent()) setLinkBusy(false);
+      if (isCurrent()) previewFailed(caught);
     }
   }
 
@@ -288,11 +316,8 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
 
   return (
     <main className={styles.shell}>
-      {!session && <Link href={ENTRY_ROUTES.landing} prefetch={false} className={styles.back}>
-        <span aria-hidden="true">←</span> Voltar para a {BRAND.name}
-      </Link>}
       <section className={styles.card} aria-labelledby="student-login-title" data-view={view.kind}>
-        <p className={styles.brand}><RamuviMark size={28} /><span>{BRAND.learn}</span></p>
+        <p className={styles.brand}>{session ? <RamuviLockup environment="learn" className="login-brand-lockup" /> : <Link href={ENTRY_ROUTES.landing} prefetch={false} className="login-brand-home" aria-label={`Voltar para a ${BRAND.name}`}><RamuviLockup environment="learn" className="login-brand-lockup" /></Link>}</p>
         {session && !linked && view.kind !== "joined" && <ol className={styles.steps} aria-label="Etapas do primeiro acesso">
           <li data-state="done">Conta conectada</li>
           <li data-state={view.kind === "request-pending" ? "waiting" : "current"} aria-current="step">
@@ -381,7 +406,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
           {classrooms && classrooms.length > 0 && <ul className={styles.classroomList} aria-label="Turmas desta conta">
             {classrooms.map((classroom) => <li key={classroom.enrollmentId}><strong>{classroom.classroomName}</strong></li>)}
           </ul>}
-          <Link className={styles.primary} href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link>
+          <Link prefetch={false} className={styles.primary} href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link>
         </section>}
 
         {view.kind === "request-pending" && <section className={styles.step} aria-labelledby="student-login-title">
@@ -398,7 +423,7 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
           {own.autoRefreshing && <p className={styles.inviteHelp}>
             Esta página confere a resposta do professor automaticamente enquanto estiver aberta.
           </p>}
-          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+          {linked && <Link prefetch={false} className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
         </section>}
 
         {view.kind === "join-classroom" && <section className={styles.step} aria-labelledby="student-login-title">
@@ -422,22 +447,23 @@ export default function StudentAccountAccess({ session, sessionUnavailable, sign
               <JoinLinkEntryForm onToken={openPastedLink} />
               <IndividualInviteForm onClaimed={handleClaimed} />
             </>}
-          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+          {linked && <Link prefetch={false} className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
         </section>}
 
         {session && <p className={styles.signedInAs}>
           Conectado{session.displayName ? <> como <strong>{session.displayName}</strong></> : " com sua conta"}.
         </p>}
         <div className={styles.footer}>
-          {session && <Link href="/learn/conta">Gerenciar minha conta</Link>}
-          <Link href={ENTRY_ROUTES.liveJoin}>Entrar em uma aula com código</Link>
-          {!session && hasDeviceClaim && !sessionUnavailable && <Link href="/learn/journeys">Acessar Jornadas com código</Link>}
+          {!session && <Link prefetch={false} href={ENTRY_ROUTES.teach}>Sou professor · Acessar Teach</Link>}
+          {session && <Link prefetch={false} href="/learn/conta">Gerenciar minha conta</Link>}
+          <Link prefetch={false} href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão com código</Link>
+          {!session && hasDeviceClaim && !sessionUnavailable && <Link prefetch={false} href="/learn/journeys">Acessar Jornadas com código</Link>}
           {session && <button type="button" className={styles.linkButton} onClick={() => { void leave(); }} disabled={busy}>
             {busy ? "Encerrando..." : "Sair desta conta"}
           </button>}
         </div>
       </section>
-      <LegalLinks className={styles.legal} />
+      <div className="login-footer">{!session && <Link href={ENTRY_ROUTES.landing} prefetch={false} className="login-home-link"><InterfaceSymbol icon="home" size={16} /> Página inicial</Link>}<LegalLinks className={styles.legal} /></div>
     </main>
   );
 }

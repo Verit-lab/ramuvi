@@ -1,5 +1,6 @@
 package br.com.arenadev.stage;
 
+import br.com.arenadev.shared.InternalFailureLog;
 import br.com.arenadev.activity.ActivityStep;
 import br.com.arenadev.activity.ActivityStepRepository;
 import br.com.arenadev.activity.ActivityStepType;
@@ -537,7 +538,7 @@ public class LiveStageService {
                     try {
                         return json.readValue(raw, StoredState.class);
                     } catch (RuntimeException error) {
-                        log.warn("Unreadable live stage for session {}; showing an idle stage.", sessionId, error);
+                        InternalFailureLog.warn(log, "Unreadable live stage for session " + sessionId + "; showing an idle stage.", error);
                         return StoredState.idle();
                     }
                 })
@@ -581,7 +582,7 @@ public class LiveStageService {
         try {
             return value == null ? LiveStageType.IDLE : LiveStageType.valueOf(value);
         } catch (IllegalArgumentException ignored) {
-            log.warn("Unknown live stage type {}; showing an idle stage.", value);
+            log.warn("Unknown live stage type; showing an idle stage.");
             return LiveStageType.IDLE;
         }
     }

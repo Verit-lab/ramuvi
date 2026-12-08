@@ -51,7 +51,7 @@ async function createFixture(api: APIRequestContext, csrfHeaders: Record<string,
   const classroomName = `Organizar e operacionalizar procedimentos de recepção - 76h · Responsividade ${suffix}`;
 
   const classroomResponse = await api.post("/api/classrooms", {
-    data: { name: classroomName, code: `UX-${suffix.slice(-6)}` },
+    data: { name: classroomName, code: `UX-${suffix.slice(-6)}`, themeColor: "teal", themeIcon: "code" },
     headers: csrfHeaders,
   });
   await expectOk(classroomResponse, "Criação da turma responsiva");
@@ -88,7 +88,7 @@ async function loginAndOpenClassroom(page: Page, classroomName: string) {
   });
   await expectOk(loginResponse, "Login do navegador");
   await page.goto("/teach");
-  await expect(page.getByRole("heading", { name: "Suas turmas" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Turmas", exact: true })).toBeVisible({ timeout: 10_000 });
 
   const card = page.locator("article.overview-class-card").filter({ hasText: classroomName });
   await expect(card).toBeVisible();
@@ -124,14 +124,16 @@ async function assertClassroomGutter(page: Page, view: string) {
       viewport: window.innerWidth,
     };
   });
-  expect(inset.left, `padding à esquerda em ${view}`).toBeGreaterThanOrEqual(15);
-  expect(inset.right, `padding à direita em ${view}`).toBeGreaterThanOrEqual(15);
+  if (inset.viewport >= 1200) {
+    expect(inset.left, `sem margem interna duplicada em ${view}`).toBe(0);
+    expect(inset.right, `sem margem interna duplicada em ${view}`).toBe(0);
+  } else {
+    expect(inset.left, `padding à esquerda em ${view}`).toBeGreaterThanOrEqual(15);
+    expect(inset.right, `padding à direita em ${view}`).toBeGreaterThanOrEqual(15);
+  }
   expect(Math.abs(inset.left - inset.right), `padding simétrico em ${view}`).toBeLessThanOrEqual(1);
   expect(inset.top, `respiro superior em ${view}`).toBeGreaterThanOrEqual(15);
   expect(inset.bottom, `respiro inferior em ${view}`).toBeGreaterThanOrEqual(19);
-  if (inset.viewport >= 1366) {
-    expect(inset.left, `padding desktop em ${view}`).toBeGreaterThanOrEqual(30);
-  }
   if (inset.viewport >= 1920) {
     expect(inset.width, `workspace ampliado em ${view}`).toBeGreaterThan(1700);
     expect(inset.width).toBeLessThanOrEqual(2880);
@@ -140,11 +142,15 @@ async function assertClassroomGutter(page: Page, view: string) {
 
 async function assertHomeLayout(page: Page, viewport: { width: number; height: number }) {
   await assertClassroomGutter(page, `Início ${viewport.width}px`);
-  await expect(page.getByText("INÍCIO DA TURMA", { exact: true })).toBeVisible();
+  await expect(page.getByText("TURMA", { exact: true })).toBeVisible();
   await expect(page.getByTestId("classroom-session-panel")).toBeVisible();
+  expect(await page.getByTestId("classroom-home-hero").evaluate(el => el.nextElementSibling?.getAttribute("data-testid"))).toBe("classroom-session-panel");
   await expect(page.getByTestId("classroom-session-action")).toBeVisible();
   await expect(page.getByTestId("classroom-summary")).toBeVisible();
-  await expect(page.getByTestId("classroom-integration-workspace")).toBeVisible();
+  const integration = page.getByTestId("classroom-integration-workspace");
+  await expect(integration).not.toHaveAttribute("data-state", "loading");
+  if (viewport.width >= 1200 && await integration.getAttribute("data-state") === "empty") await expect(integration).toBeHidden();
+  else await expect(integration).toBeVisible();
 
   const overflow = await page.evaluate(
     () =>
@@ -179,11 +185,17 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
 
   const panel = page.getByTestId("classroom-session-panel");
   const action = page.getByTestId("classroom-session-action");
-  const state = panel.getByText(/Nenhuma sessão em andamento|SESSÃO EM ANDAMENTO/).first();
-  const copy = state.locator("..");
+  const state = panel.getByText(/Sem sessão ativa|SESSÃO EM ANDAMENTO/).first();
+  const copy = state.locator("../..");
   const [copyBox, actionBox] = await Promise.all([copy.boundingBox(), action.boundingBox()]);
-  expect(copyBox).not.toBeNull();
-  expect(actionBox).not.toBeNull();
+  if (viewport.width <= 640) {
+    expect(copyBox).toBeNull();
+    expect(actionBox).not.toBeNull();
+    expect(Math.abs((await panel.boundingBox())!.height-actionBox!.height)).toBeLessThanOrEqual(1);
+  } else {
+    expect(copyBox).not.toBeNull();
+    expect(actionBox).not.toBeNull();
+  }
 
   if (copyBox && actionBox) {
     if (viewport.width <= 820) {
@@ -202,11 +214,7 @@ async function assertHomeLayout(page: Page, viewport: { width: number; height: n
   expect(secondBox).not.toBeNull();
 
   if (firstBox && secondBox) {
-    if (viewport.width <= 640) {
-      expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - 1);
-    } else {
-      expect(Math.abs(firstBox.y - secondBox.y)).toBeLessThanOrEqual(2);
-    }
+    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - 1);
   }
 }
 
@@ -233,11 +241,13 @@ test.describe.serial("Classroom Home responsive contract", () => {
   });
   test.describe("Ingressos sem interferência do service worker da PWA", () => {
     test.use({ serviceWorkers: "block" });
-    test("Home exibe apenas ações de compartilhamento após emissão; QR não persiste após reload", async ({
+    test("Home mantém estado do convite, revisão e compartilhamento sem persistir o segredo", async ({
       page,
     }) => {
       const token = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
       let generated = false;
+      let pendingRequests = 1;
+      const expiresAt = new Date(Date.now() + 7 * 86400_000).toISOString();
       let generatedRequest: { validDays: number; requiresApproval: boolean } | undefined;
       await page.route("**/api/student-account-invitations/capabilities", (route) =>
         route.fulfill({
@@ -254,7 +264,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
             json: {
               token,
               path: `/learn?account=1#ingresso=${token}`,
-              expiresAt: "2026-12-30T12:00:00Z",
+              expiresAt: expiresAt,
               requiresApproval: true,
             },
           });
@@ -264,17 +274,38 @@ test.describe.serial("Classroom Home responsive contract", () => {
           json: {
             active: generated,
             createdAt: generated ? "2026-11-23T12:00:00Z" : null,
-            expiresAt: generated ? "2026-12-30T12:00:00Z" : null,
+            expiresAt: generated ? expiresAt : null,
             expired: false,
             requiresApproval: generated,
             acceptedCount: 0,
             lastAcceptedAt: null,
-            pendingRequests: 0,
+            pendingRequests,
           },
         });
       });
 
+      await page.route(/\/api\/classrooms\/[^/]+\/join-requests$/, (route) =>
+        route.fulfill({ status: 200, json: { requests: pendingRequests ? [{
+          requestId: "pilot-request", reason: "APPROVAL_REQUIRED", displayName: "Aluno de teste",
+          verifiedEmail: null, createdAt: new Date().toISOString(), accountAlreadyLinked: false,
+          emailMatchStudentId: null,
+        }] : [], candidates: [] } }),
+      );
+      await page.route(/\/api\/classrooms\/[^/]+\/join-requests\/pilot-request\/approve$/, (route) => {
+        pendingRequests = 0;
+        return route.fulfill({ status: 200, json: {} });
+      });
       await loginAndOpenClassroom(page, fixture.classroom.name);
+      const ingress = page.getByTestId("classroom-home-ingress");
+      await expect(ingress).toContainText("Nenhum convite ativo");
+      await expect(ingress).toContainText("1 pedido aguardando aprovação");
+      await ingress.getByRole("button", { name: "Analisar pedidos" }).click();
+      const review = page.getByRole("dialog", { name: "Pedidos de ingresso" });
+      await expect(review.getByTestId("join-request-item")).toContainText("Aluno de teste");
+      await review.getByRole("button", { name: "Aprovar como novo: Aluno de teste" }).click();
+      await expect(review).toContainText("Nenhum pedido aguardando");
+      await review.getByRole("button", { name: "Fechar pedidos de ingresso" }).click();
+      await expect(ingress).toContainText("Nenhum pedido aguardando");
       await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await expect(page.getByTestId("classroom-home-hero")).toContainText(
@@ -282,7 +313,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       );
       await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
       await page
         .getByRole("checkbox", { name: "Exigir minha aprovação para alunos novos" })
@@ -303,6 +334,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
       expect(stored.local).not.toContain(token);
       expect(stored.session).not.toContain(token);
 
+      await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
       await page.getByRole("button", { name: /Voltar para a turma/ }).click();
       const share = page.getByTestId("classroom-home-share-actions");
       await expect(share.getByRole("button", { name: "Copiar link" })).toBeVisible();
@@ -312,9 +344,11 @@ test.describe.serial("Classroom Home responsive contract", () => {
       await dialog.getByRole("button", { name: /Fechar qr code de ingresso/i }).click();
       await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
       await page.reload();
+      await expect(page.getByTestId("classroom-home-ingress")).toContainText("O link continua válido para quem já o recebeu");
+      await expect(page.getByTestId("classroom-home-ingress")).not.toContainText(/gere outro|novo link/i);
       await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
       await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
       await expect(page.getByLabel("Novo link (mostrado só agora)")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Mostrar QR Code" })).toHaveCount(0);
 
@@ -413,6 +447,126 @@ test.describe.serial("Classroom Home responsive contract", () => {
     });
   });
 
+  test("H02/H03: preparação da Arena, turma vazia e menu ancorado", async ({ page }) => {
+    test.setTimeout(65_000);
+    const response = await api.post("/api/classrooms", { headers: csrfHeaders, data: { name: "QA Arena vazia " + Date.now(), code: null } });
+    await expectOk(response, "Criar turma vazia");
+    const empty = (await response.json()) as ClassroomView;
+    try {
+      await loginAndOpenClassroom(page, empty.name);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const trigger = page.getByRole("button", { name: "Abrir menu do professor" });
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await expect(menu.getByRole("menuitem", { name: "Configurações" })).toBeVisible();
+        const anchor = (await trigger.boundingBox())!;
+        const panel = (await menu.boundingBox())!;
+        expect(Math.abs(panel.x + panel.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
+        expect(panel.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+        expect(panel.x).toBeGreaterThanOrEqual(0);
+        expect(panel.x + panel.width).toBeLessThanOrEqual(width + 1);
+        // A menu can be geometrically visible but painted underneath another card.
+        for (const item of await menu.getByRole("menuitem").all()) {
+          expect(await item.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }), `menu must receive pointer at ${width}px`).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      }
+      await page.getByTestId("classroom-bottom-nav-arena").click();
+      await expect(page.getByRole("heading", { name: "Abrir nova sessão" })).toBeVisible();
+      await expect(page.getByLabel("Título da sessão")).toBeVisible();
+      await expect(page.getByLabel("Fonte dos desafios")).toBeVisible();
+      await expect(page.getByText("Nenhum aluno ativo nesta turma")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Iniciar sessão" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Marcar todos" })).toHaveCount(0);
+      await expect(page.getByText("Todos pensam")).toBeHidden();
+      await page.getByText("Como funciona a Arena", { exact: true }).click();
+      await expect(page.getByText("Todos pensam")).toBeVisible();
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const geometry = await page.evaluate(() => ({
+          excess: document.documentElement.scrollWidth - innerWidth,
+          offenders: Array.from(document.querySelectorAll("body *")).filter(el => {
+            const r = el.getBoundingClientRect();
+            return r.right > innerWidth + 1 || (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 5);
+          }).slice(0, 25).map(el => ({ tag: el.tagName, class: String(el.className).slice(0,100), right: el.getBoundingClientRect().right, scroll: el.scrollWidth, client: el.clientWidth })),
+        }));
+        expect(geometry.excess, JSON.stringify({width,...geometry})).toBeLessThanOrEqual(1);
+      }
+      await page.getByRole("button", { name: "Gerenciar alunos", exact: true }).click();
+      await expect(page.locator("#classroom-settings-students")).toBeVisible();
+    } finally {
+      await expectOk(await api.delete("/api/classrooms/" + empty.id, { headers: csrfHeaders, data: { confirmationName: empty.name } }), "Remover turma sintética");
+    }
+  });
+
+  test("H02: presença continua controlando a habilitação de iniciar sessão", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    await page.getByTestId("classroom-bottom-nav-arena").click();
+    const start = page.getByRole("button", { name: "Iniciar sessão", exact: true });
+    await expect(start).toBeEnabled();
+    await expect(page.getByText("2/2 presentes")).toBeVisible();
+    await page.getByRole("button", { name: "Limpar", exact: true }).click();
+    await expect(start).toBeDisabled();
+    await expect(page.getByText("Marque ao menos um aluno presente para iniciar a sessão.")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Aluno Responsivo 1/ }).check();
+    await expect(page.getByText("1/2 presentes")).toBeVisible();
+    await expect(start).toBeEnabled();
+    await page.getByRole("button", { name: "Marcar todos" }).click();
+    await expect(page.getByText("2/2 presentes")).toBeVisible();
+    await expect(start).toBeEnabled();
+  });
+
+  test("H06: símbolo decorativo ampliado respeita tema e seção independente", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const hero = page.getByTestId("classroom-home-hero");
+    const glyph = page.getByTestId("classroom-home-glyph");
+    await expect(glyph.locator("svg")).toHaveAttribute("data-classroom-symbol", "code");
+    await expect(glyph).toHaveAttribute("aria-hidden", "true");
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        const appearance = await hero.evaluate(el => {
+          const h = getComputedStyle(el);
+          const glyph = el.querySelector('[data-testid="classroom-home-glyph"]')!;
+          const g = getComputedStyle(glyph);
+          const card = el.getBoundingClientRect();
+          const rect = glyph.getBoundingClientRect();
+          const svg = glyph.querySelector("svg")!.getBoundingClientRect();
+          return { border: h.borderLeftWidth, gradient: h.backgroundImage, stripe: getComputedStyle(el, "::before").content, opacity: Number(g.opacity), width: rect.width, height: rect.height, svgWidth: svg.width, position: g.position, tile: g.backgroundColor, pointer: g.pointerEvents, color: g.color, leftInset: rect.left - card.left, rightInset: card.right - rect.right, fontSize: parseFloat(g.fontSize), topInset: rect.top - card.top, bottomInset: card.bottom - rect.bottom };
+        });
+        expect(appearance.border).toBe("0px");
+        expect(appearance.gradient).toBe("none");
+        expect(appearance.stripe).toBe("none");
+        expect(appearance.opacity).toBeCloseTo(.07, 2);
+        expect(appearance.position).toBe("absolute");
+        expect(appearance.tile).toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.width).toBeGreaterThanOrEqual(width <= 640 ? 72 : 88);
+        expect(appearance.width).toBeLessThanOrEqual(112);
+        expect(appearance.height).toBe(appearance.width);
+        expect(appearance.svgWidth).toBeCloseTo(appearance.width, 1);
+        expect(appearance.leftInset).toBeGreaterThanOrEqual(0);
+        expect(appearance.rightInset).toBeGreaterThanOrEqual(0);
+        expect(appearance.topInset).toBeGreaterThanOrEqual(0);
+        expect(appearance.fontSize).toBeCloseTo(appearance.width, 1);
+        expect(appearance.bottomInset).toBeGreaterThanOrEqual(-1);
+        expect(appearance.pointer).toBe("none");
+        expect(appearance.color).toBe(theme === "light" ? "rgb(15, 118, 110)" : "rgb(45, 212, 191)");
+        await expectInsideViewport(page, "classroom-home-hero", width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        await expect(hero.getByRole("button", { name: "Gerenciar turma" })).toHaveCount(0);
+        if (width < 1200) await expect(page.getByTestId("classroom-management-footer").getByRole("button", { name: "Gerenciar turma" })).toBeVisible();
+        else await expect(page.getByTestId("classroom-nav-manage")).toBeVisible();
+      }
+    }
+  });
+
   test("reloads the idle Home through all target breakpoints and themes without overflow or collisions", async ({
     browser,
   }, testInfo) => {
@@ -430,10 +584,10 @@ test.describe.serial("Classroom Home responsive contract", () => {
         for (const viewport of viewports) {
           await page.setViewportSize(viewport);
           await reopenClassroomAfterReload(page, fixture.classroom.name);
-          await expect(
-            page.getByText("Nenhuma sessão em andamento", { exact: true }),
-          ).toBeVisible();
-          await expect(page.getByRole("button", { name: /Iniciar Arena/ })).toBeVisible();
+          const status = page.getByText("Sem sessão ativa", { exact: true });
+          if (viewport.width <= 640) await expect(status).toBeHidden();
+          else await expect(status).toBeVisible();
+          await expect(page.getByRole("button", { name: /Abrir Arena/ })).toBeVisible();
           await assertHomeLayout(page, viewport);
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 
@@ -453,7 +607,7 @@ test.describe.serial("Classroom Home responsive contract", () => {
     const response = await api.post("/api/sessions", {
       data: {
         classroomId: fixture.classroom.id,
-        title: "Aula ao vivo · Validação responsiva",
+        title: "Sessão da Arena · Validação responsiva",
         presentStudentIds: fixture.studentIds,
       },
       headers: csrfHeaders,
@@ -475,16 +629,18 @@ test.describe.serial("Classroom Home responsive contract", () => {
       ]) {
         await page.setViewportSize(viewport);
         await reopenClassroomAfterReload(page, fixture.classroom.name);
-        await expect(page.getByText("SESSÃO EM ANDAMENTO", { exact: true })).toBeVisible();
-        await expect(page.getByRole("button", { name: /Continuar Arena/ })).toBeVisible();
+        const status = page.getByText("SESSÃO EM ANDAMENTO", { exact: true });
+        if (viewport.width <= 640) await expect(status).toBeHidden();
+        else await expect(status).toBeVisible();
+        await expect(page.getByRole("button", { name: /Retomar sessão/ })).toBeVisible();
         await assertHomeLayout(page, viewport);
       }
 
       await page.setViewportSize({ width: 1366, height: 768 });
       await reopenClassroomAfterReload(page, fixture.classroom.name);
-      await page.getByRole("button", { name: /Continuar Arena/ }).click();
+      await page.getByRole("button", { name: /Retomar sessão/ }).click();
       await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
-      await page.getByRole("button", { name: "Timer", exact: true }).click();
+      await page.getByRole("button", { name: /^Abrir (?:Sincronizando )?Timer(?:$|:| indisponível)/ }).click();
       const timerDialog = page.getByRole("dialog", { name: "Timer" });
       await expect(timerDialog).toBeVisible();
       await expect(timerDialog.getByText("Configuração do timer", { exact: true })).toHaveCount(0);
@@ -546,50 +702,180 @@ test.describe.serial("Classroom Home responsive contract", () => {
     }
   });
 
-  test("iOS: profile aligned right and tabs only scroll horizontally", async ({ browser }, testInfo) => {
-    test.setTimeout(80_000);
+  // MOB07 — < 1024px: abas superiores com 5 destinos, sem rolagem horizontal.
+  test("MOB: mobile profile overlays and flat classroom surface", async ({ page }, testInfo) => {
+    await page.setViewportSize({width:390,height:844});
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const trigger = page.getByRole("button",{name:"Abrir menu do professor"});
+    for (const width of [320,390,430,768,1440]) {
+      await page.setViewportSize({width,height:844});
+      for (const theme of ["light","dark"]) {
+        await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+        await trigger.click();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        for (const item of await menu.getByRole("menuitem").all()) {
+          expect(await item.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}), `${width} ${theme} overlay`).toBe(true);
+        }
+        if(width===390) await page.screenshot({path:testInfo.outputPath(`mobile-menu-${theme}.png`),scale:"css"});
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+        await expect(menu).toHaveCount(0);
+        if(width<=430) {
+          const geometry=await page.getByTestId("classroom-home-hero").evaluate(el=>{
+            const workspace=el.closest(".classroom-workspace")!;
+            const hero=getComputedStyle(el), outer=getComputedStyle(workspace);
+            return {border:hero.borderTopWidth,outerBorder:outer.borderTopWidth,padding:hero.paddingLeft,inset:el.getBoundingClientRect().left,overflow:document.documentElement.scrollWidth-innerWidth};
+          });
+          expect(geometry).toEqual({border:"0px",outerBorder:"0px",padding:"0px",inset:16,overflow:0});
+        }
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:testInfo.outputPath("mobile-home.png"),scale:"css"});
+    await trigger.click();
+    await page.getByRole("menuitem",{name:"Configurações"}).click();
+    await expect(page.getByRole("heading",{name:"Professor e sistema"})).toBeVisible();
+  });
+
+  test("mobile: top nav shows four destinations without horizontal scroll", async ({ browser, browserName }, testInfo) => {
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     try {
       await loginAndOpenClassroom(page, fixture.classroom.name);
-      for (const width of [320, 375, 390, 430]) {
+      const nav = page.getByRole("navigation", { name: "Navegação da turma" });
+      for (const width of [320, 375, 390, 430, 768, 1023]) {
         await page.setViewportSize({ width, height: 844 });
-        for (const tabName of ["Início", "Alunos", "Atividades", "Jornadas"]) {
-          await page.locator(".classroom-section-tab").filter({ hasText: tabName }).click();
+        await expect(nav.locator(".classroom-section-tab").filter({ hasText: "Ranking" })).toBeHidden();
+        await expect(nav.locator(".classroom-section-tab").filter({ hasText: "Histórico" })).toBeHidden();
+        await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeVisible();
+        await expect(page.locator('.topbar-brand svg[aria-label="Ramuvi Teach"]')).toBeVisible();
+        for (const tabName of ["Início", "Atividades", "Jornadas"]) {
+          await nav.getByRole("tab", { name: new RegExp(tabName) }).click();
+          await expect(nav.getByRole("tab", { name: new RegExp(tabName) })).toHaveAttribute("aria-selected", "true");
           const state = await page.evaluate(() => {
-            const nav = document.querySelector<HTMLElement>(".classroom-section-nav")!;
-            const strip = document.querySelector<HTMLElement>(".classroom-section-tabs")!;
-            const selected = document.querySelector<HTMLElement>('.classroom-section-tab[aria-selected="true"]')!;
+            const navEl = document.querySelector<HTMLElement>(".classroom-section-nav")!;
+            const strip = navEl.querySelector<HTMLElement>(".classroom-section-tabs")!;
+            const items = Array.from(navEl.querySelectorAll<HTMLElement>(".classroom-section-tab, .classroom-section-arena"))
+              .filter((item) => getComputedStyle(item).display !== "none");
             const header = document.querySelector<HTMLElement>(".contextual-topbar")!;
             const profile = header.querySelector<HTMLElement>(".topbar-profile")!;
-            const activeBounds = selected.getBoundingClientRect();
-            const stripBounds = strip.getBoundingClientRect();
-            return {
-              navHeight: nav.getBoundingClientRect().height,
-              verticalOverflow: strip.scrollHeight - strip.clientHeight,
-              overflowY: getComputedStyle(strip).overflowY,
-              touchAction: getComputedStyle(strip).touchAction,
-              activeVisible: activeBounds.left >= stripBounds.left - 1 && activeBounds.right <= stripBounds.right + 1,
-              textWrap: getComputedStyle(selected.querySelector("strong")!).whiteSpace,
+            window.scrollTo(0, 0);
+            const navBounds = navEl.getBoundingClientRect();
+            const workspace = document.querySelector<HTMLElement>(".classroom-workspace")!;
+            const firstContent = Array.from(workspace.children).find((child) => !child.classList.contains("classroom-section-nav"))!;
+            const contentTop = firstContent.getBoundingClientRect().top;
+            const result = {
+              position: getComputedStyle(navEl).position,
+              navTop: navBounds.top,
+              navBottom: navBounds.bottom,
+              headerBottom: header.getBoundingClientRect().bottom,
+              contentTop,
+              stripOverflow: strip.scrollWidth - strip.clientWidth,
+              navOverflow: navEl.scrollWidth - navEl.clientWidth,
+              labels: items.map((item) => item.querySelector("strong")!.textContent),
+              items: items.map((item) => {
+                const box = item.getBoundingClientRect();
+                const label = item.querySelector<HTMLElement>("strong")!;
+                return { left: box.left, right: box.right, width: box.width, height: box.height, clipped: label.scrollWidth > label.clientWidth + 1 };
+              }),
               profileGap: header.getBoundingClientRect().right - profile.getBoundingClientRect().right,
               pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
             };
+            window.scrollTo(0, 0);
+            return result;
           });
-          expect(state.navHeight).toBeCloseTo(64, 0);
-          expect(state.verticalOverflow, `tabs have vertical scroll at ${width}px`).toBeLessThanOrEqual(1);
-          expect(state.overflowY).toBe("hidden");
-          expect(state.touchAction).toBe("pan-x");
-          expect(state.activeVisible, `${tabName} clipped at ${width}px`).toBe(true);
-          expect(state.textWrap).toBe("nowrap");
+          expect(state.position).toBe("relative");
+          expect(state.navTop, `nav abaixo do cabeçalho em ${width}px`).toBeGreaterThanOrEqual(state.headerBottom - 1);
+          expect(state.navBottom, `nav antes do conteúdo em ${width}px`).toBeLessThanOrEqual(state.contentTop + 1);
+          expect(state.labels).toEqual(["Início", "Jornadas", "Atividades", "Arena"]);
+          expect(state.stripOverflow, `sem rolagem horizontal em ${width}px`).toBeLessThanOrEqual(1);
+          expect(state.navOverflow).toBeLessThanOrEqual(1);
+          for (const item of state.items) {
+            expect(item.width, `alvo >= 44px em ${width}px`).toBeGreaterThanOrEqual(44);
+            expect(item.height).toBeGreaterThanOrEqual(44);
+            expect(item.left).toBeGreaterThanOrEqual(-1);
+            expect(item.right).toBeLessThanOrEqual(width + 1);
+            expect(item.clipped, `rótulo cortado em ${width}px`).toBe(false);
+          }
+
           expect(state.profileGap, `profile inset at ${width}px`).toBeGreaterThanOrEqual(-1);
-          expect(state.profileGap).toBeLessThanOrEqual(18);
+          expect(state.profileGap, `profile inset at ${width}px / ${tabName}`).toBeLessThanOrEqual(18);
           expect(state.pageOverflow).toBeLessThanOrEqual(1);
           await assertClassroomGutter(page, `${tabName} ${width}px`);
         }
-        await testInfo.attach(`ios-classroom-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+        await testInfo.attach(`mobile-classroom-${width}`, { body: await page.screenshot(), contentType: "image/png" });
       }
+
+      // Foco segue a ordem visual e chega à ação Arena (WebKit não foca botões com Tab por padrão).
+      await page.setViewportSize({ width: 320, height: 700 });
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      if (browserName !== "webkit") {
+        await nav.getByRole("tab", { name: /Início/ }).focus();
+        // Roving tabindex: arrow keys move within the tablist; Tab exits it.
+        await page.keyboard.press("ArrowRight");
+        await expect(nav.getByRole("tab", {name:"Jornadas",exact:true})).toBeFocused();
+        await expect(nav.getByRole("tab", {name:"Início",exact:true})).toHaveAttribute("aria-selected","true");
+        await page.keyboard.press("ArrowLeft");
+        await expect(nav.getByRole("tab", {name:"Início",exact:true})).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeFocused();
+      }
+
+      // Ranking via Início; destino pai marcado e retorno fácil.
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByTestId("classroom-context").getByRole("button", { name: /Ranking da turma/ }).click();
+      await expect(page).toHaveURL(/aba=ranking/);
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveClass(/parent-active/);
+      await expect(nav.getByRole("tab", { name: "Início (Ranking aberto)" })).toBeVisible();
+      await page.getByRole("button", { name: "Voltar para Início" }).click();
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
+
+      // Histórico via Início; deep link + reload preservam o pai.
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByRole("button", {name:"Gerenciar turma",exact:true}).first().click();
+      await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
+      await expect(page).toHaveURL(/aba=historico/);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
+      await expect(nav).toHaveCount(0);
+      await page.goBack();
+      await expect(page.getByRole("navigation",{name:"Seções das configurações da turma"})).toBeVisible();
+      await page.getByRole("button",{name:/Voltar para a turma/}).click();
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
+
+      // Arena abre a view existente, sem iniciar sessão.
+      await nav.getByTestId("classroom-bottom-nav-arena").click();
+      await expect(page).toHaveURL(/tela=arena/);
+      await expect(page.locator(".classroom-section-nav")).toHaveCount(0);
+      await page.goBack();
+      await expect(nav).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test("desktop >= 1024px keeps four destinations and contextual routes", async ({ page }) => {
+    await loginAndOpenClassroom(page, fixture.classroom.name);
+    const nav = page.getByRole("navigation", { name: "Navegação da turma" });
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(nav.getByRole("tab")).toHaveText([/Início/, /Jornadas/, /Atividades/]);
+      await expect(nav.getByTestId("classroom-bottom-nav-arena")).toBeVisible();
+      expect(await nav.evaluate((element) => getComputedStyle(element).position)).not.toBe("fixed");
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByTestId("classroom-context").getByRole("button", { name: /Ranking da turma/ }).click();
+      await expect(page).toHaveURL(/aba=ranking/);
+      await expect(nav.getByRole("tab", { name: /Início/ })).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("button", { name: "Voltar para Início" }).click();
+      await nav.getByRole("tab", { name: /Início/ }).click();
+      await page.getByRole("button", {name:"Gerenciar turma",exact:true}).first().click();
+      await page.getByRole("navigation",{name:"Seções das configurações da turma"}).getByRole("button",{name:"Histórico",exact:true}).click();
+      await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
+      await expect(nav).toHaveCount(0);
+      await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
+      await page.getByRole("button", { name: /Voltar para a turma/ }).click();
     }
   });
 });

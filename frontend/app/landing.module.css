@@ -1,58 +1,45 @@
 /*
  * Ramuvi public landing page.
  *
- * Palette: the candidate brand colours recorded in the Notion identity spec
- * (navy #142B60, petrol #075F60, gold #D4A74B reserved for brand marks) over a
- * cool neutral base. They are scoped to this page (--lp-*) on purpose: the
- * identity is still in validation, so the app-wide tokens in styles/theme.css
- * are not changed. Both themes follow html[data-theme] like the rest of the
- * app. Contrast pairs are checked by e2e/ramuvi-entry-points.spec.ts (axe).
+ * v0.14: the C4.3 identity was accepted on 01/12, so the page-scoped palette
+ * (--lp-*) now points at the app-wide tokens: carbono shell for the Teach card
+ * (it replaces the navy candidate), petróleo accent and the Marco gold reserved
+ * for brand marks. Both themes follow html[data-theme] like the rest of the app.
+ * Contrast pairs are checked by e2e/ramuvi-entry-points.spec.ts (axe).
  */
 
 .page {
-  --lp-canvas: #f4f6f9;
-  --lp-surface: #ffffff;
-  --lp-ink: #0e1a33;
-  --lp-muted: #44526a;
-  --lp-line: #d5dce6;
-  --lp-line-strong: #a9b4c4;
-  --lp-navy: #142b60;
-  --lp-navy-ink: #ffffff;
-  --lp-navy-muted: #c9d3ea;
-  --lp-petrol: #075f60;
-  --lp-petrol-ink: #ffffff;
-  --lp-petrol-hover: #054849;
-  --lp-petrol-text: #075f60;
-  --lp-petrol-tint: #e4efef;
-  --lp-gold: #d4a74b;
-  --lp-focus: #142b60;
+  --lp-canvas: var(--ds-canvas);
+  --lp-surface: var(--ds-surface);
+  --lp-ink: var(--ds-text-primary);
+  --lp-muted: var(--ds-text-secondary);
+  --lp-line: var(--ds-border);
+  --lp-line-strong: var(--ds-border-control);
+  --lp-navy: var(--ds-shell);
+  --lp-navy-ink: var(--ds-on-shell);
+  --lp-navy-muted: var(--ds-on-shell-muted);
+  --lp-petrol: var(--ds-accent);
+  --lp-petrol-ink: var(--ds-accent-contrast);
+  --lp-petrol-hover: var(--ds-accent-strong);
+  --lp-petrol-text: var(--ds-accent-text);
+  --lp-petrol-tint: var(--ds-selected-surface);
+  --lp-gold: var(--ds-marco-mark);
+  --lp-focus: var(--ds-focus);
 
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--lp-canvas);
+  background: radial-gradient(ellipse 58rem 42rem at 85% 0%,
+    color-mix(in srgb, var(--lp-petrol-tint) 42%, var(--lp-canvas)),
+    var(--lp-canvas) 100%);
   color: var(--lp-ink);
   font-size: 1rem;
   line-height: 1.6;
 }
 
+/* Dark: the carbono shell sits one step above the canvas so the Teach card keeps its edge. */
 :global(html[data-theme="dark"]) .page {
-  --lp-canvas: #0a1020;
-  --lp-surface: #10192d;
-  --lp-ink: #eaf0f7;
-  --lp-muted: #a8b5ca;
-  --lp-line: #24314b;
-  --lp-line-strong: #4a5a78;
-  --lp-navy: #1a326f;
-  --lp-navy-ink: #ffffff;
-  --lp-navy-muted: #ccd6ee;
-  --lp-petrol: #7fd4ce;
-  --lp-petrol-ink: #04201f;
-  --lp-petrol-hover: #a6e4df;
-  --lp-petrol-text: #8fdad4;
-  --lp-petrol-tint: #0d2628;
-  --lp-gold: #d4a74b;
-  --lp-focus: #9fd9ff;
+  --lp-navy: #23282b;
 }
 
 .page a {
@@ -95,17 +82,14 @@
 /* Header ---------------------------------------------------------------- */
 
 .header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 10;
-  border-bottom: 1px solid var(--lp-line);
-  background: color-mix(in srgb, var(--lp-canvas) 94%, transparent);
-  backdrop-filter: saturate(1.2) blur(8px);
+  background: transparent;
 }
 .headerInner {
   max-width: 74rem;
   margin: 0 auto;
-  padding: 0.5rem clamp(1rem, 4vw, 2rem);
+  padding: .65rem clamp(1rem, 4vw, 2rem);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -397,92 +381,7 @@
   line-height: 1.55;
 }
 
-/* Environments: two distinct surfaces, not two copies of one card. */
-.environments {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  margin-top: clamp(3.5rem, 8vw, 5.5rem);
-}
-@media (min-width: 52rem) {
-  .environments {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
-}
-.envTeach,
-.envLearn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border-radius: 1.125rem;
-}
-.envTeach {
-  background: var(--lp-navy);
-  color: var(--lp-navy-ink);
-}
-.envLearn {
-  background: var(--lp-petrol-tint);
-  color: var(--lp-ink);
-  border: 1px solid color-mix(in srgb, var(--lp-petrol) 30%, transparent);
-}
-.envRole {
-  margin: 0 0 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 650;
-}
-.envTeach .envRole {
-  color: var(--lp-navy-muted);
-}
-.envLearn .envRole {
-  color: var(--lp-petrol-text);
-}
-.envTeach h3,
-.envLearn h3 {
-  margin: 0;
-  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.25rem);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  font-weight: 760;
-}
-.envLead {
-  margin: 0.75rem 0 0;
-  font-size: 1.0625rem;
-}
-.envTeach .envLead {
-  color: var(--lp-navy-muted);
-}
-.envLearn .envLead {
-  color: var(--lp-muted);
-}
-.envTeach ul,
-.envLearn ul {
-  flex: 1;
-  margin: 1.5rem 0 2rem;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.5rem;
-  width: 100%;
-}
-.envTeach li,
-.envLearn li {
-  padding: 0.5rem 0 0.5rem 1.5rem;
-  position: relative;
-  border-top: 1px solid currentColor;
-  border-top-color: color-mix(in srgb, currentColor 18%, transparent);
-}
-.envTeach li::before,
-.envLearn li::before {
-  content: "";
-  position: absolute;
-  left: 0.125rem;
-  top: 1.05rem;
-  width: 0.625rem;
-  height: 2px;
-  background: currentColor;
-}
+/* Environment access links. */
 .envLink {
   display: inline-flex;
   align-items: center;
@@ -492,24 +391,6 @@
   font-weight: 700;
   text-decoration: none;
 }
-.page .envTeach .envLink {
-  background: var(--lp-navy-ink);
-  color: #142b60;
-}
-.page .envTeach .envLink:hover {
-  background: #e3e9f7;
-}
-.page .envTeach .envLink:focus-visible {
-  outline-color: var(--lp-navy-ink);
-}
-.page .envLearn .envLink {
-  background: var(--lp-petrol);
-  color: var(--lp-petrol-ink);
-}
-.page .envLearn .envLink:hover {
-  background: var(--lp-petrol-hover);
-}
-
 /* Commitments: plain definition list, two columns on wide screens. */
 .commitments {
   padding-top: clamp(3.5rem, 8vw, 5.5rem);
@@ -669,8 +550,8 @@
 }
 
 @media (forced-colors: active) {
-  .envTeach,
-  .envLearn,
+  .storyCardTeach,
+  .storyCardLearn,
   .codeForm {
     border: 1px solid CanvasText;
   }
@@ -872,13 +753,6 @@
   font-size: 1rem;
   line-height: 1.6;
 }
-.environments {
-  margin-top: clamp(3.5rem, 7vw, 5rem);
-}
-.envTeach ul,
-.envLearn ul {
-  margin: 1.5rem 0;
-}
 .envLink {
   gap: 0.5rem;
 }
@@ -895,4 +769,203 @@
   .productStory {
     padding: 0.85rem;
   }
+}
+
+/* The official wordmark scales proportionally; no raster or text approximation. */
+.logoVector { display: block; width: 9rem; max-width: 100%; height: auto; }
+
+/* v0.14 PUB: compact entry, session before demo, one example per environment. */
+.headerInner { flex-wrap: nowrap; }
+.nav { flex-wrap: nowrap; min-width: 0; }
+.nav .navCta { margin-left: 0; }
+.hero { align-items: start; gap: clamp(1.25rem, 3vw, 2.5rem); padding-block: clamp(1.75rem, 5vw, 4rem); }
+.heroCopy { min-width: 0; }
+.heroHint { margin-top: .75rem; }
+/* Keep the session form distinct without making it another framed page section. */
+.quickJoin { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: .9rem 0 0; min-width: 0; border: 0; border-top: 1px solid var(--lp-line); border-radius: 0; background: transparent; }
+.codeRow { min-width: 0; }
+.codeSubmit { flex: 1 1 auto; white-space: normal; }
+.productStory { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.storyTop { margin: 0 0 .75rem; font-size: 1rem; color: var(--lp-ink); }
+.storyCardTeach, .storyCardLearn { padding: clamp(1rem, 2vw, 1.35rem); gap: .55rem; }
+.storyCardTeach h3, .storyCardLearn h3 { font-size: 1.35rem; line-height: 1.2; margin: 0; }
+.storyCardTeach p, .storyCardLearn p { margin: 0; font-size: .9rem; line-height: 1.5; }
+.storyCardTeach p { color: var(--lp-navy-muted); }
+.storyCardLearn p { color: var(--lp-muted); }
+.storySteps { list-style: none; margin: .25rem 0; padding: 0; display: grid; gap: 0; }
+.storySteps li { display: flex; align-items: center; gap: .65rem; padding-block: .45rem; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); font-size: .875rem; }
+.storySteps li span { border: 0; padding: 0; color: var(--lp-navy-muted); font-variant-numeric: tabular-nums; }
+/* Teach and Learn are consecutive stages of a single illustrated experience. */
+.storyCardTeach { border-radius: 1rem 1rem .375rem .375rem; }
+.storyCardLearn { border-radius: .375rem .375rem 1rem 1rem; }
+.storyConnector { min-height: 2.75rem; gap: .5rem; }
+.storyConnector::before, .storyConnector::after {
+  content: ""; flex: 1; max-width: 3.5rem; height: 1px;
+  background: var(--lp-line-strong);
+}
+.storyCaption { margin-top: .65rem; text-align: left; }
+.storyCardTeach .envLink, .storyCardLearn .envLink { min-height: 44px; width: fit-content; padding: 0 .85rem; margin-top: .25rem; font-size: .875rem; }
+.page .storyCardTeach .envLink { background: var(--lp-navy-ink); color: var(--lp-navy); }
+.page .storyCardTeach .envLink:focus-visible { outline-color: var(--lp-navy-ink); }
+.page .storyCardLearn .envLink { background: var(--lp-petrol); color: var(--lp-petrol-ink); }
+.trailPreview { min-width: 0; padding-block: .65rem .25rem; }
+.trailHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+.trailHeader strong { font-size: .875rem; }
+.trailHeader > span { font-size: .75rem; color: var(--lp-muted); }
+/* One shared rhythm instead of separate bordered panels. */
+.flow { padding-top: clamp(1rem, 2.5vw, 2rem); }
+.phases { margin-top: 1.25rem; border-top: 1px solid var(--lp-line); gap: .5rem clamp(1rem, 3vw, 2rem); }
+.phase { padding: .9rem 0; border-bottom: 0; }
+@media (min-width: 52rem) {
+  .phase + .phase { border-left: 0; }
+}
+@media (max-width: 51.99rem) {
+  .phase + .phase { border-top: 1px solid var(--lp-line); }
+}
+.phaseName { margin-bottom: .35rem; font-size: 1.2rem; align-items: center; }
+.phaseIndex { transform: none; }
+.phaseDescription { font-size: .9375rem; }
+.faq { margin-top: clamp(2rem, 5vw, 4rem); padding-top: 0; border-top: 0; gap: 1rem 2rem; }
+.faqItem summary { min-height: 44px; padding: .6rem 0; font-size: .95rem; line-height: 1.45; }
+.footerInner { padding-block: 1rem; gap: .25rem 1rem; font-size: .85rem; }
+.footerNav { gap: 0 .75rem; }
+.main { padding-bottom: clamp(1.75rem, 4vw, 3rem); }
+.page section[id] { scroll-margin-top: 5rem; }
+@media (min-width: 64rem) {
+  .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .heroCopy { grid-column: 1; grid-row: 1; align-self: end; }
+  .quickJoin { grid-column: 1; grid-row: 2; align-self: start; }
+  .productStory { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+@media (max-width: 52rem) {
+  .nav { display: none; }
+  .headerInner { gap: .75rem; }
+  .logo { flex: 0 1 auto; min-width: 0; }
+  .logoVector { width: clamp(7rem, 31vw, 9rem); }
+  .hero { padding-top: clamp(1.25rem, 4vw, 2rem); }
+  .heroTitle { font-size: clamp(2rem, 7.5vw, 3rem); }
+  .heroText { margin-top: .85rem; font-size: 1rem; }
+  .heroActions { margin-top: 1rem; gap: .5rem; }
+  .heroActions a { min-height: 44px; padding-inline: .85rem; font-size: .9rem; }
+  .quickJoin .codeSubmit { flex: 1 1 8rem; padding-inline: .65rem; font-size: .875rem; }
+  .quickJoin .codeInput { flex: 1 1 6rem; width: 0; }
+  .eyebrow { margin-bottom: .6rem; font-size: .75rem; }
+  .sectionLead { margin-top: .5rem; font-size: .95rem; }
+}
+
+/* Public landing only. Shared canvas and margins, no separator or fixed bar. */
+.mobileMenu { display: none; }
+@media (max-width: 52rem) {
+  .mobileMenu { display: block; position: relative; flex-shrink: 0; }
+  .menuTrigger { min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--lp-ink); cursor: pointer; list-style: none; border-radius: .5rem; }
+  .menuTrigger::-webkit-details-marker { display: none; }
+  .menuTrigger::marker { content: ""; }
+  .menuTrigger:focus-visible { outline: 2px solid var(--lp-focus); outline-offset: 2px; }
+  .mobileLinks { position: absolute; inset-inline-end: 0; top: calc(100% + .25rem); width: min(17rem, calc(100vw - 2rem)); background: var(--lp-surface); border: 1px solid var(--lp-line-strong); border-radius: .75rem; padding: .35rem; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / 12%); }
+  .mobileLinks a { min-height: 44px; display: flex; align-items: center; padding: .5rem .75rem; border-radius: .375rem; font-weight: 600; text-decoration: none; }
+  .mobileLinks a:hover { background: var(--lp-petrol-tint); }
+}
+
+/* I08: compact product narrative, native disclosures and canonical iconography. */
+.menuTrigger > svg { grid-area: 1 / 1; transition: opacity .16s ease, transform .16s ease; }
+.menuOpenIcon { opacity: 0; transform: scale(.8); }
+.mobileMenu[open] .menuClosedIcon { opacity: 0; transform: scale(.8); }
+.mobileMenu[open] .menuOpenIcon { opacity: 1; transform: none; }
+.storySteps li { border-bottom: 0; padding-block: .3rem; }
+.storyConnector { min-height: 2.4rem; }
+.storyConnector::before, .storyConnector::after { display: none; }
+.storyConnector > svg { color: var(--lp-petrol-text); flex: none; }
+.storyCardTeach, .storyCardLearn { border-radius: .85rem; }
+.storyCaption { font-size: .75rem; line-height: 1.4; }
+.phase:nth-child(2) .phaseIndex { border-color: var(--lp-ink); box-shadow: none; }
+.phases { border-top: 0; }
+.phaseName { margin-bottom: .25rem; }
+.faqItem summary::after, .faqItem[open] summary::after { content: none; }
+.faqIcon { display: grid; place-items: center; flex: 0 0 24px; color: var(--lp-muted); }
+.faqIcon > svg { grid-area: 1 / 1; transition: opacity .15s ease, transform .15s ease; }
+.faqOpenIcon { opacity: 0; transform: translateY(3px); }
+.faqItem[open] .faqClosedIcon { opacity: 0; transform: translateY(-3px); }
+.faqItem[open] .faqOpenIcon { opacity: 1; transform: none; }
+.faqItem summary:hover { color: var(--lp-petrol-text); }
+.faqItem p { margin-bottom: .9rem; line-height: 1.55; font-size: .9375rem; }
+@media (max-width: 51.99rem) {
+  .hero { gap: 1.25rem; padding-bottom: 1.5rem; }
+  .heroActions > a { flex: 1 1 8rem; justify-content: space-between; }
+  .phases { gap: 0; }
+  .phase, .phase + .phase { position: relative; padding: .5rem 0 .9rem; border: 0; }
+  .phase:not(:last-child)::after { content: ""; position: absolute; top: 2.3rem; bottom: -.35rem; left: .85rem; border-left: 1px solid var(--lp-line-strong); }
+  .phaseDescription { padding-left: 2.5rem; }
+  .faq { margin-top: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menuTrigger > svg, .faqIcon > svg { transition: none; }
+}
+
+/* I08.1 — Marco: compact ascending journey, DOM order follows learning order. */
+.marcoMap {
+  /* I08.2: theme-adaptive illustration; no geometry changes. */
+  --map-surface: color-mix(in srgb, var(--lp-petrol-tint) 60%, var(--lp-surface));
+  --map-ink: var(--lp-ink);
+  --map-accent: var(--lp-petrol);
+  --map-muted: var(--lp-muted);
+  --map-grid: color-mix(in srgb, var(--map-accent) 6.5%, transparent);
+  --map-border: color-mix(in srgb, var(--map-accent) 12%, transparent);
+  --map-halo: color-mix(in srgb, var(--map-accent) 13%, transparent);
+  --map-route-base: var(--map-accent);
+  position: relative;
+  isolation: isolate;
+  margin-top: .65rem;
+  border-radius: .8rem;
+  overflow: hidden;
+  background-color: var(--map-surface);
+  background-image: linear-gradient(90deg, var(--map-grid) 1px, transparent 1px), linear-gradient(var(--map-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--map-ink);
+  border: 1px solid var(--map-border);
+}
+/* Preserve the approved dark palette exactly. */
+:global(html[data-theme="dark"]) .marcoMap {
+  --map-surface: var(--lp-navy);
+  --map-ink: var(--lp-navy-ink);
+  --map-accent: var(--lp-petrol);
+  --map-muted: var(--lp-navy-muted);
+  --map-grid: rgb(185 206 202 / 7%);
+  --map-border: rgb(185 206 202 / 20%);
+  --map-halo: rgb(60 199 191 / 13%);
+  --map-route-base: var(--map-muted);
+}
+.marcoRoute { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.marcoRoute path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.marcoRouteBase { stroke: var(--map-route-base); stroke-opacity: .12; stroke-width: 10; }
+.marcoRouteDone { stroke: var(--map-accent); stroke-width: 3; }
+.marcoRouteFuture { stroke: var(--map-muted); stroke-opacity: .65; stroke-width: 2; stroke-dasharray: 4 6; }
+.marcoSteps { position: relative; display: grid; grid-template-rows: repeat(3, 72px); margin: 0; padding: 0; list-style: none; }
+.marcoStep { position: relative; min-width: 0; --node-x: 14%; --node-size: 34px; }
+.marcoStep[data-state="done"] { grid-row: 3; }
+.marcoStep[data-state="current"] { grid-row: 2; --node-x: 43%; --node-size: 48px; }
+.marcoStep[data-state="locked"] { grid-row: 1; --node-x: 85%; --node-size: 34px; }
+.marcoNode { position: absolute; top: 50%; left: var(--node-x); transform: translate(-50%, -50%); width: var(--node-size); height: var(--node-size); display: grid; place-items: center; border: 1.5px solid var(--map-accent); border-radius: 10px; background: var(--map-surface); color: var(--map-accent); }
+.marcoStep[data-state="done"] .marcoNode { background: #075f60; color: #fff; }
+.marcoStep[data-state="current"] .marcoNode { color: var(--lp-navy-ink); background: #075f60; border-width: 2px; box-shadow: 0 0 0 5px var(--map-halo); --ds-marco-mark: var(--ds-marco); }
+.marcoStep[data-state="locked"] .marcoNode { border-color: var(--map-muted); color: var(--map-muted); }
+.marcoLabel { position: absolute; top: 50%; transform: translateY(-50%); display: grid; gap: .12rem; min-width: 0; left: calc(var(--node-x) + var(--node-size) / 2 + 9px); right: 8px; }
+.marcoLabel strong { font-size: .8rem; line-height: 1.22; overflow-wrap: anywhere; color: var(--map-ink); }
+.marcoLabel small { display: flex; align-items: center; gap: 3px; color: var(--map-muted); font-size: .7rem; line-height: 1.25; }
+.marcoLabel small svg { flex: none; fill: currentColor; }
+.marcoStep[data-state="current"] .marcoLabel small { color: var(--map-accent); }
+.marcoStep[data-state="locked"] .marcoLabel { left: 10px; right: calc(100% - var(--node-x) + var(--node-size) / 2 + 9px); text-align: right; }
+.marcoStep[data-state="locked"] .marcoLabel small { justify-content: flex-end; }
+@media (forced-colors: active) {
+  .marcoMap { border-color: CanvasText; }
+  .marcoNode { border-color: CanvasText; }
+  .marcoRoute path { stroke: CanvasText; }
+}
+
+/* I08.3 — clear actions; retain all approved product illustrations. */
+@media (max-width: 52rem) {
+  .heroActions > a { flex: 1 1 100%; width: 100%; justify-content: center; }
+  .storyCardTeach .envLink, .storyCardLearn .envLink { width: 100%; justify-content: center; }
+  .footerInner { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .footerNav { display: none; }
+  .footerLegal { column-gap: .25rem; font-size: .8125rem; }
 }

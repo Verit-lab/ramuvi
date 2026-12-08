@@ -1,12 +1,13 @@
 "use client";
 
-import ArenaToolDrawer from "@/components/ArenaToolDrawer";
-import { RadioCard } from "@/components/ui";
+import { useEffect, useRef } from "react";
+import { IconButton } from "@/components/ui";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
 import styles from "./DrawSettingsDrawer.module.css";
 import type { ParticipantSelectorMode } from "./selection.types";
 import type { DrawPolicy } from "@/lib/draw-api";
 
-type DrawSettingsDrawerProps = {
+type Props = {
   open: boolean;
   mode: ParticipantSelectorMode;
   busy: boolean;
@@ -17,97 +18,64 @@ type DrawSettingsDrawerProps = {
   onPresentationChange: (mode: ParticipantSelectorMode) => void;
 };
 
-export default function DrawSettingsDrawer({
-  open,
-  mode,
-  busy,
-  policy,
-  policyLocked,
-  onPolicyChange,
-  onClose,
-  onPresentationChange,
-}: DrawSettingsDrawerProps) {
+/** Two settings, no full-screen drawer. Inline on mobile, contextual panel on desktop. */
+export default function DrawSettingsDrawer({ open, mode, busy, policy, policyLocked,
+  onPolicyChange, onClose, onPresentationChange }: Props) {
+  const panel = useRef<HTMLElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const triggers = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-controls="arena-draw-settings"]'));
+    const restoreFocus = () => triggers().find(button => button.getClientRects().length > 0 && !button.disabled)?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && (panel.current?.contains(document.activeElement) || triggers().includes(document.activeElement as HTMLButtonElement))) {
+        event.preventDefault(); close.current(); restoreFocus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (window.matchMedia("(max-width: 48rem)").matches || !(event.target instanceof Node)) return;
+      if (panel.current?.contains(event.target) || triggers().some(trigger => trigger.contains(event.target as Node))) return;
+      close.current();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    panel.current?.focus({ preventScroll: true });
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onPointer); };
+  }, [open]);
+  if (!open) return null;
+
   return (
-    <ArenaToolDrawer
-      open={open}
-      title="Configurações do Sorteio"
-      subtitle="Escolha como chamar participantes e como apresentar o resultado."
-      onClose={onClose}
-    >
-      <div className={styles.panel}>
-        <section className={styles.section}>
-          <span className={styles.label}>CRITÉRIO DE SELEÇÃO</span>
-          <div className={styles.choiceList} role="radiogroup" aria-label="Critério de sorteio">
-            <RadioCard name="draw-policy" value="ROUND_ROBIN_SHUFFLED"
-              checked={policy === "ROUND_ROBIN_SHUFFLED"} disabled={busy || policyLocked}
-              label="Rodada completa (recomendado)"
-              description="Chama todos os presentes antes de repetir alguém. Passar a vez conta como chamado; anular não conta."
-              onChange={() => onPolicyChange("ROUND_ROBIN_SHUFFLED")} />
-            <RadioCard name="draw-policy" value="BALANCED_WEIGHTED"
-              checked={policy === "BALANCED_WEIGHTED"} disabled={busy || policyLocked}
-              label="Balanceado"
-              description="Prioriza quem foi menos chamado, mas pode repetir antes de todos participarem."
-              onChange={() => onPolicyChange("BALANCED_WEIGHTED")} />
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <span className={styles.label}>APRESENTAÇÃO</span>
-          <div
-            className={styles.choiceList}
-            role="radiogroup"
-            aria-label="Apresentação do sorteio"
-          >
-            <RadioCard
-              name="draw-presentation"
-              value="grid-spotlight"
-              checked={mode === "grid-spotlight"}
-              disabled={busy}
-              label="Grid + Spotlight"
-              description="Mostra a turma em cards e destaca apenas o participante sorteado."
-              onChange={() => onPresentationChange("grid-spotlight")}
-            />
-            <RadioCard
-              name="draw-presentation"
-              value="wheel"
-              checked={mode === "wheel"}
-              disabled={busy}
-              label="Roleta"
-              description="Altera somente a apresentação visual, preservando o critério de seleção escolhido."
-              onChange={() => onPresentationChange("wheel")}
-            />
-          </div>
-          <p className={styles.persistenceNote}>
-            A apresentação escolhida fica salva nesta sessão.
-          </p>
-        </section>
-
-        <section className={styles.section}>
-          <span className={styles.label}>REGRAS DA SELEÇÃO</span>
-          <div className={styles.rule}>
-            <span className={styles.ruleIcon} aria-hidden="true">✓</span>
-            <div>
-              <strong>Apenas presentes</strong>
-              <p>Somente alunos marcados como presentes entram no sorteio.</p>
-            </div>
-          </div>
-          <div className={styles.rule}>
-            <span className={styles.ruleIcon} aria-hidden="true">✓</span>
-            <div>
-              <strong>Evita repetição imediata</strong>
-              <p>
-                Rodada completa evita repetição até chamar todos. No balanceado, a última pessoa é excluída da próxima seleção quando possível.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className={`${styles.section} ${styles.explainer}`}>
-          <strong>Seleção não é participação</strong>
-          <p>Após cada sorteio, confirme participação, pontue se necessário, passe a vez ou anule.
-          Grid e Roleta não alteram o critério escolhido.</p>
-        </section>
+    <section ref={panel} id="arena-draw-settings" tabIndex={-1} className={styles.panel}
+      role="region" aria-label="Ajustes do sorteio" aria-busy={busy || undefined}>
+      <div className={styles.heading}>
+        <strong>Ajustes do sorteio</strong>
+        <IconButton label="Fechar ajustes do sorteio" onClick={() => {
+          onClose();
+          Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-controls="arena-draw-settings"]')).find(b => b.getClientRects().length > 0)?.focus({ preventScroll: true });
+        }}><InterfaceSymbol icon="close" size={18}/></IconButton>
       </div>
-    </ArenaToolDrawer>
+      <label className={styles.row}><span>Critério</span>
+        <select className="select" value={policy} disabled={busy || policyLocked}
+          aria-describedby={policyLocked ? "draw-policy-lock" : undefined}
+          onChange={event => onPolicyChange(event.target.value as DrawPolicy)}>
+          <option value="ROUND_ROBIN_SHUFFLED">Rodada completa</option>
+          <option value="BALANCED_WEIGHTED">Balanceado</option>
+        </select>
+      </label>
+      {policyLocked && <small id="draw-policy-lock">Resolva o sorteio atual para alterar o critério.</small>}
+      <label className={styles.row}><span>Apresentação</span>
+        <select className="select" value={mode} disabled={busy}
+          onChange={event => onPresentationChange(event.target.value as ParticipantSelectorMode)}>
+          <option value="grid-spotlight">Grid + Spotlight</option>
+          <option value="wheel">Roleta</option>
+        </select>
+      </label>
+      <details className={styles.help}>
+        <summary>Entenda as regras</summary>
+        <p>Rodada completa chama todos os presentes antes de repetir. Balanceado prioriza quem foi menos chamado e evita repetição imediata quando possível.</p>
+        <p>Passar a vez conta como chamado; anular não conta. Seleção não é participação. A apresentação fica salva na sessão e não altera o critério.</p>
+      </details>
+    </section>
   );
 }

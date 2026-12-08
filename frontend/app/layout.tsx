@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import PwaRuntime from "@/components/PwaRuntime";
 import { BRAND } from "@/lib/brand";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme-preference";
 // Public routes load only tokens and the accessibility foundation.
 import "../styles/public-base.css";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   description: BRAND.description,
   applicationName: BRAND.name,
   manifest: "/manifest.webmanifest",
-  // v0.12: icons repeat the in-app Ramuvi mark (accent square, dark "R").
+  // C4.3: official Marco symbol, optimized for small app icons.
   icons: {
     icon: [
       { url: "/icons/ramuvi.svg", type: "image/svg+xml" },
@@ -33,8 +34,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#08100e" },
-    { media: "(prefers-color-scheme: light)", color: "#e9eeeb" },
+    { media: "(prefers-color-scheme: dark)", color: "#111314" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f4ef" },
   ],
 };
 
@@ -44,7 +45,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=localStorage.getItem('arena-dev-theme')||'system';var l=window.matchMedia('(prefers-color-scheme: light)').matches;var r=p==='system'?(l?'light':'dark'):p;document.documentElement.dataset.theme=r;document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=r;}catch(e){document.documentElement.dataset.theme='dark';}})();`,
+            // Sets dataset.theme from 'arena-dev-theme'; system = light unless the OS prefers dark.
+            __html: THEME_BOOT_SCRIPT,
           }}
         />
         <PwaRuntime />

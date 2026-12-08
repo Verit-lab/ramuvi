@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ramuvi · Lousa | Piloto</title>
+<style>
+:root{color-scheme:light;--bg:#f5f4ef;--panel:#fff;--ink:#171a1c;--muted:#596568;--line:#d8dcd8;--accent:#075f60;--on-accent:#fff;--focus:#205de0;--board:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#171a1c;--panel:#23282b;--ink:#f5f4ef;--muted:#b7c4c7;--line:#414c50;--accent:#3cc7bf;--on-accent:#171a1c;--focus:#8ab0ff;--board:#fff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}header,main{max-width:1400px;margin:auto;padding:16px clamp(12px,3vw,36px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}h1{font-size:clamp(20px,3vw,28px);margin:0;letter-spacing:-.04em}h2{font-size:18px;margin:0 0 8px}p{margin:0}.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}.hint{color:var(--muted);font-size:14px}.brand{display:flex;align-items:center;gap:10px}.mark{height:34px;width:34px;border:3px solid var(--accent);border-radius:9px;display:grid;place-items:center;font-weight:800;color:var(--accent)}button,input,select,a.action{font:inherit}button,a.action{border:1px solid var(--line);border-radius:8px;min-height:44px;padding:9px 12px;background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}button[aria-pressed=true],a.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,svg:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button:hover:not(:disabled),a.action:hover{border-color:var(--accent)}.tools,.options,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolbar{display:grid;gap:12px;margin:12px 0}.workspace{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:clamp(6px,1.5vw,16px)}.paper{background:var(--board);border:1px solid #d7dedb;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative}.paper svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}.paper svg[data-readonly=true]{touch-action:pan-y pinch-zoom;user-select:auto}.paper svg[data-readonly=false]{cursor:crosshair}#text-entry{width:min(100%,340px);min-height:44px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}select{min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}.swatch{width:44px;height:44px;padding:0}.swatch span{width:20px;height:20px;border:1px solid #8a9996;border-radius:50%}.swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px;background:var(--panel)}.footer{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center;margin-top:12px}.status{font-size:13px;color:var(--muted)}.notes{margin-top:20px;display:grid;gap:8px}.notes textarea{font:inherit;width:100%;min-height:90px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}.notes p{white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}.warning{padding:10px 12px;background:var(--panel);border-left:3px solid #a87a1e;border-radius:4px;margin:8px 0;font-size:14px}.reader .teacher-only{display:none!important}@media(max-width:480px){.tools button{flex:1 1 auto}.actions{width:100%}.actions a,.actions button{flex:1}.paper{border-radius:3px}.workspace{padding:6px}header,main{padding:12px}.footer{align-items:start}.hint{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="mark" aria-hidden="true">r.</div><div><div class="eyebrow">Ramuvi / Arena · piloto</div><h1>Lousa</h1></div></div><div class="actions teacher-only"><a id="student-link" class="action" target="_blank" rel="noopener">Visualização do aluno</a><a id="projector-link" class="action primary" target="_blank" rel="noopener">Projetor</a></div><p id="role" class="hint"></p></header>
+<main>
+<p class="warning">Protótipo local de um único editor. A transmissão funciona apenas entre abas da mesma origem e do mesmo navegador; não há autenticação, servidor ou publicação real na Biblioteca.</p>
+<section class="toolbar teacher-only" aria-label="Ferramentas da lousa">
+<div class="tools" role="group" aria-label="Ferramenta">
+<button data-tool="pen" aria-pressed="true">Caneta</button><button data-tool="marker" aria-pressed="false">Marca-texto</button><button data-tool="line" aria-pressed="false">Linha</button><button data-tool="arrow" aria-pressed="false">Seta</button><button data-tool="rect" aria-pressed="false">Retângulo</button><button data-tool="ellipse" aria-pressed="false">Elipse</button><button data-tool="text" aria-pressed="false">Texto</button><button data-tool="erase" aria-pressed="false">Borracha</button>
+</div><div class="options">
+<span class="hint">Cor</span><div class="tools" role="group" aria-label="Cor"><button class="swatch" data-color="#171a1c" aria-label="Carbono" aria-pressed="true"><span style="background:#171a1c"></span></button><button class="swatch" data-color="#075f60" aria-label="Petróleo" aria-pressed="false"><span style="background:#075f60"></span></button><button class="swatch" data-color="#205de0" aria-label="Azul" aria-pressed="false"><span style="background:#205de0"></span></button><button class="swatch" data-color="#a87a1e" aria-label="Ouro" aria-pressed="false"><span style="background:#a87a1e"></span></button><button class="swatch" data-color="#a22938" aria-label="Vermelho" aria-pressed="false"><span style="background:#a22938"></span></button></div>
+<label for="size" class="hint">Traço</label><select id="size"><option value="3">Fino</option><option value="6" selected>Médio</option><option value="12">Grosso</option></select>
+<input id="text-entry" type="text" maxlength="140" placeholder="Digite o texto e toque na lousa" aria-label="Texto para inserir" hidden>
+</div></section>
+<section class="workspace" aria-label="Área de desenho">
+<div class="paper"><svg id="board" viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lousa digital. Descrição textual disponível abaixo." data-readonly="false">
+<defs><pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#bac9c5"/></pattern></defs>
+<rect width="1200" height="675" fill="#fff"/><rect width="1200" height="675" fill="url(#dots)"/><g id="objects"></g><g id="draft" pointer-events="none"></g>
+</svg></div>
+<div class="footer"><p class="status" id="status" role="status" aria-live="polite">Lousa vazia.</p><div class="actions teacher-only"><button id="undo" disabled>Desfazer</button><button id="redo" disabled>Refazer</button><button id="clear" disabled>Limpar</button><button id="export">Exportar SVG</button></div></div>
+</section>
+<section class="notes"><h2>Descrição e anotações</h2><p class="hint teacher-only">Descreva os diagramas ou registre a explicação para quem não consegue visualizar o desenho.</p><textarea id="notes-input" class="teacher-only" maxlength="4000" aria-label="Descrição textual da lousa" placeholder="Escreva aqui a explicação..."></textarea><p id="notes-reader" hidden></p></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), svg=$('board'), NS='http://www.w3.org/2000/svg';
+const params=new URLSearchParams(location.search), role=params.get('view'), readonly=role==='student'||role==='projector';
+const room=params.get('room')||crypto.randomUUID();
+const stateUrl=mode=>{const u=new URL(location.href);u.searchParams.set('room',room);u.searchParams.set('view',mode);return u.href};
+if(!readonly){$('student-link').href=stateUrl('student');$('projector-link').href=stateUrl('projector')}
+document.body.classList.toggle('reader',readonly);svg.dataset.readonly=String(readonly);
+$('role').textContent=readonly?(role==='projector'?'Projetor · somente leitura':'Aluno · somente leitura'):'Professor · edição local';
+$('notes-reader').hidden=!readonly;
+let state={items:[],notes:''},undo=[],redo=[],draft=null,pointer=null,tool='pen',color='#171a1c',width=6,revision=0;
+let channel=null;try{channel=new BroadcastChannel('ramuvi-lousa-pilot:'+room)}catch{}
+const clone=()=>structuredClone(state);
+const el=(tag,attrs)=>{let n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n};
+function drawObject(item){
+ const common={stroke:item.color,'stroke-width':item.width,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none','data-id':item.id};
+ if(item.type==='text'){let n=el('text',{x:item.start.x,y:item.start.y,fill:item.color,'font-size':Math.max(28,item.width*5),'font-family':'system-ui,sans-serif','data-id':item.id});n.textContent=item.text;return n}
+ if(item.type==='pen'||item.type==='marker'){let points=item.points.map(p=>p.x+','+p.y).join(' ');return el('polyline',{...common,points,opacity:item.type==='marker'?.35:1,'stroke-width':item.type==='marker'?item.width*4:item.width})}
+ const a=item.start,b=item.end;
+ if(item.type==='rect')return el('rect',{...common,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)});
+ if(item.type==='ellipse')return el('ellipse',{...common,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,rx:Math.abs(a.x-b.x)/2,ry:Math.abs(a.y-b.y)/2});
+ if(item.type==='arrow'){let g=el('g',{'data-id':item.id});g.append(el('line',{...common,x1:a.x,y1:a.y,x2:b.x,y2:b.y}));let t=Math.atan2(b.y-a.y,b.x-a.x),l=Math.max(16,item.width*3);g.append(el('polyline',{...common,points:[{x:b.x-l*Math.cos(t-.5),y:b.y-l*Math.sin(t-.5)},b,{x:b.x-l*Math.cos(t+.5),y:b.y-l*Math.sin(t+.5)}].map(p=>p.x+','+p.y).join(' ')}));return g}
+ return el('line',{...common,x1:a.x,y1:a.y,x2:b.x,y2:b.y});
+}
+function render(){ $('objects').replaceChildren(...state.items.map(drawObject)); $('draft').replaceChildren(...(draft?[drawObject(draft)]:[])); $('notes-reader').textContent=state.notes||'Sem descrição publicada.';if(!readonly){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('clear').disabled=!state.items.length&&!state.notes;$('notes-input').value=state.notes} }
+function send(type='snapshot'){if(channel&&!readonly)channel.postMessage(type==='preview'?{type,revision,draft}:{type,revision,state,draft})}
+function status(){ $('status').textContent=(readonly?'Recebido: ':'Local: ')+state.items.length+' elemento(s) · revisão '+revision+(channel?'':' · transmissão indisponível') }
+function commit(next){undo.push(clone());if(undo.length>100)undo.shift();redo=[];state=next;draft=null;revision++;render();status();send()}
+function restore(source,dest){if(!source.length)return;dest.push(clone());state=source.pop();revision++;render();status();send()}
+if(channel)channel.onmessage=({data})=>{if(!readonly&&data?.type==='request'){send();return}if(readonly&&data?.type==='snapshot'&&data.revision>=revision){state=data.state;draft=data.draft;revision=data.revision;render();status()}if(readonly&&data?.type==='preview'&&data.revision===revision){draft=data.draft;render()}};
+if(readonly){$('status').textContent=channel?'Aguardando a lousa do professor...':'Transmissão local indisponível.';channel?.postMessage({type:'request'})}
+function point(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return {x:Math.round(Math.max(0,Math.min(1200,p.x))*10)/10,y:Math.round(Math.max(0,Math.min(675,p.y))*10)/10}}
+function selectTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t)));$('text-entry').hidden=t!=='text';if(t==='text')$('text-entry').focus()}
+if(!readonly){
+ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>selectTool(b.dataset.tool)));
+ document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}));
+ $('size').addEventListener('change',e=>width=Number(e.target.value));
+ svg.addEventListener('pointerdown',e=>{if(pointer!==null||e.button!==0)return;let p=point(e);
+ if(tool==='erase'){const id=e.target.closest('[data-id]')?.dataset.id;if(id)commit({...state,items:state.items.filter(i=>i.id!==id)});return}
+ if(state.items.length>=500){$('status').textContent='Limite local de 500 elementos. Apague ou limpe a lousa.';return}
+ if(tool==='text'){let text=$('text-entry').value.trim();if(text){commit({...state,items:[...state.items,{id:crypto.randomUUID(),type:'text',start:p,text,color,width}]});$('text-entry').value=''}return}
+ pointer=e.pointerId;svg.setPointerCapture(pointer);draft={id:crypto.randomUUID(),type:tool,color,width,start:p,end:p,points:[p,{x:p.x+.1,y:p.y+.1}]};render();send('preview')});
+ let frame=0;svg.addEventListener('pointermove',e=>{if(pointer!==e.pointerId||!draft)return;const p=point(e);draft.end=p;if(draft.points.length<3000)draft.points.push(p);if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();if(draft)send('preview')})});
+ svg.addEventListener('pointerup',e=>{if(pointer!==e.pointerId||!draft)return;pointer=null;draft.end=point(e);if(draft.points.length<3000)draft.points.push(draft.end);commit({...state,items:[...state.items,draft]})});
+ const cancel=e=>{if(pointer!==e.pointerId)return;pointer=null;draft=null;render();send('preview')};svg.addEventListener('pointercancel',cancel);svg.addEventListener('lostpointercapture',cancel);
+ $('undo').onclick=()=>restore(undo,redo);$('redo').onclick=()=>restore(redo,undo);$('clear').onclick=()=>{if(confirm('Limpar desenho e descrição desta lousa?'))commit({items:[],notes:''})};
+ $('notes-input').addEventListener('change',e=>{if(e.target.value!==state.notes)commit({...state,notes:e.target.value})});
+ $('export').onclick=()=>{const copy=svg.cloneNode(true);copy.querySelector('#draft').remove();copy.removeAttribute('data-readonly');const desc=el('desc',{});desc.textContent=state.notes;copy.prepend(desc);const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download='ramuvi-lousa.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?restore(redo,undo):restore(undo,redo)}});
+ status();
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# I4.R5f — Progresso unificado das Jornadas
+
+04/12/2026. Base local 38e1b4cc. Sem push, release, deploy ou mudanças nas flags compartilhadas. Sem migrações, backfill ou reescrita do histórico.
+
+## Contrato e decisões
+
+- JourneyCompletionPolicy centraliza a semântica: MANUAL usa completed_at do progresso apropriado; ACTIVITY_SUBMITTED aceita SUBMITTED, UNDER_REVIEW e GRADED; ACTIVITY_GRADED aceita somente GRADED. RETURNED e IN_PROGRESS não satisfazem regras automáticas. Preservado o conjunto de estados do JourneyService legado, inclusive origens externas anteriormente aceitas.
+- A evidência automática é consultada em lote por matrícula e conjunto de atividades da Jornada. A consulta valida escopo de turma no banco, não devolve questões, respostas ou nota. Usa a tentativa elegível mais recentemente atualizada, desempate por ID; uma tentativa posterior inelegível não invalida outra elegível (semântica existencial preexistente). Para entrega usa submitted_at, com updated_at como fallback legado; avaliação usa updated_at porque não existe graded_at dedicado. Não interpretar essa aproximação como instante imutável de avaliação.
+- JourneyService e JourneyStudyService usam a mesma evidência de conclusão, inclusive contagem, percentual e data de último estudo no Learn. Os bloqueios por capítulos continuam prioritários sem apagar evidência. Mantidas as diferenças preexistentes de navegação: Learn sequencial sem liberação explícita; Teach/fluxo participante respeita IMMEDIATE/PREVIOUS_STAGE_COMPLETED. Não ampliar permissões neste incremento.
+- Acesso resgatado por código sem matrícula não ganha evidência de atividade de outra matrícula; cada autorização segue a política existente. Histórico manual de etapa automática não substitui submissão/avaliação, mas a linha antiga não é apagada.
+- AchievementService considera conclusões manuais e automáticas pelo mesmo contrato, deduplicando etapas. Novas evidências automáticas de conquistas são limitadas às Jornadas publicadas de turmas/matrículas ativas. GET agora é somente leitura, projeta conquistas elegíveis e preserva conquistas persistidas. A persistência existente em mutação de estudo (evaluate) continua. Uma conquista apenas projetada pode deixar de aparecer se a evidência não mais satisfizer a regra, ou se a matrícula/Jornada deixar de ser elegível; uma conquista já persistida não é removida. Política de concessão durável por evento de entrega/correção, revogação, reconciliação retroativa e notificações automáticas exige decisão própria; não introduzida silenciosamente. Não há garantia de timestamp histórico imutável de GRADED.
+- DTO de detalhe do leitor recebe completionRule aditivo. Frontend compatível com servidor antigo (campo ausente = manual); etapa automática mostra orientação de entrega/avaliação, botão Verificar progresso (GET) e, para conta verificada, link ao catálogo disponível, não promessa de acesso à atividade específica. Sem conclusão manual nem novo endpoint. Não há polling nem atualização push da Jornada; o estado é recalculado na consulta.
+- Preservar o isolamento, as restrições do banco e os contratos offline. A consulta de conquistas percorre as matrículas ativas e Jornadas publicadas; desempenho de catálogos extensos ainda não medido. O agrupamento de consulta de evidência elimina a consulta dupla por etapa, mas não certifica ausência de N+1 em todas as relações de Jornada.
+
+## Evidências de teste
+
+- 6 testes unitários de controladores; 41 IT PostgreSQL selecionados (31 JourneyCoreIT + 8 AsyncActivityAvailabilityHttpIT + 2 SelectiveOfflineHttpIT), sem falhas na última rodada. Novo caso matriz: IN_PROGRESS, SUBMITTED, UNDER_REVIEW, GRADED, RETURNED; isolação entre matrículas; linha manual histórica indevida ignorada sem alteração; capítulo bloqueado; GET sem escrita de progresso nem de conquistas. Fixture RETURNED precisou incluir returned_at para atender a restrição existente.
+- 746/746 unitários frontend, typecheck, build de produção, lint escopado sem erros/avisos.
+- 16/16 Playwright com transporte simulado (Chromium/WebKit mobile) incluindo fluxo de recuperação, runner assíncrono e ausência de conclusão manual automática.
+- 2/2 AsyncActivityBrowserIT, navegador real + API Spring + PostgreSQL + OIDC de provedor sintético: 0%/50%/100% e 0/1/3 conquistas na entrega/correção, histórico após retirada, progresso final na interface. PostgreSQL: nenhuma linha artificial de progresso ou conquista criada por leitura. 1/1 SelectiveOfflineBrowserIT passou. Sem pageerrors na rodada final.
+- Total 812 testes distintos aprovados (6+41+746+16+3), não contabiliza repetições. Contrato de migrações V92 aprovado. Suíte integral backend e E2E integral serão executadas na consolidação; testes de produção OIDC, dispositivos físicos, carga de catálogos e CI remota não verificados neste incremento.
+
+## Próxima etapa
+
+I4.R5g/R5h: auditar snapshots/imutabilidade da avaliação e refinamentos do Learn conforme planejamento. Não criar esquema, alterar critérios históricos de correção ou promover flag por conveniência. Auditoria final concentrada no fechamento local conforme LOCAL_CONSOLIDATION.md.

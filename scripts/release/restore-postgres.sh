@@ -40,9 +40,12 @@ if [[ ! -f "${backup_file}.sha256" ]]; then
   [[ "${BACKUP_ALLOW_UNVERIFIED:-0}" == 1 ]] ||
     fail "checksum SHA-256 ausente; restauração recusada (BACKUP_ALLOW_UNVERIFIED=1 para exceção manual)"
 else
-  (cd "$(dirname "$backup_file")" && sha256sum --check "$(basename "$backup_file").sha256") ||
+  python3 "$SCRIPT_DIR/verify-artifact-checksum.py" "$backup_file" ||
     fail "checksum SHA-256 inválido; restauração recusada"
 fi
+
+# Keep the exact caller-selected file when changing to PROJECT_ROOT later.
+backup_file="$(cd "$(dirname "$backup_file")" && pwd -P)/$(basename "$backup_file")"
 
 decrypted_dir=""
 if [[ "$backup_file" == *.age ]]; then
@@ -54,6 +57,11 @@ if [[ "$backup_file" == *.age ]]; then
   trap 'rm -rf "$decrypted_dir"' EXIT
   age --decrypt --identity "$BACKUP_AGE_IDENTITY" --output "$decrypted_dir/restore.dump" "$backup_file"
   backup_file="$decrypted_dir/restore.dump"
+  # The outer ciphertext checksum was checked before decryption; age has
+  # authenticated the plaintext. Bind this exact private file to the verifier
+  # without weakening BACKUP_REQUIRE_CHECKSUM.
+  (cd "$decrypted_dir" && sha256sum restore.dump > restore.dump.sha256)
+
 fi
 
 cd "$PROJECT_ROOT"

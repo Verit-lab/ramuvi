@@ -8,10 +8,14 @@ import type { LearningCycleComparison } from "@/lib/learning-cycle-api";
 import styles from "./LearningRecoveryPanel.module.css";
 import type { Notify } from "@/components/ui";
 
-export default function LearningRecoveryPanel({ sessionId, targetTitle, comparison, notify }: {
+type Props = {
   sessionId: string; targetTitle: string; comparison: LearningCycleComparison;
   notify: Notify;
-}) {
+};
+export default function LearningRecoveryPanel(props: Props) {
+  return <Recovery key={JSON.stringify([props.sessionId, props.targetTitle])} {...props} />;
+}
+function Recovery({ sessionId, targetTitle, comparison, notify }: Props) {
   const guidance = useMemo(() => recoveryGuidance(comparison), [comparison]);
   const [materials, setMaterials] = useState<LearningResource[]>([]);
   const [busy, setBusy] = useState(false);
@@ -19,8 +23,6 @@ export default function LearningRecoveryPanel({ sessionId, targetTitle, comparis
 
   useEffect(() => {
     let active = true;
-    setError(null);
-    setMaterials([]);
     if (!targetTitle.trim()) return;
     void fetchContentLibrary({ query: targetTitle.trim() })
       .then((rows) => { if (active) setMaterials(rows.filter((item) => item.libraryVisible && !item.archivedAt).slice(0, 5)); })

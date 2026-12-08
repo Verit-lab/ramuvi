@@ -14,7 +14,7 @@ test("v0.12 / I1: aluno mantém ingresso por código quando OIDC está desligado
   await page.goto("/learn");
   await expect(page.getByRole("heading", { name: "Acesse sua conta" })).toBeVisible();
   await expect(page.getByText("O acesso por conta ainda não foi habilitado")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
     .toHaveAttribute("href", "/join");
 });
 
@@ -36,6 +36,19 @@ test("v0.12 / I1: login OIDC usa apenas links de provedores conhecidos", async (
   await expect(page.getByRole("link", { name: "Continuar com Google" }))
     .toHaveAttribute("href", "/api/student-oidc/authorization/google");
   await expect(page.getByRole("link", { name: "Continuar com Microsoft" })).toHaveCount(0);
+});
+
+test("Microsoft institucional: exibe somente o provedor configurado e mantém ingresso por código", async ({ page }) => {
+  await page.route("**/api/student-account/session", route => route.fulfill({ status: 401 }));
+  await page.route("**/api/student-account/providers", route => route.fulfill({
+    status: 200, json: [{ id: "microsoft", name: "Microsoft", path: "/api/student-oidc/authorization/microsoft" }],
+  }));
+  await page.goto("/learn");
+  await expect(page.getByRole("link", { name: "Continuar com Microsoft" }))
+    .toHaveAttribute("href", "/api/student-oidc/authorization/microsoft");
+  await expect(page.getByRole("link", { name: "Continuar com Google" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
+    .toHaveAttribute("href", "/join");
 });
 
 test("v0.12 / I1: conta verificada não libera matrícula sem convite", async ({ page }) => {
@@ -121,11 +134,12 @@ test("v0.12 / I2: flag desligada não oferece resgate nem oculta a entrada por c
   await page.goto("/learn");
   await expect(page.getByText("O vínculo de matrícula ainda não foi habilitado")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Código individual do convite" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Entrar em uma aula com código" }))
+  await expect(page.getByRole("link", { name: "Participar de uma sessão com código" }))
     .toHaveAttribute("href", "/join");
 });
 
 test("a conta Google apresenta nome e e-mail verificado sem inventar matrícula", async ({ page }) => {
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ status: 404 }));
   await page.route("**/api/student-account/session", route => route.fulfill({
     status: 200, json: {
       accountId: "11111111-1111-4111-8111-111111111111", studentId: null,
@@ -144,6 +158,12 @@ test("a conta Google apresenta nome e e-mail verificado sem inventar matrícula"
 });
 
 test("e-mail sem confirmação no provedor não aparece como verificado", async ({ page }) => {
+  // An authenticated fixture must include the account-scoped identity read model.
+  await page.route("**/api/student-account/access-methods", route => route.fulfill({ json: {
+    accountId: "11111111-1111-4111-8111-111111111111",
+    methods: [{ provider: "google", active: true, current: true, linkedAt: "2026-01-01T00:00:00Z" }],
+    canLink: false, canRemove: false,
+  } }));
   await page.route("**/api/student-account/session", route => route.fulfill({
     status: 200, json: {
       accountId: "11111111-1111-4111-8111-111111111111", studentId: null,

@@ -12,13 +12,16 @@ import java.util.Arrays;
 @EnableWebSocket
 public class WebSocketConfig implements WebSocketConfigurer {
     private final SessionSocketHandler sessionSocketHandler;
+    private final TeacherSocketSessionInterceptor teacherSession;
     private final String[] allowedOriginPatterns;
 
     public WebSocketConfig(
             SessionSocketHandler sessionSocketHandler,
+            TeacherSocketSessionInterceptor teacherSession,
             @Value("${app.allowed-origin-patterns:http://localhost:3000,http://127.0.0.1:3000}") String allowedOriginPatterns
     ) {
         this.sessionSocketHandler = sessionSocketHandler;
+        this.teacherSession = teacherSession;
         this.allowedOriginPatterns = Arrays.stream(allowedOriginPatterns.split(","))
                 .map(String::trim)
                 .filter(value -> !value.isBlank())
@@ -28,6 +31,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(sessionSocketHandler, "/ws/sessions/{sessionId}", "/ws/projector/{sessionId}")
+                .addInterceptors(teacherSession)
                 .setAllowedOriginPatterns(allowedOriginPatterns);
     }
 }

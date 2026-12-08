@@ -1,21 +1,22 @@
 import { type Dispatch, type SetStateAction } from "react";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { SystemReadiness } from "./SystemReadiness";
 import type { Notify } from "@/components/ui";
 import type { ArenaData } from "@/lib/types";
 import type { TeacherSession } from "@/lib/auth-api";
 import type { ThemePreference } from "@/lib/theme-preference";
 import TeacherSessionSettings from "@/components/TeacherSessionSettings";
 import IntegrationSettingsSummary from "@/components/IntegrationSettingsSummary";
-import { Panel } from "./ui";
 import { BackupView } from "./BackupView";
 import { SettingsWorkspace } from "./SettingsWorkspace";
 
 const SECTIONS = [
-  { id: "profile", label: "Meu perfil", group: "Preferências" },
-  { id: "appearance", label: "Aparência", group: "Preferências" },
-  { id: "access", label: "Acesso e segurança", group: "Preferências" },
-  { id: "integrations", label: "Integrações", group: "Preferências" },
-  { id: "data", label: "Exportação de dados", group: "Sistema" },
-  { id: "system", label: "Estado do sistema", group: "Sistema" },
+  { id: "profile", icon: "profile", label: "Meu perfil", group: "Conta" },
+  { id: "appearance", icon: "appearance", label: "Aparência", group: "Conta" },
+  { id: "access", icon: "security", label: "Acesso e segurança", group: "Conta" },
+  { id: "integrations", icon: "integrations", label: "Integrações", group: "Conta" },
+  { id: "data", icon: "data", label: "Dados e exportação", group: "Sistema" },
+  { id: "system", icon: "system", label: "Estado do sistema", group: "Sistema" },
 ] as const;
 
 export function GeneralSettingsPage({ teacherSession, apiError, themePreference, setThemePreference, data, setData, notify, refreshClassroomDomain, onBack, onManageIntegrations }: {
@@ -31,7 +32,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
   onManageIntegrations: () => void;
 }) {
   return (
-    <div className="settings-page stack-lg">
+    <div className="settings-page general-settings-page stack-lg">
       <div className="settings-heading">
         <div>
           <span className="eyebrow accent">CONFIGURAÇÕES</span>
@@ -39,47 +40,55 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
           <p>Gerencie sua conta, preferências, integrações e dados.</p>
         </div>
         <button className="button ghost" onClick={onBack}>
-          ← Turmas
+          <InterfaceSymbol icon="back" /> Turmas
         </button>
       </div>
 
       <SettingsWorkspace sections={SECTIONS} initialSection="profile" sectionPrefix="general-settings-"
         label="Seções das configurações gerais" contentId="general-settings-content">
       <section id="general-settings-profile" className="settings-profile-section">
-        <Panel title="Perfil do professor" subtitle="Sessão administrativa atual">
+        <div className="settings-section-heading"><h3>Meu perfil</h3><p>Identidade usada para acessar o Teach.</p></div>
+        <div className="panel settings-content-panel">
           <div className="teacher-profile-card">
             <span className="teacher-profile-avatar">
               {teacherSession.username.trim().charAt(0).toUpperCase() || "P"}
             </span>
             <div>
               <strong>{teacherSession.username}</strong>
-              <span>Professor</span>
-              <small>Acesso autenticado ao painel administrativo.</small>
+              <small>Conta de professor · Ramuvi Teach</small>
             </div>
           </div>
-        </Panel>
-
+        </div>
       </section>
 
       <section id="general-settings-appearance" className="settings-appearance-section">
         <div className="settings-section-heading">
-          <span className="eyebrow accent">APARÊNCIA</span>
-          <h3>Tema da interface</h3>
+          <h3>Aparência</h3>
           <p>Escolha como a Ramuvi deve aparecer neste navegador.</p>
         </div>
 
-        <Panel title="Tema" subtitle="Preferência local deste dispositivo">
+        <div className="panel settings-content-panel">
           <div className="theme-choice-grid" role="radiogroup" aria-label="Tema da interface">
             {([
-              { id: "dark", label: "Escuro", description: "Tema padrão da Ramuvi." },
-              { id: "light", label: "Claro", description: "Superfícies claras e contraste suave." },
-              { id: "system", label: "Sistema", description: "Segue a preferência do sistema operacional." },
+              { id: "light", label: "Claro", description: "Superfícies claras." },
+              { id: "dark", label: "Escuro", description: "Superfícies escuras." },
+              { id: "system", label: "Sistema", description: "Segue o dispositivo (padrão)." },
             ] as const).map((option) => (
               <button
                 key={option.id}
                 type="button"
                 role="radio"
                 aria-checked={themePreference === option.id}
+                tabIndex={themePreference === option.id ? 0 : -1}
+                onKeyDown={(event) => {
+                  const options = ["light", "dark", "system"] as const;
+                  const delta = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0;
+                  if (!delta && event.key !== "Home" && event.key !== "End") return;
+                  event.preventDefault();
+                  const index = event.key === "Home" ? 0 : event.key === "End" ? 2 : (options.indexOf(option.id) + delta + 3) % 3;
+                  setThemePreference(options[index]);
+                  (event.currentTarget.parentElement?.children[index] as HTMLElement | undefined)?.focus();
+                }}
                 className={themePreference === option.id ? "theme-choice active" : "theme-choice"}
                 onClick={() => setThemePreference(option.id)}
               >
@@ -91,33 +100,31 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
                   <strong>{option.label}</strong>
                   <small>{option.description}</small>
                 </span>
-                <span className="theme-choice-check" aria-hidden>{themePreference === option.id ? "✓" : ""}</span>
+                <span className="theme-choice-check" aria-hidden>{themePreference === option.id && <InterfaceSymbol icon="check" size={18} />}</span>
               </button>
             ))}
           </div>
           <div className="settings-theme-note">
             A preferência é salva localmente. “Sistema” acompanha automaticamente mudanças entre claro e escuro.
           </div>
-        </Panel>
+        </div>
       </section>
 
       <section id="general-settings-access" className="settings-session-section">
         <div className="settings-section-heading">
-          <span className="eyebrow accent">ACESSO</span>
-          <h3>Duração do acesso</h3>
-          <p>Por quanto tempo o login do professor continua válido sem uso.</p>
+          <h3>Acesso e segurança</h3>
+          <p>Defina quando o acesso será encerrado por inatividade. Não altera a duração de uma sessão da Arena.</p>
         </div>
-        <Panel title="Sessão do professor" subtitle="Vale em qualquer dispositivo">
+        <div className="panel settings-content-panel">
           <TeacherSessionSettings />
-        </Panel>
+        </div>
       </section>
 
       <section id="general-settings-integrations" className="settings-integrations-section">
         <div className="settings-section-heading">
-          <span className="eyebrow accent">INTEGRAÇÕES</span>
-          <h3>Plataformas educacionais</h3>
+          <h3>Integrações</h3>
           <p>
-            Conecte a Ramuvi às plataformas usadas pela instituição. As turmas continuam únicas no Arena e recebem apenas um indicador quando existe vínculo externo.
+            Consulte e gerencie as conexões com plataformas educacionais.
           </p>
         </div>
         <IntegrationSettingsSummary onManage={onManageIntegrations} />
@@ -125,8 +132,7 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
 
       <section id="general-settings-data" className="settings-backup-section">
         <div className="settings-section-heading">
-          <span className="eyebrow accent">SEGURANÇA E DADOS</span>
-          <h3>Exportação e validação de dados</h3>
+          <h3>Dados e exportação</h3>
           <p>Exporte os dados carregados ou valide um arquivo. A restauração não está disponível.</p>
         </div>
         <BackupView
@@ -137,27 +143,8 @@ export function GeneralSettingsPage({ teacherSession, apiError, themePreference,
         />
       </section>
       <section id="general-settings-system" className="settings-system-section">
-        <Panel title="Sistema" subtitle="Estado da persistência">
-          <div className="settings-system-status">
-            <span className={apiError ? "status-dot error" : "status-dot"} />
-            <div>
-              <strong>{apiError ? "Backend indisponível" : "Persistência operacional"}</strong>
-              <small>
-                {apiError
-                  ? "Verifique Spring Boot e PostgreSQL."
-                  : "Turmas, sessões, XP, atividades e mecânicas persistidas no backend."}
-              </small>
-            </div>
-          </div>
-          {apiError && (
-            <button
-              className="button ghost small settings-retry"
-              onClick={() => { void refreshClassroomDomain(); }}
-            >
-              Tentar novamente
-            </button>
-          )}
-        </Panel>
+        <div className="settings-section-heading"><h3>Estado do sistema</h3><p>Consulte a disponibilidade dos serviços nesta instalação.</p></div>
+        <SystemReadiness apiError={apiError} refreshClassroomDomain={refreshClassroomDomain} />
       </section>
       </SettingsWorkspace>
     </div>

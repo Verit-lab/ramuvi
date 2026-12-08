@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fetchMemberLiveClasses, joinMemberLiveClass, storeMemberAccess, MemberLiveError } from "../lib/member-live-api";
+import { fetchMemberLiveClasses, joinMemberLiveClass, takeMemberAccess, MemberLiveError } from "../lib/member-live-api";
 import { fetchStudentCapabilities } from "../lib/student-capabilities-api";
-import { studentAccessStorageKey } from "../lib/app-state";
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
 
@@ -33,15 +32,17 @@ function fakeWindow() {
 const access = {
   token: "participant-token", code: "ABC234", sessionId: "s2", classroomName: "Turma", sessionTitle: "Aula 2",
   participantId: "p1", studentId: "st1", name: "Gabi", displayName: "Gabi", present: true,
-  expiresAt: "2026-11-21T10:00:00Z", profileComplete: true,
+  expiresAt: "2099-11-21T10:00:00Z", profileComplete: true,
 };
 
 test("membro entra na aula sem digitar código; acesso fica só na aba", async () => {
   const storage = fakeWindow();
   const calls = mockFetch([{ status: 200, body: access }]);
   const next = await joinMemberLiveClass("s2");
-  assert.equal(next, "/join?code=ABC234");
-  assert.equal(JSON.parse(storage.get(studentAccessStorageKey("ABC234")) ?? "{}").token, "participant-token");
+  assert.equal(next, "/learn/live/s2");
+  assert.equal(storage.size, 0);
+  assert.equal(takeMemberAccess("s2", "st1")?.token, "participant-token");
+  assert.equal(takeMemberAccess("s2", "st1"), null);
   const post = calls.find((call) => call.url.endsWith("/api/student-account/live-sessions/s2/join"));
   assert.equal(post?.init?.method, "POST");
   assert.equal(new Headers(post?.init?.headers).get("X-XSRF-TOKEN"), "csrf-member");
@@ -61,15 +62,17 @@ test("aula encerrada ou de outra turma vira mensagem honesta, sem fallback por c
 test("capacidades do aluno falham fechadas sem sessão OIDC", async () => {
   fakeWindow();
   mockFetch([{ status: 401, body: {} }]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: false });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: false, personalLibrary: false, submissionHistory: false, asyncActivityCatalog: false });
   mockFetch([{ status: 200, body: { liveMemberJoin: true, personalLibrary: true } }]);
-  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true });
+  assert.deepEqual(await fetchStudentCapabilities(), { liveMemberJoin: true, personalLibrary: true, submissionHistory: false, asyncActivityCatalog: false });
 });
 
-test("storeMemberAccess usa a mesma chave que o runtime de /join restaura", () => {
-  const stored = new Map<string, string>();
-  assert.equal(storeMemberAccess(access, { setItem: (k, v) => stored.set(k, v) }), "/join?code=ABC234");
-  assert.ok(stored.has(studentAccessStorageKey("ABC234")));
+test("handoff rejects another student and is single use", async () => {
+  fakeWindow();
+  mockFetch([{ status: 200, body: access }]);
+  await joinMemberLiveClass("s2");
+  assert.equal(takeMemberAccess("s2", "other"), null);
+  assert.equal(takeMemberAccess("s2", "st1"), null);
 });
 
 test("o componente não pede código nem usa X-Study-Token", () => {

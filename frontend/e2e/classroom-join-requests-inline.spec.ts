@@ -115,7 +115,7 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     await expect(page.getByTestId("classroom-home-join-requests")).toHaveCount(0);
     await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
 
     const home = page.getByTestId("classroom-join-requests-manage");
     await expect(home.getByRole("heading", { name: "Pedidos de ingresso (3)" })).toBeVisible();
@@ -158,7 +158,7 @@ test.describe.serial("R-07 pedidos de ingresso em Gerenciar turma e Alunos", () 
     // Home does not display ingress queues; the Alunos tab does.
     await expect(page.getByTestId("classroom-join-quick-card")).toHaveCount(0);
     queue.failNextList = true;
-    await page.locator(".classroom-section-tab").filter({ hasText: "Alunos" }).click();
+    await page.getByTestId("classroom-summary").getByRole("button", {name: /Ver alunos|Adicionar alunos/}).click();
 
     const tab = page.getByTestId("classroom-students-join-requests");
     await expect(tab.getByRole("alert")).toHaveText("Muitas consultas. Tente novamente em instantes.");

@@ -484,7 +484,10 @@ export function ContentExplorer({ outline, title, body, resolveAsset, active = t
         {panelOpen && active && (
           <section ref={panelRegionRef} tabIndex={-1} className={styles.readingPanel}
             aria-label={selectedTitle ?? rootTitle} hidden={!panelVisible} onKeyDown={onPanelKeyDown}>
-            <IconButton className={styles.readingClose} label="Fechar painel de leitura" onClick={closePanel}><CloseIcon /></IconButton>
+            <div className={styles.readingToolbar}>
+              <strong>{selectedTitle ?? rootTitle}</strong>
+              <IconButton className={styles.readingClose} label="Fechar painel de leitura" onClick={closePanel}><CloseIcon /></IconButton>
+            </div>
             {notice && <p className={styles.readingNotice} role="status">{notice}</p>}
             <div ref={panelScrollRef} className={styles.readingScroll} onScroll={onPanelScroll} tabIndex={0}
               aria-label="Conteúdo do material" onWheel={releasePin} onTouchStart={releasePin} onKeyDown={releasePin} onPointerDown={releasePin}>

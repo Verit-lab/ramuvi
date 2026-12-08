@@ -99,7 +99,10 @@ class SessionRuntimeSnapshotServiceTest {
                 rankingService
         );
 
+        var own = new SessionRankingService.OwnTeamState(sessionId, new SessionRankingService.OwnTeamView("Orion", "violeta", "estrela", 15));
+        when(rankingService.ownTeam(sessionId, participantId)).thenReturn(own);
         var snapshot = service.participant(sessionId, participantId);
+        assertThat(snapshot.ownTeam()).isEqualTo(own);
 
         assertThat(snapshot.stage()).isSameAs(stage);
         assertThat(snapshot.buzzer()).isSameAs(publicBuzzer);

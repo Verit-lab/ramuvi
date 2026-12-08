@@ -124,3 +124,31 @@
   .header { flex-wrap: wrap; }
   .meta { margin-left: auto; }
 }
+
+/* MOB11: flatten shared mobile headings; keep visible glyph and text. */
+@media (max-width: 48rem) {
+  .header { min-height: 0; padding: .5rem 0; background: transparent; border: 0; border-radius: 0; gap: .5rem; }
+  .identity { gap: .5rem; }
+  .icon { flex-basis: 2rem; width: 2rem; height: 2rem; }
+  .copy h2 { font-size: clamp(1.125rem, 5.4vw, 1.5rem); }
+  .copy p { overflow-wrap: anywhere; }
+  .header[data-has-actions="true"] .actions > button { min-height: 44px; }
+  .header[data-dynamic="draw"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .header[data-dynamic="draw"] .identity { grid-column: 1; grid-row: 1; }
+  .header[data-dynamic="draw"] .meta, .header[data-dynamic="draw"] .actions { display: contents; }
+  .header[data-dynamic="draw"] .summary, .header[data-dynamic="draw"] .status { grid-column: 1 / -1; min-width: 0; }
+  .header[data-dynamic="draw"] .actions > [data-draw-action="settings"] { grid-column: 2; grid-row: 1; align-self: center; width: 44px; min-width: 44px; min-height: 44px; }
+  .header[data-dynamic="draw"] [data-draw-action="primary"] { grid-column: 1 / -1; width: 100%; min-width: 0; }
+}
+
+/* I10: only inside the live Arena, the mobile chrome owns the visible title and glyph.
+ * Contextual descriptions, statuses, progress and actions remain in the content header. */
+@media (max-width: 48rem) {
+  :global(.arena-live-shell) .header .icon,
+  :global(.arena-live-shell) .header .copy h2 { display: none; }
+  :global(.arena-live-shell) .header { min-height: 0; padding-block: .15rem .4rem; }
+  :global(.arena-live-shell) .header .identity { gap: 0; }
+  :global(.arena-live-shell) .header[data-dynamic="draw"] { grid-template-columns: minmax(0,1fr); }
+  :global(.arena-live-shell) .header[data-dynamic="draw"] .identity { grid-column: 1 / -1; }
+  :global(.arena-live-shell) .header[data-dynamic="draw"] .actions > [data-draw-action="settings"] { grid-column: 1 / -1; grid-row: auto; justify-self: end; }
+}

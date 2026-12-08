@@ -1,107 +1,175 @@
 /*
  * Ramuvi — Semantic Color Contract
- * 13.7F
+ * 13.7F · v0.14 C4.3
  *
  * Single source of truth for theme-sensitive colors.
  * New component CSS should consume --ds-* aliases from tokens.css.
  */
+/*
+ * v0.14 / C4.3: carbono, marfim, petróleo e ouro (Marco). Valores trocados
+ * dentro do mesmo contrato --theme-*; nomes existentes preservados.
+ * Pares AA registrados em docs/v0.14/I1_FUNDAMENTOS_C43.md e conferidos em testes.
+ */
 :root,
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --theme-canvas: #08100e;
-  /* 11.7: clearer elevation steps (card vs canvas was 1.05:1). */
-  --theme-surface: #111c18;
-  --theme-surface-raised: #15211c;
-  --theme-surface-muted: #16251f;
-  --theme-surface-control: #0b1512;
-  --theme-surface-subtle: #0c1613;
-  --theme-surface-inset: #0a1310;
-  --theme-surface-toolbar: #09120f;
-  --theme-surface-stat: rgba(0, 0, 0, .08);
-  --theme-surface-hover: rgba(255, 255, 255, .035);
-  --theme-surface-interactive: rgba(255, 255, 255, .018);
-  --theme-text-primary: #f3f7f5;
-  /* 11.7: text tokens reach WCAG AAA (>= 7:1) on raised/tinted surfaces. */
-  --theme-text-secondary: #a3b7ae;
-  --theme-text-tertiary: #99ada4;
-  --theme-border: rgba(255, 255, 255, .12);
-  --theme-border-subtle: rgba(255, 255, 255, .055);
-  --theme-border-strong: rgba(255, 255, 255, .18);
-  --theme-accent: #58f3a7;
-  --theme-accent-strong: #b5ffda;
-  --theme-accent-contrast: #04110b;
-  --theme-accent-text: #58f3a7;
-  /* Texto sobre preenchimento --theme-accent-text (marcador selecionado). */
-  --theme-accent-text-contrast: #04110b;
-  /* Limite de controles (alternativas): >= 3:1 contra a superfície do runner. */
-  --theme-border-control: #61766c;
-  --theme-selected-surface: #173528;
-  --theme-danger: #ff6b73;
-  --theme-danger-fill: #7d2d36;
-  --theme-danger-text: #ff9da3;
-  --theme-warning: #ffd166;
-  --theme-warning-text: #d8b778;
-  --theme-topbar: rgba(8, 16, 14, .78);
-  --theme-sticky-top: rgba(8, 16, 14, .97);
-  --theme-sticky-bottom: rgba(8, 16, 14, .92);
-  --theme-avatar-start: #1e352b;
-  --theme-avatar-end: #243f34;
-  --theme-avatar-text: #b8d8ca;
-  --theme-shadow-panel: 0 14px 40px rgba(0, 0, 0, .10);
-  --theme-shadow-elevated: 0 22px 60px rgba(0, 0, 0, .26);
+html[data-theme="light"],
+[data-projector-theme="light"] {
+  color-scheme: light;
+  --theme-canvas: #f5f4ef;
+  --theme-surface: #ffffff;
+  --theme-surface-raised: #faf9f6;
+  --theme-surface-muted: #eceae3;
+  --theme-surface-control: #ffffff;
+  --theme-surface-subtle: #faf9f6;
+  --theme-surface-inset: #f0eee8;
+  --theme-surface-toolbar: #ffffff;
+  --theme-surface-stat: #faf9f6;
+  --theme-surface-hover: rgba(23, 26, 28, .05);
+  --theme-surface-interactive: rgba(23, 26, 28, .025);
+  --theme-text-primary: #171a1c;
+  --theme-text-secondary: #45494c;
+  --theme-text-tertiary: #464b4e;
+  --theme-border: rgba(23, 26, 28, .16);
+  --theme-border-subtle: rgba(23, 26, 28, .08);
+  --theme-border-strong: rgba(23, 26, 28, .26);
+  /* Petróleo: ação principal. O ouro nunca substitui a ação principal. */
+  --theme-accent: #075f60;
+  --theme-accent-strong: #054a4b;
+  --theme-accent-contrast: #ffffff;
+  /* Texto em petróleo escuro: mantém AAA (>= 7:1) também sobre hover. */
+  --theme-accent-text: #054a4b;
+  --theme-accent-text-contrast: #ffffff;
+  --theme-border-control: #80858a;
+  --theme-selected-surface: #e2f0ee;
+  --theme-danger: #b42318;
+  --theme-danger-fill: #fde8e6;
+  --theme-danger-text: #8f1d14;
+  --theme-warning: #8a5300;
+  --theme-warning-text: #6b4705;
+  --theme-topbar: rgba(245, 244, 239, .92);
+  --theme-sticky-top: rgba(245, 244, 239, .98);
+  --theme-sticky-bottom: rgba(245, 244, 239, .94);
+  --theme-avatar-start: #e2f0ee;
+  --theme-avatar-end: #d3e8e5;
+  --theme-avatar-text: #075f60;
+  --theme-shadow-panel: 0 12px 32px rgba(23, 26, 28, .06);
+  --theme-shadow-elevated: 0 20px 52px rgba(23, 26, 28, .14);
+  /* C4.3: papéis novos (aditivos). */
+  --theme-shell: #171a1c;
+  --theme-on-shell: #f5f4ef;
+  --theme-on-shell-muted: #b4b8b9;
+  --theme-focus: #205de0;
+  --theme-focus-on-shell: #8ab0ff;
+  --theme-marco: #e8b354;
+  --theme-marco-ink: #7a5a12;
+  --theme-marco-mark: #a87a1e;
+  --theme-success: #1a7442;
+  --theme-success-surface: #e3f4ea;
+  --theme-warning-surface: #fff1d6;
+  --theme-danger-surface: #fde8e6;
+  --theme-info: #1f4e8c;
+  --theme-info-surface: #e8eef8;
+  /* "Ao vivo" é estado, não erro: token próprio (decisão de 02/12). */
+  --theme-live: #b42318;
+  /* Texto "Ao vivo": 8.9:1 em #fff, 7.6:1 em live-surface (AAA). Ponto segue --theme-live. */
+  --theme-live-text: #8f1d14;
+  --theme-live-surface: #fde8e6;
 }
 
-html[data-theme="light"] {
-  color-scheme: light;
-  /* 11.7: calmer light theme. The near-white canvas with pure white cards
-     produced glare and only 1.07:1 card separation. */
-  --theme-canvas: #e9eeeb;
-  --theme-surface: #fbfcfb;
-  --theme-surface-raised: #f3f6f4;
-  --theme-surface-muted: #e9efec;
-  --theme-surface-control: #fbfcfb;
-  --theme-surface-subtle: #f3f6f4;
-  --theme-surface-inset: #eef4f0;
-  --theme-surface-toolbar: #fbfcfb;
-  --theme-surface-stat: #f1f5f3;
-  --theme-surface-hover: rgba(20, 46, 35, .045);
-  --theme-surface-interactive: rgba(20, 46, 35, .025);
-  --theme-text-primary: #13231c;
-  /* 11.7: text tokens reach WCAG AAA (>= 7:1) on tinted light panels. */
-  --theme-text-secondary: #3a4a43;
-  --theme-text-tertiary: #3f5048;
-  --theme-border: rgba(20, 46, 35, .16);
-  --theme-border-subtle: rgba(20, 46, 35, .075);
-  --theme-border-strong: rgba(20, 46, 35, .22);
-  --theme-accent: #22b978;
-  /* 11.7: mostly used as text (e.g. live pill); AAA on tinted light fills. */
-  --theme-accent-strong: #085236;
-  --theme-accent-contrast: #06150e;
-  /* The light accent (#22b978) is a fill colour; as text it was 2.2-2.5:1. */
-  --theme-accent-text: #085236;
-  --theme-accent-text-contrast: #ffffff;
-  --theme-border-control: #6b7d75;
-  /* Seleção em verde claro: o texto primário mantém AAA sobre ela. */
-  --theme-selected-surface: #dcefe5;
-  --theme-danger: #d84f5a;
-  --theme-danger-fill: #fff0f1;
-  --theme-danger-text: #8c2a33;
-  --theme-warning: #b87b08;
-  --theme-warning-text: #6b4705;
-  --theme-topbar: rgba(240, 244, 242, .92);
-  --theme-sticky-top: rgba(233, 238, 235, .98);
-  --theme-sticky-bottom: rgba(233, 238, 235, .94);
-  --theme-avatar-start: #e4f3eb;
-  --theme-avatar-end: #d6ebe0;
-  --theme-avatar-text: #1d4a36;
-  --theme-shadow-panel: 0 12px 34px rgba(24, 56, 42, .06);
-  --theme-shadow-elevated: 0 20px 55px rgba(24, 56, 42, .10);
+html[data-theme="dark"],
+[data-projector-theme="dark"] {
+  color-scheme: dark;
+  --theme-canvas: #111314;
+  --theme-surface: #191c1e;
+  --theme-surface-raised: #202427;
+  --theme-surface-muted: #272b2f;
+  --theme-surface-control: #141618;
+  --theme-surface-subtle: #16191b;
+  --theme-surface-inset: #141618;
+  --theme-surface-toolbar: #141618;
+  --theme-surface-stat: rgba(0, 0, 0, .12);
+  --theme-surface-hover: rgba(242, 241, 236, .06);
+  --theme-surface-interactive: rgba(242, 241, 236, .03);
+  --theme-text-primary: #f2f1ec;
+  --theme-text-secondary: #b4b8b9;
+  --theme-text-tertiary: #b4b8b9;
+  --theme-border: rgba(242, 241, 236, .14);
+  --theme-border-subtle: rgba(242, 241, 236, .07);
+  --theme-border-strong: rgba(242, 241, 236, .24);
+  --theme-accent: #3cc7bf;
+  --theme-accent-strong: #7fddd6;
+  --theme-accent-contrast: #04201f;
+  --theme-accent-text: #5fd4cc;
+  --theme-accent-text-contrast: #04201f;
+  --theme-border-control: #7b8286;
+  --theme-selected-surface: #173332;
+  --theme-danger: #ff8b80;
+  --theme-danger-fill: #3a1512;
+  --theme-danger-text: #ffb4ac;
+  --theme-warning: #f2b84b;
+  --theme-warning-text: #f2c46b;
+  --theme-topbar: rgba(17, 19, 20, .85);
+  --theme-sticky-top: rgba(17, 19, 20, .97);
+  --theme-sticky-bottom: rgba(17, 19, 20, .92);
+  --theme-avatar-start: #173332;
+  --theme-avatar-end: #1d3d3b;
+  --theme-avatar-text: #a8e6e1;
+  --theme-shadow-panel: 0 14px 40px rgba(0, 0, 0, .30);
+  --theme-shadow-elevated: 0 22px 60px rgba(0, 0, 0, .50);
+  --theme-shell: #0c0e0f;
+  --theme-on-shell: #f2f1ec;
+  --theme-on-shell-muted: #b4b8b9;
+  --theme-focus: #8ab0ff;
+  --theme-focus-on-shell: #8ab0ff;
+  --theme-marco: #e8b354;
+  --theme-marco-ink: #e8b354;
+  --theme-marco-mark: #e8b354;
+  --theme-success: #5bd08f;
+  --theme-success-surface: #12301f;
+  --theme-warning-surface: #33260c;
+  --theme-danger-surface: #3a1512;
+  --theme-info: #9dbdf0;
+  --theme-info-surface: #16243a;
+  --theme-live: #ff8b80;
+  --theme-live-text: #ff8b80;
+  --theme-live-surface: #3a1512;
+}
+
+/*
+ * Projetor: escuro por padrão, independente do tema pessoal do professor
+ * (decisão de 02/12). A variante clara é reversível por data-projector-theme.
+ */
+:root,
+[data-projector-theme="dark"] {
+  --projector-canvas: #121416;
+  --projector-surface: #1e2225;
+  --projector-option: #262b2f;
+  --projector-text: #f5f4ef;
+  --projector-muted: #b4b8b9;
+  --projector-accent: #3cc7bf;
+  --projector-accent-contrast: #04201f;
+  --projector-marco: #e8b354;
+  --projector-correct: #5bd08f;
+  --projector-line: rgba(245, 244, 239, .14);
+}
+
+[data-projector-theme="light"] {
+  --projector-canvas: #f5f4ef;
+  --projector-surface: #ffffff;
+  --projector-option: #eceae3;
+  --projector-text: #171a1c;
+  --projector-muted: #45494c;
+  --projector-accent: #075f60;
+  --projector-accent-contrast: #ffffff;
+  --projector-marco: #7a5a12;
+  --projector-correct: #1a7442;
+  --projector-line: rgba(23, 26, 28, .16);
 }
 
 /* Legacy compatibility. Prefer --ds-* in new CSS. */
 :root,
 html[data-theme="dark"],
-html[data-theme="light"] {
+html[data-theme="light"],
+[data-projector-theme] {
   --bg: var(--theme-canvas);
   --surface: var(--theme-surface);
   --surface-2: var(--theme-surface-raised);

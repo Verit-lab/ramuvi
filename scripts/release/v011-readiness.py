@@ -124,7 +124,13 @@ V0136_REQUIRED = V0135_REQUIRED + (
 V0137_REQUIRED = V0136_REQUIRED + ("v0137_dependency_audit_and_browser_regression",)
 
 
+# v0.14.0 candidate (ADR-0079): inherits exactly the v0.13.7 operational gates.
+V0140_REQUIRED = V0137_REQUIRED
+
+
 def required_for_version(version: str) -> tuple[str, ...]:
+    if version == "0.14.0":
+        return V0140_REQUIRED
     if version == "0.13.7":
         return V0137_REQUIRED
     if version == "0.13.6":
@@ -217,7 +223,7 @@ def gh_verify(repo: str, sha: str, run_id: str, expected_version: str = "0.11.1"
               if job.get("status") == "completed"
               and job.get("conclusion") == "success"}
     required_jobs = CI_JOBS + (("v0.12.2 — isolated Compose, Chromium and WebKit",)
-                               if expected_version in ("0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7") else ())
+                               if expected_version in ("0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7", "0.14.0") else ())
     for name in required_jobs:
         if name not in passed:
             issues.append(f"Missing green CI gate: {name}")
@@ -230,7 +236,7 @@ def main() -> int:
     parser.add_argument("--candidate", help="Full 40-character exact candidate SHA")
     parser.add_argument("--ci-run-id", help="Required to claim GO")
     parser.add_argument("--repo", default="Verit-lab/ramuvi")
-    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7"), default="0.11.1")
+    parser.add_argument("--expected-version", choices=("0.11.1", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7", "0.14.0"), default="0.11.1")
     parser.add_argument("--check-template", action="store_true",
                         help="CI check: template must be deliberately incomplete")
     args = parser.parse_args()
@@ -244,7 +250,7 @@ def main() -> int:
         ids = [g.get("id") for g in gates if isinstance(g, dict)]
         required = required_for_version(args.expected_version)
         if (len(ids) != len(required) or set(ids) != set(required)
-                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7")
+                or (args.expected_version in ("0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.12.7", "0.13.0", "0.13.1", "0.13.2", "0.13.3", "0.13.4", "0.13.5", "0.13.6", "0.13.7", "0.14.0")
                     and doc.get("version") != args.expected_version)
                 or doc.get("decision") != "NO-GO"
                 or any(g.get("status") != "PENDING" for g in gates)

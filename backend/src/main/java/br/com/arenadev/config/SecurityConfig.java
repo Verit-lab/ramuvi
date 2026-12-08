@@ -22,6 +22,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -137,7 +138,16 @@ public class SecurityConfig {
             var resolver = new DefaultOAuth2AuthorizationRequestResolver(
                     registrations, "/api/student-oidc/authorization");
             // S256 PKCE even for confidential clients, in addition to the session-bound state and OIDC nonce.
-            resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
+            resolver.setAuthorizationRequestCustomizer(builder -> {
+                OAuth2AuthorizationRequestCustomizers.withPkce().accept(builder);
+                // Shared classrooms: do not silently select the previous Microsoft account.
+                // The provider still controls its session and MFA; this is not a global sign-out.
+                builder.attributes(attributes -> {
+                    if ("microsoft".equals(attributes.get(OAuth2ParameterNames.REGISTRATION_ID))) {
+                        builder.additionalParameters(parameters -> parameters.put("prompt", "select_account"));
+                    }
+                });
+            });
             http.oauth2Login(oidc -> oidc
                     .loginPage("/learn")
                     .authorizationEndpoint(authorization -> authorization

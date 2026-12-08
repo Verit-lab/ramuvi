@@ -1,4 +1,4 @@
-import { expect, request, test, type APIResponse } from "./fixtures";
+import { expect, request, test, type APIResponse, type BrowserContext } from "./fixtures";
 
 /**
  * v0.11 / 11.6 — isolation-only release regression.
@@ -20,13 +20,15 @@ type StudentProjection = {
   modules: Array<{ title: string; contents: Array<{ id: string; state: string }> }>;
 };
 
-test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo bloqueado nem apagar progresso", async ({ page }) => {
+test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo bloqueado nem apagar progresso", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const api = await request.newContext({ baseURL: apiBase });
   const studentApi = await request.newContext({ baseURL: apiBase });
   let classroomId: string | undefined;
   let sessionId: string | undefined;
   let teacherHeaders: Record<string, string> | undefined;
+  let learnerContext: BrowserContext | undefined;
 
   try {
     const csrf = await api.get("/api/auth/csrf");
@@ -83,10 +85,10 @@ test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo 
       headers: teacherHeaders,
       data: { classroomId, title: "Aula gradual " + suffix, presentStudentIds: [studentId] },
     });
-    await ok(sessionResult, "Iniciar aula");
+    await ok(sessionResult, "Iniciar sessão");
     sessionId = ((await sessionResult.json()) as { id: string }).id;
     const joinCodeResult = await api.get("/api/sessions/" + sessionId + "/join-code", { headers: teacherHeaders });
-    await ok(joinCodeResult, "Código da aula");
+    await ok(joinCodeResult, "Código da sessão");
     const { code: joinCode } = (await joinCodeResult.json()) as { code: string };
     const joined = await studentApi.post("/api/join/" + joinCode, {
       data: { identity: registration, rememberDevice: true },
@@ -142,6 +144,78 @@ test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo 
     expect(blocked.status()).toBe(409);
     expect((await blocked.text())).not.toContain("Conteúdo 3");
 
+    // I4b.4: exercise the real Learn UI and real API, not mocked account data.
+    // The only fixture in storage is the authorized synthetic device claim
+    // returned by the actual session join above; no authorization bypass.
+    learnerContext = await browser.newContext({ serviceWorkers: "block", viewport: {width: 390, height: 844} });
+    await learnerContext.addInitScript(({ classroom, token }) => {
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        localStorage.setItem("arena-dev-device:" + classroom, token);
+      }
+    }, { classroom: classroomId, token: deviceToken });
+    const learner = await learnerContext.newPage();
+    const app = process.env.E2E_FRONTEND_URL ?? "http://localhost:3000";
+    const journeyUrl = app + "/learn/journeys/" + journey.id;
+    const advancedUrl = journeyUrl + "/content/" + journey.stages[2].id;
+    await learner.goto(journeyUrl);
+    const picker = learner.getByRole("group", {name:"Apresentação da jornada"});
+    await expect(picker.getByRole("button", {name:"Lista"})).toHaveAttribute("aria-pressed", "true");
+    await expect(learner.getByRole("link", {name:/Avançado/})).toHaveCount(0);
+    await picker.getByRole("button", {name:"Trilha"}).click();
+    const trail = learner.getByRole("list", {name:"Trilha da jornada"});
+    await expect(trail).toBeVisible();
+    await expect(trail.getByRole("link", {name:/Exemplo/})).toBeVisible();
+    await expect(trail.getByRole("link", {name:/Avançado/})).toHaveCount(0);
+    await expect(trail.getByText("Bloqueado · Aguarde a liberação deste capítulo pelo professor.")).toBeVisible();
+    await learner.goto(advancedUrl);
+    await expect(learner.getByText(/Não foi possível abrir este conteúdo/)).toBeVisible();
+    await expect(learner.getByText("Conteúdo 3",{exact:true})).toHaveCount(0);
+    await expect(learner.getByRole("button", {name:"Concluir conteúdo"})).toHaveCount(0);
+
+    // I4b.4b: a teacher may inspect a locked chapter, but preview must not
+    // call the learner write endpoints or expose the material to an anonymous client.
+    const previewPath = "/api/journeys/" + journey.id + "/study-preview/contents/" + journey.stages[2].id;
+    const anonymous = await request.newContext({ baseURL: apiBase });
+    try {
+      const forbidden = await anonymous.get(previewPath);
+      expect(forbidden.status()).toBe(401);
+      expect(await forbidden.text()).not.toContain("Conteúdo 3");
+      const unauthorized = await anonymous.get("/api/learn/journeys/" + journey.id + "/contents/" + journey.stages[2].id);
+      expect(unauthorized.status()).toBe(400);
+      const invalid = await anonymous.get("/api/learn/journeys/" + journey.id + "/contents/" + journey.stages[2].id, { headers: { "X-Study-Token": "invalid-fixture-token" } });
+      expect(invalid.status()).toBe(401);
+      expect(await invalid.text()).not.toContain("Conteúdo 3");
+      expect(await unauthorized.text()).not.toContain("Conteúdo 3");
+    } finally {
+      await anonymous.dispose();
+    }
+    const previewWrites: string[] = [];
+    const recordPreviewWrite = (req: import("@playwright/test").Request) => {
+      if (req.method() === "POST" && /\/contents\/[^/?]+\/(start|complete)(?:[/?]|$)/.test(req.url())) {
+        previewWrites.push(req.url());
+      }
+    };
+    page.on("request", recordPreviewWrite);
+    try {
+      await page.goto(journeyUrl + "?preview=teacher");
+      await expect(page.getByText("ⓘ Prévia do professor", {exact: true})).toBeVisible();
+      const previewPicker = page.getByRole("group", {name:"Apresentação da jornada"});
+      await expect(previewPicker.getByRole("button", {name:"Lista"})).toHaveAttribute("aria-pressed","true");
+      await previewPicker.getByRole("button", {name:"Trilha"}).click();
+      await expect(page.getByRole("list",{name:"Trilha da jornada"})).toBeVisible();
+      await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveCount(0);
+      await expect(page.getByText("Capítulo ainda não liberado").first()).toBeVisible();
+      await page.getByRole("link", {name:/Avançado/}).click();
+      await expect(page).toHaveURL(/preview=teacher/);
+      await expect(page.getByText("Conteúdo 3", {exact:true})).toBeVisible();
+      await expect(page.getByRole("button", {name:"Concluir conteúdo"})).toHaveCount(0);
+      expect((await projection()).progress.completedContents).toBe(0);
+      expect((await projection()).modules[1].contents[0].state).toBe("LOCKED");
+      expect(previewWrites).toEqual([]);
+    } finally {
+      page.off("request", recordPreviewWrite);
+    }
+
     const releaseTwo = await api.patch("/api/journeys/" + journey.id + "/release", {
       data: { releasedChapterCount: 2 }, headers: teacherHeaders,
     });
@@ -151,18 +225,40 @@ test("v0.11 / 11.6 — professor libera capítulos inteiros sem expor conteúdo 
     await ok(available, "Conteúdo liberado");
     expect((await available.json()) as { body: string }).toHaveProperty("body", "# Conteúdo 3");
 
-    await ok(await studentApi.post("/api/learn/journeys/" + journey.id + "/contents/" +
-      journey.stages[2].id + "/complete", { headers: studentHeaders }), "Concluir conteúdo");
+    await learner.goto(journeyUrl);
+    await expect(picker.getByRole("button", {name:"Trilha"})).toHaveAttribute("aria-pressed","true");
+    await trail.getByRole("link",{name:/Avançado/}).click();
+    await expect(learner.getByText("Conteúdo 3",{exact:true})).toBeVisible();
+    await learner.getByRole("button",{name:"Concluir conteúdo"}).click();
+    await expect.poll(async () => (await projection()).progress.completedContents).toBe(1);
     await ok(await api.patch("/api/journeys/" + journey.id + "/release", {
       data: { releasedChapterCount: 1 }, headers: teacherHeaders,
     }), "Bloquear novamente");
     expect((await projection()).progress.completedContents).toBe(1);
     expect((await projection()).modules[1].contents[0].state).toBe("LOCKED");
+    await learner.goto(journeyUrl);
+    await expect(trail).toBeVisible();
+    await expect(trail.getByRole("link",{name:/Avançado/})).toHaveCount(0);
+    await expect(trail.getByText("Bloqueado · Aguarde a liberação deste capítulo pelo professor.")).toBeVisible();
+    await expect(learner.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveAttribute("aria-valuenow","33");
+    await learner.goto(advancedUrl);
+    await expect(learner.getByText(/Não foi possível abrir este conteúdo/)).toBeVisible();
+    await expect(learner.getByText("Conteúdo 3",{exact:true})).toHaveCount(0);
+    await expect(learner.getByRole("button",{name:"Concluir conteúdo"})).toHaveCount(0);
+
     await ok(await api.patch("/api/journeys/" + journey.id + "/release", {
       data: { releasedChapterCount: 2 }, headers: teacherHeaders,
     }), "Restaurar acesso");
     expect((await projection()).modules[1].contents[0].state).toBe("COMPLETED");
+    await learner.goto(journeyUrl);
+    await expect(trail.getByRole("link",{name:/Avançado.*Concluído.*Revisar/})).toBeVisible();
+    await trail.getByRole("link",{name:/Avançado.*Concluído.*Revisar/}).click();
+    await expect(learner.getByText("Conteúdo 3",{exact:true})).toBeVisible();
+    await expect(learner.getByRole("button",{name:"Concluir conteúdo"})).toHaveCount(0);
+    expect((await projection()).progress.completedContents).toBe(1);
+
   } finally {
+    await learnerContext?.close();
     if (sessionId && teacherHeaders) {
       await api.post("/api/sessions/" + sessionId + "/finish", { headers: teacherHeaders }).catch(() => undefined);
     }

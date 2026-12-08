@@ -33,11 +33,11 @@ export type HubPrimaryAction =
   | { kind: "resume"; label: string; hint: string }
   | { kind: "stale"; label: string; hint: string };
 
-/** "Aula de 20/11" in the classroom's local calendar; the teacher can edit it before starting. */
+/** "Sessão de 20/11" in the classroom's local calendar; the teacher can edit it before starting. */
 export function suggestedSessionTitle(now: Date = new Date()): string {
   const day = String(now.getDate()).padStart(2, "0");
   const month = String(now.getMonth() + 1).padStart(2, "0");
-  return `Aula de ${day}/${month}`;
+  return `Sessão de ${day}/${month}`;
 }
 
 export function hubPrimaryAction(hub: Pick<ClassroomHub, "classroom" | "activeSession">): HubPrimaryAction {
@@ -45,21 +45,21 @@ export function hubPrimaryAction(hub: Pick<ClassroomHub, "classroom" | "activeSe
     return {
       kind: "disabled",
       label: "Turma inativa",
-      hint: "Reative a turma para iniciar aulas. O histórico continua disponível.",
+      hint: "Reative a turma para iniciar sessões. O histórico continua disponível.",
     };
   }
   const active = hub.activeSession;
   if (!active) {
-    return { kind: "start", label: "Iniciar aula", hint: "Cria um novo encontro com presença e dinâmicas próprias." };
+    return { kind: "start", label: "Iniciar sessão", hint: "Cria uma nova sessão com presença e dinâmicas próprias." };
   }
   if (active.stale) {
     return {
       kind: "stale",
-      label: "Retomar aula",
-      hint: `A aula “${active.title}” começou ${describeDuration(active.activeMinutes)} e continua aberta. Retome-a ou encerre-a para iniciar outra.`,
+      label: "Retomar sessão",
+      hint: `A sessão “${active.title}” começou ${describeDuration(active.activeMinutes)} e continua aberta. Retome-a ou encerre-a para iniciar outra.`,
     };
   }
-  return { kind: "resume", label: "Retomar aula", hint: `“${active.title}” está em andamento.` };
+  return { kind: "resume", label: "Retomar sessão", hint: `“${active.title}” está em andamento.` };
 }
 
 export function describeDuration(minutes: number | null | undefined): string {

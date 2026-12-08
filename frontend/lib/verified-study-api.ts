@@ -23,6 +23,10 @@ export class AccountJourneysUnavailable extends Error {
   }
 }
 
+export class VerifiedStudyCatalogError extends Error {
+  constructor(message: string, public readonly status: number) { super(message); this.name = "VerifiedStudyCatalogError"; }
+}
+
 export type VerifiedStudyMode = "ACCOUNT" | "DEVICE";
 export type VerifiedStudyAccess = {
   mode: VerifiedStudyMode;
@@ -56,9 +60,9 @@ export async function verifiedStudyAccess(): Promise<VerifiedStudyAccess> {
     throw new AccountJourneysUnavailable();
   }
   if (!response.ok) {
-    throw new Error(response.status === 401 || response.status === 403
+    throw new VerifiedStudyCatalogError(response.status === 401 || response.status === 403
       ? "Sua conta não pode acessar Jornadas. Entre novamente."
-      : `Falha ao consultar suas Jornadas (${response.status}).`);
+      : "Não foi possível consultar suas Jornadas. Tente novamente.", response.status);
   }
   return { mode: "ACCOUNT", journeys: (await response.json()) as JourneyStudySummary[] };
 }

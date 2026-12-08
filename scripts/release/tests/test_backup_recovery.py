@@ -215,6 +215,44 @@ class BackupSafetyTests(unittest.TestCase):
         self.assertIn("checksum SHA-256 inválido", corrupt.stderr)
         self.assertFalse(self.log.exists(), "Restore invoked docker before integrity gate")
 
+    def test_unrelated_valid_checksum_cannot_authorize_selected_dump(self):
+        self.backups.mkdir()
+        selected = self.backups / "selected.dump"
+        selected.write_bytes(b"PGDMP corrupted")
+        unrelated = self.backups / "unrelated.dump"
+        unrelated.write_bytes(b"PGDMP unrelated")
+        record = hashlib.sha256(unrelated.read_bytes()).hexdigest() + "  " + unrelated.name + "\n"
+        pathlib.Path(str(selected) + ".sha256").write_text(record)
+        restore = self.run_script("restore-postgres.sh", selected, "--confirm-replace")
+        self.assertNotEqual(restore.returncode, 0)
+        self.assertIn("checksum SHA-256 inválido", restore.stderr)
+        self.assertFalse(self.log.exists(), "restore must stop before Docker")
+        verify = self.run_script("verify-backup.sh", selected, env={**self.env, "BACKUP_REQUIRE_CHECKSUM": "1"})
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("checksum SHA-256 inválido", verify.stderr)
+        self.assertNotIn("docker run", self.log.read_text())
+
+    def test_encrypted_restore_preflight_preserves_strict_checksum(self):
+        # Fake Docker deliberately stops at isolated verifier startup. Never
+        # permit the destructive restore phase, even in a synthetic fixture.
+        self.backups.mkdir()
+        path = self.backups / "synthetic.dump.age"
+        path.write_bytes(b"AGE-FAKE-TEST-ONLY:PGDMP synthetic")
+        pathlib.Path(str(path) + ".sha256").write_text(
+            hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name + "\n")
+        identity = self.root / "synthetic-identity"
+        identity.write_text("fixture-only")
+        result = self.run_script("restore-postgres.sh", path, "--confirm-replace",
+                                 env={**self.env, "BACKUP_AGE_IDENTITY": str(identity),
+                                      "BACKUP_REQUIRE_CHECKSUM": "1", "LC_ALL": "C"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("restore.dump: OK", result.stdout)
+        self.assertNotIn("checksum SHA-256 obrigatório ausente", result.stderr)
+        calls = self.log.read_text()
+        self.assertIn("docker run", calls)
+        self.assertNotIn("docker compose stop", calls)
+        self.assertNotIn("docker compose exec", calls)
+
     def test_verify_script_can_require_checksum_before_starting_container(self):
         self.backups.mkdir()
         path = self.backups / "synthetic.dump"

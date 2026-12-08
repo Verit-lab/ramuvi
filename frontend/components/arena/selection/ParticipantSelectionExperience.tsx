@@ -20,6 +20,7 @@ type ParticipantSelectionExperienceProps = {
   canStartNextRound: boolean;
   onNextRound: () => void;
   onOpenSettings: () => void;
+  settingsOpen?: boolean;
 };
 
 function initials(name: string) {
@@ -48,6 +49,7 @@ export default function ParticipantSelectionExperience({
   canStartNextRound,
   onNextRound,
   onOpenSettings,
+  settingsOpen = false,
 }: ParticipantSelectionExperienceProps) {
   const presentSet = new Set(presentStudentIds);
   const selected = selectedStudentId
@@ -64,6 +66,8 @@ export default function ParticipantSelectionExperience({
   const progress = presentStudentIds.length
     ? Math.round((drawnIds.size / presentStudentIds.length) * 100)
     : 0;
+  const experienceRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const drawButtonRef = useRef<HTMLButtonElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
   const previousPhaseRef = useRef<ParticipantSelectionPhase>(phase);
@@ -72,6 +76,26 @@ export default function ParticipantSelectionExperience({
   // disabled button cannot take focus, so the return waits until it is enabled.
   const focusReturnPendingRef = useRef(false);
   const drawDisabled = busy || phase === "revealed" || presentStudentIds.length === 0;
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    const experience = experienceRef.current;
+    if (!dock || !experience) return;
+    const media = window.matchMedia("(max-width: 48rem)");
+    const measure = () => {
+      if (media.matches) experience.style.setProperty("--draw-dock-height", Math.ceil(dock.getBoundingClientRect().height) + "px");
+      else experience.style.removeProperty("--draw-dock-height");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    media.addEventListener("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", measure);
+      experience.style.removeProperty("--draw-dock-height");
+    };
+  }, []);
 
   useEffect(() => {
     const previousPhase = previousPhaseRef.current;
@@ -139,6 +163,7 @@ export default function ParticipantSelectionExperience({
 
   return (
     <section
+      ref={experienceRef}
       className={styles.experience}
       aria-label="Seleção de participante"
       aria-busy={phase === "selecting"}
@@ -149,37 +174,28 @@ export default function ParticipantSelectionExperience({
         title="Sorteio da turma"
         description="Seleção equilibrada entre os participantes presentes."
         status={phase === "selecting" ? "SORTEANDO" : phase === "revealed" ? "RESULTADO" : undefined}
-        summary={(
-          <div className={styles.progress} aria-label={`${drawnIds.size} de ${presentStudentIds.length} participantes já sorteados`}>
-            <strong>{drawnIds.size} de {presentStudentIds.length} já sorteados</strong>
-            <div className={styles.progressTrack} aria-hidden="true">
-              <span style={{ width: `${progress}%` }} />
-            </div>
-          </div>
-        )}
         secondaryActions={(
-          <button type="button" className={styles.settings} onClick={onOpenSettings}>
-            ⚙ Ajustes
+          <button type="button" className={styles.settings} onClick={onOpenSettings} aria-label="Ajustes do sorteio" aria-expanded={settingsOpen} aria-controls="arena-draw-settings" title="Ajustes do sorteio" data-draw-action="settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /><circle cx="9" cy="7" r="2" fill="var(--ds-surface)" /><circle cx="15" cy="12" r="2" fill="var(--ds-surface)" /><circle cx="10" cy="17" r="2" fill="var(--ds-surface)" /></svg>
+            <span>Ajustes</span>
           </button>
         )}
-        primaryAction={canStartNextRound ? (
-          <button type="button" className={styles.drawButton} disabled={busy} onClick={onNextRound}>
-            Iniciar próxima rodada
+        primaryAction={(
+          <div ref={dockRef} className={styles.commandDock} data-testid="arena-draw-dock">
+          <button ref={drawButtonRef} type="button" className={styles.drawButton} data-draw-action="primary"
+            aria-label={canStartNextRound ? "Iniciar próxima rodada" : phase === "selecting" ? "Selecionando..." : "Sortear participante"}
+            aria-describedby="arena-draw-coverage"
+            onClick={canStartNextRound ? onNextRound : onDraw} disabled={canStartNextRound ? busy : drawDisabled}>
+            <span className={styles.commandLabel}>{canStartNextRound ? "Iniciar próxima rodada" : phase === "selecting" ? "Selecionando..." : "Sortear participante"}</span>
+            <span id="arena-draw-coverage" className={styles.commandCount}>{drawnIds.size} de {presentStudentIds.length} {drawnIds.size === 1 ? "chamado" : "chamados"} nesta rodada</span>
+            <span className={styles.commandTrack} aria-hidden="true"><span style={{ width: `${progress}%` }} /></span>
           </button>
-        ) : (
-          <button
-            ref={drawButtonRef}
-            type="button"
-            className={styles.drawButton}
-            onClick={onDraw}
-            disabled={drawDisabled}
-          >
-            {phase === "selecting" ? "Selecionando..." : "Sortear participante"}
-          </button>
+          </div>
         )}
       />
 
       <div className={styles.gridViewport} data-testid="participant-grid-viewport">
+        <div className={styles.gridHeading}><strong>Participantes</strong><span>{presentStudents.length} {presentStudents.length === 1 ? "presente" : "presentes"}</span></div>
         {gridStudents.length === 0 ? (
           <div className={styles.emptyState}>
             <strong>Nenhum participante disponível</strong>
@@ -238,6 +254,8 @@ export default function ParticipantSelectionExperience({
           </div>
         )}
       </div>
+
+      <div className={styles.dockReserve} aria-hidden="true" />
 
       {phase === "selecting" && (
         <div className={styles.selectingLayer} role="status" aria-live="polite" data-testid="selection-progress">

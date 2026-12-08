@@ -56,8 +56,7 @@ public class StudentAccountService {
         // select-then-insert sequence. A failed unique insert rolls back an OIDC
         // callback; the PostgreSQL advisory transaction lock makes concurrent
         // logins idempotent instead. Hash collisions only serialize more calls.
-        jdbc.queryForList("select pg_advisory_xact_lock(?, ?)",
-                0x53544143, (verified.issuer() + ":" + verified.subject()).hashCode());
+        lockExternalIdentity(verified);
         var rows = jdbc.query("""
                 select a.id, a.status, i.method, i.revoked_at
                   from student_account_identities i
@@ -86,6 +85,154 @@ public class StudentAccountService {
         return accountId;
     }
 
+    private void lockExternalIdentity(VerifiedIdentity identity) {
+        jdbc.queryForList("select pg_advisory_xact_lock(?, ?)",
+                0x53544143, (identity.issuer() + ":" + identity.subject()).hashCode());
+    }
+
+    /**
+     * Foundation for a future explicit dual-OIDC proof flow, NOT a public endpoint.
+     * Both principals must come from freshly verified provider callbacks bound to
+     * the same one-time linking intent; never accept them from browser JSON.
+     * Initially only an account already linked to an active academic record may
+     * add an unused identity. Existing independent accounts are never merged.
+     * No enrollment, academic history, external roster or submission is moved.
+     */
+    @Transactional
+    public UUID linkVerifiedOidcIdentity(VerifiedIdentity current, VerifiedIdentity additional) {
+        Objects.requireNonNull(current, "current");
+        Objects.requireNonNull(additional, "additional");
+        if (current.method() != Method.OIDC || additional.method() != Method.OIDC) {
+            throw new IllegalArgumentException("Vinculação exige duas identidades OIDC verificadas.");
+        }
+        // Same serialization key as provisioning: a racing ordinary login must
+        // never create a second account for the identity being attached.
+        lockExternalIdentity(additional);
+        // Lock the academic record first, as anonymization does. Otherwise a new
+        // identity could be inserted after anonymization's DELETE snapshot.
+        var students = jdbc.query("""
+                select s.id from students s
+                  join student_accounts a on a.student_id = s.id
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                   and i.revoked_at is null and a.status = 'ACTIVE'
+                   and s.active and s.anonymized_at is null
+                 for share of s
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject());
+        if (students.size() != 1) throw new IllegalArgumentException("Conta indisponível para vinculação.");
+        var owners = jdbc.query("""
+                select a.id from student_accounts a
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                   and i.revoked_at is null and a.status = 'ACTIVE' and a.student_id = ?
+                 for share of a, i
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject(), students.getFirst());
+        if (owners.size() != 1) throw new IllegalArgumentException("Conta indisponível para vinculação.");
+        UUID owner = owners.getFirst();
+        var existing = jdbc.query("""
+                select account_id, method, revoked_at from student_account_identities
+                 where issuer = ? and subject = ? for share
+                """, (rs, row) -> new IdentityState(rs.getObject("account_id", UUID.class),
+                "ACTIVE", rs.getString("method"), rs.getTimestamp("revoked_at") != null), additional.issuer(), additional.subject());
+        if (!existing.isEmpty()) {
+            var identity = existing.getFirst();
+            if (owner.equals(identity.accountId()) && !identity.revoked() && "OIDC".equals(identity.method())) return owner;
+            throw new IllegalArgumentException("Esta identidade não pode ser vinculada. Nenhuma conta foi mesclada.");
+        }
+        jdbc.update("""
+                insert into student_account_identities
+                   (id, account_id, method, issuer, subject, verified_at)
+                values (?, ?, 'OIDC', ?, ?, now())
+                """, UUID.randomUUID(), owner, additional.issuer(), additional.subject());
+        return owner;
+    }
+
+    /**
+     * I02 safe removal. Both identities come from fresh dual-proof callbacks (adapter, operation REMOVE).
+     * Only a DIFFERENT, active OIDC identity of the SAME account is revoked ({@code revoked_at}); the row is
+     * kept so the external identity can never be re-provisioned or attached elsewhere. The current identity
+     * stays, so the last method can never be removed. Nothing is transferred or deleted.
+     *
+     * <p>Lock order (no cycle with link/anonymization/submission, which take the student row first):
+     * student row FOR UPDATE, then ALL identity rows of the account FOR UPDATE ordered by id. The student
+     * lock serializes cross removals (A removes B vs B removes A): the loser re-reads its own identity as
+     * revoked and is refused. No advisory lock is taken (link takes advisory -> student share, so a
+     * removal holding the student lock never waits on an advisory holder).
+     *
+     * <p>Sessions/claims policy: authorizations re-check {@code revoked_at} per request, so HTTP sessions of
+     * the removed identity die on their next request, and live participant tokens bound to its
+     * {@code access_identity_id} stop validating (SessionJoinService). Device claims are not identity-bound
+     * (already revoked when the account was claimed) and teacher tokens are unrelated; neither is touched.
+     * Recovery when the removed provider can no longer authenticate stays a supervised operation (no bypass).
+     */
+    @Transactional
+    public UUID removeVerifiedOidcIdentity(VerifiedIdentity current, VerifiedIdentity removed) {
+        Objects.requireNonNull(current, "current");
+        Objects.requireNonNull(removed, "removed");
+        if (current.method() != Method.OIDC || removed.method() != Method.OIDC
+                || (current.issuer().equals(removed.issuer()) && current.subject().equals(removed.subject()))) {
+            throw new IllegalArgumentException("Remoção exige outra identidade OIDC verificada.");
+        }
+        var students = jdbc.query("""
+                select s.id from students s
+                  join student_accounts a on a.student_id = s.id
+                  join student_account_identities i on i.account_id = a.id
+                 where i.issuer = ? and i.subject = ? and i.method = 'OIDC'
+                 for update of s
+                """, (rs, row) -> rs.getObject("id", UUID.class), current.issuer(), current.subject());
+        if (students.size() != 1) throw new IllegalArgumentException("Conta indisponível para remoção.");
+        var rows = jdbc.query("""
+                select i.id, i.issuer, i.subject, i.method, i.revoked_at, a.id as account_id, a.status,
+                       s.active, s.anonymized_at
+                  from student_accounts a
+                  join students s on s.id = a.student_id
+                  join student_account_identities i on i.account_id = a.id
+                 where a.student_id = ?
+                 order by i.id
+                 for update of a, i
+                """, (rs, row) -> new RemovalRow(rs.getObject("id", UUID.class), rs.getString("issuer"),
+                rs.getString("subject"), rs.getString("method"), rs.getTimestamp("revoked_at") != null,
+                rs.getObject("account_id", UUID.class), "ACTIVE".equals(rs.getString("status"))
+                && rs.getBoolean("active") && rs.getTimestamp("anonymized_at") == null), students.getFirst());
+        var cur = rows.stream().filter(r -> r.issuer().equals(current.issuer()) && r.subject().equals(current.subject()))
+                .findFirst().orElse(null);
+        var rem = rows.stream().filter(r -> r.issuer().equals(removed.issuer()) && r.subject().equals(removed.subject()))
+                .findFirst().orElse(null);
+        if (cur == null || rem == null || !cur.accountId().equals(rem.accountId()) || !cur.usable() || !rem.usable() || cur.revoked() || rem.revoked()
+                || !"OIDC".equals(cur.method()) || !"OIDC".equals(rem.method()) || cur.id().equals(rem.id())) {
+            throw new IllegalArgumentException("Identidade indisponível para remoção.");
+        }
+        long remaining = rows.stream().filter(r -> r.accountId().equals(cur.accountId()) && r.usable() && !r.revoked() && "OIDC".equals(r.method()) && !r.id().equals(rem.id())).count();
+        if (remaining < 1) throw new IllegalArgumentException("A última forma de acesso não pode ser removida.");
+        jdbc.update("update student_account_identities set revoked_at = now() where id = ? and revoked_at is null", rem.id());
+        return cur.accountId();
+    }
+
+    private record RemovalRow(UUID id, String issuer, String subject, String method, boolean revoked,
+                              UUID accountId, boolean usable) { }
+
+    /** Advisory pre-check for REMOVE: the proven identity is an active, different identity of {@code accountId}. */
+    @Transactional(readOnly = true)
+    public boolean isRemovableIdentityOf(UUID accountId, String issuer, String subject) {
+        Integer rows = jdbc.queryForObject("""
+                select count(*) from student_account_identities
+                 where account_id = ? and issuer = ? and subject = ? and method = 'OIDC' and revoked_at is null
+                """, Integer.class, accountId, issuer, subject);
+        return rows != null && rows == 1;
+    }
+
+    /**
+     * I01 pre-check for the link flow: true only when the external identity is unknown (never linked,
+     * never revoked). Advisory only; {@link #linkVerifiedOidcIdentity} re-checks under lock.
+     */
+    @Transactional(readOnly = true)
+    public boolean isLinkTargetUnused(String issuer, String subject) {
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from student_account_identities where issuer = ? and subject = ?",
+                Integer.class, issuer, subject);
+        return rows != null && rows == 0;
+    }
+
     /**
      * Re-check current DB state for EVERY authenticated account request.
      * Revocation and anonymization invalidate old sessions without changing
@@ -111,6 +258,51 @@ public class StudentAccountService {
     }
 
     public record AccountView(UUID accountId, UUID studentId) { }
+
+    /**
+     * I02 read model: the access methods of the account that owns the CURRENT verified OIDC identity.
+     * Exposes no issuer/subject/external identity ID; only the own account ID and method summaries.
+     * Validation (current identity not revoked + active account + active, non-anonymized student when
+     * linked) and listing happen in ONE statement, so no check-then-read window exists. Only identities
+     * of the account owning the current identity are returned.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<AccessMethodsSnapshot> listAccessMethods(String issuer, String subject) {
+        if (issuer == null || subject == null || issuer.isBlank() || subject.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        var rows = jdbc.query("""
+                select a.id as account_id, i.issuer, i.verified_at, i.revoked_at, (i.id = c.id) as is_current
+                  from student_account_identities c
+                  join student_accounts a on a.id = c.account_id
+                  left join students s on s.id = a.student_id
+                  join student_account_identities i on i.account_id = a.id and i.method = 'OIDC'
+                 where c.issuer = ? and c.subject = ? and c.method = 'OIDC'
+                   and c.revoked_at is null and a.status = 'ACTIVE'
+                   and (a.student_id is null or (s.active and s.anonymized_at is null))
+                 order by i.verified_at, i.id
+                """, (rs, row) -> new OwnedAccessMethod(rs.getObject("account_id", UUID.class),
+                new AccessMethodView(providerFamily(rs.getString("issuer")),
+                        rs.getTimestamp("revoked_at") == null,
+                        rs.getBoolean("is_current"),
+                        rs.getTimestamp("verified_at").toInstant())), issuer, subject);
+        if (rows.isEmpty()) return java.util.Optional.empty();
+        // The owner's already-known internal account ID fences cross-tab ABA responses.
+        return java.util.Optional.of(new AccessMethodsSnapshot(rows.getFirst().accountId(),
+                rows.stream().map(OwnedAccessMethod::method).toList()));
+    }
+
+    private record OwnedAccessMethod(UUID accountId, AccessMethodView method) { }
+    public record AccessMethodsSnapshot(UUID accountId, java.util.List<AccessMethodView> methods) { }
+
+    static String providerFamily(String issuer) {
+        if ("https://accounts.google.com".equals(issuer)) return "google";
+        if (issuer != null && issuer.startsWith("https://login.microsoftonline.com/")) return "microsoft";
+        return "other";
+    }
+
+    public record AccessMethodView(String provider, boolean active, boolean current,
+                                   java.time.Instant linkedAt) { }
 
     /**
      * I2: the account must come from the cryptographically verified OIDC principal

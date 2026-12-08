@@ -105,7 +105,15 @@ export type ClassroomThemeIcon =
   | "computer"
   | "project"
   | "business"
-  | "math";
+  | "math"
+  | "security"
+  | "food"
+  | "health"
+  | "education"
+  | "design"
+  | "languages"
+  | "environment"
+  | "industry";
 
 export interface Classroom {
   id: string;

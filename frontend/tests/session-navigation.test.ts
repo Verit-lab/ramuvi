@@ -13,9 +13,10 @@ test("home does not expose a quick end-session overflow action", () => {
 });
 
 test("ending a session requires explicit confirmation inside Arena", () => {
-  assert.match(arena, /window\.confirm/);
-  assert.match(arena, /Encerrar a sessão/);
-  assert.match(arena, /Histórico, XP e atividades permanecem salvos/);
+  assert.match(arena, /title="Encerrar sessão da Arena\?"/);
+  assert.match(arena, /Histórico, XP e atividades já salvos/);
+  assert.match(arena, /endLock\.current/);
+  assert.match(arena, /fetchSessionStatus\(target.id, signal\)/);
 });
 
 test("session navigation keeps presence as a contextual Arena tool instead of a top-level tab", () => {
@@ -26,15 +27,23 @@ test("session navigation keeps presence as a contextual Arena tool instead of a 
   assert.match(arena, /arena-tool-roster/);
 });
 
-test("Boss Battle belongs to the primary Arena dynamics", () => {
-  assert.match(readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8"), /id: "boss", label: "Boss Battle"/);
+test("I5.6 Boss Battle leaves the primary catalogue but keeps its entry, workspace and running-state pin", () => {
+  const registry = readFileSync(resolve(process.cwd(), "components/arena/live/arena-navigation.ts"), "utf8");
+  assert.match(registry, /id: "boss", label: "Boss Battle"/);
+  assert.match(registry, /id: "legacy",[\s\S]*?disclosure: \{ label: "Dinâmicas legadas" \}[\s\S]*?id: "boss"/);
   assert.match(arena, /activeDynamic === "buzzer"/);
   assert.doesNotMatch(arena, /arenaTab === "boss"/);
   assert.match(arena, /Dano manual nesta versão/);
+  // The teacher view reports running secondary rounds so the disclosure cannot hide them.
+  assert.match(arena, /inProgressDynamics=\{\[/);
+  assert.match(arena, /bossLifecycle === "EM ANDAMENTO" \? \["boss" as const\]/);
+  assert.match(arena, /buzzerState\.status === "OPEN" \? \["buzzer" as const\]/);
 });
 
-test("status wording uses session terminology", () => {
+test("v0.14 Home uses sessão for the meeting, Arena for the module", () => {
   assert.doesNotMatch(arena, /AULA EM ANDAMENTO/);
-  assert.match(arena, /SESSÃO EM ANDAMENTO/);
-  assert.match(cta, /Retomar a sessão atual/);
+  assert.match(cta, /SESSÃO EM ANDAMENTO/);
+  assert.match(arena, /arenaCta.eyebrow/);
+  assert.match(cta, /buttonLabel: "Retomar sessão"/);
+  assert.doesNotMatch(cta, /Retomar a sessão atual/);
 });

@@ -32,7 +32,16 @@ export default function AiAssessmentAssistantPanel({
     }
   }
 
-  useEffect(() => { void loadLatest(); }, [activityId, submissionId]);
+  // Latest suggestion of this submission only; a late answer for a previous one is discarded.
+  useEffect(() => {
+    let active = true;
+    void fetchLatestAiAssessmentSuggestion(activityId, submissionId).then(
+      (latest) => { if (active) setSuggestion(latest); },
+      // Without readable AI history this submission shows no suggestion; manual grading goes on.
+      () => { if (active) setSuggestion(null); },
+    );
+    return () => { active = false; };
+  }, [activityId, submissionId]);
 
   async function generate() {
     if (disabled || busy) return;

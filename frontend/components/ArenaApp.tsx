@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TeacherLogin from "@/components/TeacherLogin";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import RamuviLockup from "@/components/brand/RamuviLockup";
 import { ArenaGlyph } from "@/components/arena/live/ArenaLiveChrome";
 import JourneyManager from "@/components/JourneyManager";
 import LibraryWorkspace from "@/components/LibraryWorkspace";
 import ClassroomContextSwitcher from "@/components/ClassroomContextSwitcher";
+import ClassroomIntegrationWorkspace from "@/components/ClassroomIntegrationWorkspace";
 import MicrosoftIntegrationConsole from "@/components/MicrosoftIntegrationConsole";
 import { Breadcrumb, Menu, MenuItem, Toast, type BreadcrumbItem, type ToastMessage, type ToastTone } from "@/components/ui";
 import { xpForStudent } from "@/lib/game";
@@ -15,7 +18,7 @@ import { errorMessage } from "@/components/teacher/format";
 import { EmptyState } from "@/components/teacher/ui";
 import { RankingView } from "@/components/teacher/RankingView";
 import { HistoryView } from "@/components/teacher/HistoryView";
-import { ClassroomWorkspaceTabs, ClassroomHome } from "@/components/teacher/ClassroomHome";
+import { ClassroomWorkspaceTabs, ClassroomHome, ClassroomContextLink } from "@/components/teacher/ClassroomHome";
 import { ClassroomStudyAccessNotice } from "@/components/teacher/ClassroomStudyAccessNotice";
 import { ArenaView } from "@/components/teacher/ArenaView";
 import { ActivitiesView } from "@/components/teacher/ActivitiesView";
@@ -30,10 +33,19 @@ import { fetchTeacherCapabilities, type TeacherCapabilities } from "@/lib/classr
 import { activeSessionId, selectPreferredClassroomId } from "@/lib/app-state";
 import { rememberClassroomAccess } from "@/lib/classroom-overview";
 import type { ArenaData } from "@/lib/types";
-import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
-import { parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
+import { applyThemePreference, DARK_SCHEME_QUERY, loadThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme-preference";
+import { isManagementTab, parseTeacherLocation, teacherLocationSearch, type ClassroomTab, type TeacherLocation, type TeacherView } from "@/lib/teacher-location";
+import { TeacherGestureHistory } from "@/lib/teacher-gesture-history";
+import { useTeacherGestureNavigation } from "@/lib/use-teacher-gesture-navigation";
+import { secureId } from "@/lib/secure-id";
 
 type View = TeacherView;
+
+const subscribeThemeStorage = (listener: () => void) => {
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+};
+const serverThemePreference = (): ThemePreference => "system";
 
 export default function ArenaApp() {
   const [data, setData] = useState<ArenaData>(EMPTY_DATA);
@@ -56,10 +68,17 @@ export default function ArenaApp() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastSeq = useRef(0);
   const dismissToast = useCallback(() => setToast(null), []);
+  // Stable identity: consumers may depend on notify in their data-loading effects.
+  const notify = useCallback((message: string, tone: ToastTone = "info") => {
+    toastSeq.current += 1;
+    setToast({ id: toastSeq.current, text: message, tone });
+  }, []);
   const [apiError, setApiError] = useState("");
   const [arenaActivityId, setArenaActivityId] = useState<string | undefined>();
-  const [themePreference, setThemePreferenceState] = useState<ThemePreference>("system");
-  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false });
+  const storedTheme = useSyncExternalStore(subscribeThemeStorage, loadThemePreference, serverThemePreference);
+  const [themeChoice, setThemePreferenceState] = useState<ThemePreference | null>(null);
+  const themePreference = themeChoice ?? storedTheme;
+  const [capabilities, setCapabilities] = useState<TeacherCapabilities>({ classroomHub: false, librarySharing: false, interactive: false, asyncActivities: false, sessionTeams: false });
 
   useEffect(() => {
     if (!teacherSession) return;
@@ -118,15 +137,9 @@ export default function ArenaApp() {
   }, [data, hydrated]);
 
   useEffect(() => {
-    const initial = loadThemePreference();
-    setThemePreferenceState(initial);
-    applyThemePreference(initial);
-  }, []);
-
-  useEffect(() => {
     applyThemePreference(themePreference);
     if (themePreference !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const media = window.matchMedia(DARK_SCHEME_QUERY);
     const sync = () => applyThemePreference("system");
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
@@ -134,7 +147,8 @@ export default function ArenaApp() {
 
   function setThemePreference(preference: ThemePreference) {
     setThemePreferenceState(preference);
-    saveThemePreference(preference);
+    try { saveThemePreference(preference); }
+    catch { applyThemePreference(preference); }
   }
 
   const activeClassroom = data.classrooms.find((item) => item.id === data.activeClassroomId) ?? data.classrooms[0];
@@ -149,6 +163,17 @@ export default function ArenaApp() {
   const [journeyCreation, setJourneyCreation] = useState(false);
   // True when this tab pushed the creation entry, so leaving it can go "back".
   const creationPushedRef = useRef(false);
+  const gestureHistory = useRef<TeacherGestureHistory | null>(null);
+  const gesturePendingUntil = useRef(0);
+  const canGestureTravel = useCallback((direction: -1 | 1) =>
+    performance.now() >= gesturePendingUntil.current &&
+    Boolean(gestureHistory.current?.canTravel(direction, window.history.state, window.location.search)), []);
+  const gestureTravel = useCallback((direction: -1 | 1) => {
+    if (!canGestureTravel(direction)) return;
+    gesturePendingUntil.current = performance.now() + 800;
+    window.history.go(direction);
+  }, [canGestureTravel]);
+  useTeacherGestureNavigation(canGestureTravel, gestureTravel);
   const creatingJourney = journeyCreation && view === "classroom" && classroomTab === "journeys";
   // Leaving the Journeys tab ends creation; coming back starts from the list.
   if (journeyCreation && !creatingJourney) setJourneyCreation(false);
@@ -160,7 +185,9 @@ export default function ArenaApp() {
   // installed PWA) restores the previous one instead of leaving the app.
   useEffect(() => {
     if (!hydrated) return;
+    gestureHistory.current = null;
     function restore() {
+      gesturePendingUntil.current = 0;
       const requested = parseTeacherLocation(window.location.search);
       const known = requested.classroomId && classroomIdsRef.current.includes(requested.classroomId);
       // A classroom screen whose classroom no longer exists falls back to the list.
@@ -168,10 +195,23 @@ export default function ArenaApp() {
         ? { view: "dashboard", tab: "home" }
         : requested;
       const search = teacherLocationSearch(location, window.location.search);
-      if (search !== window.location.search) {
-        window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+      const existing = gestureHistory.current;
+      if (!existing?.restore(window.history.state, search)) {
+        // Unknown/reloaded entries are not eligible for custom gestures until a new
+        // same-document transition is observed. Native Back/Forward stays available.
+        gestureHistory.current = new TeacherGestureHistory(secureId(), search);
+        // Only write a URL when canonicalization changes it. Re-stamping a
+        // traversed entry must not dispatch a competing Next router restore.
+        if (search === window.location.search) {
+          window.history.replaceState(gestureHistory.current.state(), "");
+        } else {
+          window.history.replaceState(gestureHistory.current.state(), "", `${window.location.pathname}${search}`);
+        }
+      } else if (search !== window.location.search) {
+        window.history.replaceState(existing.state(), "", `${window.location.pathname}${search}`);
       }
       if (location.classroomId) setActiveClassroom(location.classroomId);
+      setClassroomSettingsIntent("general");
       setClassroomTab(location.tab);
       setView(location.view);
       setJourneyCreation(Boolean(location.journeyCreation));
@@ -200,7 +240,9 @@ export default function ArenaApp() {
       window.location.search,
     );
     if (search !== window.location.search) {
-      window.history.pushState(null, "", `${window.location.pathname}${search}`);
+      const ledger = gestureHistory.current;
+      const state = ledger?.push(search) ?? null;
+      window.history.pushState(state, "", `${window.location.pathname}${search}`);
     }
   }, [locationRestored, locationRestoreRevision, view, classroomTab, activeClassroomId, creatingJourney]);
 
@@ -226,7 +268,8 @@ export default function ArenaApp() {
     if (!journeyId) return;
     params.delete("journey");
     const query = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    const cleanedSearch = query ? `?${query}` : "";
+    window.history.replaceState(gestureHistory.current?.replace(cleanedSearch) ?? null, "", `${window.location.pathname}${cleanedSearch}`);
     let active = true;
     void fetchJourney(journeyId)
       .then((journey) => {
@@ -241,11 +284,9 @@ export default function ArenaApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  useEffect(() => {
-    if (hydrated && !data.activeClassroomId && data.classrooms[0]) {
-      setData((current) => ({ ...current, activeClassroomId: current.classrooms[0]?.id }));
-    }
-  }, [hydrated, data.activeClassroomId, data.classrooms]);
+  if (hydrated && !data.activeClassroomId && data.classrooms[0]) {
+    setData(current => ({ ...current, activeClassroomId: current.classrooms[0]?.id }));
+  }
 
   const classEnrollments = useMemo(
     () => data.enrollments.filter((item) => item.classroomId === activeClassroomId),
@@ -280,11 +321,6 @@ export default function ArenaApp() {
     [classStudents, data.scoreEvents, activeClassroomId],
   );
 
-  function notify(message: string, tone: ToastTone = "info") {
-    toastSeq.current += 1;
-    setToast({ id: toastSeq.current, text: message, tone });
-  }
-
   function patch(updater: (current: ArenaData) => ArenaData) {
     setData((current) => updater(current));
   }
@@ -309,13 +345,15 @@ export default function ArenaApp() {
 
   function openClassroom(tab: ClassroomTab = "home") {
     setClassroomTab(tab);
-    setView("classroom");
+    setView(isManagementTab(tab) ? "classroom-settings" : "classroom");
+    setClassroomSettingsIntent("general");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
 
   function openClassroomSettings(classroomId?: string, intent: "general" | "delete" = "general") {
     if (classroomId) setActiveClassroom(classroomId);
     setClassroomSettingsIntent(intent);
+    setClassroomTab(intent === "delete" ? "administration" : "home");
     setView("classroom-settings");
   }
 
@@ -351,19 +389,16 @@ export default function ArenaApp() {
               setView("dashboard");
             }}
             title="Voltar para Turmas"
+            aria-label="Ramuvi Teach, voltar para Turmas"
           >
-            <span className="topbar-brand-mark" aria-hidden="true">R</span>
-            <span>
-              <strong>RAMUVI</strong>
-              <small>Teach</small>
-            </span>
+            <RamuviLockup environment="teach" className="topbar-brand-lockup" />
           </button>
 
           <nav className="topbar-global-nav" aria-label="Navegação global">
             <button
               type="button"
               className={view === "dashboard" ? "topbar-global-nav-item active" : "topbar-global-nav-item"}
-              aria-label="Turmas"
+              aria-label="Turmas" title="Turmas"
               aria-current={view === "dashboard" ? "page" : undefined}
               onClick={() => setView("dashboard")}
             >
@@ -373,7 +408,7 @@ export default function ArenaApp() {
             <button
               type="button"
               className={view === "library" ? "topbar-global-nav-item active" : "topbar-global-nav-item"}
-              aria-label="Biblioteca"
+              aria-label="Biblioteca" title="Biblioteca"
               aria-current={view === "library" ? "page" : undefined}
               onClick={() => setView("library")}
             >
@@ -451,23 +486,21 @@ export default function ArenaApp() {
                 <button
                   {...triggerProps}
                   type="button"
-                  className="topbar-profile"
+                  className="topbar-profile topbar-profile-compact"
                   aria-label="Abrir menu do professor"
                 >
-                  <span className="topbar-profile-avatar">
+                  <span className="topbar-profile-avatar" aria-hidden="true">
                     {teacherSession.username.trim().charAt(0).toUpperCase() || "P"}
                   </span>
-                  <span className="topbar-profile-copy">
-                    <strong>{teacherSession.username}</strong>
-                    <small>Professor</small>
-                  </span>
-                  <span className="topbar-profile-chevron">⌄</span>
                 </button>
               )}
             >
+              <div className="topbar-profile-menu-header" role="presentation">
+                <span className="topbar-profile-avatar" aria-hidden="true">{teacherSession.username.trim().charAt(0).toUpperCase() || "P"}</span>
+                <div><strong>{teacherSession.username}</strong><small>Professor</small></div>
+              </div>
               <MenuItem
-                icon="⚙"
-                description="Perfil, sistema e backup"
+                icon={<InterfaceSymbol icon="settings" size={20} />}
                 onSelect={() => {
                   setView("settings");
                 }}
@@ -475,9 +508,8 @@ export default function ArenaApp() {
                 Configurações
               </MenuItem>
               <MenuItem
-                icon="↪"
+                icon={<InterfaceSymbol icon="logout" size={20} />}
                 danger
-                description="Encerrar sessão do professor"
                 onSelect={() => {
                   void logoutTeacher().finally(() => {
                     setTeacherSession(null);
@@ -504,7 +536,6 @@ export default function ArenaApp() {
             <OverviewView
               data={data}
               onSelectClassroom={(classroomId) => { setActiveClassroom(classroomId); openClassroom("home"); }}
-              onManageClassroom={(classroomId, intent) => openClassroomSettings(classroomId, intent)}
               notify={notify}
               refreshClassroomDomain={refreshClassroomDomain}
             />
@@ -512,39 +543,43 @@ export default function ArenaApp() {
 
           {view === "classroom" && (
             activeClassroom ? (
-              <div className="classroom-workspace stack-lg">
+              <div className={`classroom-workspace stack-lg ${classroomTab === "home" ? "classroom-workspace-home" : ""}`}>
                 <ClassroomWorkspaceTabs
                   tab={classroomTab}
                   onTabChange={setClassroomTab}
-                  studentCount={classStudents.length}
                   activityCount={data.activities.filter((activity) => activity.classroomId === activeClassroom.id).length}
+                  onOpenArena={() => setView("arena")}
+                  onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
+                  arenaDisabled={activeClassroom.active === false}
+                  arenaLive={Boolean(currentSession)}
                 />
+                <div role="tabpanel" tabIndex={0}
+                  id={`classroom-panel-${classroomTab === "ranking" ? "home" : classroomTab}`}
+                  aria-labelledby={`classroom-tab-${classroomTab === "ranking" ? "home" : classroomTab}`}
+                  className={classroomTab === "home" ? "classroom-home-content" : "classroom-tab-content"}>
                 {classroomTab === "home" && (
-                  <ClassroomHome
-                    classroom={activeClassroom}
-                    data={data}
-                    students={classStudents}
-                    currentSession={currentSession}
-                    onOpenArena={() => setView("arena")}
-                    onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
-                    onManageIntegration={() => setView("integrations")}
-                    shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
-                    onShareLinkUnavailable={() => setRecentJoinShare(null)}
-                    notify={notify}
-                    onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
-                    hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
-                  />
-                )}
-                {classroomTab === "students" && (
-                  <StudentsView
-                    data={data}
-                    classroomId={activeClassroom.id}
-                    notify={notify}
-                    refreshClassroomDomain={refreshClassroomDomain}
-                  />
+                    <ClassroomHome
+                      classroom={activeClassroom}
+                      gestureEnabled={Boolean(currentSession && activeClassroom.active && !sessionExpired)}
+                      data={data}
+                      students={classStudents}
+                      currentSession={currentSession}
+                      onOpenArena={() => setView("arena")}
+                      onManageClassroom={() => openClassroomSettings(activeClassroom.id)}
+                      onManageStudents={() => openClassroom("students")}
+                      onManageIntegration={() => openClassroom("integrations")}
+                      shareLink={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare : null}
+                      onShareLinkUnavailable={() => setRecentJoinShare(null)}
+                      notify={notify}
+                      onStudyAccessUpdated={() => refreshClassroomDomain(activeClassroom.id)}
+                      onTabChange={setClassroomTab}
+                      leaderboard={leaderboard}
+                      hub={capabilities.classroomHub ? { refreshClassroomDomain, notify } : undefined}
+                    />
                 )}
                 {classroomTab === "activities" && (
                   <ActivitiesView
+                    asyncActivities={capabilities.asyncActivities}
                     data={data}
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
@@ -562,6 +597,7 @@ export default function ArenaApp() {
                       onUpdated={() => refreshClassroomDomain(activeClassroom.id)}
                     />
                     <JourneyManager
+                    key={activeClassroom.id}
                     classroomId={activeClassroom.id}
                     classroomName={activeClassroom.name}
                     interactiveEnabled={capabilities.interactive}
@@ -574,32 +610,15 @@ export default function ArenaApp() {
                   </div>
                 )}
                 {classroomTab === "ranking" && (
-                  <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
+                  <div className="stack-lg">
+                    <ClassroomContextLink back label="Voltar para Início" onClick={() => setClassroomTab("home")} />
+                    <RankingView leaderboard={leaderboard} events={data.scoreEvents} classroomId={activeClassroom.id} />
+                  </div>
                 )}
-                {classroomTab === "history" && (
-                  <HistoryView
-                    classroomId={activeClassroom.id}
-                    events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
-                    students={data.students}
-                    onReverse={(eventId) => {
-                      void (async () => {
-                        try {
-                          const reversal = await reverseScoreEventApi(eventId);
-                          patch((current) => ({
-                            ...current,
-                            scoreEvents: [
-                              ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
-                              reversal,
-                            ],
-                          }));
-                          notify("Lançamento revertido com auditoria preservada.");
-                        } catch (error) {
-                          notify(errorMessage(error), "error");
-                        }
-                      })();
-                    }}
-                  />
-                )}
+                </div>
+                {(["home", "journeys", "activities"] as const)
+                  .filter(item => item !== (classroomTab === "ranking" ? "home" : classroomTab))
+                  .map(item => <div key={item} hidden role="tabpanel" id={`classroom-panel-${item}`} aria-labelledby={`classroom-tab-${item}`} />)}
               </div>
             ) : (
               <EmptyState
@@ -619,7 +638,33 @@ export default function ArenaApp() {
                 data={data}
                 currentSession={currentSession}
                 initialAction={classroomSettingsIntent}
-                onBack={() => setView("classroom")}
+                section={isManagementTab(classroomTab) ? classroomTab : "home"}
+                onSectionChange={setClassroomTab}
+                integrationsContent={<ClassroomIntegrationWorkspace classroomId={activeClassroom.id} studentCount={classStudents.length} activityCount={data.activities.filter(activity => activity.classroomId === activeClassroom.id).length} onManage={() => setView("integrations")} />}
+                studentsContent={<StudentsView data={data} classroomId={activeClassroom.id} notify={notify} refreshClassroomDomain={refreshClassroomDomain} />}
+                historyContent={<HistoryView
+                      classroomId={activeClassroom.id}
+                      events={data.scoreEvents.filter((event) => event.classroomId === activeClassroom.id)}
+                      students={data.students}
+                      onReverse={(eventId) => {
+                        void (async () => {
+                          try {
+                            const reversal = await reverseScoreEventApi(eventId);
+                            patch((current) => ({
+                              ...current,
+                              scoreEvents: [
+                                ...current.scoreEvents.map((event) => event.id === eventId ? { ...event, reversed: true } : event),
+                                reversal,
+                              ],
+                            }));
+                            notify("Lançamento revertido com auditoria preservada.");
+                          } catch (error) {
+                            notify(errorMessage(error), "error");
+                          }
+                        })();
+                      }}
+                    />}
+                onBack={() => openClassroom("home")}
                 onDeleted={() => setView("dashboard")}
                 notify={notify}
                 shareUrl={recentJoinShare?.classroomId === activeClassroom.id ? recentJoinShare.url : null}
@@ -642,14 +687,20 @@ export default function ArenaApp() {
           {view === "arena" && (
             activeClassroom ? (
               <ArenaView
+                teamsEnabled={capabilities.sessionTeams}
                 data={data}
                 classroomId={activeClassroom.id}
                 students={arenaStudents}
                 currentSession={currentSession}
+                gestureEnabled={!sessionExpired}
                 sessionParticipants={data.sessionParticipants.filter((item) => item.sessionId === currentSession?.id)}
                 preferredActivityId={arenaActivityId}
                 onPreferredActivityChange={setArenaActivityId}
-                onBack={() => openClassroom("home")}
+                onBack={() => {
+                  if (canGestureTravel(-1)) gestureTravel(-1);
+                  else openClassroom("home");
+                }}
+                onManageStudents={() => openClassroom("students")}
                 onGoDashboard={() => setView("dashboard")}
                 teacherUsername={teacherSession.username}
                 onOpenSettings={() => setView("settings")}
@@ -670,7 +721,7 @@ export default function ArenaApp() {
             ) : (
               <EmptyState
                 title="Selecione uma turma"
-                text="A aula ao vivo acontece dentro de uma turma. Escolha a turma antes de iniciar a sessão."
+                text="A Arena funciona dentro de uma turma. Escolha a turma antes de iniciar a sessão."
                 actionLabel="Ir para Turmas"
                 onAction={() => setView("dashboard")}
               />

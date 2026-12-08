@@ -128,13 +128,13 @@ public class BuzzerService {
     @Transactional
     public BuzzerStateView press(UUID sessionId, String participantToken) {
         getActiveSession(sessionId);
-        SessionParticipant participant = joinService.validateParticipantToken(sessionId, participantToken);
-        if (!participant.isPresent()) {
-            throw new IllegalArgumentException("Sua presença ainda não está liberada pelo professor.");
-        }
         BuzzerRound round = roundRepository
                 .findFirstBySessionIdAndStatusOrderByOpenedAtDesc(sessionId, BuzzerRoundStatus.OPEN)
                 .orElseThrow(() -> new IllegalArgumentException("O Buzzer está fechado."));
+        SessionParticipant participant = joinService.lockInteractionParticipant(sessionId, participantToken);
+        if (!participant.isPresent()) {
+            throw new IllegalArgumentException("Sua presença ainda não está liberada pelo professor.");
+        }
 
         if (pressRepository.findByRoundIdAndParticipantId(round.getId(), participant.getId()).isPresent()) {
             return stateInternal(sessionId);

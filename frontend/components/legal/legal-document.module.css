@@ -73,3 +73,5 @@
 .footerLegal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ds-text-secondary); text-underline-offset: 3px; }
 .page a:focus-visible { outline: 3px solid var(--ds-accent-text); outline-offset: 4px; border-radius: 4px; }
 @media (max-width: 480px) { .footer { align-items: flex-start; flex-direction: column; } }
+
+.brandVector { display: block; width: 8rem; max-width: 100%; height: auto; }

@@ -18,6 +18,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +44,10 @@ class SecurityAndMigrationIT {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping routes;
 
     private HttpClient anonymousClient;
     private HttpClient sessionClient;
@@ -158,7 +166,8 @@ class SecurityAndMigrationIT {
                     'arena_publication_interactive_bindings',
                     'objective_key_revisions',
                     'objective_score_revisions',
-                    'live_lesson_material_grants'
+                    'live_lesson_material_grants',
+                    'activity_availability'
                   )
                 """, Integer.class);
 
@@ -166,7 +175,7 @@ class SecurityAndMigrationIT {
                 "1", "2", "3", "4", "5", "6", "7", "8", "9",
                 "10", "11", "12", "13", "14", "15", "16", "17",
                 "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32",
-                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86"
+                "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86", "87", "89", "90", "91", "92"
         );
         // V75: recoverable ciphertext columns are nullable (legacy links) and paired with the kid.
         assertThat(jdbcTemplate.queryForList("""
@@ -209,8 +218,79 @@ class SecurityAndMigrationIT {
                 select count(*) from pg_constraint where convalidated and conname in
                     ('ck_lesson_material_revocation','ck_word_cloud_round_max_words','ck_activity_steps_word_cloud_max_words')
                 """, Integer.class)).isEqualTo(3);
-        assertThat(expectedTables).isEqualTo(93);
+        assertThat(expectedTables).isEqualTo(94);
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from information_schema.columns
+                where table_name='session_participants'
+                  and column_name='access_identity_id' and data_type='uuid' and is_nullable='YES'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from pg_constraint where convalidated and conname in
+                  ('ck_activity_availability_dates','ck_activity_availability_revoked_by','ck_participant_access_identity')
+                """, Integer.class)).isEqualTo(3);
 
+    }
+
+    @Test
+    void everyControllerRouteUnderPublicSecurityPrefixesHasAnExplicitReviewEntry() {
+        // Inventory of MVC routes exempt from teacher/student role at the
+        // filter boundary. Not a substitute for contextual authorization.
+        Set<String> required = Set.of(
+                "GET /api/health", "GET /api/health/live", "GET /api/health/ready",
+                "GET /api/auth/csrf", "POST /api/auth/login",
+                "GET /api/join/{code}", "POST /api/join/{code}",
+                "POST /api/join/{code}/device/recognize", "POST /api/join/{code}/device",
+                "POST /api/join/device/revoke",
+                "POST /api/join/{code}/quiz/{roundId}/answer",
+                "GET /api/join/{code}/learning-check", "POST /api/join/{code}/learning-check/{runId}/answer",
+                "GET /api/join/{code}/learning-check/{runId}/confidence",
+                "POST /api/join/{code}/learning-check/{runId}/confidence",
+                "GET /api/join/{code}/journeys",
+                "GET /api/join/{code}/activities", "POST /api/join/{code}/activities/{activityId}/start",
+                "PUT /api/join/{code}/activities/{activityId}/submissions/{submissionId}/items/{itemId}",
+                "POST /api/join/{code}/activities/{activityId}/submissions/{submissionId}/submit",
+                "POST /api/join/{code}/activities/{activityId}/submissions/{submissionId}/evidence/paste",
+                "GET /api/join/{code}/lesson-materials", "GET /api/join/{code}/lesson-materials/{grantId}",
+                "GET /api/join/{code}/lesson-materials/{grantId}/assets/{assetId}",
+                "GET /api/learn/profile", "PUT /api/learn/profile", "GET /api/learn/live",
+                "GET /api/learn/achievements",
+                "GET /api/learn/journeys", "GET /api/learn/journeys/{journeyId}",
+                "GET /api/learn/journeys/{journeyId}/contents/{contentId}",
+                "GET /api/learn/journeys/{journeyId}/contents/{contentId}/assets/{assetId}",
+                "POST /api/learn/journeys/{journeyId}/contents/{contentId}/start",
+                "POST /api/learn/journeys/{journeyId}/contents/{contentId}/complete",
+                "GET /api/learn/journeys/redeem/{code}", "POST /api/learn/journeys/redeem/bootstrap",
+                "POST /api/learn/journeys/redeem",
+                "GET /api/projector/{code}", "GET /api/projector/{code}/qr",
+                "GET /api/projector/{code}/material",
+                "GET /api/projector/{code}/material/assets/{assetId}"
+        );
+        Set<String> optional = Set.of("GET /api/student-account/providers",
+                "POST /api/library/shares/preview", "POST /api/library/shares/preview/assets/{assetId}");
+        Set<String> actual = new TreeSet<>();
+        routes.getHandlerMethods().forEach((mapping, handler) -> {
+            for (String path : mapping.getPatternValues()) {
+                boolean publicPrefix = path.equals("/api/health") || path.startsWith("/api/health/")
+                        || path.equals("/api/join") || path.startsWith("/api/join/")
+                        || path.equals("/api/learn") || path.startsWith("/api/learn/")
+                        || path.equals("/api/projector") || path.startsWith("/api/projector/")
+                        || path.equals("/api/auth/csrf") || path.equals("/api/auth/login")
+                        || path.equals("/api/student-account/providers")
+                        || path.startsWith("/api/student-oidc/")
+                        || path.startsWith("/ws/")
+                        || path.equals("/api/library/shares/preview")
+                        || path.startsWith("/api/library/shares/preview/assets/");
+                if (!publicPrefix) continue;
+                var methods = mapping.getMethodsCondition().getMethods();
+                if (methods.isEmpty()) actual.add("ANY " + path);
+                else methods.forEach(method -> actual.add(method.name() + " " + path));
+            }
+        });
+        Set<String> reviewed = new TreeSet<>(required);
+        reviewed.addAll(optional);
+        assertThat(actual).as("new public MVC routes need contextual security review")
+                .isSubsetOf(reviewed);
+        assertThat(actual).as("baseline public MVC routes").containsAll(required);
     }
 
     @Test
@@ -230,6 +310,8 @@ class SecurityAndMigrationIT {
         assertThat(live.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(live.headers().firstValue("Referrer-Policy")).contains("no-referrer");
         assertThat(ready.statusCode()).isEqualTo(200);
+        assertThat(ready.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(live.headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(ready.body()).contains("\"check\":\"readiness\"");
         assertThat(ready.body()).contains("\"database\":\"UP\"");
         assertThat(classrooms.statusCode()).isEqualTo(401);

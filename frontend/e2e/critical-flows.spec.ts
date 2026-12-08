@@ -176,15 +176,15 @@ test("nuvem: prévia docente acompanha o limite configurado em desktop e celular
     const fixture = await createSessionFixture(api, csrfHeaders, "CLOUD-PREVIEW");
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [login] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
       page.getByRole("button", { name: "Entrar", exact: true }).click(),
     ]);
     expect(login.status(), await login.text()).toBe(200);
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
-    const menu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
+    const menu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Nuvem de Palavras", exact: true }).click();
     const limit = page.getByRole("combobox", { name: "Respostas por aluno" });
@@ -216,7 +216,7 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) =>
         response.url().endsWith("/api/auth/login"),
@@ -236,19 +236,28 @@ test("professor entra na Arena e participante reconecta à sessão", async ({
     await expect(page.getByTitle("Trocar turma")).toContainText(
       fixture.classroomName,
     );
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
     const arenaNav = page.getByRole("complementary", { name: "Ferramentas da Arena" });
     await expect(arenaNav.getByRole("button", { name: "Voltar para Turmas" })).toBeVisible();
-    const mobileMenu = arenaNav.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = arenaNav.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) {
       await mobileMenu.click();
       const menu = page.getByRole("dialog", { name: "Menu da Arena" });
-      await expect(menu.getByRole("button", { name: "Roteiro da aula" })).toBeVisible();
+      await expect(menu.getByRole("button", { name: "Roteiro da Arena" })).toBeVisible();
       await menu.getByRole("button", { name: "Fechar menu da Arena" }).click();
       await expect(menu).toHaveCount(0);
+    }
+    // Wide rail carries the complete signature. Compact rail uses the official
+    // symbol, with the same accessible home action.
+    const brand = arenaNav.getByRole("button", { name: "Voltar para Turmas" });
+    const compact = await page.evaluate(() => matchMedia("(max-width: 72rem)").matches);
+    if (compact) {
+      await expect(brand.locator("svg.arena-brand-symbol")).toBeVisible();
+      await expect(brand.locator("svg.arena-brand-lockup")).toBeHidden();
     } else {
-      await expect(arenaNav.getByText("RAMUVI", { exact: true })).toBeVisible();
+      await expect(brand.getByRole("img", { name: "Ramuvi Teach", exact: true })).toBeVisible();
+      await expect(brand.locator("svg.arena-brand-symbol")).toBeHidden();
     }
     await expect(
       page.getByRole("navigation", { name: "Turma atual" })
@@ -551,9 +560,9 @@ test("roteiro preparado sincroniza slide, questão, nuvem, votação e timeline"
     await expect(participantPage.getByRole("textbox", { name: /^Resposta (?:[1-9]|10)$/ })).toHaveCount(10);
     await participantPage.getByRole("textbox", { name: "Resposta 1", exact: true }).fill(cloudWord);
     await participantPage.getByRole("textbox", { name: "Resposta 2", exact: true }).fill("Deep fake");
-    const liveSections = participantPage.getByRole("navigation", { name: "Seções da aula" });
+    const liveSections = participantPage.getByRole("navigation", { name: "Seções da sessão" });
     await liveSections.getByRole("button", { name: "Materiais" }).click();
-    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta aula.")).toBeVisible();
+    await expect(participantPage.getByText("Nenhum material liberado para consulta nesta sessão.")).toBeVisible();
     await liveSections.getByRole("button", { name: "Atividades" }).click();
     await expect(participantPage.getByRole("heading", { name: "Entregas da turma" })).toBeVisible();
     await liveSections.getByRole("button", { name: "Dinâmica" }).click();
@@ -938,7 +947,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) =>
         response.url().endsWith("/api/auth/login"),
@@ -952,7 +961,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -964,7 +973,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
-    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
@@ -1009,7 +1018,7 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
       .getByRole("button", { name: "Abrir respostas", exact: true })
       .click();
     await expect(projected.getByRole("heading", { name: questionText })).toBeVisible();
-    await expect(projected).toContainText("AO VIVO");
+    await expect(projected).toContainText("EM ANDAMENTO");
     await expect(projected).toContainText(correctText);
     await expect(projected).not.toContainText("resposta correta");
 
@@ -1170,8 +1179,8 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     await expect(page.getByRole("heading", { name: "Investigar oscilações de resposta" })).toBeVisible();
     // The consolidated teacher view comes from the same persisted LearningCycle,
     // without confusing self-confidence, participation or XP with verified evidence.
-    if (await page.getByRole("button", { name: "Abrir menu da Arena" }).isVisible()) {
-      await page.getByRole("button", { name: "Abrir menu da Arena" }).click();
+    if (await page.getByRole("button", { name: "Dinâmicas da Arena" }).isVisible()) {
+      await page.getByRole("button", { name: "Dinâmicas da Arena" }).click();
     }
     await page.getByRole("button", { name: "Evidências da aprendizagem" }).click();
     const overviewDialog = page.getByRole("dialog", { name: "Evidências da sessão" });
@@ -1204,10 +1213,10 @@ test("Verificar aprendizagem preserva reconnect, revela correção e gera Eviden
     await expectOk(linkedMaterial, "Vínculo após recuperação");
     expect((await linkedMaterial.json()) as { resourceId: string }).toMatchObject({ resourceId: materialId });
     // The contextual material action lives inside the collapsed Arena menu on mobile.
-    const materialMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const materialMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await materialMenu.isVisible()) await materialMenu.click();
     await page.getByRole("button", { name: "Abrir material" }).click();
-    await expect(page.getByRole("dialog", { name: "Biblioteca nesta aula" })
+    await expect(page.getByRole("dialog", { name: "Biblioteca nesta sessão" })
       .getByRole("heading", { name: targetTitle })).toBeVisible();
     await page.keyboard.press("Escape");
     const comparisonResponse = await api.get(`/api/sessions/${fixture.session.id}/learning-cycles`);
@@ -1244,7 +1253,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
 
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     const [browserLogin] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith("/api/auth/login")),
       page.getByRole("button", { name: "Entrar", exact: true }).click(),
@@ -1256,7 +1265,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
       .filter({ hasText: fixture.classroomName });
     await expect(classroomCard).toBeVisible();
     await classroomCard.click();
-    await page.getByRole("button", { name: /^Continuar Arena/ }).click();
+    await page.getByRole("button", { name: /^Retomar sessão/ }).click();
     await expect(page.locator("aside.arena-cockpit-nav")).toBeVisible();
 
     await joinParticipant(
@@ -1275,7 +1284,7 @@ test("Peer Instruction protege primeira resposta e compara nova decisão após d
     );
 
     // v0.12.6: Verificar aprendizagem is the formative mode of the single Quiz entry.
-    const mobileMenu = page.getByRole("button", { name: "Abrir menu da Arena" });
+    const mobileMenu = page.getByRole("button", { name: "Dinâmicas da Arena" });
     if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page.getByRole("button", { name: "Quiz", exact: true }).click();
     await page.getByRole("tab", { name: /^Formativo/ }).click();
@@ -1408,7 +1417,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await expectOk(activity, "Atividade para painel de entregas");
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();
@@ -1430,7 +1439,7 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await page.getByRole("button", { name: "+ Nova atividade", exact: true }).click();
     const footer = page.locator(".activity-editor-footer");
-    await expect(footer.getByRole("button", { name: "Continuar para questões →" })).toBeVisible();
+    await expect(footer.getByRole("button", { name: "Continuar para questões" })).toBeVisible();
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const bounds = await footer.evaluate(el => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
@@ -1451,6 +1460,10 @@ test("painel de integrações e rodapé de atividade respeitam a largura dispon�
 });
 
 
+test.describe("Avaliação e recuperação de leitura", () => {
+  // WebKit's service worker can bypass request interception. Only this
+  // fault-injection scenario disables it; the PWA suite remains unchanged.
+  test.use({ serviceWorkers: "block" });
 test("correção objetiva não ocupa a fila manual e mantém consulta recolhida", async ({ page }) => {
   const { api, csrfHeaders } = await authenticatedApi();
   const participant = await request.newContext({ baseURL: apiBaseUrl });
@@ -1493,7 +1506,7 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     }
     await page.goto("/teach");
     await page.getByLabel("Usuário").fill(teacherUsername);
-    await page.getByLabel("Senha").fill(teacherPassword);
+    await page.getByLabel("Senha", { exact: true }).fill(teacherPassword);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.locator("article.overview-class-card").filter({ hasText: fixture.classroomName }).click();
     await page.getByRole("tab", { name: "Atividades" }).click();
@@ -1510,7 +1523,33 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     const mixed = page.locator("article").filter({ has: page.getByText("Mista QA " + fixture.suffix, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Entregas", exact: true }) }).last();
     await mixed.getByRole("button", { name: "Entregas", exact: true }).click();
+    const rubricPath = "**/api/activities/**/rubric";
+    const feedbackPath = "**/api/activities/**/assessment/feedback";
+    // An unavailable read must not turn into an empty, writable rubric or
+    // feedback draft. Preserve all real writes and retry the real reads.
+    await page.route(rubricPath, route => route.request().method() === "GET"
+      ? route.fulfill({ status: 409, json: { message: "Rubrica temporariamente indisponível." } })
+      : route.continue());
+    await page.route(feedbackPath, route => route.request().method() === "GET"
+      ? route.fulfill({ status: 409, json: { message: "Feedback temporariamente indisponível." } })
+      : route.continue());
     await page.getByRole("button", { name: "Corrigir pendências (1)", exact: true }).click();
+    const rubric = page.getByRole("region", { name: "Avaliação estruturada" });
+    const feedback = page.getByRole("region", { name: "Feedback individual" });
+    await expect(rubric).toHaveCount(1);
+    await expect(feedback).toHaveCount(1);
+    await expect(rubric.getByRole("alert")).toBeVisible();
+    await expect(feedback.getByRole("alert")).toBeVisible();
+    await expect(rubric.getByRole("spinbutton")).toHaveCount(0);
+    await expect(rubric.getByRole("button", { name: "Salvar rubrica" })).toHaveCount(0);
+    await expect(feedback.getByRole("textbox")).toHaveCount(0);
+    await expect(feedback.getByRole("button", { name: "Salvar rascunho" })).toHaveCount(0);
+    await page.unroute(rubricPath);
+    await page.unroute(feedbackPath);
+    await rubric.getByRole("button", { name: "Tentar novamente avaliação" }).click();
+    await feedback.getByRole("button", { name: "Tentar novamente feedback" }).click();
+    await expect(rubric.getByRole("heading", { name: "Pontuação da atividade" })).toBeVisible();
+    await expect(feedback.getByRole("textbox")).toBeVisible();
     await expect(page.getByText("Correção automática: 3 / 3 pontos")).toBeVisible();
     await expect(page.getByText(truth.statement, { exact: true })).not.toBeVisible();
     await expect(page.getByText(open.statement, { exact: true }).first()).toBeVisible();
@@ -1551,4 +1590,5 @@ test("correção objetiva não ocupa a fila manual e mantém consulta recolhida"
     await participant.dispose();
     await api.dispose();
   }
+});
 });

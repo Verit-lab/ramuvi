@@ -1,0 +1,11 @@
+# Ramuvi Motion — Gesture Navigation piloto
+Data 04/12/2026. Base 002f8856. Aprovação: cabeçalho mobile Arena sem seta nem texto de retorno; gestos complementares.
+- Cabeçalho até 48rem: nome integral da turma (botão com nome acessível e retorno contextual), logo permanece destino Turmas. Alternativa textual explícita no menu da Arena; desktop mantém navegação anterior. Sem seta no topo mobile.
+- Navegadores comuns: History API e gestos nativos, não interceptar bordas. PWA standalone em telefone até 40rem: gestos de toque iniciados em superfície identificada (cabeçalho de Sorteio da sessão ativa e hero da Home da turma), fora dos primeiros/últimos 24px. Limiar 76px, predominância horizontal 1,6; cancelamento vertical/multitoque/pointercancel, diálogo/menu excluído. Não capturar controles, editor, simulador ou documento inteiro. Preservar zoom e rolagem vertical.
+- Ledger volátil autoriza somente entradas observadas no documento atual e adjacentes Home↔Arena da mesma turma, com marcadores no history.state. Não usa history.length; reload/deep link não habilitam gesto de saída. Back/forward nativos intactos. Retorno por toque usa histórico se Home adjacente, ou navegação hierárquica se não.
+- Sorteio somente quando snapshot carregado, sem tentativa pendente, operações, ferramenta, QR, diálogo ou grupos sujos. Outros contextos e editores não participam do piloto. Sessão backend não é encerrada pela navegação.
+- Feedback discreto de deslocamento até 12px com cancelamento e reduced motion; sem simular página anterior ou executar View Transition que concorra com gesto nativo.
+- Validar TypeScript, unit, mock E2E Chromium/WebKit, URL, histórico, toque, cancelamento, menu, deep link e responsividade. Homologação nativa em iOS/Android/PWA físicos necessária antes de expandir. Sem alterações de banco/API.
+
+## Evidências de validação
+- TypeScript e 739/739 unitários aprovados (quatro casos novos de autorização de histórico e direção). Lint escopado: zero erros, 17 avisos de componentes existentes. Build candidato aprovado. 10/10 E2E direcionados Chromium/WebKit com backend mockado; sequência de Pointer Events sintéticos e standalone simulado, cancelamento, entrada direta, retorno via menu e Back/Forward nativos via API de teste. CI integral, gesto real do sistema, instalação física da PWA e backend real não verificados.

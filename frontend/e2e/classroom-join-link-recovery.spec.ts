@@ -59,7 +59,7 @@ async function openManagement(page: Page, classroomName: string) {
   // After a reload nothing is in memory: Home has no share shortcuts until an explicit recovery.
   await expect(page.getByTestId("classroom-home-share-actions")).toHaveCount(0);
   await page.getByRole("button", { name: "Gerenciar turma" }).click();
-      await page.getByRole("button", { name: "Primeiro acesso", exact: true }).click();
+      await page.getByRole("button", { name: "Ingresso", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Link de ingresso da turma" })).toBeVisible();
 }
 
@@ -111,7 +111,8 @@ test.describe.serial("R-08 recuperação segura do link de ingresso", () => {
     await expect(page.locator("#manage-classroom-join-qr img")).toHaveAttribute("src", /^data:image\/png;base64,/);
     for (const url of mocked.requestUrls) expect(new URL(url).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
 
-    await page.getByRole("button", { name: "← Voltar para a turma" }).click();
+    await page.getByRole("button", { name: "Voltar ao gerenciamento" }).click();
+    await page.getByRole("button", { name: "Voltar para a turma" }).click();
     const shortcuts = page.getByTestId("classroom-home-share-actions");
     await expect(shortcuts.getByRole("button", { name: "Copiar link" })).toBeVisible();
     await expect(shortcuts.getByRole("button", { name: "QR Code" })).toBeVisible();

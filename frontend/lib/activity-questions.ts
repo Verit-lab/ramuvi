@@ -71,7 +71,7 @@ function isString(value: unknown): value is string {
 }
 
 function asPositivePoints(value: unknown) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647;
 }
 
 /** Limite do statement pedido no prompt, por tipo. */
@@ -199,7 +199,7 @@ export function validateQuestionPackage(input: unknown): { package?: QuestionPac
     if (!ALLOWED_TYPES.has(type)) errors.push(`Questão ${position}: tipo inválido.`);
     if (!ALLOWED_DIFFICULTIES.has(difficulty)) errors.push(`Questão ${position}: dificuldade inválida.`);
     if (!statement) errors.push(`Questão ${position}: enunciado obrigatório.`);
-    if (!asPositivePoints(row.points)) errors.push(`Questão ${position}: points deve ser um número maior ou igual a zero.`);
+    if (!asPositivePoints(row.points)) errors.push(`Questão ${position}: points deve ser um número inteiro maior ou igual a zero.`);
 
     let options: ActivityQuestion["options"];
     let answer = row.answer as ActivityQuestion["answer"];

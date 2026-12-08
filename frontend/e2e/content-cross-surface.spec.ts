@@ -85,7 +85,7 @@ test("v0.13 / I9: um material rico na Biblioteca, Jornada, Learn, Arena e Projet
       data: { username, password }, headers: { "X-XSRF-TOKEN": browserCsrf.token } }), "Login navegador");
     await page.goto("/teach");
     await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
-    await page.getByPlaceholder("Buscar por título, descrição, assunto ou tag...").fill(title);
+    await page.getByRole("searchbox", { name: "Buscar materiais" }).fill(title);
     await page.getByRole("button", { name: new RegExp(title) }).click();
     await expectRichMaterial(page.locator("article").filter({ has: page.getByRole("heading", { name: "Arquitetura de Sistemas" }) }));
 

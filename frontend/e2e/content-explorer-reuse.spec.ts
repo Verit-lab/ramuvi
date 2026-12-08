@@ -70,7 +70,7 @@ async function login(page: Page) {
 async function openMaterial(page: Page, title: string) {
   await page.goto("/teach");
   await page.getByRole("navigation", { name: "Navegação global" }).getByRole("button", { name: "Biblioteca" }).click();
-  await page.getByPlaceholder("Buscar por título, descrição, assunto ou tag...").fill(title);
+  await page.getByRole("searchbox", { name: "Buscar materiais" }).fill(title);
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
 }
@@ -236,6 +236,7 @@ test("v0.13.1 / I4: assistente da turma → Da Biblioteca → material integral 
     await page.getByRole("button", { name: /Da Biblioteca/ }).click();
     await page.getByLabel("Buscar material").fill(data.title);
     await page.getByRole("button", { name: new RegExp(data.title) }).click();
+    await page.getByText("Opções de organização", { exact: true }).click();
     await page.getByRole("radio", { name: /Material integral/ }).check();
     await page.getByRole("button", { name: "Revisar estrutura" }).click();
     await expect(page.getByText(/snapshot da revisão/).first()).toBeVisible();
@@ -260,11 +261,11 @@ test("v0.13.3 / I3: importa Markdown irregular, divide na revisão e materializa
     await page.goto("/teach?tela=turma&turma=" + data.classroom.id + "&aba=jornadas");
     await page.getByRole("button", { name: "+ Nova jornada" }).click();
     await page.getByRole("button", { name: /Importar material/ }).click();
-    await page.getByRole("button", { name: "Markdown", exact: true }).click();
+    await page.getByText("Opções de importação", { exact: true }).click();
     await page.getByLabel("Organização do material").selectOption("CUSTOM");
     const body = "# Apostila\n\n#### Detalhes\n\nPrimeiro parágrafo.\n\nSegundo parágrafo.";
-    await page.getByLabel("Cole o Markdown").fill(body);
-    await page.getByRole("button", { name: "Preservar estrutura" }).click();
+    await page.getByLabel("Cole seu material").fill(body);
+    await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByRole("heading", { name: "Revise a estrutura sugerida" })).toBeVisible();
     const openOutline = page.getByRole("button", { name: /Estrutura · 1 módulos/ });
     if (await openOutline.isVisible()) await openOutline.click();

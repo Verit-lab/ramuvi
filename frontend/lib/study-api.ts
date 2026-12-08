@@ -1,5 +1,6 @@
 import { apiRequest } from "./http/client";
 import { HttpApiError } from "./http/errors";
+import { fetchStudentOidcSession } from "./student-oidc-api";
 import { verifiedStudyAccess, type VerifiedStudyMode } from "./verified-study-api";
 
 export type StudyState = "COMPLETED" | "CURRENT" | "AVAILABLE" | "LOCKED";
@@ -51,7 +52,13 @@ export type JourneyContentDetailView = JourneyContentView & {
   /** ADR-0090: absent on older servers. UNAVAILABLE is explicit, never an empty success. */
   interactiveStatus?: "NONE" | "AVAILABLE" | "UNAVAILABLE";
   interactiveNotice?: string | null;
+  /** Absent on older servers; manual remains the backwards-compatible default. */
+  completionRule?: "MANUAL" | "ACTIVITY_SUBMITTED" | "ACTIVITY_GRADED";
 };
+
+export function requiresActivityCompletion(content: Pick<JourneyContentDetailView, "completionRule">): boolean {
+  return content.completionRule === "ACTIVITY_SUBMITTED" || content.completionRule === "ACTIVITY_GRADED";
+}
 
 export function isInteractiveUnavailable(content: Pick<JourneyContentDetailView, "interactiveStatus">): boolean {
   return content.interactiveStatus === "UNAVAILABLE";
@@ -100,10 +107,30 @@ export function fetchStudyAchievements(token: string) {
   return studyRequest<AchievementSummary>("/api/learn/achievements", token);
 }
 export async function fetchAllStudyAchievements(): Promise<AchievementSummary> {
-  for (const claim of studyDeviceClaims()) {
-    try { return await fetchStudyAchievements(claim.token); } catch { /* try another valid device claim */ }
+  const account = await fetchStudentOidcSession();
+  if (account) {
+    if (!account.studentId) throw new StudyApiError("Vincule sua conta a uma turma para consultar suas conquistas.", 403);
+    return apiRequest<AchievementSummary>("/api/student-account/study/achievements", { cache: "no-store" }, {
+      errorMessage: status => status === 404
+        ? "As conquistas pela conta ainda não estão disponíveis."
+        : status === 401 || status === 403 ? "Verifique sua conta para consultar as conquistas."
+          : "Não foi possível carregar suas conquistas.",
+      errorFactory: (message, status) => new StudyApiError(message, status),
+    });
   }
-  throw new StudyApiError("Não foi possível carregar suas conquistas.", 401);
+  // A verified identity never falls back to claims saved by another student.
+  const claims = studyDeviceClaims();
+  if (!claims.length) throw new StudyApiError("Entre com sua conta ou vincule seu acesso de estudo.", 401);
+  // Legacy API returns all milestones for the student behind one credential.
+  // Never merge milestones from different local credentials.
+  let denied = true;
+  for (const claim of claims) {
+    try { return await fetchStudyAchievements(claim.token); }
+    catch (error) {
+      if (!(error instanceof StudyApiError) || ![401, 403].includes(error.status)) denied = false;
+    }
+  }
+  throw new StudyApiError(denied ? "O acesso de estudo salvo não está mais autorizado." : "Não foi possível carregar suas conquistas.", denied ? 401 : 503);
 }
 
 export function fetchStudyLiveSessions(token: string) {
@@ -165,7 +192,7 @@ export async function fetchAllStudyLiveSessions(): Promise<LiveSessionSummary[]>
   // A total outage must not look like "no live classes". When at least one
   // classroom answers, keep its sessions even if other saved claims are stale.
   if (results.every((result) => result.status === "rejected")) {
-    throw new StudyApiError("Não foi possível consultar as aulas ao vivo. Verifique a conexão e tente novamente.", 503);
+    throw new StudyApiError("Não foi possível consultar as sessões da Arena. Verifique a conexão e tente novamente.", 503);
   }
   const unique = new Map<string, LiveSessionSummary>();
   results.forEach((result) => {
@@ -202,10 +229,15 @@ export async function fetchAllStudyJourneys(): Promise<MultiClassroomJourneySumm
 
 async function fetchDeviceStudyJourneys(): Promise<MultiClassroomJourneySummary[]> {
   const claims = studyDeviceClaims();
-  const groups = await Promise.all(claims.map(async (claim) => {
-    try { const journeys = await fetchStudyJourneys(claim.token); return journeys.map((journey) => ({ ...journey, studyToken: claim.token, classroomId: journey.classroomId ?? claim.classroomId })); }
-    catch { return []; }
+  const results = await Promise.allSettled(claims.map(async (claim) => {
+    const journeys = await fetchStudyJourneys(claim.token);
+    return journeys.map((journey) => ({ ...journey, studyToken: claim.token, classroomId: journey.classroomId ?? claim.classroomId }));
   }));
+  if (results.length && results.every(result => result.status === "rejected")) {
+    const allDenied = results.every(result => result.status === "rejected" && result.reason instanceof StudyApiError && [401,403].includes(result.reason.status));
+    throw new StudyApiError(allDenied ? "O acesso de estudo salvo não está mais autorizado." : "Não foi possível consultar as Jornadas deste dispositivo.", allDenied ? 401 : 503);
+  }
+  const groups = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
   const unique = new Map<string, MultiClassroomJourneySummary>();
   groups.flat().forEach((journey) => unique.set(`${journey.classroomId}:${journey.id}`, journey));
   return [...unique.values()].sort((a,b) => (b.lastStudiedAt ?? "").localeCompare(a.lastStudiedAt ?? ""));

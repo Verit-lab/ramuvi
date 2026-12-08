@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { planStudentImport, type StudentImportStatus } from "@/lib/student-import";
 import { type Notify } from "@/components/ui";
-import { xpForStudent } from "@/lib/game";
+import { StatusFilter } from "@/components/ui/StatusFilter";
+import { InterfaceSymbol } from "@/components/ui/InterfaceSymbol";
+import { buildClassroomRoster, filterRoster, type RosterStatusFilter } from "@/lib/classroom-roster";
 import {
   invitationIssuanceEnabled,
   issueEnrollmentInvitation,
@@ -52,7 +54,9 @@ export function StudentManager({
   const [menuStudentId, setMenuStudentId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuEntry = useRef<"first" | "last">("first");
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<RosterStatusFilter>("all");
   const [bulk, setBulk] = useState("");
   const [busy, setBusy] = useState(false);
   const [canIssueInvites, setCanIssueInvites] = useState(false);
@@ -67,26 +71,11 @@ export function StudentManager({
     return () => { mounted = false; };
   }, []);
 
-  const allRows = data.enrollments
-    .filter((enrollment) => enrollment.classroomId === classroomId)
-    .map((enrollment) => ({
-      enrollment,
-      student: data.students.find(
-        (student) => student.id === enrollment.studentId,
-      )!,
-    }))
-    .filter((row) => row.student)
-    .sort((a, b) => a.student.name.localeCompare(b.student.name));
+  const allRows = buildClassroomRoster(data, classroomId);
   const activeCount = allRows.filter((row) => row.enrollment.active).length;
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase("pt-BR");
-  const visibleRows = normalizedSearch
-    ? allRows.filter(({ student, enrollment }) =>
-        [student.name, student.nickname, enrollment.preferredName, student.email].some(
-          (value) =>
-            value?.toLocaleLowerCase("pt-BR").includes(normalizedSearch),
-        ),
-      )
-    : allRows;
+  const inactiveCount = allRows.length - activeCount;
+  const visibleRows = filterRoster(allRows, searchQuery, statusFilter);
+  const hasSearch = searchQuery.trim().length > 0;
   const importPlan = planStudentImport(
     bulk,
     data.students,
@@ -94,46 +83,59 @@ export function StudentManager({
   );
   const importable = importPlan.filter((row) => row.status === "new" || row.status === "link");
   const importSkipped = importPlan.length - importable.length;
-  useEffect(() => {
+  function visibleMenuActions(menu: HTMLElement | null) {
+    return Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
+      .filter(action => action.getClientRects().length > 0 && !action.closest("[inert], [hidden]"));
+  }
+
+  function closeMenu(returnFocus = false) {
+    if (returnFocus) menuTriggerRef.current?.focus({ preventScroll: true });
+    setMenuStudentId(null);
+  }
+
+  useLayoutEffect(() => {
     if (!menuStudentId) return;
     const trigger = menuTriggerRef.current;
     const menu = menuRef.current;
-    const actions = Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
-    actions[0]?.focus();
+    const actions = visibleMenuActions(menu);
+    (menuEntry.current === "last" ? actions.at(-1) : actions[0])?.focus();
 
-    function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !menu?.contains(event.target) && !trigger?.contains(event.target)) {
-        setMenuStudentId(null);
-      }
-    }
-    function onFocusIn(event: FocusEvent) {
+    function dismissOutside(event: Event) {
       if (event.target instanceof Node && !menu?.contains(event.target) && !trigger?.contains(event.target)) {
         setMenuStudentId(null);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
+      if (event.defaultPrevented || event.isComposing || !(event.target instanceof Node)) return;
+      if (!menu?.contains(event.target) && !trigger?.contains(event.target)) return;
+      if (event.key === "Escape" || event.key === "Tab") {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        trigger?.focus({ preventScroll: true });
         setMenuStudentId(null);
-        trigger?.focus();
         return;
       }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-      if (!(event.target instanceof Node) || !menu?.contains(event.target) || !actions.length) return;
+      // Container queries and invitation capabilities can change the visible
+      // actions while the menu is open. Never navigate a stale snapshot.
+      const currentActions = visibleMenuActions(menu);
+      if (!currentActions.length) return;
       event.preventDefault();
-      const currentIndex = actions.indexOf(document.activeElement as HTMLButtonElement);
+      const currentIndex = currentActions.indexOf(document.activeElement as HTMLButtonElement);
       const targetIndex = event.key === "Home" ? 0
-        : event.key === "End" ? actions.length - 1
-        : event.key === "ArrowDown" ? (currentIndex + 1) % actions.length
-        : (currentIndex + actions.length - 1) % actions.length;
-      actions[targetIndex]?.focus();
+        : event.key === "End" ? currentActions.length - 1
+        : currentIndex < 0 ? (event.key === "ArrowUp" ? currentActions.length - 1 : 0)
+        : (currentIndex + (event.key === "ArrowUp" ? -1 : 1) + currentActions.length) % currentActions.length;
+      currentActions[targetIndex]?.focus();
     }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [menuStudentId]);
@@ -288,7 +290,7 @@ export function StudentManager({
   async function issueIndividualInvite(enrollmentId: string, studentName: string) {
     if (busy) return;
     setBusy(true);
-    setMenuStudentId(null);
+    closeMenu(true);
     setInviteTarget({ name: studentName, enrollmentId });
     setIssuedInvite(null);
     try {
@@ -325,14 +327,14 @@ export function StudentManager({
         type="button"
         onClick={() => setEntryMode("import")}
       >
-        Importar
+        <InterfaceSymbol icon="upload" size={18} /> Importar
       </button>
       <button
         className="button primary"
         type="button"
         onClick={() => setEntryMode("add")}
       >
-        + Adicionar aluno
+        <InterfaceSymbol icon="add" size={18} /> Adicionar aluno
       </button>
     </div>
   );
@@ -341,15 +343,7 @@ export function StudentManager({
     <div className="student-manager stack-lg">
       {showPageHeader ? (
         <div className="student-page-header">
-          <div className="student-page-heading">
-            <div className="student-page-title-row">
-              <h2>Participantes</h2>
-              <span className="student-count-badge">
-                {allRows.length} {allRows.length === 1 ? "aluno" : "alunos"}
-              </span>
-            </div>
-            <p>Gerencie quem participa da turma e como aparece na Arena.</p>
-          </div>
+          <span className="student-roster-count">{allRows.length} {allRows.length === 1 ? "matrícula" : "matrículas"}</span>
           {actions}
         </div>
       ) : (
@@ -367,37 +361,44 @@ export function StudentManager({
           {allRows.length > 0 && (
             <div className="student-roster-toolbar">
               <label className="student-search">
-                <span aria-hidden="true">⌕</span>
+                <InterfaceSymbol icon="search" size={18} />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => { setSearchQuery(event.target.value); setMenuStudentId(null); }}
-                  placeholder="Buscar por nome, nome de exibição ou e-mail..."
+                  placeholder="Buscar aluno"
                   aria-label="Buscar participante"
                 />
               </label>
-              {activeCount !== allRows.length && (
-                <span className="student-active-summary">
-                  {activeCount} ativos · {allRows.length - activeCount} inativos
-                </span>
-              )}
+              <StatusFilter<RosterStatusFilter>
+                label="Filtrar participantes por situação" value={statusFilter} defaultValue="all"
+                options={[
+                  { value: "all", label: "Todos", count: allRows.length },
+                  { value: "active", label: "Ativos", count: activeCount },
+                  { value: "inactive", label: "Inativos", count: inactiveCount },
+                ]}
+                onChange={value => { setStatusFilter(value); setMenuStudentId(null); }}
+              />
+
             </div>
           )}
 
           {!allRows.length ? (
             <MiniEmpty text="Nenhum participante nesta turma. Adicione um aluno ou importe uma lista." />
           ) : !visibleRows.length ? (
-            <div className="student-search-empty">
+            <div className="student-search-empty" role="status">
               <strong>Nenhum participante encontrado</strong>
               <span>
-                Não encontramos resultados para “{searchQuery.trim()}”.
+                {hasSearch
+                  ? `Não encontramos resultados para “${searchQuery.trim()}”${statusFilter === "all" ? "" : statusFilter === "active" ? " entre os ativos" : " entre os inativos"}.`
+                  : statusFilter === "active" ? "Nenhum participante ativo nesta turma." : "Nenhum participante inativo nesta turma."}
               </span>
               <button
                 className="text-button"
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => { setSearchQuery(""); setStatusFilter("all"); }}
               >
-                Limpar busca
+                {hasSearch && statusFilter === "all" ? "Limpar busca" : "Limpar filtros"}
               </button>
             </div>
           ) : (
@@ -406,15 +407,10 @@ export function StudentManager({
                 <span>Participante</span>
                 <span>Nome de exibição</span>
                 <span>Status</span>
-                <span>XP</span>
+                <span>XP acumulado</span>
                 <span><span className="sr-only">Ações</span></span>
               </div>
-              {visibleRows.map(({ student, enrollment }) => {
-                const xp = xpForStudent(
-                  data.scoreEvents,
-                  classroomId,
-                  student.id,
-                );
+              {visibleRows.map(({ student, enrollment, xp }) => {
                 const draft =
                   preferredDrafts[student.id] ?? enrollment.preferredName;
                 const dirty = draft !== enrollment.preferredName;
@@ -435,7 +431,7 @@ export function StudentManager({
                         </small>
                       </div>
                     </div>
-                    <div className="student-class-name-cell">
+                    <div className={`student-class-name-cell${!displayName && !isEditing ? " is-unset" : ""}${isEditing ? " is-editing" : ""}`}>
                       {isEditing ? (
                         <div className="student-display-name-editor">
                           <input
@@ -500,7 +496,7 @@ export function StudentManager({
                           title="Editar o nome exibido somente nesta turma"
                         >
                           <span>{displayName || "—"}</span>
-                          <span className="student-edit-icon" aria-hidden="true">✎</span>
+                          <span className="student-edit-icon" aria-hidden="true"><InterfaceSymbol icon="edit" size={14} /></span>
                         </button>
                       )}
                     </div>
@@ -508,11 +504,11 @@ export function StudentManager({
                       <span className={enrollment.active ? "student-badge is-active" : "student-badge is-inactive"}>{enrollment.active ? "Ativo" : "Inativo"}</span>
                       {student.namePending && <span className="student-badge is-pending" title="O aluno ainda não informou o nome completo">Cadastro pendente</span>}
                     </div>
-                    <b className="student-xp">{xp} XP</b>
+                    <b className="student-xp" title="XP acumulado na turma (não é progresso curricular)">{xp} XP</b>
                     <div className="student-row-actions">
                       <button
                         type="button"
-                        className="student-row-action"
+                        className="student-row-action student-direct-action"
                         aria-label={enrollment.active ? `Desativar ${student.name}` : `Reativar ${student.name}`}
                         title={enrollment.active ? "Desativar participante" : "Reativar participante"}
                         onClick={() => { void toggleStudent(student.id, enrollment.active); }}
@@ -521,7 +517,7 @@ export function StudentManager({
                       </button>
                       <button
                         type="button"
-                        className="student-row-action"
+                        className="student-row-action student-direct-action"
                         aria-label={`E-mail de ${student.name}`}
                         title="E-mail do aluno"
                         onClick={() => { setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}
@@ -540,17 +536,32 @@ export function StudentManager({
                           title="Mais ações"
                           onClick={(event) => {
                             menuTriggerRef.current = event.currentTarget;
-                            setMenuStudentId(menuOpen ? null : student.id);
+                            menuEntry.current = "first";
+                            if (menuOpen) closeMenu(true);
+                            else setMenuStudentId(student.id);
+                          }}
+                          onKeyDown={(event) => {
+                            if (menuOpen || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+                            event.preventDefault();
+                            menuTriggerRef.current = event.currentTarget;
+                            menuEntry.current = event.key === "ArrowUp" ? "last" : "first";
+                            setMenuStudentId(student.id);
                           }}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></svg>
                         </button>
                         {menuOpen && (
                           <div id={`student-actions-${student.id}`} ref={menuRef} className="student-row-menu" role="menu" aria-label={`Ações para ${student.name}`}>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); setEditingStudentId(student.id); }}>Editar nome de exibição</button>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}>Editar e-mail</button>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); void toggleStudent(student.id, enrollment.active); }}>{enrollment.active ? "Desativar participante" : "Reativar participante"}</button>
                             {canIssueInvites && enrollment.active && student.active && (
                               <button
                                 type="button"
-                                role="menuitem"
+                                role="menuitem" tabIndex={-1}
                                 onClick={() => { void issueIndividualInvite(enrollment.id, student.name); }}
                               >
                                 Gerar convite de acesso
@@ -558,18 +569,18 @@ export function StudentManager({
                             )}
                             <button
                               type="button"
-                              role="menuitem"
+                              role="menuitem" tabIndex={-1}
                               title="Remover da turma"
-                              onClick={() => { setMenuStudentId(null); setRemoveTarget({ id: student.id, name: student.name }); }}
+                              onClick={() => { closeMenu(true); setRemoveTarget({ id: student.id, name: student.name }); }}
                             >
                               Remover da turma
                             </button>
                             <button
                               type="button"
-                              role="menuitem"
+                              role="menuitem" tabIndex={-1}
                               className="danger"
                               title="Apagar dados pessoais (LGPD)"
-                              onClick={() => { setMenuStudentId(null); setAnonymizeConfirmation(""); setAnonymizeTarget({ id: student.id, name: student.name }); }}
+                              onClick={() => { closeMenu(true); setAnonymizeConfirmation(""); setAnonymizeTarget({ id: student.id, name: student.name }); }}
                             >
                               Apagar dados pessoais (LGPD)
                             </button>
@@ -606,7 +617,7 @@ export function StudentManager({
                     readOnly value={issuedInvite.token} autoComplete="off" onFocus={(event) => event.currentTarget.select()} />
                 </label>
                 <small>O aluno deve acessar /learn, autenticar-se com Google/Microsoft e colar este código.
-                  Não encaminhe publicamente nem confunda com o código da aula.</small>
+                  Não encaminhe publicamente nem confunda com o código da sessão.</small>
                 <div className="modal-footer">
                   <button type="button" className="button ghost" disabled={busy}
                     onClick={() => { void revokeCurrentInvite(); }}>Revogar convite</button>

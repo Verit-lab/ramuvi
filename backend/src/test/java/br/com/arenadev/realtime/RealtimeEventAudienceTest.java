@@ -37,6 +37,8 @@ class RealtimeEventAudienceTest {
             Map.entry("QUIZ_STATE", EnumSet.allOf(Audience.class)),
             Map.entry("SESSION_FINISHED", EnumSet.allOf(Audience.class)),
             Map.entry("SESSION_RANKING_STATE", EnumSet.of(Audience.TEACHER)),
+            // I5.4: invalidation has no team/member/score payload; private state is a socket reply.
+            Map.entry("SESSION_TEAM_CHANGED", EnumSet.of(Audience.STUDENT)),
             Map.entry("TIMER_STATE", EnumSet.allOf(Audience.class)),
             Map.entry("WORD_CLOUD_STATE", EnumSet.allOf(Audience.class))
     );
