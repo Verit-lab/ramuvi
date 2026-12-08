@@ -65,7 +65,7 @@ function GuestLivePage() {
       <section className={styles.liveRemembered} aria-label="Turmas lembradas neste dispositivo">
         <strong>Nenhuma sessão da Arena encontrada neste momento.</strong>
         <p>Se o vínculo salvo ainda estiver válido, você poderá continuar as Jornadas. Caso tenha expirado, entre novamente com um código.</p>
-        <Link href="/learn/journeys">Ver minhas Jornadas</Link>
+        <Link prefetch={false} href="/learn/journeys">Ver minhas Jornadas</Link>
       </section>
     )}
 
@@ -92,7 +92,7 @@ export default function LivePage() {
   }, []);
   if (access === "checking") return <p role="status">Verificando suas turmas...</p>;
   if (access === "error") return <div role="alert" className={styles.liveLoadError}>
-    Não foi possível verificar sua conta. <Link href="/learn?account=1">Entrar novamente</Link>
+    Não foi possível verificar sua conta. <Link prefetch={false} href="/learn?account=1">Entrar novamente</Link>
   </div>;
   if (access === "guest") return <GuestLivePage />;
   return <>
@@ -101,7 +101,7 @@ export default function LivePage() {
     <MemberLiveClasses showEmptyState />
     <section className={styles.liveManual}>
       <p>Tem um código para participar como convidado?</p>
-      <Link href="/join">Participar de uma sessão com código</Link>
+      <Link prefetch={false} href="/join">Participar de uma sessão com código</Link>
     </section>
   </>;
 }

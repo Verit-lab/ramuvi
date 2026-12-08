@@ -87,12 +87,12 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
       <p>{error}</p>
       <div className={styles.journeyRecovery}>
         <button type="button" className={styles.button} onClick={retryJourneys}>Tentar novamente</button>
-        {accountRequired && <Link href="/learn?account=1">Verificar minha conta</Link>}
-        <Link href="/join" className={styles.errorSecondary}>Participar de uma sessão com código</Link>
+        {accountRequired && <Link prefetch={false} href="/learn?account=1">Verificar minha conta</Link>}
+        <Link prefetch={false} href="/join" className={styles.errorSecondary}>Participar de uma sessão com código</Link>
       </div>
     </div>}
     {!loading && !error && !current && journeys.length === 0 && <EmptyStudyState state={learnEmptyState(classrooms, classroomsFailed)} onRetry={retryJourneys} />}
-    {!loading && !error && !current && journeys.length > 0 && <div className={styles.empty}><strong>Você está em dia.</strong><p>Todas as jornadas disponíveis foram concluídas. <Link href="/learn/journeys">Ver jornadas concluídas</Link></p></div>}
+    {!loading && !error && !current && journeys.length > 0 && <div className={styles.empty}><strong>Você está em dia.</strong><p>Todas as jornadas disponíveis foram concluídas. <Link prefetch={false} href="/learn/journeys">Ver jornadas concluídas</Link></p></div>}
 
 
     {!loading && !error && current && <section className={styles.hero} aria-labelledby="continue-title">
@@ -107,7 +107,7 @@ function StudyDashboard({ session, notice }: { session: StudentOidcSession; noti
     {session.studentId && capabilities?.submissionHistory && <Link prefetch={false} href="/learn/submissions" className={styles.historyEntry}><strong>Minhas entregas</strong><span>Consulte suas atividades enviadas e devolutivas.</span></Link>}
     {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.sectionLink} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
 
-    {!loading && !error && others.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Outras jornadas</h2><Link href="/learn/journeys" className={styles.sectionLink}>Ver todas as Jornadas</Link></div><div className={styles.list}>{others.map(({ journey, status }) => <Link prefetch={false} key={`${journey.classroomId}:${journey.id}`} href={`/learn/journeys/${journey.id}`} className={styles.card}><div><span className={status === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{JOURNEY_STATUS_LABELS[status]}</span><h3>{journey.title}</h3><p>{journeyCardDescription(journey)}</p></div><span className={styles.percent}>{journey.progress.percent}%</span></Link>)}</div></section>}
+    {!loading && !error && others.length > 0 && <section className={styles.section}><div className={styles.sectionHead}><h2>Outras jornadas</h2><Link prefetch={false} href="/learn/journeys" className={styles.sectionLink}>Ver todas as Jornadas</Link></div><div className={styles.list}>{others.map(({ journey, status }) => <Link prefetch={false} key={`${journey.classroomId}:${journey.id}`} href={`/learn/journeys/${journey.id}`} className={styles.card}><div><span className={status === "ACTIVE" ? styles.journeyStatusActive : styles.journeyStatus}>{JOURNEY_STATUS_LABELS[status]}</span><h3>{journey.title}</h3><p>{journeyCardDescription(journey)}</p></div><span className={styles.percent}>{journey.progress.percent}%</span></Link>)}</div></section>}
   </>;
 }
 

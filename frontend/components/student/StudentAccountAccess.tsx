@@ -406,7 +406,7 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
           {classrooms && classrooms.length > 0 && <ul className={styles.classroomList} aria-label="Turmas desta conta">
             {classrooms.map((classroom) => <li key={classroom.enrollmentId}><strong>{classroom.classroomName}</strong></li>)}
           </ul>}
-          <Link className={styles.primary} href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link>
+          <Link prefetch={false} className={styles.primary} href="/learn" onClick={onBackToStudies}>Ir para meu espaço de estudo</Link>
         </section>}
 
         {view.kind === "request-pending" && <section className={styles.step} aria-labelledby="student-login-title">
@@ -423,7 +423,7 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
           {own.autoRefreshing && <p className={styles.inviteHelp}>
             Esta página confere a resposta do professor automaticamente enquanto estiver aberta.
           </p>}
-          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+          {linked && <Link prefetch={false} className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
         </section>}
 
         {view.kind === "join-classroom" && <section className={styles.step} aria-labelledby="student-login-title">
@@ -447,17 +447,17 @@ export default function StudentAccountAccess({ session, initialPendingJoinLink, 
               <JoinLinkEntryForm onToken={openPastedLink} />
               <IndividualInviteForm onClaimed={handleClaimed} />
             </>}
-          {linked && <Link className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
+          {linked && <Link prefetch={false} className={styles.secondaryLink} href="/learn" onClick={onBackToStudies}>Voltar ao meu espaço de estudo</Link>}
         </section>}
 
         {session && <p className={styles.signedInAs}>
           Conectado{session.displayName ? <> como <strong>{session.displayName}</strong></> : " com sua conta"}.
         </p>}
         <div className={styles.footer}>
-          {!session && <Link href={ENTRY_ROUTES.teach}>Sou professor · Acessar Teach</Link>}
-          {session && <Link href="/learn/conta">Gerenciar minha conta</Link>}
-          <Link href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão com código</Link>
-          {!session && hasDeviceClaim && !sessionUnavailable && <Link href="/learn/journeys">Acessar Jornadas com código</Link>}
+          {!session && <Link prefetch={false} href={ENTRY_ROUTES.teach}>Sou professor · Acessar Teach</Link>}
+          {session && <Link prefetch={false} href="/learn/conta">Gerenciar minha conta</Link>}
+          <Link prefetch={false} href={ENTRY_ROUTES.liveJoin}>Participar de uma sessão com código</Link>
+          {!session && hasDeviceClaim && !sessionUnavailable && <Link prefetch={false} href="/learn/journeys">Acessar Jornadas com código</Link>}
           {session && <button type="button" className={styles.linkButton} onClick={() => { void leave(); }} disabled={busy}>
             {busy ? "Encerrando..." : "Sair desta conta"}
           </button>}

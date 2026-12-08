@@ -63,7 +63,7 @@ function MemberSession({ sessionId }: { sessionId: string }) {
     {error && <p role="alert">{error}</p>}
     {account?.studentId ? <><p>Retome a sessão com sua conta, sem precisar de outro código.</p>
       <button type="button" className={styles.button} disabled={joining} onClick={() => void resume()}>{joining ? "Entrando…" : "Retomar sessão"}</button></>
-      : <Link href="/learn?account=1">Entrar com sua conta</Link>}
-    <Link href="/learn/live">Voltar para a Arena</Link>
+      : <Link prefetch={false} href="/learn?account=1">Entrar com sua conta</Link>}
+    <Link prefetch={false} href="/learn/live">Voltar para a Arena</Link>
   </section>;
 }

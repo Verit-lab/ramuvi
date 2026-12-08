@@ -43,7 +43,7 @@ export default function AchievementsPage() {
       <p>{state.message}</p>
       <div className={styles.journeyRecovery}>
         <button type="button" className={styles.button} onClick={() => {setState({kind:"loading"});setAttempt(value=>value+1);}}>Tentar novamente</button>
-        {state.accountRequired && <Link href="/learn?account=1">Verificar minha conta</Link>}
+        {state.accountRequired && <Link prefetch={false} href="/learn?account=1">Verificar minha conta</Link>}
       </div>
     </div>}
     {data && <section className={styles.achievementView} aria-labelledby="achievement-summary">

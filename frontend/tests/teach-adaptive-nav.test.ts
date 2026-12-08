@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 // I2.1 — contrato estático da navegação adaptativa Teach (complementa o E2E).
@@ -64,11 +64,25 @@ test("compact Teach header preserves the profile gutter through tablet widths", 
   assert.match(css, /\.contextual-topbar \.app-topbar-actions\s*\{\s*grid-column: -2 \/ -1;\s*grid-row: 1;/);
 });
 
-test("Learn persistent navigation does not start speculative RSC prefetch", () => {
-  const source = read("components/study/StudyShell.tsx");
-  const links = [...source.matchAll(/<Link\b[^>]*href="\/learn(?:\/[^"]*)?"[^>]*>/g)];
-  assert.ok(links.length >= 10, "cover all persistent navigation links");
-  for (const [link] of links) assert.match(link, /prefetch=\{false\}/);
+test("Learn navigation never starts speculative RSC prefetch during identity transitions", () => {
+  // Keep the existing no-prefetch policy for persistent navigation, transient
+  // account screens and empty/error states alike. Explicit navigation remains.
+  let count = 0;
+  function audit(directory: string) {
+    for (const entry of readdirSync(resolve(process.cwd(), directory), { withFileTypes: true })) {
+      const path = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) audit(path);
+      else if (entry.name.endsWith(".tsx")) {
+        const source = read(path);
+        for (const [link] of source.matchAll(/<Link\b[^>]*>/g)) {
+          count++;
+          assert.match(link, /prefetch=\{false\}/, `${path}: ${link}`);
+        }
+      }
+    }
+  }
+  for (const root of ["app/learn", "components/study", "components/student"]) audit(root);
+  assert.ok(count >= 10, "cover persistent and transient Learn links");
 });
 
 test("desktop management is a separate contextual action; compact retains Home footer", () => {

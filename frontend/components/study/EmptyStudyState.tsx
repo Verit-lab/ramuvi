@@ -11,7 +11,7 @@ export default function EmptyStudyState({ state, onRetry }: { state: LearnEmptyS
       return <div className={styles.error} role="alert"><strong>Não foi possível verificar suas turmas.</strong><p>Suas Jornadas podem não estar aparecendo enquanto isso não for resolvido.</p>
         <button type="button" className={styles.button} onClick={onRetry}>Verificar turmas novamente</button></div>;
     case "no-classrooms":
-      return <div className={styles.empty}><strong>Você ainda não participa de nenhuma turma.</strong><p>Abra o link de ingresso enviado pelo professor. <Link href="/learn/conta#entrar-em-turma">Entrar em uma turma</Link></p></div>;
+      return <div className={styles.empty}><strong>Você ainda não participa de nenhuma turma.</strong><p>Abra o link de ingresso enviado pelo professor. <Link prefetch={false} href="/learn/conta#entrar-em-turma">Entrar em uma turma</Link></p></div>;
     case "study-blocked":
       return <div className={styles.empty}><strong>Acesso aos estudos ainda não liberado.</strong>
         <p>O professor ainda não liberou o acesso a estudos {state.blockedClassroomNames.length === 1 ? "da turma" : "das turmas"} {state.blockedClassroomNames.join(", ")}. Quando liberar, as Jornadas disponíveis aparecerão aqui.</p>

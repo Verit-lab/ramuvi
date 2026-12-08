@@ -39,6 +39,15 @@ const anonymous=await request.newContext({baseURL:fixture.origin});
 const path="/api/student-account/study/activities/"+fixture.activityId;
 const pub="/api/activities/"+fixture.activityId+"/availability";
 const errors=[];
+const speculativeIdentityRequests=[];
+learner.on("request",req=>{
+  const url=new URL(req.url());
+  if(url.origin===origin.origin && ["/join","/learn/conta"].includes(url.pathname) && url.searchParams.has("_rsc")){
+    // Neither destination is clicked by this flow. Any RSC request to these
+    // identity/entry screens is speculative work that must not be started.
+    speculativeIdentityRequests.push(url.pathname);
+  }
+});
 for(const context of [learner,teacher])context.on("page",p=>p.on("pageerror",e=>errors.push(e.message)));
 async function csrf(client){
   const r=await client.get("/api/auth/csrf");
@@ -147,6 +156,7 @@ try{
   await assertProgress(100,3);
   await page.goto("/learn/journeys/"+fixture.journeyId);
   await expect(page.getByRole("progressbar",{name:"Progresso da jornada"})).toHaveAttribute("aria-valuenow","100");
+  assert.deepEqual(speculativeIdentityRequests,[],"no speculative requests to other identity surfaces");
   assert.deepEqual(errors,[]);
   console.log("ASYNC_REAL_BROWSER_PASS "+fixture.engine);
 }catch(error){

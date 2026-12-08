@@ -164,7 +164,7 @@ export default function JourneysPage() {
     {capabilities?.personalLibrary && <Link prefetch={false} className={`${styles.redeemButton} ${styles.mobileLibraryLink}`} href="/learn/library">Minha Biblioteca</Link>}
 
     <div className={styles.journeyOfflineEntry}><a className={styles.sectionLink} href="/learn/offline">Jornadas baixadas neste dispositivo</a></div>
-    {studyMode === "ACCOUNT" && state === "ready" && <p role="status">Acesso pela sua conta verificada. <Link href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
+    {studyMode === "ACCOUNT" && state === "ready" && <p role="status">Acesso pela sua conta verificada. <Link prefetch={false} href="/learn/conta#entrar-em-turma">Entrar em outra turma</Link></p>}
     {studyMode === "DEVICE" && redeemOpen && !needsAccount && <form id="journey-redeem-form" className={styles.redeemPanel} onSubmit={(event) => {
       event.preventDefault();
       void redeem();
@@ -195,7 +195,7 @@ export default function JourneysPage() {
       <div>
         <strong>Entre com sua conta para estudar</strong>
         <span>Por segurança, Jornadas não são mais liberadas informando nome, matrícula ou e-mail com um código.
-          Acesse <Link href="/learn?account=1">Minha conta</Link>, entre com Google e use o link de ingresso da turma
+          Acesse <Link prefetch={false} href="/learn?account=1">Minha conta</Link>, entre com Google e use o link de ingresso da turma
           ou o convite individual enviado pelo professor. Depois disso, as Jornadas publicadas da turma aparecem sem outro código.</span>
       </div>
       <button type="button" className={styles.liveBack} onClick={resetRedemption}>← tentar outro código</button>
@@ -240,7 +240,7 @@ export default function JourneysPage() {
       <p>{loadError}</p>
       <div className={styles.journeyRecovery}>
         <button type="button" className={styles.button} onClick={() => void refreshJourneys()}>Tentar novamente</button>
-        {accountRequired && <Link href="/learn?account=1">Verificar minha conta</Link>}
+        {accountRequired && <Link prefetch={false} href="/learn?account=1">Verificar minha conta</Link>}
       </div>
     </div>}
     {state === "ready" && groups.map((group) => <section className={styles.journeyGroup} key={group.items[0].classroomId}>
