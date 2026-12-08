@@ -8,6 +8,34 @@ const drawerCss = readFileSync(resolve(process.cwd(), "components/ArenaToolDrawe
   .replaceAll(":global(.timer-workspace)", ".timer-workspace");
 const timerCss = readFileSync(resolve(process.cwd(), "styles/timer-panel.css"), "utf8");
 
+// Freeze the real CSS entry animation at several points. This reproduces
+// the transient opacity problem without relying on runner speed or axe timing.
+for (const width of [390, 1440]) {
+  test(`Arena drawer preserves readable surface during entry ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1"><style>
+      ${drawerCss}
+      .drawer { animation-play-state: paused; }
+    </style><div class="backdrop"><aside class="drawer" role="dialog" aria-label="Equipes"><p>Equipe 1</p></aside></div>`);
+    const samples = await page.getByRole("dialog").evaluate(async element => {
+      const animation = element.getAnimations()[0];
+      if (!animation || !animation.effect) throw new Error("drawer entry animation missing");
+      await animation.ready;
+      const duration = Number(animation.effect.getComputedTiming().duration);
+      return [0, .25, .5, .75, .99].map(progress => {
+        animation.currentTime = duration * progress;
+        return getComputedStyle(element).opacity;
+      });
+    });
+    expect(samples).toEqual(["1", "1", "1", "1", "1"]);
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await expect(page.getByRole("dialog")).toHaveCSS("animation-name", "none");
+    await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+  });
+}
+
+
 for (const viewport of [{ width: 390, height: 700 }, { width: 1440, height: 720 }]) {
   test(`timer controls stay reachable through drawer scrolling ${viewport.width}px`, async ({ page, isMobile }) => {
     await page.setViewportSize(viewport);

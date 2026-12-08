@@ -218,6 +218,12 @@ test("Arena tool drawer is modal, keyboard dismissible, focus-contained and mobi
   assert.match(drawer, /ref=\{drawerRef\}/);
   assert.match(css, /@media \(max-width: 48rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  for (const name of ["arena-tool-drawer-in", "arena-tool-sheet-in"]) {
+    const frames = css.match(new RegExp(`@keyframes ${name} \\{([\\s\\S]*?)\\n\\}`));
+    assert.ok(frames, `${name} exists`);
+    assert.match(frames[1], /transform:/);
+    assert.doesNotMatch(frames[1], /opacity\s*:/, "the readable surface must stay opaque throughout entry");
+  }
 });
 
 test("Buzzer uses the gamified Arena workspace instead of the legacy panel", () => {
