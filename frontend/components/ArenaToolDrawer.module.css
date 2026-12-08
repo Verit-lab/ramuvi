@@ -98,9 +98,11 @@
   height: 0;
 }
 
+/* Slide the opaque surface; fading the entire dialog composites text and
+ * controls against the backdrop and can violate contrast while opening. */
 @keyframes arena-tool-drawer-in {
-  from { transform: translateX(1.5rem); opacity: .55; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(1.5rem); }
+  to { transform: translateX(0); }
 }
 
 @media (max-width: 48rem) {
@@ -126,8 +128,8 @@
 }
 
 @keyframes arena-tool-sheet-in {
-  from { transform: translateY(1.5rem); opacity: .55; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translateY(1.5rem); }
+  to { transform: translateY(0); }
 }
 
 .wide {
