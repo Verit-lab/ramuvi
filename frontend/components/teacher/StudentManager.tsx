@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { planStudentImport, type StudentImportStatus } from "@/lib/student-import";
 import { type Notify } from "@/components/ui";
 import { StatusFilter } from "@/components/ui/StatusFilter";
@@ -54,6 +54,7 @@ export function StudentManager({
   const [menuStudentId, setMenuStudentId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuEntry = useRef<"first" | "last">("first");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<RosterStatusFilter>("all");
   const [bulk, setBulk] = useState("");
@@ -82,46 +83,59 @@ export function StudentManager({
   );
   const importable = importPlan.filter((row) => row.status === "new" || row.status === "link");
   const importSkipped = importPlan.length - importable.length;
-  useEffect(() => {
+  function visibleMenuActions(menu: HTMLElement | null) {
+    return Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
+      .filter(action => action.getClientRects().length > 0 && !action.closest("[inert], [hidden]"));
+  }
+
+  function closeMenu(returnFocus = false) {
+    if (returnFocus) menuTriggerRef.current?.focus({ preventScroll: true });
+    setMenuStudentId(null);
+  }
+
+  useLayoutEffect(() => {
     if (!menuStudentId) return;
     const trigger = menuTriggerRef.current;
     const menu = menuRef.current;
-    const actions = Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []).filter(action => action.getClientRects().length > 0);
-    actions[0]?.focus();
+    const actions = visibleMenuActions(menu);
+    (menuEntry.current === "last" ? actions.at(-1) : actions[0])?.focus();
 
-    function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !menu?.contains(event.target) && !trigger?.contains(event.target)) {
-        setMenuStudentId(null);
-      }
-    }
-    function onFocusIn(event: FocusEvent) {
+    function dismissOutside(event: Event) {
       if (event.target instanceof Node && !menu?.contains(event.target) && !trigger?.contains(event.target)) {
         setMenuStudentId(null);
       }
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
+      if (event.defaultPrevented || event.isComposing || !(event.target instanceof Node)) return;
+      if (!menu?.contains(event.target) && !trigger?.contains(event.target)) return;
+      if (event.key === "Escape" || event.key === "Tab") {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        trigger?.focus({ preventScroll: true });
         setMenuStudentId(null);
-        trigger?.focus();
         return;
       }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-      if (!(event.target instanceof Node) || !menu?.contains(event.target) || !actions.length) return;
+      // Container queries and invitation capabilities can change the visible
+      // actions while the menu is open. Never navigate a stale snapshot.
+      const currentActions = visibleMenuActions(menu);
+      if (!currentActions.length) return;
       event.preventDefault();
-      const currentIndex = actions.indexOf(document.activeElement as HTMLButtonElement);
+      const currentIndex = currentActions.indexOf(document.activeElement as HTMLButtonElement);
       const targetIndex = event.key === "Home" ? 0
-        : event.key === "End" ? actions.length - 1
-        : event.key === "ArrowDown" ? (currentIndex + 1) % actions.length
-        : (currentIndex + actions.length - 1) % actions.length;
-      actions[targetIndex]?.focus();
+        : event.key === "End" ? currentActions.length - 1
+        : currentIndex < 0 ? (event.key === "ArrowUp" ? currentActions.length - 1 : 0)
+        : (currentIndex + (event.key === "ArrowUp" ? -1 : 1) + currentActions.length) % currentActions.length;
+      currentActions[targetIndex]?.focus();
     }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [menuStudentId]);
@@ -276,7 +290,7 @@ export function StudentManager({
   async function issueIndividualInvite(enrollmentId: string, studentName: string) {
     if (busy) return;
     setBusy(true);
-    setMenuStudentId(null);
+    closeMenu(true);
     setInviteTarget({ name: studentName, enrollmentId });
     setIssuedInvite(null);
     try {
@@ -522,23 +536,32 @@ export function StudentManager({
                           title="Mais ações"
                           onClick={(event) => {
                             menuTriggerRef.current = event.currentTarget;
-                            setMenuStudentId(menuOpen ? null : student.id);
+                            menuEntry.current = "first";
+                            if (menuOpen) closeMenu(true);
+                            else setMenuStudentId(student.id);
+                          }}
+                          onKeyDown={(event) => {
+                            if (menuOpen || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+                            event.preventDefault();
+                            menuTriggerRef.current = event.currentTarget;
+                            menuEntry.current = event.key === "ArrowUp" ? "last" : "first";
+                            setMenuStudentId(student.id);
                           }}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></svg>
                         </button>
                         {menuOpen && (
                           <div id={`student-actions-${student.id}`} ref={menuRef} className="student-row-menu" role="menu" aria-label={`Ações para ${student.name}`}>
-                            <button type="button" role="menuitem" className="student-compact-action"
-                              onClick={() => { setMenuStudentId(null); setEditingStudentId(student.id); }}>Editar nome de exibição</button>
-                            <button type="button" role="menuitem" className="student-compact-action"
-                              onClick={() => { setMenuStudentId(null); setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}>Editar e-mail</button>
-                            <button type="button" role="menuitem" className="student-compact-action"
-                              onClick={() => { setMenuStudentId(null); void toggleStudent(student.id, enrollment.active); }}>{enrollment.active ? "Desativar participante" : "Reativar participante"}</button>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); setEditingStudentId(student.id); }}>Editar nome de exibição</button>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); setEmailDraft(student.email ?? ""); setEmailTarget({ id: student.id, name: student.name }); }}>Editar e-mail</button>
+                            <button type="button" role="menuitem" tabIndex={-1} className="student-compact-action"
+                              onClick={() => { closeMenu(true); void toggleStudent(student.id, enrollment.active); }}>{enrollment.active ? "Desativar participante" : "Reativar participante"}</button>
                             {canIssueInvites && enrollment.active && student.active && (
                               <button
                                 type="button"
-                                role="menuitem"
+                                role="menuitem" tabIndex={-1}
                                 onClick={() => { void issueIndividualInvite(enrollment.id, student.name); }}
                               >
                                 Gerar convite de acesso
@@ -546,18 +569,18 @@ export function StudentManager({
                             )}
                             <button
                               type="button"
-                              role="menuitem"
+                              role="menuitem" tabIndex={-1}
                               title="Remover da turma"
-                              onClick={() => { setMenuStudentId(null); setRemoveTarget({ id: student.id, name: student.name }); }}
+                              onClick={() => { closeMenu(true); setRemoveTarget({ id: student.id, name: student.name }); }}
                             >
                               Remover da turma
                             </button>
                             <button
                               type="button"
-                              role="menuitem"
+                              role="menuitem" tabIndex={-1}
                               className="danger"
                               title="Apagar dados pessoais (LGPD)"
-                              onClick={() => { setMenuStudentId(null); setAnonymizeConfirmation(""); setAnonymizeTarget({ id: student.id, name: student.name }); }}
+                              onClick={() => { closeMenu(true); setAnonymizeConfirmation(""); setAnonymizeTarget({ id: student.id, name: student.name }); }}
                             >
                               Apagar dados pessoais (LGPD)
                             </button>
