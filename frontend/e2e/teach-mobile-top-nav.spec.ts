@@ -1410,6 +1410,27 @@ test("I5.2b: disabled capability retains legacy groups without team API", async 
   expect(reads).toBe(0);
 });
 
+test("I5.3: scoped accessibility audit waits for its surface, not unrelated motion", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.setContent(`<!doctype html><html lang="pt-BR"><head><title>Auditoria de placar</title><style>
+    body {background:#fff;color:#000}
+    @keyframes outside {from {transform:translateX(0)} to {transform:translateX(12px)}}
+    #outside {animation:outside 60s linear;position:absolute;top:100px}
+  </style></head><body><div id="outside" aria-hidden="true">Movimento independente</div>
+  <main id="container"><section id="ranking" aria-label="Placar"><h2>Equipes</h2><p>Cometas: 25 pontos</p></section></main></body></html>`);
+  await expect(page.locator("#outside")).toBeVisible();
+  await page.evaluate(() => {
+    // Start on demand; never assume a short CSS animation is still running
+    // after the test runner has returned from setContent.
+    document.querySelector("#container")!.animate([{opacity:.2},{opacity:1}],{duration:600});
+    document.querySelector("#ranking p")!.animate([{opacity:.2},{opacity:1}],{duration:800});
+  });
+  await auditTeamSurface(page,"#ranking");
+  expect(await page.locator("#container").evaluate(el=>getComputedStyle(el).opacity)).toBe("1");
+  expect(await page.locator("#ranking p").evaluate(el=>getComputedStyle(el).opacity)).toBe("1");
+  expect(await page.locator("#outside").evaluate(el=>el.getAnimations().some(a=>a.playState==="running"))).toBe(true);
+});
+
 test("I5.3: Teach requires explicit projection and hides on mode change", async ({page}) => {
   const classroom=await mockLiveGestureSession(page);
   const id="22222222-2222-4222-8222-222222222222";
