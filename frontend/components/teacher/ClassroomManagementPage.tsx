@@ -100,8 +100,15 @@ export function ClassroomManagementPage({
   );
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
 
+  const previousFocusSection = useRef<ManagementSection | null>(null);
   useEffect(() => {
+    const sectionChanged = previousFocusSection.current !== section;
+    previousFocusSection.current = section;
     const frame = requestAnimationFrame(() => {
+      // A resize is not navigation. Keep an active control in the retained
+      // section instead of moving keyboard focus to its heading.
+      const retained = section !== "home" ? document.getElementById(sectionAnchor(section)) : null;
+      if (!sectionChanged && retained?.contains(document.activeElement)) return;
       if (wide && section !== "home") {
         const target = document.getElementById(sectionAnchor(section));
         target?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -558,7 +565,11 @@ export function ClassroomManagementPage({
         {wide && saveControl}
         </aside>
         {(wide || section !== "home") && <div className="classroom-settings-main management-main" id="classroom-settings-content">
-          {wide ? SETTINGS_SECTIONS.map(item => <Fragment key={item.id}>{renderSection(item.id)}</Fragment>) : section !== "home" ? renderSection(section) : null}
+          {SETTINGS_SECTIONS.filter(item => wide || item.id === section).map(item => (
+            // Keep the same keyed section across breakpoints: the current
+            // section must retain its input, filters and pending reads.
+            <Fragment key={item.id}>{renderSection(item.id)}</Fragment>
+          ))}
         </div>}
       </div>
     </div>

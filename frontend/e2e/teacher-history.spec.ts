@@ -188,8 +188,8 @@ test("a link to a classroom that no longer exists falls back to the classroom li
 test("the classroom history is one chronological feed with XP and conduction filters", async ({ page }) => {
   const fixture = await createClassroom();
   try {
-    await login(page);
-    await page.goto(`/teach?tela=turma&turma=${fixture.classroom.id}&aba=historico`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page, `/teach?tela=turma&turma=${fixture.classroom.id}&aba=historico`);
     const history = page.getByRole("region", { name: "Histórico da turma" });
     await expect(history).toBeVisible();
     await expect(page.getByRole("heading", { name: "Histórico", exact:true })).toBeVisible();
@@ -210,14 +210,30 @@ test("the classroom history is one chronological feed with XP and conduction fil
       expect(desktopSearch.x + desktopSearch.width).toBeLessThanOrEqual(desktopFilters.x + 2);
       expect(Math.abs(desktopSearch.y + desktopSearch.height/2 - desktopFilters.y - desktopFilters.height/2)).toBeLessThanOrEqual(3);
     }
-    await page.setViewportSize({ width: 390, height: 844 });
-    const mobileSearch = await search.boundingBox();
-    const mobileFilters = await filters.boundingBox();
-    expect(mobileSearch).not.toBeNull();
-    expect(mobileFilters).not.toBeNull();
-    if (mobileSearch && mobileFilters) {
-      expect(mobileSearch.y + mobileSearch.height).toBeLessThanOrEqual(mobileFilters.y + 2);
+    await search.fill("busca preservada");
+    await search.focus();
+    const originalInput = await search.elementHandle();
+    expect(originalInput).not.toBeNull();
+    const management = page.locator(".classroom-management-page");
+    for (const width of [390, 1440, 768, 1366, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(management).toHaveAttribute("data-management-layout", width >= 1200 ? "wide" : "compact");
+      await expect(search).toBeVisible();
+      await expect(search).toHaveValue("busca preservada");
+      await expect(search).toBeFocused();
+      expect(await originalInput!.evaluate(el => el.isConnected)).toBe(true);
+      await expect(filters.getByRole("button", { name: /^Dinâmicas / })).toHaveAttribute("aria-pressed", "true");
+      const currentSearch = await search.boundingBox();
+      const currentFilters = await filters.boundingBox();
+      expect(currentSearch).not.toBeNull();
+      expect(currentFilters).not.toBeNull();
+      if (currentSearch && currentFilters) {
+        if (width <= 980) expect(currentSearch.y + currentSearch.height).toBeLessThanOrEqual(currentFilters.y + 2);
+        else expect(currentSearch.x + currentSearch.width).toBeLessThanOrEqual(currentFilters.x + 2);
+      }
     }
+    await originalInput!.dispose();
+    await search.fill("");
     await expect(history.getByRole("button", { name: /Atualizar eventos/ })).toBeEnabled();
     await filters.getByRole("button", { name: /Tudo/ }).click();
     await expect(history.getByText("Nenhum evento foi registrado nesta turma.")).toBeVisible();
