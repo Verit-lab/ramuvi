@@ -190,7 +190,7 @@ def main():
         # The browser process receives only a synthetic device token over stdin.
         # It never writes credentials to the output artifact.
         root=Path(__file__).resolve().parents[2]
-        rendered=subprocess.run(["docker","run","--rm","--init","--network","host","--ipc","host","-i","-v",str(root)+":/workspace:ro","-w","/workspace/frontend","mcr.microsoft.com/playwright:v1.62.1-noble","node","e2e/support/i9d-render.mjs"],input=json.dumps({"origin":"http://127.0.0.1:13140","classroom":cid,"token":claim["X-Study-Token"],"fixtures":[fixtures[4],fixtures[-1]]}),text=True,capture_output=True,timeout=120,check=True)
+        rendered=subprocess.run(["docker","run","--rm","--init","--network","host","--ipc","host","-i","-v",str(root)+":/workspace:ro","-w","/workspace/frontend","mcr.microsoft.com/playwright:v1.65.2-noble","node","e2e/support/i9d-render.mjs"],input=json.dumps({"origin":"http://127.0.0.1:13140","classroom":cid,"token":claim["X-Study-Token"],"fixtures":[fixtures[4],fixtures[-1]]}),text=True,capture_output=True,timeout=120,check=True)
         out["browser_render"]=json.loads(rendered.stdout)
     args.output.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n")
     print("COMPLETE",args.output,flush=True)

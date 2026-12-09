@@ -155,7 +155,7 @@ jobs:
         run: npm ci
 
       - name: Prepare Playwright Chromium and WebKit runtime
-        run: docker pull mcr.microsoft.com/playwright:v1.62.1-noble
+        run: docker pull mcr.microsoft.com/playwright:v1.65.2-noble
 
       - name: Validate Compose model
         run: docker compose config --quiet
@@ -283,7 +283,7 @@ jobs:
         run: npm ci
 
       - name: Prepare Playwright Chromium and WebKit runtime
-        run: docker pull mcr.microsoft.com/playwright:v1.62.1-noble
+        run: docker pull mcr.microsoft.com/playwright:v1.65.2-noble
 
       - name: Validate isolated feature configuration
         run: docker compose config --quiet

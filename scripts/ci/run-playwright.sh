@@ -5,7 +5,7 @@ set -euo pipefail
 # The test command itself is unchanged; tests reach Compose's loopback ports via host
 # networking on the Linux GitHub Actions runner.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-image="mcr.microsoft.com/playwright:v1.62.1-noble"
+image="mcr.microsoft.com/playwright:v1.65.2-noble"
 
 test -d "$root/frontend/node_modules/@playwright"
 test -f "$root/frontend/package.json"
