@@ -2190,6 +2190,88 @@ test("Activity I05.3: submission read failures hide stale correction actions and
   expect(batchWrites).toBe(1);
 });
 
+test("Arena I05.4: synchronization notice reserves stage space at desktop breakpoints", async ({page}) => {
+  const classroom = await mockLiveGestureSession(page, 30);
+  const id = "22222222-2222-4222-8222-222222222222";
+  let degraded = true;
+  let reads = 0;
+  // A foreign-session response is rejected by the real channel reconciliation.
+  // No artificial console exception or timing-dependent network delay.
+  await page.route("**/api/sessions/"+id+"/ranking", route => {
+    reads++;
+    return route.fulfill({json:{
+      sessionId:degraded?"99999999-9999-4999-8999-999999999999":id,
+      presentation:{visible:false,anonymized:true,limit:"TOP_5"},
+      entries:[],hasScoreEvents:false,scoredParticipantCount:0,
+      generatedAt:"2026-12-08T00:00:00Z"
+    }});
+  });
+  await page.setViewportSize({width:1536,height:864});
+  await page.goto("/teach?tela=arena&turma="+classroom.id);
+  const cockpit = page.locator(".arena-cockpit");
+  const notice = page.locator(".arena-cockpit-main > .arena-sync-notice");
+  const grid = page.getByTestId("participant-grid-viewport");
+  const cards = page.getByTestId("participant-card");
+  await expect(cockpit).toHaveAttribute("data-realtime-status","online");
+  await expect(notice).toContainText("Sincronização parcial");
+  await expect(notice).toContainText("placar");
+  await expect(cards).toHaveCount(30);
+  await page.evaluate(async () => { await document.fonts.ready; });
+
+  // Read all boxes in the same browser task. The failure must not disappear
+  // because another render ran between independent boundingBox() requests.
+  async function checkGeometry(withNotice:boolean) {
+    for (const viewport of [{width:1366,height:768},{width:1440,height:900},{width:1536,height:864},{width:1920,height:1080}]) {
+      await page.setViewportSize(viewport);
+      if (withNotice) await expect(notice).toBeVisible();
+      else await expect(notice).toHaveCount(0);
+      await expect(page.getByRole("button",{name:"Sortear participante",exact:true})).toBeInViewport();
+      const boxes = await page.evaluate(() => {
+        const main = document.querySelector<HTMLElement>(".arena-cockpit-main")!;
+        const stage = document.querySelector<HTMLElement>('[data-testid="participant-selection-experience"]')!;
+        const header = document.querySelector<HTMLElement>('[data-testid="dynamic-header"]')!;
+        const grid = document.querySelector<HTMLElement>('[data-testid="participant-grid-viewport"]')!;
+        const notice = main.querySelector<HTMLElement>(".arena-sync-notice");
+        const rail = document.querySelector<HTMLElement>(".arena-context-rail")!;
+        return {
+          mainBottom:main.getBoundingClientRect().bottom,
+          stageBottom:stage.getBoundingClientRect().bottom,
+          headerTop:header.getBoundingClientRect().top,
+          headerBottom:header.getBoundingClientRect().bottom,
+          noticeBottom:notice?.getBoundingClientRect().bottom ?? 0,
+          gridTop:grid.getBoundingClientRect().top,
+          gridBottom:grid.getBoundingClientRect().bottom,
+          gridHeight:grid.clientHeight,
+          gridOverflow:grid.scrollHeight-grid.clientHeight,
+          mainOverflow:main.scrollHeight-main.clientHeight,
+          railOverflow:rail.scrollHeight-rail.clientHeight,
+          documentOverflow:document.documentElement.scrollWidth-innerWidth
+        };
+      });
+      const diagnostic = JSON.stringify({viewport,withNotice,boxes});
+      expect(boxes.stageBottom,diagnostic).toBeLessThanOrEqual(boxes.mainBottom+1);
+      expect(boxes.gridBottom,diagnostic).toBeLessThanOrEqual(boxes.stageBottom+1);
+      expect(boxes.headerTop,diagnostic).toBeGreaterThanOrEqual(boxes.noticeBottom-1);
+      expect(boxes.gridTop,diagnostic).toBeGreaterThanOrEqual(boxes.headerBottom-1);
+      expect(boxes.gridHeight,diagnostic).toBeGreaterThan(0);
+      expect(boxes.mainOverflow,diagnostic).toBeLessThanOrEqual(1);
+      expect(boxes.railOverflow,diagnostic).toBeLessThanOrEqual(1);
+      expect(boxes.documentOverflow,diagnostic).toBeLessThanOrEqual(1);
+      await grid.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await expect(cards.last()).toBeInViewport();
+      await grid.evaluate(el => { el.scrollTop = 0; });
+    }
+  }
+
+  await checkGeometry(true);
+  degraded = false;
+  await notice.getByRole("button",{name:"Sincronizar",exact:true}).click();
+  await expect.poll(()=>reads).toBeGreaterThanOrEqual(2);
+  await expect(cockpit).toHaveAttribute("data-realtime-status","online");
+  await expect(notice).toHaveCount(0);
+  await checkGeometry(false);
+});
+
 test("Arena I05.4: independent hydration, stale snapshot rejection and timer partial-write reconciliation", async ({page,allowedBrowserErrors}) => {
   allowedBrowserErrors.push(/Failed to load resource: the server responded with a status of 503 \(Service Unavailable\)$/);
   const classroom=await mockLiveGestureSession(page);

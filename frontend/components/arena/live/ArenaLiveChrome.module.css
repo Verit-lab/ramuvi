@@ -21,13 +21,23 @@
   .liveShell :global(.arena-cockpit-main) {
     height: 100%;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
   }
 
-  .liveShell :global(.arena-tab-content) {
-    height: 100%;
+  /* Synchronization notices are in-flow siblings of the stage. They must
+   * reserve their own height, not push a 100%-height stage below the cockpit.
+   * Keep the warning visible while the stage consumes the remaining space. */
+  .liveShell :global(.arena-cockpit-main) > :global(.arena-sync-notice) {
+    flex: 0 0 auto;
+  }
+
+  .liveShell :global(.arena-cockpit-main) > :global(.arena-tab-content) {
+    flex: 1 1 0%;
+    height: auto;
     min-height: 0;
-    overflow: hidden;
+    overflow: auto;
   }
 
   .liveShell :global(.smart-draw-workspace) {
