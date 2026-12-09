@@ -411,6 +411,16 @@
   padding-top: 1.75rem;
 }
 
+/* Desktop reading is editorial; structure, map and compact layouts keep their own geometry. */
+@media (min-width: 1024px) {
+  .materialPage > .reader {
+    max-width: min(1120px, 100%);
+    margin-inline: auto;
+  }
+  .materialPage > .reader .markdownSection > :is(p, ul, ol),
+  .materialPage > .reader .plainText { max-width: 85ch; }
+}
+
 .plainText {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

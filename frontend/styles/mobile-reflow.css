@@ -734,9 +734,10 @@
     display: flex;
     align-items: center;
     gap: .5rem;
+    padding-block: var(--space-2);
     padding-inline: var(--classroom-content-gutter);
   }
-  .classroom-workspace .classroom-section-tabs { min-width: 0; overflow: visible; }
+  .classroom-workspace .classroom-section-tabs { align-items: center; min-width: 0; overflow: visible; }
   .classroom-workspace .classroom-section-arena {
     position: relative;
     display: inline-flex;
@@ -744,15 +745,18 @@
     gap: .5rem;
     min-height: 3rem;
     padding: .5rem .875rem;
-    border: 1px solid var(--ds-border);
-    border-radius: var(--radius-md);
-    background: var(--ds-surface-raised);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--ds-accent-text);
     font: inherit;
     cursor: pointer;
   }
   .classroom-workspace .classroom-section-arena > span { display: grid; place-items: center; }
-  .classroom-workspace .classroom-section-arena > strong { font-size: var(--font-size-xs); }
+  .classroom-workspace .classroom-section-arena > strong { font-size: var(--font-size-xs); font-weight: var(--font-bold); }
+  @media (hover: hover) and (pointer: fine) {
+    .classroom-workspace .classroom-section-arena:hover:not(:disabled) > strong { text-decoration: underline; text-underline-offset: .2em; }
+  }
   .classroom-workspace .classroom-section-arena:disabled { opacity: .45; cursor: not-allowed; }
   .classroom-workspace .classroom-section-arena:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
   .classroom-workspace .classroom-section-arena-live { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ds-live); }

@@ -1569,6 +1569,90 @@ test("Management adaptive: continuous desktop, compact tablet/mobile, shared dra
   await expect(page.locator("#classroom-settings-appearance")).toBeInViewport();
 });
 
+test("v0.14 desktop geometry: symmetric navigation, flat actions and contained overview", async ({page}) => {
+  const classroom=await mockTeacher(page);
+  await page.goto("/teach?tela=turma&turma="+classroom.id);
+  const nav=page.getByRole("navigation",{name:"Navegação da turma"});
+  const panel=page.getByTestId("classroom-session-panel");
+  const overview=page.getByTestId("classroom-home-overview");
+  await expect(panel).toBeVisible();
+  for(const width of [1024,1199,1200,1280,1440,1920,2560]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const g=await nav.evaluate(el=>{
+        const n=el.getBoundingClientRect(), c=getComputedStyle(el);
+        const arena=el.querySelector<HTMLElement>(".classroom-section-arena")!;
+        const manage=el.querySelector<HTMLElement>(".classroom-section-manage")!;
+        const a=getComputedStyle(arena), m=getComputedStyle(manage);
+        const items=[...el.querySelectorAll("button")].filter(b=>b.getClientRects().length);
+        return {padding:[c.paddingTop,c.paddingBottom], centerErrors:items.map(b=>{
+          const r=b.getBoundingClientRect();
+          return Math.abs((r.top+r.bottom)/2-(n.top+n.bottom-parseFloat(c.borderBottomWidth))/2);
+        }), arenaBorder:a.borderTopWidth,arenaBackground:a.backgroundColor,
+        manageBorder:[m.borderTopWidth,m.borderRightWidth,m.borderBottomWidth,m.borderLeftWidth]};
+      });
+      expect(g.padding[0]).toBe(g.padding[1]);
+      expect(parseFloat(g.padding[0])).toBeGreaterThan(0);
+      expect(Math.max(...g.centerErrors)).toBeLessThanOrEqual(1);
+      expect(g.arenaBorder).toBe("0px");
+      expect(g.arenaBackground).toBe("rgba(0, 0, 0, 0)");
+      if(width>=1200){
+        expect(g.manageBorder).toEqual(["0px","0px","0px","1px"]);
+        const a=await panel.boundingBox(), o=await overview.boundingBox();
+        expect(Math.abs(a!.x-o!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(a!.width-o!.width)).toBeLessThanOrEqual(1);
+        const cols=await overview.locator(":scope > section").evaluateAll(els=>els.map(el=>{
+          const r=el.getBoundingClientRect(); return {left:r.left,right:r.right};
+        }));
+        expect(cols[0].left).toBeGreaterThan(a!.x);
+        expect(cols[1].right).toBeLessThan(a!.x+a!.width);
+        expect(cols[0].right).toBeLessThan(cols[1].left);
+      }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("v0.14 desktop library reading centers editorial width without changing compact and other modes", async ({page}) => {
+  await mockTeacher(page);
+  const stamp="2026-12-05T00:00:00Z";
+  const material={id:"r-layout",title:"Material editorial",summary:"Material de teste",subject:"Tecnologia",tags:[],language:"pt-BR",sourceType:"MANUAL",format:"MARKDOWN",revision:1,updatedAt:stamp,createdAt:stamp,archivedAt:null,outline:[{anchor:"inicio",title:"Introdução",level:1,children:[]}],body:"# Introdução\n\nTexto editorial.\n\n| A | B |\n| --- | --- |\n| C | D |"};
+  await page.route(/\/api\/library\/resources(?:\?|$)/,r=>r.fulfill({json:[material]}));
+  await page.route("**/api/library/resources/facets",r=>r.fulfill({json:{subjects:[],tags:[],languages:[]}}));
+  await page.route("**/api/library/resources/r-layout/usage",r=>r.fulfill({json:{resourceId:material.id,currentRevision:1,journeys:[]}}));
+  await page.goto("/teach");
+  await page.getByRole("navigation",{name:"Navegação global"}).getByRole("button",{name:"Biblioteca"}).click();
+  await page.getByRole("button",{name:/Material editorial.*Material de teste/}).click();
+  const reader=page.getByTestId("library-reading");
+  await page.getByRole("button",{name:"Leitura",exact:true}).click();
+  for(const width of [390,768,1024,1280,1440,1920,2560]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["light","dark"]){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      await expect(reader).toBeVisible();
+      const g=await reader.evaluate(el=>{
+        const r=el.getBoundingClientRect(), p=el.parentElement!.getBoundingClientRect();
+        return {left:r.left-p.left,right:p.right-r.right,width:r.width,parentWidth:p.width,overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      expect(g.overflow).toBeLessThanOrEqual(1);
+      if(width>=1024){
+        expect(Math.abs(g.left-g.right)).toBeLessThanOrEqual(1);
+        expect(Math.abs(g.width-Math.min(1120,g.parentWidth))).toBeLessThanOrEqual(1);
+      }else{
+        expect(Math.abs(g.width-g.parentWidth)).toBeLessThanOrEqual(1);
+      }
+      await expect(reader.getByRole("table")).toBeVisible();
+    }
+  }
+  await page.getByRole("button",{name:"Estrutura",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Estrutura do conteúdo"})).toBeVisible();
+  await expect(reader).toHaveCount(0);
+  await page.getByRole("button",{name:"Mapa",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Mapa",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(reader).toHaveCount(0);
+});
+
 test("Contextual management action: desktop on every pedagogical tab, compact Home footer only", async ({page}) => {
   const classroom=await mockTeacher(page);
   const base="/teach?tela=turma&turma="+classroom.id;
