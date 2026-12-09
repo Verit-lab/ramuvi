@@ -583,3 +583,16 @@
     padding-inline: max(.75rem, env(safe-area-inset-left, 0px)) max(.75rem, env(safe-area-inset-right, 0px));
   }
 }
+
+/* Desktop cockpit: the stage has a bounded height, which can decrease while
+   synchronization is degraded. Keep the participant list scrollable inside
+   that space; the revealed Spotlight is already a viewport-level modal. */
+@media (min-width: 74.01rem) {
+  :global(.arena-live-shell) .experience {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, auto);
+  }
+  :global(.arena-live-shell) .gridViewport {
+    min-height: 0;
+  }
+}

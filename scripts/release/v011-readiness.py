@@ -124,8 +124,16 @@ V0136_REQUIRED = V0135_REQUIRED + (
 V0137_REQUIRED = V0136_REQUIRED + ("v0137_dependency_audit_and_browser_regression",)
 
 
-# v0.14.0 candidate (ADR-0079): inherits exactly the v0.13.7 operational gates.
-V0140_REQUIRED = V0137_REQUIRED
+# v0.14.0 inherits every historical operational gate and adds evidence specific
+# to the V86 -> V92 migration and the consolidated Arena/Learn candidate.
+V0140_REQUIRED = V0137_REQUIRED + (
+    "v014_v86_v92_upgrade_binary_rollback_and_credential_invalidation",
+    "v014_encrypted_offsite_recovery_station_measured_rpo_rto",
+    "v014_teams_scope_xp_activity_authorization_and_flag_rollout",
+    "v014_arena_timer_mobile_dock_and_cross_device_pilot",
+    "v014_institutional_identity_linking_and_provider_flag_decision",
+    "v014_exact_candidate_container_security_and_release_regression",
+)
 
 
 def required_for_version(version: str) -> tuple[str, ...]:

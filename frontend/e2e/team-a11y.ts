@@ -4,8 +4,18 @@ import { expect, type Page } from "@playwright/test";
 
 export async function auditTeamSurface(page: Page, selector: string) {
   await expect(page.locator(selector)).toBeVisible();
-  // Audit the settled view, not the transient opacity of the drawer opening.
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)).length)).toBe(0);
+  // Audit the settled surface, including animated ancestors that can change
+  // its contrast or geometry. Unrelated realtime UI must not block this audit.
+  const surface = page.locator(selector);
+  await expect.poll(() => surface.evaluate(root => document.getAnimations().flatMap(animation => {
+    const effect = animation.effect;
+    if (!(effect instanceof KeyframeEffect) || !effect.target) return [];
+    const element = effect.target;
+    if (!root.contains(element) && !element.contains(root)) return [];
+    const endTime = effect.getComputedTiming().endTime;
+    if (!Number.isFinite(endTime) || (animation.playState !== "running" && !animation.pending)) return [];
+    return [{ element: element.tagName, id: element.id, duration: endTime, time: animation.currentTime }];
+  })), { message: "Finite animations affecting the audited surface must settle" }).toEqual([]);
   const axeSource = readFileSync(resolve(process.cwd(),"node_modules/axe-core/axe.min.js"),"utf8");
   await page.addScriptTag({content:axeSource});
   const violations = await page.evaluate(async target=>{

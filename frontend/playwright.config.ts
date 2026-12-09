@@ -14,7 +14,8 @@ export default defineConfig({
   ],
   use: {
     baseURL: process.env.E2E_FRONTEND_URL ?? "http://localhost:3000",
-    trace: "on-first-retry",
+    // Preserve the actual first failure, not only a potentially passing retry.
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },

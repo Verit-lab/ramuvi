@@ -4,7 +4,7 @@
   "decision": "NO-GO",
   "approvedBy": "",
   "approvedAt": "",
-  "notes": "Candidata v0.14.0 (V87 símbolos, V89 disponibilização e V90 proveniência de credenciais; V91 equipes protegidas por flag desligada, V92 integridade de escopo); herda exatamente os gates da v0.13.7; aceite NO-GO até evidências integrais do SHA exato e aprovação operacional.",
+  "notes": "Candidata v0.14.0 (V87 símbolos, V89 disponibilização e V90 proveniência de credenciais; V91 equipes protegidas por flag desligada, V92 integridade de escopo); herda todos os gates da v0.13.7 e acrescenta evidências específicas da candidata V92; aceite NO-GO até evidências integrais do SHA exato e aprovação operacional.",
   "gates": [
     {"id": "ios_safari_physical", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
     {"id": "android_pwa_upgrade", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
@@ -65,6 +65,12 @@
     {"id": "v0136_live_lesson_grants_and_expiry", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
     {"id": "v0136_word_cloud_capacity_and_mobile", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
     {"id": "v0136_ordered_migration_and_encrypted_recovery", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
-    {"id": "v0137_dependency_audit_and_browser_regression", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""}
+    {"id": "v0137_dependency_audit_and_browser_regression", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_v86_v92_upgrade_binary_rollback_and_credential_invalidation", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_encrypted_offsite_recovery_station_measured_rpo_rto", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_teams_scope_xp_activity_authorization_and_flag_rollout", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_arena_timer_mobile_dock_and_cross_device_pilot", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_institutional_identity_linking_and_provider_flag_decision", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""},
+    {"id": "v014_exact_candidate_container_security_and_release_regression", "status": "PENDING", "evidenceRef": "", "verifiedBy": "", "verifiedAt": ""}
   ]
 }

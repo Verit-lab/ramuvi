@@ -28,6 +28,7 @@ final  Exige main limpa/sincronizada, licença, CI verde no mesmo SHA e backup
        A partir da v0.11 (V57+) exige também --attestation: cópia PRIVADA
        do aceite da versão (0.11.1 ou 0.12.0) com GO, evidências por gate
        e CI no SHA exato. A v0.12 exige V68 e controles OIDC/HTTPS.
+       A v0.14 exige V92, backup pré-upgrade V86 com mídia e seis gates adicionais.
 EOF
 }
 
@@ -114,12 +115,15 @@ node_line="$(node --version)"
 [[ "$node_line" == v22.* ]] || fail "Node.js 22 é obrigatório; encontrado: $node_line"
 
 "$SCRIPT_DIR/check-metadata.sh"
-# The redesign has a structural CI contract, but no approved release gate yet.
-[[ "$RELEASE_VERSION" != "0.14.0" ]] || fail "candidata v0.14 exige homologação operacional e contrato de recuperação antes de habilitar o gate de release"
+# v0.14 uses the registered exact V92 contract and the expanded fail-closed
+# attestation. This enables validation, not automatic approval or deployment.
 # v0.12.7 (ADR-0079): V74/V75 used to fall into the V73 branch below, so a V75
 # candidate was validated against schema 73. Heads registered in the lineage
 # are checked by their own contract and exact schema head.
-if [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql ]]; then
+if [[ "$RELEASE_VERSION" == "0.14.0" ]]; then
+  "$SCRIPT_DIR/verify-v0.14.0-contract.sh"
+  expected_schema_version=92
+elif [[ -f backend/src/main/resources/db/migration/V86__word_cloud_response_capacity.sql ]]; then
   case "$RELEASE_VERSION" in
     0.13.6) "$SCRIPT_DIR/verify-v0.13.6-contract.sh" ;;
     0.13.7) "$SCRIPT_DIR/verify-v0.13.7-contract.sh" ;;
@@ -233,7 +237,9 @@ printf 'Java: %s\n' "$java_line"
 printf 'Node.js: %s\n' "$node_line"
 
 if [[ "$MODE" == "final" ]]; then
-  if [[ "$expected_schema_version" -eq 86 ]]; then
+  if [[ "$expected_schema_version" -eq 92 ]]; then
+    [[ "$RELEASE_VERSION" == "0.14.0" ]] || fail "o gate final V92 exige versão 0.14.0"
+  elif [[ "$expected_schema_version" -eq 86 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.6" || "$RELEASE_VERSION" == "0.13.7" ]] || fail "o gate final V86 exige versão 0.13.6 ou 0.13.7"
   elif [[ "$expected_schema_version" -eq 84 ]]; then
     [[ "$RELEASE_VERSION" == "0.13.5" ]] || fail "o gate final V84 exige versão 0.13.5"
@@ -326,8 +332,17 @@ if [[ "$MODE" == "final" ]]; then
 
   # The pre-upgrade production backup can be at V66/V67; the new release
   # migrates its restored copy to V68 only after a separately evidenced rehearsal.
-  source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-$expected_schema_version}"
-  if [[ "$expected_schema_version" -eq 86 ]]; then
+  if [[ "$expected_schema_version" -eq 92 ]]; then
+    # First promotion of v0.14: the rollback base is the currently deployed V86.
+    # Never mistake a post-migration V92 dump for the pre-upgrade rollback point.
+    source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-86}"
+    [[ "$source_schema_version" == 86 ]] || fail "primeira promoção V92 exige backup pré-upgrade V86"
+  else
+    source_schema_version="${ARENA_SOURCE_SCHEMA_VERSION:-$expected_schema_version}"
+  fi
+  if [[ "$expected_schema_version" -eq 92 ]]; then
+    : # V86 was enforced above.
+  elif [[ "$expected_schema_version" -eq 86 ]]; then
     [[ "$source_schema_version" =~ ^(83|84|85|86)$ ]] || fail "backup V86 deve ter schema de V83 a V86"
   elif [[ "$expected_schema_version" -eq 84 ]]; then
     [[ "$source_schema_version" =~ ^(76|77|78|79|80|81|82|83|84)$ ]] || fail "backup V84 deve ter schema de V76 a V84"
@@ -415,6 +430,9 @@ export E2E_API_URL="http://127.0.0.1:${BACKEND_PORT}"
 export E2E_BROWSER_API_URL="http://localhost:${BACKEND_PORT}"
 export E2E_TEACHER_USERNAME="$APP_TEACHER_USERNAME"
 export E2E_TEACHER_PASSWORD="$APP_TEACHER_PASSWORD"
+if [[ "$expected_schema_version" -eq 92 ]]; then
+  export RAMUVI_BUILD_SHA="$head_sha"
+fi
 
 stack_created=false
 cleanup_stack() {
@@ -439,6 +457,15 @@ ready_health="$(docker compose --project-name "$compose_project" exec -T backend
   fail "health de liveness inválido: $live_health"
 [[ "$ready_health" == *'"status":"UP"'* && "$ready_health" == *'"database":"UP"'* ]] || \
   fail "health de readiness inválido: $ready_health"
+
+if [[ "$expected_schema_version" -eq 92 ]]; then
+  python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["buildSha"] == sys.argv[2] and d["version"] == "0.14.0"' "$ready_health" "$head_sha" || fail "identidade de build V92 não confere"
+  actual_versions="$(docker compose --project-name "$compose_project" exec -T postgres psql -X -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select string_agg(version, ',' order by version::integer) from flyway_schema_history where success")"
+  expected_versions="$(seq 1 92 | grep -vx 88 | paste -sd, -)"
+  [[ "$actual_versions" == "$expected_versions" ]] || fail "histórico Flyway V92 divergente"
+  frontend_identity="$(docker compose --project-name "$compose_project" exec -T frontend wget -q -O - http://127.0.0.1:3000/)"
+  grep -Fq "0.14.0+${head_sha:0:12}" <<<"$frontend_identity" || fail "identidade do frontend não confere"
+fi
 
 # Same projects as CI: every flow in Chromium, the iOS-like WebKit subset only.
 (

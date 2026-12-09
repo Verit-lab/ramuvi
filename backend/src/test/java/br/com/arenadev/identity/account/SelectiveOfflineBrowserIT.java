@@ -124,7 +124,7 @@ class SelectiveOfflineBrowserIT extends OidcHttpSupport {
             String container = "ramuvi-offline-browser-it-" + UUID.randomUUID();
             Process browser = new ProcessBuilder("docker", "run", "--rm", "--init", "--network", "host", "--ipc", "host",
                     "--name", container, "-i", "--volume", root + ":/workspace:ro", "--workdir", "/workspace/frontend",
-                    "mcr.microsoft.com/playwright:v1.62.1-noble", "node", "e2e/support/offline-real-http.mjs")
+                    "mcr.microsoft.com/playwright:v1.65.2-noble", "node", "e2e/support/offline-real-http.mjs")
                     .redirectErrorStream(true).start();
             var output = new FutureTask<>(() -> new String(browser.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
             Thread.ofVirtual().start(output);

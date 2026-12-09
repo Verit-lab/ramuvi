@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.test.skip=true \
     -Daether.connector.http.retryHandler.serviceUnavailable=429,503 \
     package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine AS runtime-base
 ARG RAMUVI_BUILD_SHA=unknown
 LABEL org.opencontainers.image.revision="${RAMUVI_BUILD_SHA}"
 ENV APP_BUILD_SHA=${RAMUVI_BUILD_SHA}
@@ -25,7 +25,15 @@ RUN apk upgrade --no-cache && addgroup -S arena && adduser -S arena -G arena
 # ownership into an empty named volume on first mount, so uploads never need root.
 RUN mkdir -p /var/lib/ramuvi/media && chown arena:arena /var/lib/ramuvi/media
 ENV APP_MEDIA_ROOT=/var/lib/ramuvi/media
-COPY --from=build --chown=arena:arena /app/target/*.jar app.jar
 USER arena
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
+
+# CI uses the exact JAR already produced by the successful Maven verify job.
+# This named context is supplied only by the CI Compose override.
+FROM runtime-base AS ci-runtime
+COPY --from=verified_jar --chown=arena:arena /app.jar /app/app.jar
+
+# Keep the normal source-build path as the default final stage.
+FROM runtime-base AS runtime
+COPY --from=build --chown=arena:arena /app/target/*.jar /app/app.jar
