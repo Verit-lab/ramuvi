@@ -18,3 +18,7 @@ Evidências locais: 118/118 testes dos scripts; contrato V92; gate final sem ace
 - Backup V86 de banco e mídia, recovery point cifrado e externo, restauração na estação autorizada e RPO/RTO medidos; preservar chaves sob custódia. Ensaio sintético anterior não prova recuperação externa.
 - Rollback operacional: suspender tráfego e escritas, preservar estado pré-upgrade e eventos posteriores, restaurar V86 isoladamente, invalidar credenciais/sessões conforme política revisada antes de reabrir tráfego, validar autenticação e reconciliação. Não executar downgrade binário sobre V92.
 - Aceite formal do responsável e gate final. Sem merge forçado, alteração de produção, ativação de flags ou tag.
+
+## Correção do gate frontend
+
+CI 48285019526, SHA 86dfec54: 774/775 testes frontend, um erro em release-metadata.test.ts por expectativa textual da antiga trava incondicional. Corrigido teste para verificar seleção do contrato V92, migrações, backup V86, aprovação operacional, CI vinculada ao SHA, identidade frontend e todos os gates herdados mais seis novos. Sem supressão ou alteração do gate operacional. Reexecução local integral frontend: 775/775, lint, typecheck, format:check e build aprovados. Logs /tmp/ramuvi-v014-frontend-followup-*.log. CI remota da correção ainda precisa confirmar o resultado.

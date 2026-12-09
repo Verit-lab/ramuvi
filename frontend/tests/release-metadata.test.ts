@@ -250,15 +250,32 @@ test("V86 candidate checks the full predecessor chain and retains operational ap
   assert.match(contract, /--check-template/);
 });
 
-test("v0.14 candidate pins V87 and preserves production release gate", () => {
+test("v0.14 candidate pins V92 and requires fail-closed production approval", () => {
   const contract = readFileSync(resolve(root, "scripts/release/verify-v0.14.0-contract.sh"), "utf8");
   const ci = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
   assert.match(contract, /verify-v0\.13\.7-contract\.sh/);
   assert.match(contract, /V87__expand_classroom_symbols\.sql/);
   assert.match(ci, /verify-v0\.14\.0-contract\.sh/);
-  assert.match(gate, /candidata v0\.14 exige homologação operacional/);
+  assert.match(gate, /if \[\[ "\$RELEASE_VERSION" == "0\.14\.0" \]\]; then\s+"\$SCRIPT_DIR\/verify-v0\.14\.0-contract\.sh"\s+expected_schema_version=92/);
+  for (const migration of ["V89__activity_availability.sql", "V90__participant_credential_provenance.sql", "V91__session_teams.sql", "V92__session_team_scope_integrity.sql"]) {
+    assert.ok(contract.includes(migration), migration);
+  }
+  assert.match(gate, /primeira promoção V92 exige backup pré-upgrade V86/);
+  assert.match(gate, /informe --attestation privado com aceite da versão/);
+  assert.match(gate, /aceite operacional da versão não autoriza a release/);
+  assert.match(gate, /CI não está verde/);
+  assert.match(gate, /CI validou .*release aponta/);
+  assert.match(gate, /histórico Flyway V92 divergente/);
+  assert.match(gate, /identidade do frontend não confere/);
   const acceptance = JSON.parse(readFileSync(resolve(root, "docs/v0.14/RELEASE_ACCEPTANCE_TEMPLATE.json"), "utf8"));
   assert.equal(acceptance.version, "0.14.0");
   assert.equal(acceptance.decision, "NO-GO");
   assert.ok(acceptance.gates.every((entry: {status:string}) => entry.status === "PENDING"));
+  const previous = JSON.parse(readFileSync(resolve(root, "docs/v0.13.7/RELEASE_ACCEPTANCE_TEMPLATE.json"), "utf8"));
+  const ids = new Set<string>(acceptance.gates.map((entry: {id:string}) => entry.id));
+  assert.equal(ids.size, acceptance.gates.length);
+  for (const entry of previous.gates) assert.ok(ids.has(entry.id), entry.id);
+  assert.equal(ids.size, previous.gates.length + 6);
+  assert.ok(ids.has("v014_v86_v92_upgrade_binary_rollback_and_credential_invalidation"));
+  assert.ok(ids.has("v014_encrypted_offsite_recovery_station_measured_rpo_rto"));
 });
