@@ -653,7 +653,7 @@ export default function LibraryWorkspace({ classrooms, notify, sharingEnabled = 
           </Menu>
         </header>
 
-        {visibleViewMode === "reading" && <article className={styles.reader}>
+        {visibleViewMode === "reading" && <article className={styles.reader} data-testid="library-reading">
           {hybrid && (!interactiveEnabled || previewError === previewKey) && <p role="status">Simuladores indisponíveis nesta visualização.</p>}
           {selected.format === "LINK" && selected.sourceUrl
             ? <div className={styles.externalResource}><strong>Recurso externo</strong><p>O conteúdo permanece na fonte original.</p>{safeExternalUrl(selected.sourceUrl)

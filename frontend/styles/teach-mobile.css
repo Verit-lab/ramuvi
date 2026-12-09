@@ -289,8 +289,8 @@
 @media (min-width:1200px) {
   .classroom-workspace .classroom-section-manage {
     display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
-    margin-inline-start:auto; flex:0 0 auto; min-height:44px; padding:.5rem .875rem;
-    border:1px solid var(--ds-border); border-radius:var(--radius-md);
+    margin-inline-start:auto; flex:0 0 auto; min-height:48px; padding:.5rem .875rem;
+    border:0; border-inline-start:1px solid var(--ds-border); border-radius:0;
     background:transparent; color:var(--ds-text-secondary); font:inherit; cursor:pointer;
     transition:background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
   }
@@ -308,7 +308,7 @@
    The ambient field belongs to the page, not to an opaque nested surface. */
 @media (min-width:1200px) {
   .app-shell-no-sidebar .content:has(> .classroom-workspace) {
-    padding-block-start:var(--space-2);
+    padding-block-start:0;
     background-image:radial-gradient(ellipse 56% 100% at 28% 0%,
       color-mix(in srgb,var(--theme-accent) 8%,transparent) 0%,
       color-mix(in srgb,var(--theme-accent) 3%,transparent) 30%,

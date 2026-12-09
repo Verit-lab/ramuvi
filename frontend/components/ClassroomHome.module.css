@@ -499,7 +499,14 @@
   .sessionHeading { flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:var(--space-1); }
   .sessionStatus { text-align:left; }
   .sessionAction { min-width:12rem; }
-  .overview { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--space-6); align-items:start; }
+  .overview {
+    box-sizing:border-box; width:100%; max-width:100%;
+    grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+    gap:var(--space-6); align-items:start;
+    /* Match the Arena panel's inner gutter, not the outer border. */
+    padding-inline:calc(var(--space-5) + 1px);
+  }
+  .overview > * { min-width:0; }
   .rankingRegion { border-inline-start:1px solid var(--ds-border-subtle); padding-inline-start:var(--space-5); }
   .regionHeading { display:block; margin:0 0 var(--space-2); font-size:var(--font-size-xs); font-weight:var(--font-semibold); color:var(--ds-text-secondary); text-transform:uppercase; letter-spacing:.04em; }
 }
