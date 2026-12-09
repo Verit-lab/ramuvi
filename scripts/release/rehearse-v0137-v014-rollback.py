@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Isolated binary rollback rehearsal, using synthetic data only.
 
-Never points at an existing database. The operator supplies locally built
-artifacts; their hashes and exact embedded migration lineage are checked.
+Never points at an existing database. The operator supplies exact
+artifacts; their hashes and embedded migration lineage are checked.
 This is not production backup/restore or release authorization.
 """
 import argparse
@@ -180,10 +180,26 @@ def main():
                   "V92 structures survived rollback")
             check(sql("select (access_token_hash=repeat('a',64))::text from session_participants") == "true",
                   "Restored V86 credential does not match original")
+            # A plain V86 restore reverses the V90 security invalidation. Apply the
+            # equivalent V86-compatible data policy while no API is running.
+            # This is a synthetic rehearsal, not a command against live data.
+            sql("""
+                update session_participants p
+                   set access_token_hash=null, connected=false, left_at=clock_timestamp()
+                 where p.access_token_hash is not null
+                   and exists (select 1 from class_sessions s where s.id=p.session_id and s.status='ACTIVE')
+                   and exists (select 1 from student_accounts a where a.student_id=p.student_id);
+            """)
+            check(sql("select (access_token_hash is null and not connected and left_at is not null)::text from session_participants") == "true",
+                  "Rollback reopened a revoked participant credential")
+            check(sql(fingerprint_query) == fingerprint, "Credential invalidation changed academic records")
+            print("ROLLBACK_V86_REAPPLY_V90_CREDENTIAL_INVALIDATION=PASS", flush=True)
             start_api(old, "0.13.7", "rollback")
             check(sql(fingerprint_query) == fingerprint, "Old API changed restored records")
+            check(sql("select (access_token_hash is null and not connected)::text from session_participants") == "true",
+                  "Old API restored a revoked participant credential")
             print("ROLLBACK_V92_TO_V86_OLD_BINARY_READY=PASS", flush=True)
-            print("NOTICE: V90 revocation is reversed by restoring V86; production rollback requires explicit credential/session invalidation.", flush=True)
+            print("NOTICE: production rollback must keep traffic suspended during restore and credential invalidation; reconcile writes after the backup and verify authentication before reopening.", flush=True)
         finally:
             stop_api()
             if created:

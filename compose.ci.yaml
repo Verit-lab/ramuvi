@@ -1,0 +1,8 @@
+# CI-only override: consume the JAR verified earlier in the same workflow.
+# Production and normal local builds continue using compose.yaml unchanged.
+services:
+  backend:
+    build:
+      target: ci-runtime
+      additional_contexts:
+        verified_jar: ${RAMUVI_VERIFIED_JAR_DIR:?verified backend artifact required}

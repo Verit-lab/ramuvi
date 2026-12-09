@@ -13,6 +13,7 @@ test -f "$root/frontend/package.json"
 docker run --rm --init --network host --ipc host \
   --volume "$root:/workspace" --workdir /workspace/frontend \
   --env CI \
+  --env PLAYWRIGHT_HTML_OUTPUT_DIR \
   --env E2E_TEACHER_USERNAME \
   --env E2E_TEACHER_PASSWORD \
   --env E2E_API_URL \

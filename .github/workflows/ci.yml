@@ -36,6 +36,20 @@ jobs:
       - name: Run backend gate
         run: mvn -B -ntp verify
 
+      - name: Stage verified backend artifact
+        working-directory: .
+        run: bash scripts/ci/verified-backend.sh stage "${{ runner.temp }}/ramuvi-verified-backend"
+
+      - name: Upload verified backend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-verified-jar
+          path: ${{ runner.temp }}/ramuvi-verified-backend
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
   frontend:
     name: Frontend — tests, TypeScript and production build
     runs-on: ubuntu-24.04
@@ -170,11 +184,30 @@ jobs:
           NEXT_PUBLIC_API_URL: https://api.arena.example.test
         run: docker compose -f compose.yaml -f compose.prod.yaml config --quiet
 
+      - name: Download verified backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-verified-jar
+          path: ${{ runner.temp }}/ramuvi-verified-backend
+
+      - name: Verify backend artifact identity
+        run: bash scripts/ci/verified-backend.sh verify "${{ runner.temp }}/ramuvi-verified-backend"
+
       - name: Build application images
-        run: docker compose build backend frontend
+        env:
+          RAMUVI_VERIFIED_JAR_DIR: ${{ runner.temp }}/ramuvi-verified-backend
+          RAMUVI_BUILD_SHA: ${{ github.sha }}
+        run: docker compose -f compose.yaml -f compose.ci.yaml build backend frontend
 
       - name: Start application stack
-        run: docker compose up --detach --wait
+        run: docker compose up --detach --no-build --wait
+
+      - name: Verify running backend matches tested binary
+        run: |
+          expected="$(cut -d ' ' -f1 "${{ runner.temp }}/ramuvi-verified-backend/SHA256SUMS")"
+          actual="$(docker compose exec -T backend sha256sum /app/app.jar | cut -d ' ' -f1)"
+          test "$expected" = "$actual"
+          test "$(docker compose exec -T backend id -un)" = arena
 
       - name: Verify non-root runtime containers
         run: |
@@ -196,14 +229,29 @@ jobs:
           RAMUVI_ASYNC_BROWSER_FRONTEND: http://127.0.0.1:3000
         run: mvn -B -ntp -Dit.test=SelectiveOfflineBrowserIT,AsyncActivityBrowserIT verify
 
-      - name: Run Chromium critical flows
-        run: bash scripts/ci/run-playwright.sh --project=chromium --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
+      # Two fresh browser processes reduce exposure to long-lived Chromium crashes.
+      # Playwright partitions the same selected suite; flaky tests still fail CI.
+      - name: Run Chromium critical flows (shard 1/2)
+        id: chromium_shard_1
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-chromium-1
+        run: bash scripts/ci/run-playwright.sh --project=chromium --shard=1/2 --output=test-results/chromium-1 --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
+
+      - name: Run Chromium critical flows (shard 2/2)
+        if: ${{ !cancelled() && (steps.chromium_shard_1.outcome == 'success' || steps.chromium_shard_1.outcome == 'failure') }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-chromium-2
+        run: bash scripts/ci/run-playwright.sh --project=chromium --shard=2/2 --output=test-results/chromium-2 --grep-invert "I1 — central da turma|I3a — compartilhar e prévia pública|I2/I3b — aluno com conta"
 
       - name: Validate iOS-like WebKit mobile presentation and security
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-webkit-presentation
         run: |
-          bash scripts/ci/run-playwright.sh --project=webkit-mobile --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|LEARN01:|LEARN03:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar|materiais da sessão: liberar|MAT03–05:|I4b.T:|I4.R2:|I4.R1:|I4.R3:|I4.R5:|I4.R5d:|I4.R5e:|I4b.3:|I4c:|I4a:|MOB07:|MOB14:|MOB16:|MOB20:|H06:|MOB: compact overview|I04:|Catalog I03|Library I05|Journey I05.2|Activity I05.3|Arena I05.4|Learn I05.5|Transversal I05.6|I5.6:|I7.2: Arena|MOB24 refinement|Activities empty state|Teach catalogs:|Library reader:|I7 reader:|Audit I0|Open Workspace|Contextual management action|Gesture pilot:|v0.14 / PUB:|projector: global toggle|v0.10 headers:|iOS mobile: a single drawer'
+          bash scripts/ci/run-playwright.sh --project=webkit-mobile --output=test-results/webkit-presentation --grep 'v0.11 / 11.[246]|v0.12 / I[12]|I3:|LEARN01:|LEARN03:|v0.12.5: toque|I8.2: WebKit|I8.3: WebKit|existing member reentry|login Google com|painel de integrações|correção objetiva não ocupa|materiais da aula: liberar|materiais da sessão: liberar|MAT03–05:|I4b.T:|I4.R2:|I4.R1:|I4.R3:|I4.R5:|I4.R5d:|I4.R5e:|I4b.3:|I4c:|I4a:|MOB07:|MOB14:|MOB16:|MOB20:|H06:|MOB: compact overview|I04:|Catalog I03|Library I05|Journey I05.2|Activity I05.3|Arena I05.4|Learn I05.5|Transversal I05.6|I5.6:|I7.2: Arena|MOB24 refinement|I10.1: mobile operational|I10.2:|I10.2 real Timer|Activities empty state|Teach catalogs:|Library reader:|I7 reader:|Audit I0|Open Workspace|Contextual management action|Gesture pilot:|v0.14 / PUB:|projector: global toggle|v0.10 headers:|iOS mobile: a single drawer'
 
       - name: Run WebKit critical flows and PWA recovery
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-webkit-critical
         run: |
           bash scripts/ci/run-playwright.sh --project=webkit-mobile e2e/activities-workspace.spec.ts e2e/arena-timer-import.spec.ts e2e/critical-flows.spec.ts e2e/pwa-upgrade-recovery.spec.ts e2e/journey-published-edit.spec.ts --output=test-results/webkit-critical
 
@@ -212,6 +260,7 @@ jobs:
       # when switching ON and OFF so Flyway and existing data remain exercised.
       - name: Validate Teams OFF with real HTTP and WebSocket
         env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-teams-off
           E2E_TEAMS_INTEGRATED: "off"
           E2E_FRONTEND_URL: http://127.0.0.1:3000
           E2E_API_URL: http://127.0.0.1:8080
@@ -222,6 +271,7 @@ jobs:
 
       - name: Validate Teams ON with real HTTP and WebSocket
         env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-teams-on
           E2E_TEAMS_INTEGRATED: "on"
           E2E_FRONTEND_URL: http://127.0.0.1:3000
           E2E_API_URL: http://127.0.0.1:8080
@@ -231,6 +281,8 @@ jobs:
           bash scripts/ci/run-playwright.sh e2e/teams-integrated-real.spec.ts --output=test-results/teams-on
 
       - name: Validate Teams accessibility in Chromium and WebKit
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-teams-a11y
         run: |
           bash scripts/ci/run-playwright.sh e2e/learn-own-team.spec.ts e2e/arena-teams-projector.spec.ts e2e/teach-mobile-top-nav.spec.ts --grep 'I5\.[234]' --output=test-results/teams-a11y
 
@@ -240,7 +292,7 @@ jobs:
         with:
           name: playwright-report
           path: |
-            frontend/playwright-report
+            frontend/playwright-report*
             frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
@@ -288,11 +340,35 @@ jobs:
       - name: Validate isolated feature configuration
         run: docker compose config --quiet
 
-      - name: Build and start isolated stack
-        run: docker compose up --detach --build --wait
+      - name: Download verified backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-verified-jar
+          path: ${{ runner.temp }}/ramuvi-verified-backend
+
+      - name: Verify backend artifact identity
+        run: bash scripts/ci/verified-backend.sh verify "${{ runner.temp }}/ramuvi-verified-backend"
+
+      - name: Build application images
+        env:
+          RAMUVI_VERIFIED_JAR_DIR: ${{ runner.temp }}/ramuvi-verified-backend
+          RAMUVI_BUILD_SHA: ${{ github.sha }}
+        run: docker compose -f compose.yaml -f compose.ci.yaml build backend frontend
+
+      - name: Start isolated stack
+        run: docker compose up --detach --no-build --wait
+
+      - name: Verify running backend matches tested binary
+        run: |
+          expected="$(cut -d ' ' -f1 "${{ runner.temp }}/ramuvi-verified-backend/SHA256SUMS")"
+          actual="$(docker compose exec -T backend sha256sum /app/app.jar | cut -d ' ' -f1)"
+          test "$expected" = "$actual"
+          test "$(docker compose exec -T backend id -un)" = arena
 
       - name: Test v0.12.2 end-to-end in both browsers
-        run: bash scripts/ci/run-playwright.sh e2e/v0122-classroom-library.spec.ts e2e/interactive-library.spec.ts e2e/arena-timer-import.spec.ts
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-v0122-core
+        run: bash scripts/ci/run-playwright.sh e2e/v0122-classroom-library.spec.ts e2e/interactive-library.spec.ts e2e/arena-timer-import.spec.ts --output=test-results/v0122-core
 
       - name: Test published interactive Journeys in isolated stack
         env:
@@ -301,8 +377,8 @@ jobs:
           E2E_INTERACTIVE_PUBLICATION_ENABLED: "true"
         run: |
           docker compose up --detach --no-deps --no-build --wait backend
-          bash scripts/ci/run-playwright.sh e2e/interactive-publication.spec.ts e2e/interactive-library-sharing.spec.ts e2e/interactive-arena.spec.ts
-          bash scripts/ci/run-playwright.sh e2e/interactive-library.spec.ts --grep "I5.2:"
+          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-v0122-publication bash scripts/ci/run-playwright.sh e2e/interactive-publication.spec.ts e2e/interactive-library-sharing.spec.ts e2e/interactive-arena.spec.ts --output=test-results/v0122-publication
+          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-v0122-library bash scripts/ci/run-playwright.sh e2e/interactive-library.spec.ts --grep "I5.2:" --output=test-results/v0122-library
 
       - name: Upload v0.12.2 Playwright evidence
         if: always()
@@ -310,7 +386,7 @@ jobs:
         with:
           name: playwright-v0122-report
           path: |
-            frontend/playwright-report
+            frontend/playwright-report*
             frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
