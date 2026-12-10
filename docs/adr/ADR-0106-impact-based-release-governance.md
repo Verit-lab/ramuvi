@@ -74,3 +74,5 @@ Estados propostos: PENDING, PASS_CURRENT, PASS_REUSED, NOT_APPLICABLE_JUSTIFIED,
 Manter candidata 2798e311 e produção V86 preservadas. Recuperar evidências históricas, executar revalidações de alto risco da matriz, resolver política/flags, rotação OAuth e retenção, obter validação física e operacional, preparar janela e validar pós-deploy. O aceite funcional registrado não é GO operacional. Nenhuma alteração do gate atual, tag estável ou deploy é autorizada por este ADR proposto.
 
 Ver [auditoria dos 66 critérios](../release/V014_GATE_AUDIT_20261209.md) e [catálogo não normativo](../release/GATE_CATALOG_PROPOSAL.json).
+
+Avaliador em modo sombra (não normativo, fora do `release-gate.sh`): [SHADOW_GATE.md](../release/SHADOW_GATE.md). Proposta de rota operacional da v0.14 (V86 → V92), sem PASS para rotas históricas e sem efeito no gate vigente: [V014_ROUTE_PROPOSAL_V86_V92.md](../release/V014_ROUTE_PROPOSAL_V86_V92.md).
