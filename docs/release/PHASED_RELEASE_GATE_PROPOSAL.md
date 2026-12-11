@@ -1,5 +1,7 @@
 # Proposta de transição do gate operacional por fases (não normativa)
 
+> **Implementada** em 2026-12-11: ver [RELEASE_GOVERNANCE.md](RELEASE_GOVERNANCE.md). Este documento permanece como registro da proposta.
+
 Estado: revisão proposta. O avaliador sombra não autoriza operações, a CI do
 PR precisa passar e o gate final vigente continua fail-closed. Não executar
 deploy a partir deste documento.

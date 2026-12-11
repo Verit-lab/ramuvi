@@ -1,0 +1,1666 @@
+{
+ "policy": "ADR-0106",
+ "policyVersion": "1.0.0",
+ "status": "NORMATIVE",
+ "version": "0.14.0",
+ "classes": {
+  "A": "recorrente: evidência no SHA exato da candidata, sem reuso e sem N/A",
+  "I": "por impacto/exposição: reuso só com ausência de impacto comprovada entre o SHA da evidência e a candidata",
+  "H": "rota histórica: decisão explícita, fundamentada e revisada sobre rota suportada ou não aplicável"
+ },
+ "phases": {
+  "PREPARE": "pré-implantação, sem alterar produção",
+  "DEPLOY": "janela de manutenção, escritas suspensas, sem liberar tráfego",
+  "VERIFY": "pós-implantação, observação do runtime real",
+  "PUBLISH": "decisão operacional final e tag no SHA implantado"
+ },
+ "evidenceKinds": {
+  "CI": "execução da CI no SHA (jobs, contagens, skips)",
+  "SYNTHETIC": "ensaio em stack isolada com fixtures sintéticas",
+  "PHYSICAL": "teste em aparelho/ambiente físico real com aparelho, SO, navegador e roteiro",
+  "PROVIDER": "provedor externo real (OIDC, Notion) com conta autorizada",
+  "RECOVERY": "backup, restore ou rollback efetivamente executado",
+  "REVIEW": "revisão humana ou independente com escopo e revisor",
+  "DECISION": "decisão nomeada do responsável",
+  "SCAN": "varredura de segurança sobre artefatos/dependências exatos",
+  "ARTIFACT": "identidade/digest de artefato construído do SHA",
+  "OPERATIONS": "inspeção do ambiente de produção antes da janela",
+  "RUNTIME": "observação da implantação real após o deploy"
+ },
+ "gates": [
+  {
+   "id": "ios_safari_physical",
+   "control": "G07",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "frontend"
+   ],
+   "references": [
+    "frontend/e2e/ios-learner-responsive.spec.ts",
+    "docs/v0.14/I7_HOMOLOGACAO_BIBLIOTECA_MOBILE.md"
+   ],
+   "residual": "Safari físico com versão de SO, aparelho, SHA e roteiro; houve feedback real anterior, mas não aceite integral da candidata."
+  },
+  {
+   "id": "android_pwa_upgrade",
+   "control": "G09",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "frontend",
+    "journeys"
+   ],
+   "references": [
+    "frontend/e2e/pwa-upgrade-recovery.spec.ts",
+    "docs/v0.11/11.10_RELEASE_INTEGRATED_REGRESSION_2026-10-24.md"
+   ],
+   "residual": "Atualização PWA em Android físico, preservação de rascunho e recuperação."
+  },
+  {
+   "id": "voiceover_keyboard_zoom",
+   "control": "G07",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "frontend"
+   ],
+   "references": [
+    "frontend/e2e/accessibility-wcag-aa.spec.ts",
+    "frontend/e2e/accessibility-context-audit.spec.ts",
+    "docs/PILOT_STUDENT_ACCESSIBILITY_2026-10-23.md"
+   ],
+   "residual": "VoiceOver real, teclado, foco, zoom e reflow; axe não substitui leitor."
+  },
+  {
+   "id": "network_degraded_two_projectors",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "backend",
+    "frontend"
+   ],
+   "references": [
+    "frontend/e2e/projector-immersive.spec.ts",
+    "backend/src/test/java/br/com/arenadev/realtime/SessionRealtimeGatewayResilienceTest.java"
+   ],
+   "residual": "Rede degradada e dois projetores reais; latência/reconexão e ausência de vazamento."
+  },
+  {
+   "id": "teacher_pedagogical_pilot",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "arena",
+    "backend",
+    "frontend",
+    "journeys"
+   ],
+   "references": [
+    "docs/v0.14/I5_5_HOMOLOGACAO_EQUIPES.md",
+    "frontend/e2e/teach-mobile-top-nav.spec.ts"
+   ],
+   "residual": "Aceite funcional declarado em 09/12; registrar piloto docente por fluxo, com resultados."
+  },
+  {
+   "id": "backup_restore_rollback",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "DEPLOY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ],
+    "DEPLOY": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/adr/ADR-0096-encrypted-recovery-points.md",
+    "scripts/release/verify-recovery-point.sh"
+   ],
+   "residual": "Restore externo V86 comprovado, ensaio isolado; falta ponto fresco na janela e plano de reconciliação pós-backup."
+  },
+  {
+   "id": "security_privacy_authorization",
+   "control": "G06",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SCAN",
+     "REVIEW"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.14/I7_2C_2B_INVENTARIO_PRIVACIDADE.md",
+    "backend/src/test/java/br/com/arenadev/SecurityAndMigrationIT.java"
+   ],
+   "residual": "Revisão de autorização, PII, LGPD e escopo operacional; scan isolado não encerra auditoria."
+  },
+  {
+   "id": "release_owner_go_nogo",
+   "control": "G12",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "PUBLISH"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "DECISION"
+    ],
+    "PUBLISH": [
+     "DECISION"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/adr/ADR-0079-release-lineage-and-build-identity.md",
+    "scripts/release/v011-readiness.py"
+   ],
+   "residual": "Aceite funcional não é GO operacional; decisão explícita sobre SHA, ambiente e escopo após evidências."
+  },
+  {
+   "id": "student_oidc_disabled_or_verified_providers",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/oidc/StudentOidcRoutesIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/oidc/StudentMicrosoftOidcRoutesIT.java",
+    "docs/adr/ADR-0105-student-identity-continuity-and-academic-integrations.md"
+   ],
+   "residual": "Verificar configuração efetiva; preservar Google existente somente após teste real; Microsoft/vinculação desligados até aceite."
+  },
+  {
+   "id": "v68_representative_restore",
+   "control": "G04",
+   "class": "H",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.12/PRODUCTION_RELEASE.md",
+    "scripts/release/verify-v0.12-contract.sh"
+   ],
+   "residual": "Preservar contrato e histórico; verificar suporte a origem V68. Não presumir restore anterior aprovado; se origem suportada, ensaiar."
+  },
+  {
+   "id": "public_https_routing_and_secure_session",
+   "control": "G02",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "frontend/e2e/student-oidc-login.spec.ts",
+    "frontend/e2e/csp-websocket.spec.ts"
+   ],
+   "residual": "Smoke HTTPS, cookie Secure, CSRF, proxy e identidade após deploy; preview não substitui produção."
+  },
+  {
+   "id": "offline_journey_safari_android_cold_start_sync_revocation",
+   "control": "G09",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "frontend",
+    "journeys"
+   ],
+   "references": [
+    "frontend/e2e/offline-journeys.spec.ts",
+    "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineHttpIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineBrowserIT.java"
+   ],
+   "residual": "Cold start, sincronização, revogação e isolamento físicos conforme flags; manter download desligado se não homologado."
+  },
+  {
+   "id": "onboarding_verified_google_scoped_join_link_xp_continuity",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/ClassroomJoinLinkHttpIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountFoundationIT.java",
+    "frontend/e2e/onboarding-simple.spec.ts"
+   ],
+   "residual": "Google real, ingresso scoped, matrícula/XP preservados, sem merge por e-mail."
+  },
+  {
+   "id": "v71_v72_representative_backup_restore",
+   "control": "G04",
+   "class": "H",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-v0.12.1-contract.sh",
+    "docs/v0.12.1/RELEASE_CANDIDATE_HANDOFF_2026-11-19.md"
+   ],
+   "residual": "Não há atestado integral recuperado; confirmar rotas de upgrade suportadas e exigir ensaio se origem V71/V72."
+  },
+  {
+   "id": "legacy_device_claim_revocation_rollout_decision",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "DECISION"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/ParticipantCredentialMigrationIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/account/DeviceClaimRevocationOnLinkHttpIT.java",
+    "docs/adr/ADR-0103-participant-credential-provenance-and-async-locks.md"
+   ],
+   "residual": "V90 altera política; comunicar novo ingresso e confirmar comportamento de credenciais e rollback."
+  },
+  {
+   "id": "join_link_google_oidc_https_csrf_and_teacher_approval",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/ClassroomJoinLinkHttpIT.java",
+    "frontend/e2e/classroom-join-requests-inline.spec.ts",
+    "frontend/e2e/student-oidc-login.spec.ts"
+   ],
+   "residual": "Fluxo real HTTPS com aprovação/recusa docente e anti-CSRF; OIDC fixture não é Google real."
+  },
+  {
+   "id": "teacher_classroom_authorization_scope_decision",
+   "control": "G06",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "DECISION",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/adr/ADR-0053-single-operator-teacher-security-boundary.md",
+    "docs/adr/ADR-0104-teacher-ownership-and-institutional-isolation.md"
+   ],
+   "residual": "Limite aprovado de operador único; ADR de isolamento institucional proposto. Não ampliar para multi-tenant."
+  },
+  {
+   "id": "v73_representative_backup_restore_and_binary_rollback",
+   "control": "G04",
+   "class": "H",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-v0.12.2-contract.sh",
+    "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md"
+   ],
+   "residual": "Não presumir evidência histórica; ensaio somente se rota V73 suportada, com declaração explícita de compatibilidade."
+  },
+  {
+   "id": "classroom_hub_session_lifecycle_pilot_teacher",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "frontend"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/ClassroomHubHttpIT.java",
+    "frontend/e2e/teach-mobile-top-nav.spec.ts"
+   ],
+   "residual": "Iniciar/retomar/encerrar sessão, estado stale e piloto professor; validar flag."
+  },
+  {
+   "id": "live_member_join_real_oidc_https_two_devices",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER",
+     "PHYSICAL"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/LiveMemberJoinHttpIT.java",
+    "frontend/e2e/student-oidc-login.spec.ts"
+   ],
+   "residual": "Dois dispositivos, Google real, isolamento e revogação de sessão."
+  },
+  {
+   "id": "library_share_token_privacy_copyright_review",
+   "control": "G06",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/LibraryShareHttpIT.java",
+    "frontend/e2e/interactive-library-sharing.spec.ts"
+   ],
+   "residual": "Revisão humana privacidade/copyright e compartilhamento real; manter flag OFF sem aceite."
+  },
+  {
+   "id": "personal_library_cross_device_lgpd_retention_decision",
+   "control": "G06",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "DECISION",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/v0122-classroom-library.spec.ts",
+    "docs/v0.13.0/MEDIA_SECURITY.md"
+   ],
+   "residual": "Política de retenção e exclusão aprovada; verificar flags e isolamento em dois dispositivos."
+  },
+  {
+   "id": "v0122_flags_off_until_cohort_acceptance",
+   "control": "G06",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/V0122FlagsOffHttpIT.java",
+    "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md"
+   ],
+   "residual": "Conferir matriz efetiva produção/homologação/candidata; sem ativação implícita."
+  },
+  {
+   "id": "verified_account_live_session_isolation_shared_browser",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/LiveMemberJoinHttpIT.java",
+    "frontend/e2e/student-return-access.spec.ts"
+   ],
+   "residual": "Cenário de navegador compartilhado com troca de conta e encerramento."
+  },
+  {
+   "id": "no_implicit_device_fallback_revocation_and_guest_choice",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/DeviceClaimRevocationOnLinkHttpIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/account/StudentAccessMethodsHttpIT.java",
+    "frontend/e2e/student-access-methods.spec.ts"
+   ],
+   "residual": "V90 e mecanismos de acesso alterados; retestar fallback, revogação e escolha visitante."
+  },
+  {
+   "id": "v0123_architectural_audit_regression_and_release_ci",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md",
+    "docs/audit/2026-11-19-ramuvi-review.md"
+   ],
+   "residual": "CI exata verde; vincular revisão de impacto atual sem repetir relatório histórico inteiro."
+  },
+  {
+   "id": "v74_v75_representative_backup_restore_and_binary_rollback",
+   "control": "G04",
+   "class": "H",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-v0.12.7-contract.sh",
+    "docs/adr/ADR-0079-release-lineage-and-build-identity.md"
+   ],
+   "residual": "Manter linhagem; exigir ensaio se suporte explícito a upgrade V74/V75."
+  },
+  {
+   "id": "deployed_build_identity_frontend_backend_schema_matches_candidate",
+   "control": "G02",
+   "class": "A",
+   "phases": [
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/adr/ADR-0079-release-lineage-and-build-identity.md",
+    "docs/v0.14/RELEASE_STABILIZATION_20261209.md"
+   ],
+   "residual": "Preview validado SHA/V92; confirmação de produção é gate pós-deploy, não PASS antecipado."
+  },
+  {
+   "id": "formative_check_projector_pilot_two_projectors_reconnect",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "backend",
+    "frontend"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+    "frontend/e2e/projector-immersive.spec.ts"
+   ],
+   "residual": "Acoplar ao mesmo piloto físico de projetor/rede sem perder cenário Formativo."
+  },
+  {
+   "id": "teacher_socket_role_and_account_device_isolation_shared_browser",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/realtime/TeacherSocketAuthorizationTest.java",
+    "frontend/e2e/csp-websocket.spec.ts",
+    "docs/v0.14/I7_2C_2B_REVOGACAO_E_PROJECAO.md"
+   ],
+   "residual": "Testar papel docente e isolamento pós-revogação em sessão real."
+  },
+  {
+   "id": "v0127_independent_review_regression_and_release_ci",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.12.7/AUDIT.md",
+    "docs/adr/ADR-0079-release-lineage-and-build-identity.md"
+   ],
+   "residual": "CI exata confirmada; revisão independente com escopo e responsável, não presumida."
+  },
+  {
+   "id": "v76_database_and_media_backup_restore_with_hash_verification",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "DEPLOY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ],
+    "DEPLOY": [
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-recovery-point.sh",
+    "docs/v0.13.0/MEDIA_SECURITY.md"
+   ],
+   "residual": "Restore externo real verificado (mídia vazia); ensaio não vazio e manifesto conforme impacto, novo ponto pré-deploy."
+  },
+  {
+   "id": "media_contextual_authorization_cross_class_revocation_projector",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/media/ContentMediaIT.java",
+    "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+    "docs/v0.13.0/MEDIA_SECURITY.md"
+   ],
+   "residual": "Cobrir referências, turmas e revogação; validar exposição externa na configuração real."
+  },
+  {
+   "id": "media_upload_validation_polyglot_bomb_svg_active_content",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/media/RasterImageProcessorTest.java",
+    "backend/src/test/java/br/com/arenadev/content/media/SvgSanitizerTest.java",
+    "backend/src/test/java/br/com/arenadev/content/media/ContentMediaIT.java"
+   ],
+   "residual": "Testes unitários/IT específicos aprovados; revisar limites e risco residual de parsers/conteúdo ativo."
+  },
+  {
+   "id": "notion_import_ssrf_controls_and_temporary_url_internalization",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/media/SafeMediaFetcherTest.java",
+    "backend/src/test/java/br/com/arenadev/content/ingestion/NotionMediaImporterTest.java",
+    "docs/v0.14/I7_2C_2B_SEGURANCA_CONTEUDO.md"
+   ],
+   "residual": "Revisar DNS/allowlist/redirect e limites reais; fixtures não comprovam integração Notion real."
+  },
+  {
+   "id": "mermaid_and_static_html_without_csp_relaxation",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/content-static-html.spec.ts",
+    "frontend/e2e/content-diagrams.spec.ts",
+    "backend/src/test/java/br/com/arenadev/content/HtmlStaticPolicyTest.java"
+   ],
+   "residual": "Testar renderização/fallback e headers reais; não habilitar HTML executável arbitrário."
+  },
+  {
+   "id": "offline_package_v2_media_account_isolation_quota",
+   "control": "G09",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "frontend",
+    "journeys",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/offline-journeys.spec.ts",
+    "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineHttpIT.java",
+    "docs/v0.13.0/MEDIA_SECURITY.md"
+   ],
+   "residual": "Quota, cifragem, troca de conta e mídia em dispositivo real quando ativo."
+  },
+  {
+   "id": "media_retention_lgpd_policy_human_decision",
+   "control": "G06",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "DECISION"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.13.0/MEDIA_SECURITY.md",
+    "docs/adr/ADR-0096-encrypted-recovery-points.md"
+   ],
+   "residual": "Política de prazo, finalidade, exclusão e backups; sem exclusão automática até decisão."
+  },
+  {
+   "id": "production_media_volume_persistence_permissions_and_disk_monitoring",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "OPERATIONS"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/media-capacity.sh",
+    "docs/v0.13.0/MEDIA_SECURITY.md"
+   ],
+   "residual": "Verificar volumes, permissões e timer/alerta de capacidade em produção; não confundir espaço livre com monitoramento."
+  },
+  {
+   "id": "v0130_cross_surface_pilot_and_independent_review_release_ci",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.13.0/AUDIT.md",
+    "frontend/e2e/content-cross-surface.spec.ts"
+   ],
+   "residual": "Revisão atual e piloto transversal; consolidar junto aos demais, evidência independente."
+  },
+  {
+   "id": "mind_map_explorer_side_reading_keyboard_mobile_and_zoom_200",
+   "control": "G07",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "frontend",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/content-explorer-reuse.spec.ts",
+    "docs/v0.13.1/ACCEPTANCE_CRITERIA.md"
+   ],
+   "residual": "Validar mapa/leitura, zoom, teclado e aparelho físico após alterações de CSS."
+  },
+  {
+   "id": "library_to_journey_whole_and_structured_draft_review_and_publish",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SYNTHETIC"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/LibraryJourneyCreationIT.java",
+    "frontend/e2e/content-explorer-reuse.spec.ts"
+   ],
+   "residual": "Fluxo inteiro e estruturado, revisão explícita e publicação real em ambiente teste."
+  },
+  {
+   "id": "library_reuse_revision_isolation_media_preservation_and_no_silent_update",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/LibraryJourneyConcurrencyIT.java",
+    "backend/src/test/java/br/com/arenadev/content/LibraryInteractiveCompositionIT.java",
+    "docs/v0.13.1/ACCEPTANCE_CRITERIA.md"
+   ],
+   "residual": "Revisão e mídia preservadas, nenhuma atualização silenciosa; teste de concorrência."
+  },
+  {
+   "id": "notion_with_media_into_journey_and_external_image_feedback",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "journeys",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/ingestion/NotionMediaImporterTest.java",
+    "docs/v0.14/I7_2C_2B_SEGURANCA_CONTEUDO.md"
+   ],
+   "residual": "Importação Notion autorizada real e feedback de imagem externa; não transmitir dados privados a terceiros."
+  },
+  {
+   "id": "media_capacity_signal_and_integrated_db_media_recovery_rehearsal",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY",
+     "OPERATIONS"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/media-capacity.sh",
+    "scripts/release/verify-recovery-point.sh"
+   ],
+   "residual": "Combinar com G03; evidenciar alerta e restore representativo, mídia não vazia quando necessário."
+  },
+  {
+   "id": "v0131_cross_surface_pilot_and_independent_review_release_ci",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.13.1/AUDIT.md",
+    "frontend/e2e/content-cross-surface.spec.ts"
+   ],
+   "residual": "Consolidar revisão e piloto transversal com anteriores; não apagar critérios."
+  },
+  {
+   "id": "v0132_explorer_viewport_pan_zoom_menu_scrollspy_and_keyboard",
+   "control": "G07",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "frontend",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/content-explorer-reuse.spec.ts",
+    "docs/v0.13.2/ACCEPTANCE_CRITERIA.md"
+   ],
+   "residual": "Pan/zoom, scrollspy, menu e teclado nos breakpoints modificados."
+  },
+  {
+   "id": "v0132_backup_readiness_and_empty_media_backup_regressions",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "RECOVERY"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-media-backup.sh",
+    "scripts/release/tests/test_media_backup_edge_cases.py"
+   ],
+   "residual": "Restore real vazio aprovado; manter regressão e prova de mídia não vazia quando aplicável."
+  },
+  {
+   "id": "v0133_import_integrity_irregular_markdown_files_and_manual_review",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/content-explorer-reuse.spec.ts",
+    "backend/src/test/java/br/com/arenadev/content/LibraryIngestionServiceTest.java"
+   ],
+   "residual": "Cenário Markdown irregular WebKit confirmado; testar demais formatos alterados e revisão sem perda."
+  },
+  {
+   "id": "v0133_notion_authorized_workspace_oauth_and_block_pagination",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PROVIDER"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/integration/provider/notion/NotionDelegatedOAuthServiceTest.java",
+    "backend/src/test/java/br/com/arenadev/content/ingestion/NotionApiPageProviderTest.java"
+   ],
+   "residual": "OAuth e paginação reais ou capacidade comprovadamente desativada; não inferir autorização por fixture."
+  },
+  {
+   "id": "v0133_explicit_ai_consent_and_deterministic_fallback",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "REVIEW"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "frontend/e2e/teach-mobile-top-nav.spec.ts",
+    "docs/v0.13.3/ACCEPTANCE_CRITERIA.md"
+   ],
+   "residual": "Consentimento explícito, fallback determinístico e sem envio não autorizado; verificar provedores e flags."
+  },
+  {
+   "id": "v0134_declarative_contract_renderer_and_instance_isolation",
+   "control": "G10",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SYNTHETIC"
+    ]
+   },
+   "impactDomains": [
+    "backend",
+    "frontend",
+    "integrations",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/interactive/DeclarativeInteractiveContractTest.java",
+    "frontend/e2e/interactive-isolation.spec.ts",
+    "frontend/e2e/interactive-nested-isolation.spec.ts"
+   ],
+   "residual": "Isolamento, renderização e contrato em stack isolada; não habilitar execução arbitrária."
+  },
+  {
+   "id": "v0134_immutable_revisions_authorization_and_restore",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/content/interactive/InteractiveResourceIT.java",
+    "backend/src/test/java/br/com/arenadev/journey/JourneyOverwriteIT.java",
+    "docs/v0.13.4/CONSOLIDATION_AUDIT.md"
+   ],
+   "residual": "Revisões imutáveis, autorização e recuperação; comprovar integridade sem alteração silenciosa."
+  },
+  {
+   "id": "v0134_journey_snapshot_and_student_access",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SYNTHETIC"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/journey/JourneyInteractiveCompositionIT.java",
+    "frontend/e2e/interactive-publication.spec.ts"
+   ],
+   "residual": "Snapshot publicado e acesso discente contextual; testes em mais de uma identidade."
+  },
+  {
+   "id": "v0135_objective_key_revision_integrity",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SYNTHETIC"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "docs/v0.13.5/RELEASE_ACCEPTANCE_TEMPLATE.json",
+    "frontend/e2e/activities-workspace.spec.ts"
+   ],
+   "residual": "V89 e atividades modificadas; checar gabarito por revisão e concorrência sem alterar notas anteriores."
+  },
+  {
+   "id": "v0135_live_round_snapshot_and_recovery",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/realtime/SessionRuntimeSnapshotServiceTest.java",
+    "backend/src/test/java/br/com/arenadev/auth/session/PersistentSessionRestartIT.java"
+   ],
+   "residual": "Restaurar estado de rodadas e reconexão após reinício; compatibilidade com persistência."
+  },
+  {
+   "id": "v0136_live_lesson_grants_and_expiry",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "auth",
+    "backend",
+    "frontend",
+    "library"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+    "frontend/e2e/participant-material-catalog.spec.ts",
+    "docs/adr/ADR-0098-live-lesson-material-grants.md"
+   ],
+   "residual": "Concessão expira e não vaza entre turmas/contas; novo acesso após revogação."
+  },
+  {
+   "id": "v0136_word_cloud_capacity_and_mobile",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "backend",
+    "database",
+    "frontend",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/WordCloudCapacityMigrationIT.java",
+    "backend/src/test/java/br/com/arenadev/WordCloudIT.java",
+    "frontend/e2e/mobile-reflow.spec.ts"
+   ],
+   "residual": "Capacidade e layout; cenário real representativo, não deduzir carga pela migração."
+  },
+  {
+   "id": "v0136_ordered_migration_and_encrypted_recovery",
+   "control": "G04",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "RECOVERY"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-v0.13.6-contract.sh",
+    "scripts/release/verify-recovery-point.sh"
+   ],
+   "residual": "Linhagem V86 restaurada, checksums e novo V92; não repetir origem obsoleta sem suporte."
+  },
+  {
+   "id": "v0137_dependency_audit_and_browser_regression",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SCAN"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.13.7/RELEASE_NOTES.md",
+    "docs/v0.14/RELEASE_STABILIZATION_20261209.md"
+   ],
+   "residual": "Quatro jobs exatos aprovados; inventariar skips e exceções sem ocultar falhas."
+  },
+  {
+   "id": "v014_v86_v92_upgrade_binary_rollback_and_credential_invalidation",
+   "control": "G04",
+   "class": "A",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/rehearse-v0137-v014-rollback.py",
+    "docs/adr/ADR-0103-participant-credential-provenance-and-async-locks.md"
+   ],
+   "residual": "Ensaio com binários exatos PASS; em implantação, congelar escritas, novo ponto V86 e aplicar invalidação se rollback."
+  },
+  {
+   "id": "v014_encrypted_offsite_recovery_station_measured_rpo_rto",
+   "control": "G03",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "RECOVERY",
+     "DECISION"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "scripts/release/verify-recovery-point.sh",
+    "docs/adr/ADR-0096-encrypted-recovery-points.md"
+   ],
+   "residual": "Restore real 8 s apenas etapa isolada; medir ciclo recorrente/RPO e RTO total; rotacionar segredo OAuth."
+  },
+  {
+   "id": "v014_teams_scope_xp_activity_authorization_and_flag_rollout",
+   "control": "G11",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "DECISION"
+    ]
+   },
+   "impactDomains": [
+    "activities",
+    "arena",
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "journeys",
+    "library",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/SessionTeamsHttpIT.java",
+    "frontend/e2e/teams-integrated-real.spec.ts",
+    "docs/v0.14/I5_5_HOMOLOGACAO_EQUIPES.md"
+   ],
+   "residual": "CI Teams ON/OFF real com fixtures; rollout separado, flags OFF até piloto/decisão; XP e escopo não negociáveis."
+  },
+  {
+   "id": "v014_arena_timer_mobile_dock_and_cross_device_pilot",
+   "control": "G08",
+   "class": "I",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "PHYSICAL"
+    ]
+   },
+   "impactDomains": [
+    "arena",
+    "backend",
+    "frontend"
+   ],
+   "references": [
+    "frontend/e2e/arena-timer-import.spec.ts",
+    "frontend/e2e/teach-mobile-top-nav.spec.ts",
+    "docs/v0.14/I10_2_ARENA_MOBILE_INTERACTION_PLAN.md"
+   ],
+   "residual": "Timer, som, dock, projetor e dispositivos físicos; integrar no roteiro G08."
+  },
+  {
+   "id": "v014_institutional_identity_linking_and_provider_flag_decision",
+   "control": "G05",
+   "class": "I",
+   "phases": [
+    "PREPARE",
+    "VERIFY"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "DECISION"
+    ],
+    "VERIFY": [
+     "RUNTIME"
+    ]
+   },
+   "impactDomains": [
+    "auth",
+    "backend",
+    "database",
+    "frontend",
+    "integrations",
+    "migrations"
+   ],
+   "references": [
+    "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountLinkHttpIT.java",
+    "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountLinkFlagOffHttpIT.java",
+    "docs/adr/ADR-0105-student-identity-continuity-and-academic-integrations.md"
+   ],
+   "residual": "Provedor real, expiração e continuidade; manter Microsoft/vinculação OFF sem aceite; Google existente não desativar implicitamente."
+  },
+  {
+   "id": "v014_exact_candidate_container_security_and_release_regression",
+   "control": "G01",
+   "class": "A",
+   "phases": [
+    "PREPARE"
+   ],
+   "requiredEvidence": {
+    "PREPARE": [
+     "CI",
+     "SCAN",
+     "ARTIFACT"
+    ]
+   },
+   "impactDomains": [],
+   "references": [
+    "docs/v0.14/RELEASE_STABILIZATION_20261209.md",
+    "scripts/release/verify-v0.14.0-contract.sh"
+   ],
+   "residual": "Scan Trivy exato 0 HIGH/CRITICAL e CI verde em 09/12; renovar se artefato/base/ameaça mudar."
+  }
+ ]
+}

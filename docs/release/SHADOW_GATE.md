@@ -1,5 +1,7 @@
 # Avaliador sombra do ADR-0106 (não normativo)
 
+> **Sucedido** em 2026-12-11 pelo avaliador normativo [`release-governance.py`](../../scripts/release/release-governance.py) ([RELEASE_GOVERNANCE.md](RELEASE_GOVERNANCE.md)). O avaliador sombra permanece como referência histórica e biblioteca de verificação de integridade reutilizada pelo normativo.
+
 `scripts/release/shadow-gate.py` avalia registros de evidência por critério contra a candidata exata e compara o resultado com o gate vigente (`v011-readiness.py`).
 
 - **Nunca autoriza publicação.** Retorna sempre `authorizes: false` e sai com código 0.
