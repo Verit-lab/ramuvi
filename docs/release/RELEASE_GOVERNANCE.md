@@ -96,3 +96,5 @@ não aceita N/A sem a decisão revisada de substituição descrita no ADR-0106.
 - Toda evidência precisa registrar as flags em vigor e elas devem ser iguais às pretendidas.
   A E2E principal da CI roda com OIDC e ingresso ao vivo desligados (produção os mantém ligados),
   então sua evidência fica PARTIAL até existir execução no perfil pretendido.
+
+Reconciliação atual da v0.14.0: [V014_RECONCILIATION_20261211.md](V014_RECONCILIATION_20261211.md).
