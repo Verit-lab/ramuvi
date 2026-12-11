@@ -138,8 +138,10 @@ RT_REF, RT_SHA = evidence_file("runtime.json", "runtime observation")
 
 def runtime(**kw):
     r = {"environment": "production", "source": "runtime", "observedAt": "2026-12-11T17:40:00Z",
-         "backend": {"buildSha": SHA, "version": "0.14.0", "imageId": "sha256:" + "1" * 64},
-         "frontend": {"buildIdentity": "0.14.0+" + SHA[:12], "imageId": "sha256:" + "2" * 64},
+         "backend": {"buildSha": SHA, "version": "0.14.0", "imageId": "sha256:" + "1" * 64,
+                     "startedAt": "2026-12-11T17:20:00Z"},
+         "frontend": {"buildIdentity": "0.14.0+" + SHA[:12], "imageId": "sha256:" + "2" * 64,
+                      "startedAt": "2026-12-11T17:21:00Z"},
          "schema": {"versions": list(SCHEMA), "allSuccess": True},
          "health": {"live": "UP", "ready": "UP", "database": "UP"}, "flags": dict(FLAGS),
          "domains": [{"host": h, "https": True, "tlsValid": True, "status": 200} for h in ("ramuvi.com", "ramuvi.io")],
@@ -235,6 +237,17 @@ class Classification(unittest.TestCase):
         self.assertIn("library", c("backend/src/test/java/br/com/arenadev/content/X.java"))
         self.assertIn("tests", c("frontend/e2e/a.spec.ts"))
 
+    def test_catch_all_and_new_resources_are_conservative(self):
+        c = lambda p: rg.classify_path(p, IMAP)
+        self.assertIn("UNKNOWN", c("backend/src/main/java/br/com/arenadev/billing/Invoice.java"))
+        self.assertIn("UNKNOWN", c("backend/src/main/resources/templates/mail.html"))
+        self.assertIn("flags", c("backend/src/main/resources/application-prod.properties"))
+        self.assertNotIn("UNKNOWN", c("backend/src/main/java/br/com/arenadev/journey/X.java"))
+        bad = copy.deepcopy(IMAP)
+        bad["rules"][0]["catchAll"] = "yes"
+        with self.assertRaises(rg.GovernanceError):
+            rg.load_impact_map(bad)
+
     def test_transversal_invalidates_every_i_criterion(self):
         for g in CATALOG["gates"]:
             if g["class"] == "I":
@@ -324,7 +337,7 @@ class GitImpact(unittest.TestCase):
         self.assertEqual(rg.expected_schema(self.repo, self.c4), [])
         self.assertIn("92", rg.expected_schema(ROOT, subprocess.check_output(
             ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()))
-        self.assertNotIn("88", rg.expected_schema(ROOT, "HEAD") if False else SCHEMA)
+        self.assertNotIn("88", SCHEMA)
 
 
 class RecordRules(unittest.TestCase):
@@ -479,7 +492,11 @@ class GateRows(unittest.TestCase):
             self.assertEqual(self.row(g, [h_na(g, **kw)])["status"], "FAIL", kw)
         contradictory = rec(g, "PREPARE", "RECOVERY", routeDecision={"route": "UNSUPPORTED"})
         self.assertEqual(self.row(g, [contradictory])["status"], "FAIL")
-        self.assertEqual(self.row(g, [h_na(g), rec(g, "PREPARE", "RECOVERY", result="PARTIAL")])["status"], "NOT_APPLICABLE")
+        # N/A must stand alone: no PASS, PARTIAL or PENDING may sit next to it (review finding).
+        for res in ("PASS", "PARTIAL", "PENDING"):
+            self.assertEqual(self.row(g, [h_na(g), rec(g, "PREPARE", "RECOVERY", result=res)])["status"], "FAIL", res)
+        t = "v014_teams_scope_xp_activity_authorization_and_flag_rollout"
+        self.assertEqual(self.row(t, [GateRows.na(self, t), rec(t, "PREPARE", "CI")])["status"], "FAIL")
         self.assertEqual(self.row(g, [h_na(g), rec(g, "PREPARE", "RECOVERY", result="FAIL")])["status"], "FAIL")
         supported = rec(g, "PREPARE", "RECOVERY", routeDecision={"route": "SUPPORTED"})
         self.assertEqual(self.row(g, [supported])["status"], "PASS")
@@ -538,6 +555,7 @@ class Phases(unittest.TestCase):
             "rollback": (prepare_inputs(rollbackPlanSha256=None), c),
             "artefato": (prepare_inputs(artifacts=artifacts(frontend={"imageId": "x", "revision": OLD})), c),
             "rollback images": (prepare_inputs(artifacts=artifacts(rollback={})), c),
+            "artefato nulo": (prepare_inputs(artifacts=artifacts(backend=None)), c),
             "main": (prepare_inputs(), ctx(now=c["now"], ancestorOfMain=False)),
         }
         for name, (inputs, cc) in cases.items():
@@ -564,7 +582,8 @@ class Phases(unittest.TestCase):
         forged = dict(no, decision="GO_PREPARE")
         self.assertIn("alterado", " ".join(rg.decide_deploy(CATALOG, registry, forged, window(), c)["blockers"]))
         for kw in ({"maintenanceEnabled": False}, {"trafficOpen": True}, {"activeSessions": 2},
-                   {"activeSessions": None}, {"concurrentOperations": ["outra sessão"]}, {"concurrentOperations": None},
+                   {"activeSessions": None}, {"activeSessions": False}, {"activeSessions": 0.0},
+                   {"concurrentOperations": ["outra sessão"]}, {"concurrentOperations": None},
                    {"deployLock": {"held": False}}, {"writesSuspendedAt": None}, {"candidateSha": OLD},
                    {"backup": backup(createdAt="2026-12-11T16:40:00Z")},  # before writes were suspended
                    {"backup": backup(createdAt="2026-12-11T14:00:00Z")}, {"rollbackPlanSha256": "0" * 64}):
@@ -589,9 +608,18 @@ class Phases(unittest.TestCase):
         bad = {
             "preview": runtime(source="preview"),
             "staging": runtime(environment="staging"),
-            "backend SHA": runtime(backend={"buildSha": OLD, "version": "0.14.0", "imageId": "sha256:" + "1" * 64}),
-            "frontend": runtime(frontend={"buildIdentity": "0.14.0+" + OLD[:12], "imageId": "sha256:" + "2" * 64}),
-            "digest": runtime(backend={"buildSha": SHA, "version": "0.14.0", "imageId": "sha256:" + "9" * 64}),
+            "backend SHA": runtime(backend={"buildSha": OLD, "version": "0.14.0", "imageId": "sha256:" + "1" * 64,
+                                            "startedAt": "2026-12-11T17:20:00Z"}),
+            "frontend": runtime(frontend={"buildIdentity": "0.14.0+" + OLD[:12], "imageId": "sha256:" + "2" * 64,
+                                          "startedAt": "2026-12-11T17:21:00Z"}),
+            "digest": runtime(backend={"buildSha": SHA, "version": "0.14.0", "imageId": "sha256:" + "9" * 64,
+                                       "startedAt": "2026-12-11T17:20:00Z"}),
+            "started before GO_DEPLOY": runtime(backend={"buildSha": SHA, "version": "0.14.0",
+                                                         "imageId": "sha256:" + "1" * 64, "startedAt": "2026-12-11T17:05:00Z"}),
+            "no start time": runtime(frontend={"buildIdentity": "0.14.0+" + SHA[:12], "imageId": "sha256:" + "2" * 64}),
+            "backend null": runtime(backend=None),
+            "status bool": runtime(domains=[{"host": h, "https": True, "tlsValid": True, "status": True}
+                                            for h in ("ramuvi.com", "ramuvi.io")]),
             "schema": runtime(schema={"versions": SCHEMA[:-1], "allSuccess": True}),
             "schema fail": runtime(schema={"versions": SCHEMA, "allSuccess": False}),
             "health": runtime(health={"live": "UP", "ready": "DOWN", "database": "UP"}),
@@ -646,6 +674,41 @@ class Phases(unittest.TestCase):
         self.assertIn("release_owner_go_nogo/PUBLISH: PENDING",
                       rg.decide_publish(CATALOG, no_owner, p, d, v, a, None, SHA, ctx())["blockers"])
 
+    def test_registry_and_flags_bound_in_every_phase(self):
+        registry, p, d, v = chain()
+        a = auth("PUBLISH", approvedAt="2026-12-11T17:55:00Z")
+        c50 = ctx(now=NOW - timedelta(minutes=50))
+        dup = copy.deepcopy(registry)
+        dup["records"].append(dict(next(r for r in dup["records"] if r["phase"] == "VERIFY"), result="PARTIAL"))
+        self.assertIn("duplicados", " ".join(rg.decide_publish(CATALOG, dup, p, d, v, a, None, SHA, ctx())["blockers"]))
+        self.assertIn("duplicados", " ".join(rg.decide_deploy(CATALOG, dup, p, window(), c50)["blockers"]))
+        other = dict(registry, candidateSha=OLD)
+        self.assertEqual(rg.decide_verify(CATALOG, other, p, d, runtime(), ctx(now=NOW - timedelta(minutes=10)))["decision"],
+                         "NO_GO_VERIFY")
+        swapped = copy.deepcopy(registry)
+        next(r for r in swapped["records"] if r["phase"] == "PREPARE")["verifiedBy"] = "outra pessoa"
+        self.assertIn("evidências da fase PREPARE alteradas", " ".join(
+            rg.decide_publish(CATALOG, swapped, p, d, v, a, None, SHA, ctx())["blockers"]))
+        self.assertIn("evidências da fase PREPARE alteradas", " ".join(
+            rg.decide_deploy(CATALOG, swapped, p, window(), c50)["blockers"]))
+        y = {**FLAGS, "APP_SESSION_TEAMS_ENABLED": True}
+        v2 = rg.decide_verify(CATALOG, registry, p, d, runtime(flags=y), ctx(now=NOW - timedelta(minutes=10), intendedFlags=y))
+        self.assertIn("flags pretendidas alteradas desde PREPARE", v2["blockers"])
+        self.assertIn("flags pretendidas alteradas desde VERIFY",
+                      rg.decide_publish(CATALOG, registry, p, d, v, a, None, SHA, ctx(intendedFlags=y))["blockers"])
+        self.assertEqual(rg.decide_publish(CATALOG, [], p, d, v, a, None, SHA, ctx())["decision"], "NO_GO_PUBLISH")
+        self.assertEqual(rg.decide_publish(CATALOG, registry, [], d, v, a, None, SHA, ctx())["decision"], "NO_GO_PUBLISH")
+
+    def test_runtime_evidence_before_container_start_is_rejected(self):
+        registry, p, d, _ = chain()
+        early = copy.deepcopy(registry)
+        for r in early["records"]:
+            if r["kind"] == "RUNTIME":
+                r["verifiedAt"] = "2026-12-11T17:15:00Z"  # after deploy-check, before the containers started
+        v = rg.decide_verify(CATALOG, early, p, d, runtime(), ctx(now=NOW - timedelta(minutes=10)))
+        self.assertEqual(v["decision"], "NO_GO_VERIFY")
+        self.assertIn("anterior à implantação", json.dumps(v["rows"], ensure_ascii=False))
+
     def test_go_prepare_is_never_go_publish(self):
         registry, p, d, v = chain()
         a = auth("PUBLISH", approvedAt="2026-12-11T17:55:00Z")
@@ -697,6 +760,19 @@ class Cli(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         data = json.loads(out.stdout)
         self.assertEqual((data["gates"], data["classes"]), (66, {"A": 21, "I": 41, "H": 4}))
+
+    def test_malformed_input_is_no_go_not_crash(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "flags.json"
+            f.write_text(json.dumps(FLAGS))
+            reg = Path(d) / "reg.json"
+            reg.write_text("[]")
+            head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+            out = subprocess.run(["python3", str(ROOT / "scripts/release/release-governance.py"), "report",
+                                  "--repo", str(ROOT), "--candidate", head, "--intended-flags", str(f),
+                                  "--evidence-root", d, "--registry", str(reg)], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 2, out.stderr)
+            self.assertIn("NO_GO", out.stderr)
 
     def test_prepare_cli_fails_closed_without_inputs(self):
         with tempfile.TemporaryDirectory() as d:

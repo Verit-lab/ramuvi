@@ -145,6 +145,8 @@ def load_impact_map(data: dict) -> dict:
         if not (isinstance(r, dict) and text(r.get("pattern")) and isinstance(r.get("domains"), list)
                 and r["domains"] and all(isinstance(d, str) and d for d in r["domains"])):
             raise GovernanceError(f"regra de impacto inválida: {r!r}")
+        if "catchAll" in r and type(r["catchAll"]) is not bool:
+            raise GovernanceError(f"catchAll deve ser booleano: {r!r}")
     for key in ("transversalDomains", "nonRuntimeDomains"):
         if not isinstance(data.get(key), list):
             raise GovernanceError(f"mapa de impacto sem {key}")
@@ -208,10 +210,14 @@ def validate_catalog(catalog: dict, imap: dict, version: str) -> list[str]:
 
 def classify_path(path: str, imap: dict) -> set[str]:
     out: set[str] = set()
+    specific = False
     for r in imap["rules"]:
         if fnmatch.fnmatchcase(path, r["pattern"]):
             out.update(r["domains"])
-    return out or {"UNKNOWN"}
+            specific = specific or not r.get("catchAll", False)
+    if not specific:
+        out.add("UNKNOWN")  # no rule, or only a broad catch-all: treat as transversal
+    return out
 
 
 def analyze_impact(repo: Path, base: str, head: str, imap: dict) -> dict:
@@ -434,6 +440,8 @@ def evaluate_gate(gate: dict, records: list[dict], ctx: dict, phases) -> dict:
         res = evaluate_not_applicable(gate, na[0], ctx)
         if len(na) > 1:
             res = {"status": "FAIL", "reasons": ["mais de uma decisão de não aplicabilidade"]}
+        elif len(mine) > 1:
+            res = {"status": "FAIL", "reasons": ["registro contraditório: N/A acompanhado de outros resultados"]}
         if res["status"] == "NOT_APPLICABLE":
             rd = na[0].get("routeDecision") or {}
             nd = na[0].get("notApplicable") or {}
@@ -500,10 +508,12 @@ def _check_artifacts(art: dict, ctx: dict) -> list[str]:
             problems.append(f"{svc}: imageId inválido (sha256:<64 hex>)")
         if a.get("revision") != ctx["candidate"]:
             problems.append(f"{svc}: revisão do artefato difere da candidata")
-    if art.get("backend", {}).get("buildSha") != ctx["candidate"]:
+    be = art.get("backend") if isinstance(art.get("backend"), dict) else {}
+    fe = art.get("frontend") if isinstance(art.get("frontend"), dict) else {}
+    if be.get("buildSha") != ctx["candidate"]:
         problems.append("backend: buildSha difere da candidata")
     expected_fe = f"{ctx['version']}+{ctx['candidate'][:12]}"
-    if art.get("frontend", {}).get("buildIdentity") != expected_fe:
+    if fe.get("buildIdentity") != expected_fe:
         problems.append(f"frontend: identidade de build difere de {expected_fe}")
     rb = art.get("rollback")
     if not (isinstance(rb, dict) and all(IMAGE_RE.match(str(rb.get(k) or "")) for k in ("backendImageId", "frontendImageId"))
@@ -577,9 +587,30 @@ def _chain(prev: dict | None, phase: str, expected_decision: str, ctx: dict) -> 
         problems.append(f"ambiente alterado entre fases ({phase})")
     if prev.get("version") != ctx["version"]:
         problems.append(f"versão alterada entre fases ({phase})")
+    if prev.get("intendedFlagsSha256") != digest(ctx["intendedFlags"]):
+        problems.append(f"flags pretendidas alteradas desde {phase}")
     when = parse_time(prev.get("generatedAt"))
     if when is None or when - ctx["now"] > CLOCK_SKEW:
         problems.append(f"registro {phase} com data inválida")
+    return problems
+
+
+def phase_evidence_digest(registry: dict, phase: str) -> str:
+    recs = [r for r in registry.get("records", []) if isinstance(r, dict) and r.get("phase") == phase]
+    return digest(sorted(recs, key=lambda r: (str(r.get("gateId")), str(r.get("kind")))))
+
+
+def _registry_checks(catalog: dict, registry, ctx: dict, sealed: list[tuple[dict, str]]) -> list[str]:
+    """Registry must be valid and bound to the candidate in every phase, and evidence of
+    already-decided phases must be exactly what those phases evaluated."""
+    if not isinstance(registry, dict):
+        return ["registro de evidências inválido"]
+    problems = validate_registry(registry, catalog)
+    if registry.get("candidateSha") != ctx["candidate"]:
+        problems.append("registro de evidências não vinculado à candidata")
+    for record, phase in sealed:
+        if isinstance(record, dict) and record.get("phaseEvidenceSha256") != phase_evidence_digest(registry, phase):
+            problems.append(f"evidências da fase {phase} alteradas depois da decisão")
     return problems
 
 
@@ -609,7 +640,7 @@ def _base_record(phase: str, ctx: dict) -> dict:
     return {"tool": "release-governance", "phase": phase, "version": ctx["version"],
             "candidateSha": ctx["candidate"], "environment": ctx["environment"],
             "policy": "ADR-0106", "policyDigest": ctx["policyDigest"],
-            "generatedAt": iso(ctx["now"])}
+            "intendedFlagsSha256": digest(ctx["intendedFlags"]), "generatedAt": iso(ctx["now"])}
 
 
 def _counts(rows: list[dict]) -> dict:
@@ -621,9 +652,9 @@ def _counts(rows: list[dict]) -> dict:
 
 def decide_prepare(catalog, imap, registry, inputs: dict, ctx: dict) -> dict:
     catalog_problems = validate_catalog(catalog, imap, ctx["version"])
-    blockers = catalog_problems + (validate_registry(registry, catalog) if not catalog_problems else [])
-    if registry.get("candidateSha") != ctx["candidate"]:
-        blockers.append("registro de evidências não vinculado à candidata")
+    blockers = catalog_problems + (_registry_checks(catalog, registry, ctx, []) if not catalog_problems else [])
+    if not isinstance(registry, dict):
+        registry, catalog_problems = {}, catalog_problems or ["registro inválido"]
     blockers += _check_ci(ctx)
     blockers += _check_artifacts(inputs.get("artifacts"), ctx)
     blockers += _check_backup(inputs.get("backup"), ctx, PREPARE_BACKUP_MAX_AGE)
@@ -641,6 +672,7 @@ def decide_prepare(catalog, imap, registry, inputs: dict, ctx: dict) -> dict:
            "authorization": inputs.get("authorization"), "rollbackPlanSha256": inputs.get("rollbackPlanSha256"),
            "evidenceRegistrySha256": digest(registry), "impactFromBaseline": ctx.get("baselineImpact"),
            "expectedSchema": ctx.get("expectedSchema"), "rows": rows, "counts": _counts(rows),
+           "phaseEvidenceSha256": phase_evidence_digest(registry, "PREPARE"),
            "blockers": blockers}
     rec["decision"] = "GO_PREPARE" if not blockers else "NO_GO_PREPARE"
     rec["authorizes"] = "DEPLOY_WINDOW_ONLY" if not blockers else "NOTHING"
@@ -649,12 +681,12 @@ def decide_prepare(catalog, imap, registry, inputs: dict, ctx: dict) -> dict:
 
 def decide_deploy(catalog, registry, prepare: dict, window: dict, ctx: dict) -> dict:
     blockers = _chain(prepare, "PREPARE", "GO_PREPARE", ctx)
+    blockers += _registry_checks(catalog, registry, ctx, [(prepare, "PREPARE")])
+    registry = registry if isinstance(registry, dict) else {}
     if isinstance(prepare, dict) and not blockers:
         when = parse_time(prepare.get("generatedAt"))
         if ctx["now"] - when > PREPARE_RECORD_MAX_AGE:
             blockers.append("GO_PREPARE expirado; repetir PREPARE")
-        if digest(ctx["intendedFlags"]) != prepare.get("intendedFlagsSha256"):
-            blockers.append("flags pretendidas alteradas desde PREPARE")
     w = window if isinstance(window, dict) else {}
     if w.get("candidateSha") != ctx["candidate"]:
         blockers.append("janela não vinculada à candidata")
@@ -662,7 +694,7 @@ def decide_deploy(catalog, registry, prepare: dict, window: dict, ctx: dict) -> 
         blockers.append("manutenção não ativada")
     if w.get("trafficOpen") is not False:
         blockers.append("tráfego público não está fechado")
-    if w.get("activeSessions") != 0:
+    if type(w.get("activeSessions")) is not int or w["activeSessions"] != 0:
         blockers.append("há sessões ativas ou contagem ausente")
     if w.get("concurrentOperations") != []:
         blockers.append("operação concorrente declarada ou não verificada")
@@ -680,32 +712,51 @@ def decide_deploy(catalog, registry, prepare: dict, window: dict, ctx: dict) -> 
     rec = {**_base_record("DEPLOY", ctx), "prepareRecordSha256": (prepare or {}).get("recordSha256"),
            "artifactsSha256": (prepare or {}).get("artifactsSha256"), "window": w,
            "rows": [r for r in rows if "DEPLOY" in r["phases"]], "blockers": blockers,
+           "phaseEvidenceSha256": phase_evidence_digest(registry, "DEPLOY"),
            "trafficRelease": "FORBIDDEN_UNTIL_GO_VERIFY"}
     rec["decision"] = "GO_DEPLOY" if not blockers else "NO_GO_DEPLOY"
     rec["authorizes"] = "RESTRICTED_DEPLOYMENT_WITHOUT_TRAFFIC" if not blockers else "NOTHING"
     return seal(rec)
 
 
+def deployment_time(runtime, deploy) -> datetime | None:
+    """Observed completion of the deployment: latest container start, after GO_DEPLOY."""
+    rt = runtime if isinstance(runtime, dict) else {}
+    starts = [parse_time((rt.get(s) or {}).get("startedAt")) if isinstance(rt.get(s), dict) else None
+              for s in ("backend", "frontend")]
+    go = parse_time((deploy or {}).get("generatedAt")) if isinstance(deploy, dict) else None
+    if go is None or any(t is None for t in starts) or min(starts) < go:
+        return None
+    return max(starts)
+
+
 def decide_verify(catalog, registry, prepare: dict, deploy: dict, runtime: dict, ctx: dict) -> dict:
     blockers = _chain(prepare, "PREPARE", "GO_PREPARE", ctx) + _chain(deploy, "DEPLOY", "GO_DEPLOY", ctx)
+    blockers += _registry_checks(catalog, registry, ctx, [(prepare, "PREPARE"), (deploy, "DEPLOY")])
+    registry = registry if isinstance(registry, dict) else {}
+    prepare = prepare if isinstance(prepare, dict) else None
     if isinstance(deploy, dict) and isinstance(prepare, dict) and deploy.get("prepareRecordSha256") != prepare.get("recordSha256"):
         blockers.append("DEPLOY não pertence a este PREPARE")
     rt = runtime if isinstance(runtime, dict) else {}
-    art = (prepare or {}).get("artifacts") or {}
-    deployed_at = parse_time((deploy or {}).get("generatedAt"))
+    art = (prepare or {}).get("artifacts")
+    art = art if isinstance(art, dict) else {}
+    deployed_at = deployment_time(rt, deploy)
+    if deployed_at is None:
+        blockers.append("contêineres sem início comprovado posterior ao GO_DEPLOY")
     observed = parse_time(rt.get("observedAt"))
     if rt.get("environment") != ctx["environment"] or rt.get("source") != "runtime":
         blockers.append("observação não provém do runtime do ambiente alvo (preview não comprova)")
     if observed is None or deployed_at is None or observed < deployed_at or observed - ctx["now"] > CLOCK_SKEW:
         blockers.append("observação de runtime anterior à implantação ou sem data válida")
-    be, fe = rt.get("backend") or {}, rt.get("frontend") or {}
+    be, fe = (rt.get(k) if isinstance(rt.get(k), dict) else {} for k in ("backend", "frontend"))
     if be.get("buildSha") != ctx["candidate"] or be.get("version") != ctx["version"]:
         blockers.append("identidade do backend em execução difere da candidata")
     if fe.get("buildIdentity") != f"{ctx['version']}+{ctx['candidate'][:12]}":
         blockers.append("identidade do frontend em execução difere da candidata")
-    if be.get("imageId") != (art.get("backend") or {}).get("imageId"):
+    abe, afe = (art.get(k) if isinstance(art.get(k), dict) else {} for k in ("backend", "frontend"))
+    if not abe.get("imageId") or be.get("imageId") != abe.get("imageId"):
         blockers.append("digest do backend em execução difere do aprovado")
-    if fe.get("imageId") != (art.get("frontend") or {}).get("imageId"):
+    if not afe.get("imageId") or fe.get("imageId") != afe.get("imageId"):
         blockers.append("digest do frontend em execução difere do aprovado")
     schema = rt.get("schema") or {}
     if schema.get("versions") != ctx.get("expectedSchema") or schema.get("allSuccess") is not True:
@@ -719,7 +770,7 @@ def decide_verify(catalog, registry, prepare: dict, deploy: dict, runtime: dict,
     for host in ctx["expectedHosts"]:
         h = hosts.get(host)
         if not (h and h.get("https") is True and h.get("tlsValid") is True
-                and isinstance(h.get("status"), int) and h["status"] < 400):
+                and type(h.get("status")) is int and 200 <= h["status"] < 400):
             blockers.append(f"domínio {host} sem HTTPS válido")
     if not ctx["expectedHosts"]:
         blockers.append("nenhum domínio esperado declarado")
@@ -742,6 +793,8 @@ def decide_verify(catalog, registry, prepare: dict, deploy: dict, runtime: dict,
     blockers += _blockers_for(rows, ("VERIFY",))
     rec = {**_base_record("VERIFY", ctx), "prepareRecordSha256": (prepare or {}).get("recordSha256"),
            "deployRecordSha256": (deploy or {}).get("recordSha256"), "runtime": rt,
+           "deployedAt": iso(deployed_at) if deployed_at else None,
+           "phaseEvidenceSha256": phase_evidence_digest(registry, "VERIFY"),
            "rows": [r for r in rows if "VERIFY" in r["phases"]], "blockers": blockers}
     ok = not blockers
     rec["decision"] = "GO_VERIFY" if ok else "NO_GO_VERIFY"
@@ -754,17 +807,23 @@ def decide_verify(catalog, registry, prepare: dict, deploy: dict, runtime: dict,
 def decide_publish(catalog, registry, prepare, deploy, verify, auth, supersession, tag_target, ctx) -> dict:
     blockers = (_chain(prepare, "PREPARE", "GO_PREPARE", ctx) + _chain(deploy, "DEPLOY", "GO_DEPLOY", ctx)
                 + _chain(verify, "VERIFY", "GO_VERIFY", ctx))
+    blockers += _registry_checks(catalog, registry, ctx,
+                                 [(prepare, "PREPARE"), (deploy, "DEPLOY"), (verify, "VERIFY")])
+    registry = registry if isinstance(registry, dict) else {}
+    prepare, deploy = (x if isinstance(x, dict) else None for x in (prepare, deploy))
+    verify = verify if isinstance(verify, dict) else None
     if isinstance(verify, dict):
         if verify.get("deployRecordSha256") != (deploy or {}).get("recordSha256") or \
                 verify.get("prepareRecordSha256") != (prepare or {}).get("recordSha256"):
             blockers.append("VERIFY não pertence a esta cadeia PREPARE/DEPLOY")
     if tag_target != ctx["candidate"]:
         blockers.append("alvo da tag difere do SHA implantado e verificado")
-    deployed_sha = ((verify or {}).get("runtime") or {}).get("backend", {}).get("buildSha")
+    rt = (verify or {}).get("runtime") if isinstance((verify or {}).get("runtime"), dict) else {}
+    deployed_sha = rt.get("backend").get("buildSha") if isinstance(rt.get("backend"), dict) else None
     if deployed_sha != tag_target:
         blockers.append("SHA em execução não comprova o alvo da tag")
     blockers += _check_authorization(auth, ctx, "PUBLISH", parse_time((verify or {}).get("generatedAt")))
-    vctx = {**ctx, "deployedAt": parse_time((deploy or {}).get("generatedAt"))}
+    vctx = {**ctx, "deployedAt": deployment_time((verify or {}).get("runtime"), deploy)}
     rows = _rows(catalog, registry, vctx, PHASES)
     blockers += _blockers_for(rows, PHASES)
     # Legacy compatibility: v011-readiness requires PASS for all 66 IDs. A justified
@@ -932,7 +991,7 @@ def main(argv=None) -> int:
             catalog = read_json(repo / "docs/release/GATE_CATALOG.json")
             problems = validate_catalog(catalog, imap, a.version)
             tracked = git(repo, "ls-files").splitlines()
-            unknown = [f for f in tracked if classify_path(f, imap) == {"UNKNOWN"}]
+            unknown = [f for f in tracked if "UNKNOWN" in classify_path(f, imap)]
             print(json.dumps({"valid": not problems, "problems": problems, "gates": len(catalog.get("gates", [])),
                               "classes": {c: sum(1 for g in catalog.get("gates", []) if g.get("class") == c) for c in CLASSES},
                               "policyDigest": policy_digest(repo), "trackedFiles": len(tracked),
@@ -966,7 +1025,8 @@ def main(argv=None) -> int:
         decision = rec["decision"]
         print(f"{rec['phase']}: {decision} ({len(rec.get('blockers', []))} bloqueio(s))", file=sys.stderr)
         return 0 if decision.startswith("GO_") or decision == "REPORT_ONLY" else 2
-    except (GovernanceError, OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (GovernanceError, OSError, ValueError, TypeError, AttributeError, KeyError,
+            subprocess.CalledProcessError) as exc:  # malformed input is NO_GO, never a crash
         print(f"NO_GO: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

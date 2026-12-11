@@ -22,7 +22,8 @@ são ocultados por N/A, reuso ou decisão de rota. Testes ignorados exigem justi
 ## Impacto
 
 `release-governance.py impact --base <sha> --head <sha>` lista cada arquivo alterado (renomeação =
-remoção + adição) e os domínios dele. Todas as regras que casam são unidas. Caminho sem regra é
+remoção + adição) e os domínios dele. Todas as regras que casam são unidas. Caminho sem regra, ou
+casado só por regra `catchAll` (por exemplo, um pacote Java ou recurso novo em `backend/src/main`), é
 `UNKNOWN`. `UNKNOWN`, `dependencies`, `infra`, `security`, `flags` e `build` são transversais.
 `docs`, `release-scripts`, `ci`, `design`, `tests` e `tooling` não alteram o runtime, mas testes
 alterados também carregam o domínio funcional e invalidam o reuso correspondente.
@@ -33,7 +34,7 @@ alterados também carregam o domínio funcional e invalidam o reuso corresponden
 |---|---|---|---|
 | PREPARE | `prepare` | política válida; registro de evidências da candidata; CI exata (jobs obrigatórios); candidata contida na main; artefatos com revisão/buildSha da candidata e imagens de rollback; backup V86 com restauração verificada, cópia externa, ≤ 24 h; autorização `DEPLOY` nomeada para SHA/ambiente; plano de rollback; todos os critérios com fase PREPARE resolvidos | somente a janela |
 | DEPLOY | `deploy-check` | GO_PREPARE íntegro (≤ 48 h) com mesmo SHA, política, ambiente e flags; manutenção ativa; tráfego fechado; 0 sessões ativas; nenhuma operação concorrente; trava de implantação obtida; escritas suspensas; backup fresco (≤ 2 h) posterior à suspensão; mesmo plano de rollback; critérios com fase DEPLOY resolvidos | implantação restrita, sem tráfego |
-| VERIFY | `verify` | cadeia PREPARE→DEPLOY íntegra; observação do runtime **do ambiente alvo, posterior ao deploy**; buildSha/versão do backend, identidade do frontend e digests iguais aos aprovados; histórico Flyway igual ao da árvore da candidata; health UP; flags efetivas = pretendidas; HTTPS/TLS em todos os domínios esperados; OIDC por HTTPS; contagens acadêmicas antes = depois; 0 erros 5xx com observabilidade verificada; tráfego ainda fechado; evidências RUNTIME por critério | liberação controlada de tráfego. Em NO_GO: manter manutenção e aplicar o rollback autorizado (nunca binário anterior sobre schema novo) |
+| VERIFY | `verify` | cadeia PREPARE→DEPLOY íntegra; registro de evidências válido e evidências de PREPARE/DEPLOY inalteradas; início real dos contêineres (`startedAt`) posterior ao GO_DEPLOY; observação do runtime **do ambiente alvo, posterior a esse início**; buildSha/versão do backend, identidade do frontend e digests iguais aos aprovados; histórico Flyway igual ao da árvore da candidata; health UP; flags efetivas = pretendidas; HTTPS/TLS em todos os domínios esperados; OIDC por HTTPS; contagens acadêmicas antes = depois; 0 erros 5xx com observabilidade verificada; tráfego ainda fechado; evidências RUNTIME por critério | liberação controlada de tráfego. Em NO_GO: manter manutenção e aplicar o rollback autorizado (nunca binário anterior sobre schema novo) |
 | PUBLISH | `publish` | cadeia PREPARE→DEPLOY→VERIFY íntegra e da mesma execução; todos os 66 critérios resolvidos em todas as fases; autorização `PUBLISH` posterior ao VERIFY; alvo da tag = SHA em execução = candidata; compatibilidade com o gate legado | tag anotada e release no `tagTarget` |
 
 `report` produz a reconciliação dos 66 critérios em todas as fases, sem decidir.
@@ -74,8 +75,10 @@ python3 $G publish "${COMMON[@]}" --prepare-record prepare.json --deploy-record 
   [--legacy-supersession supersession.json] --output publish.json
 ```
 
-Registros não são sobrescritos: repetir com as mesmas entradas é idempotente; entradas diferentes
-exigem novo arquivo. Em execuções concorrentes apenas um registro é criado.
+Registros não são sobrescritos. Repetir com as mesmas entradas **e o mesmo `--now`** gera bytes
+idênticos (idempotente); sem `--now` fixo, a nova execução precisa de outro arquivo. Em execuções
+concorrentes apenas um registro é criado. Todas as fases revalidam o registro de evidências e as
+flags pretendidas; as evidências de uma fase já decidida não podem mudar depois (digest por fase).
 
 ## Relação com o gate legado
 
