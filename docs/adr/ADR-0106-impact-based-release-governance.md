@@ -1,7 +1,7 @@
 # ADR-0106 — Governança de releases por impacto e evidências
 
-**Estado:** proposto, aguardando decisão explícita do responsável.
-**Data:** 2026-12-09.
+**Estado:** aceito — implementação normativa em 2026-12-11 por instrução explícita do responsável (o gate legado permanece em vigor; ver "Transição").
+**Data:** proposto em 2026-12-09; aceito em 2026-12-11.
 **Referências:** ADR-0040, ADR-0079, ADR-0096, ADR-0103, ADR-0053, ADR-0104 e ADR-0105.
 
 ## Contexto
@@ -76,3 +76,41 @@ Manter candidata 2798e311 e produção V86 preservadas. Recuperar evidências hi
 Ver [auditoria dos 66 critérios](../release/V014_GATE_AUDIT_20261209.md) e [catálogo não normativo](../release/GATE_CATALOG_PROPOSAL.json).
 
 Avaliador em modo sombra (não normativo, fora do `release-gate.sh`): [SHADOW_GATE.md](../release/SHADOW_GATE.md). Proposta de rota operacional da v0.14 (V86 → V92), sem PASS para rotas históricas e sem efeito no gate vigente: [V014_ROUTE_PROPOSAL_V86_V92.md](../release/V014_ROUTE_PROPOSAL_V86_V92.md).
+
+## Implementação normativa (2026-12-11)
+
+A política deixa de ser apenas proposta. A implementação é
+[`scripts/release/release-governance.py`](../../scripts/release/release-governance.py), com
+[catálogo normativo](../release/GATE_CATALOG.json), [mapa de impacto](../release/IMPACT_MAP.json) e o
+procedimento em [RELEASE_GOVERNANCE.md](../release/RELEASE_GOVERNANCE.md). O catálogo preserva os 66 IDs,
+as 12 famílias e a distribuição A21/I41/H4 do catálogo proposto e acrescenta, por critério, as fases,
+os tipos de evidência exigidos por fase e os domínios de impacto.
+
+Decisões desta implementação:
+
+- Estados por critério: PASS, FAIL, PARTIAL, PENDING, BLOCKED e NOT_APPLICABLE. Reuso é metadado
+  (`origin: CURRENT | REUSED`), não estado; os estados PASS_CURRENT/PASS_REUSED da proposta viram
+  PASS + origem.
+- A: evidência no SHA exato, sem reuso e sem N/A. I: reuso só com PASS original, arquivo íntegro,
+  SHA ancestral, revisor do reuso, validade, flags iguais às pretendidas e **ausência de impacto
+  determinada pelo mapa** entre o SHA da evidência e a candidata. Caminho sem regra é UNKNOWN e,
+  como dependências, infraestrutura, segurança, flags e build, invalida o reuso de qualquer critério I.
+  H: decisão de rota SUPPORTED (exige ensaio no SHA) ou UNSUPPORTED (N/A com fundamentação, responsável,
+  revisor distinto, data e arquivo íntegro). Nenhum PASS é usado para não aplicabilidade.
+- Um tipo de evidência não substitui outro: CI não cumpre PHYSICAL, fixture não cumpre PROVIDER e
+  preview/pré-deploy não cumpre RUNTIME.
+- Fases encadeadas por registros selados (`recordSha256`) e vinculados a SHA, política (digest de
+  catálogo, mapa e avaliadores), ambiente, flags e digests de artefatos. GO_PREPARE autoriza apenas a
+  janela; GO_DEPLOY autoriza implantação restrita sem tráfego; GO_VERIFY autoriza a liberação controlada;
+  só GO_PUBLISH autoriza tag/release, no SHA observado em execução. A ferramenta nunca executa nenhuma
+  dessas ações.
+
+## Transição
+
+O gate legado (`v011-readiness.py` e `release-gate.sh final`) **não foi alterado nem substituído**.
+GO_PUBLISH exige, além das regras novas, compatibilidade com ele: um critério resolvido como
+NOT_APPLICABLE (que o gate legado não expressa) só é aceito com decisão registrada de substituição do
+requisito legado para aqueles IDs, nomeada, revisada por outra pessoa, datada, vinculada à candidata e
+ao digest da política. A substituição completa do gate legado exige revisão independente
+que confirme garantias equivalentes ou superiores. Limites: o selo dos registros detecta edição, mas
+não é assinatura; o hash de evidência prova integridade, não veracidade nem identidade do revisor.

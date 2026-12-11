@@ -1,0 +1,609 @@
+{
+ "policy": "ADR-0106",
+ "policyVersion": "1.0.0",
+ "description": "Mapa determinístico caminho -> domínios. Todas as regras que casam são unidas (não há 'primeira regra vence'). Caminho sem regra, ou casado apenas por regras catchAll, vira UNKNOWN. Domínios transversais invalidam o reuso de qualquer critério I. Padrões usam fnmatch sobre o caminho completo; '**' casa qualquer sequência.",
+ "transversalDomains": [
+  "UNKNOWN",
+  "dependencies",
+  "infra",
+  "security",
+  "flags",
+  "build"
+ ],
+ "nonRuntimeDomains": [
+  "docs",
+  "release-scripts",
+  "ci",
+  "design",
+  "tests",
+  "tooling"
+ ],
+ "rules": [
+  {
+   "pattern": "backend/src/main/**",
+   "domains": [
+    "backend"
+   ],
+   "catchAll": true
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/identity/**",
+   "domains": [
+    "auth"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/auth/**",
+   "domains": [
+    "auth",
+    "security"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/classroom/**",
+   "domains": [
+    "auth",
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/config/**",
+   "domains": [
+    "security",
+    "flags"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/shared/**",
+   "domains": [
+    "security"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/controller/**",
+   "domains": [
+    "security"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/ArenaDevApplication.java",
+   "domains": [
+    "security"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/realtime/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/session/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/sessionevent/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/projector/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/timer/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/draw/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/poll/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/quiz/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/wordcloud/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/stage/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/interaction/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/ranking/**",
+   "domains": [
+    "arena",
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/scoring/**",
+   "domains": [
+    "arena",
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/team/**",
+   "domains": [
+    "arena",
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/achievement/**",
+   "domains": [
+    "arena",
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/dynamic/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/journey/**",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/learning/**",
+   "domains": [
+    "journeys",
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/study/**",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/content/**",
+   "domains": [
+    "library"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/activity/**",
+   "domains": [
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/submission/**",
+   "domains": [
+    "activities"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/dashboard/**",
+   "domains": [
+    "activities",
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/java/br/com/arenadev/integration/**",
+   "domains": [
+    "integrations"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/resources/db/migration/**",
+   "domains": [
+    "database",
+    "migrations"
+   ]
+  },
+  {
+   "pattern": "backend/src/main/resources/application*",
+   "domains": [
+    "flags",
+    "security",
+    "infra"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/**",
+   "domains": [
+    "tests"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/identity/**",
+   "domains": [
+    "auth"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/auth/**",
+   "domains": [
+    "auth"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/realtime/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/content/**",
+   "domains": [
+    "library"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/journey/**",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "backend/src/test/java/br/com/arenadev/integration/**",
+   "domains": [
+    "integrations"
+   ]
+  },
+  {
+   "pattern": "backend/pom.xml",
+   "domains": [
+    "dependencies",
+    "build"
+   ]
+  },
+  {
+   "pattern": "backend/Dockerfile",
+   "domains": [
+    "build",
+    "infra"
+   ]
+  },
+  {
+   "pattern": "backend/.dockerignore",
+   "domains": [
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/app/**",
+   "domains": [
+    "frontend"
+   ]
+  },
+  {
+   "pattern": "frontend/app/learn/**",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "frontend/app/teach/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "frontend/app/projector/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "frontend/app/join/**",
+   "domains": [
+    "auth"
+   ]
+  },
+  {
+   "pattern": "frontend/components/**",
+   "domains": [
+    "frontend"
+   ]
+  },
+  {
+   "pattern": "frontend/components/*Library*",
+   "domains": [
+    "library"
+   ]
+  },
+  {
+   "pattern": "frontend/components/library/**",
+   "domains": [
+    "library"
+   ]
+  },
+  {
+   "pattern": "frontend/components/Content*",
+   "domains": [
+    "library"
+   ]
+  },
+  {
+   "pattern": "frontend/components/*Journey*",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "frontend/components/learning/**",
+   "domains": [
+    "journeys"
+   ]
+  },
+  {
+   "pattern": "frontend/components/*Activit*",
+   "domains": [
+    "activities"
+   ]
+  },
+  {
+   "pattern": "frontend/components/*Assessment*",
+   "domains": [
+    "activities"
+   ]
+  },
+  {
+   "pattern": "frontend/components/arena/**",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "frontend/components/Arena*",
+   "domains": [
+    "arena"
+   ]
+  },
+  {
+   "pattern": "frontend/components/*Integration*",
+   "domains": [
+    "integrations"
+   ]
+  },
+  {
+   "pattern": "frontend/components/Microsoft*",
+   "domains": [
+    "integrations"
+   ]
+  },
+  {
+   "pattern": "frontend/lib/**",
+   "domains": [
+    "frontend"
+   ]
+  },
+  {
+   "pattern": "frontend/styles/**",
+   "domains": [
+    "frontend"
+   ]
+  },
+  {
+   "pattern": "frontend/public/**",
+   "domains": [
+    "frontend"
+   ]
+  },
+  {
+   "pattern": "frontend/proxy.ts",
+   "domains": [
+    "frontend",
+    "security"
+   ]
+  },
+  {
+   "pattern": "frontend/next.config.ts",
+   "domains": [
+    "frontend",
+    "security",
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/next-env.d.ts",
+   "domains": [
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/tsconfig*.json",
+   "domains": [
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/eslint.config.mjs",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "frontend/.prettier*",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "frontend/.gitignore",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "frontend/package.json",
+   "domains": [
+    "dependencies",
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/package-lock.json",
+   "domains": [
+    "dependencies"
+   ]
+  },
+  {
+   "pattern": "frontend/Dockerfile",
+   "domains": [
+    "build",
+    "infra"
+   ]
+  },
+  {
+   "pattern": "frontend/.dockerignore",
+   "domains": [
+    "build"
+   ]
+  },
+  {
+   "pattern": "frontend/e2e/**",
+   "domains": [
+    "tests"
+   ]
+  },
+  {
+   "pattern": "frontend/tests/**",
+   "domains": [
+    "tests"
+   ]
+  },
+  {
+   "pattern": "frontend/playwright.config.ts",
+   "domains": [
+    "tests"
+   ]
+  },
+  {
+   "pattern": "compose*.yaml",
+   "domains": [
+    "infra",
+    "flags"
+   ]
+  },
+  {
+   "pattern": "infra/**",
+   "domains": [
+    "infra"
+   ]
+  },
+  {
+   "pattern": ".env.example",
+   "domains": [
+    "flags",
+    "infra"
+   ]
+  },
+  {
+   "pattern": ".github/**",
+   "domains": [
+    "ci"
+   ]
+  },
+  {
+   "pattern": "docs/**",
+   "domains": [
+    "docs"
+   ]
+  },
+  {
+   "pattern": "design/**",
+   "domains": [
+    "design"
+   ]
+  },
+  {
+   "pattern": "README.md",
+   "domains": [
+    "docs"
+   ]
+  },
+  {
+   "pattern": "LICENSE",
+   "domains": [
+    "docs"
+   ]
+  },
+  {
+   "pattern": "LICENSING_HISTORY.md",
+   "domains": [
+    "docs"
+   ]
+  },
+  {
+   "pattern": ".editorconfig",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": ".gitignore",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "scripts/release/**",
+   "domains": [
+    "release-scripts"
+   ]
+  },
+  {
+   "pattern": "scripts/ci/**",
+   "domains": [
+    "ci"
+   ]
+  },
+  {
+   "pattern": "scripts/engineering/**",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "scripts/git-hooks/**",
+   "domains": [
+    "tooling"
+   ]
+  },
+  {
+   "pattern": "scripts/arena.sh",
+   "domains": [
+    "infra"
+   ]
+  }
+ ]
+}
