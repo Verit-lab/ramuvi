@@ -1,0 +1,892 @@
+{
+  "status": "PROPOSTA_NAO_NORMATIVA",
+  "baselineSha": "91351337e1f8fcacd6a9a8a3688b1fb5b9d8bbf3",
+  "candidateSha": "2798e311df4d7f0e55bae92941c73653b7dfb9b9",
+  "ciRun": "https://github.com/Verit-lab/ramuvi/actions/runs/48318458256",
+  "modes": {
+    "A": "a cada release/implantação",
+    "I": "por impacto ou exposição",
+    "H": "rota de upgrade histórica, conforme suporte formal"
+  },
+  "gates": [
+    {
+      "id": "ios_safari_physical",
+      "control": "G07",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/ios-learner-responsive.spec.ts",
+        "docs/v0.14/I7_HOMOLOGACAO_BIBLIOTECA_MOBILE.md"
+      ],
+      "ciObservations": [
+        "ios-learner-responsive.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Safari físico com versão de SO, aparelho, SHA e roteiro; houve feedback real anterior, mas não aceite integral da candidata."
+    },
+    {
+      "id": "android_pwa_upgrade",
+      "control": "G09",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/pwa-upgrade-recovery.spec.ts",
+        "docs/v0.11/11.10_RELEASE_INTEGRATED_REGRESSION_2026-10-24.md"
+      ],
+      "ciObservations": [
+        "pwa-upgrade-recovery.spec.ts: 8 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Atualização PWA em Android físico, preservação de rascunho e recuperação."
+    },
+    {
+      "id": "voiceover_keyboard_zoom",
+      "control": "G07",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/accessibility-wcag-aa.spec.ts",
+        "frontend/e2e/accessibility-context-audit.spec.ts",
+        "docs/PILOT_STUDENT_ACCESSIBILITY_2026-10-23.md"
+      ],
+      "ciObservations": [
+        "accessibility-wcag-aa.spec.ts: 8 linhas de aprovação nos logs (não somar como casos únicos)",
+        "accessibility-context-audit.spec.ts: 4 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "VoiceOver real, teclado, foco, zoom e reflow; axe não substitui leitor."
+    },
+    {
+      "id": "network_degraded_two_projectors",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/projector-immersive.spec.ts",
+        "backend/src/test/java/br/com/arenadev/realtime/SessionRealtimeGatewayResilienceTest.java"
+      ],
+      "ciObservations": [
+        "projector-immersive.spec.ts: 12 linhas de aprovação nos logs (não somar como casos únicos)",
+        "SessionRealtimeGatewayResilienceTest: 9 casos executados, sem falha/skip"
+      ],
+      "residual": "Rede degradada e dois projetores reais; latência/reconexão e ausência de vazamento."
+    },
+    {
+      "id": "teacher_pedagogical_pilot",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "docs/v0.14/I5_5_HOMOLOGACAO_EQUIPES.md",
+        "frontend/e2e/teach-mobile-top-nav.spec.ts"
+      ],
+      "ciObservations": [
+        "teach-mobile-top-nav.spec.ts: 102 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Aceite funcional declarado em 09/12; registrar piloto docente por fluxo, com resultados."
+    },
+    {
+      "id": "backup_restore_rollback",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "docs/adr/ADR-0096-encrypted-recovery-points.md",
+        "scripts/release/verify-recovery-point.sh"
+      ],
+      "ciObservations": [],
+      "residual": "Restore externo V86 comprovado, ensaio isolado; falta ponto fresco na janela e plano de reconciliação pós-backup."
+    },
+    {
+      "id": "security_privacy_authorization",
+      "control": "G06",
+      "mode": "A",
+      "references": [
+        "docs/v0.14/I7_2C_2B_INVENTARIO_PRIVACIDADE.md",
+        "backend/src/test/java/br/com/arenadev/SecurityAndMigrationIT.java"
+      ],
+      "ciObservations": [
+        "SecurityAndMigrationIT: 7 casos executados, sem falha/skip"
+      ],
+      "residual": "Revisão de autorização, PII, LGPD e escopo operacional; scan isolado não encerra auditoria."
+    },
+    {
+      "id": "release_owner_go_nogo",
+      "control": "G12",
+      "mode": "A",
+      "references": [
+        "docs/adr/ADR-0079-release-lineage-and-build-identity.md",
+        "scripts/release/v011-readiness.py"
+      ],
+      "ciObservations": [],
+      "residual": "Aceite funcional não é GO operacional; decisão explícita sobre SHA, ambiente e escopo após evidências."
+    },
+    {
+      "id": "student_oidc_disabled_or_verified_providers",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/oidc/StudentOidcRoutesIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/oidc/StudentMicrosoftOidcRoutesIT.java",
+        "docs/adr/ADR-0105-student-identity-continuity-and-academic-integrations.md"
+      ],
+      "ciObservations": [
+        "StudentOidcRoutesIT: 4 casos executados, sem falha/skip",
+        "StudentMicrosoftOidcRoutesIT: 1 casos executados, sem falha/skip"
+      ],
+      "residual": "Verificar configuração efetiva; preservar Google existente somente após teste real; Microsoft/vinculação desligados até aceite."
+    },
+    {
+      "id": "v68_representative_restore",
+      "control": "G04",
+      "mode": "H",
+      "references": [
+        "docs/v0.12/PRODUCTION_RELEASE.md",
+        "scripts/release/verify-v0.12-contract.sh"
+      ],
+      "ciObservations": [],
+      "residual": "Preservar contrato e histórico; verificar suporte a origem V68. Não presumir restore anterior aprovado; se origem suportada, ensaiar."
+    },
+    {
+      "id": "public_https_routing_and_secure_session",
+      "control": "G02",
+      "mode": "A",
+      "references": [
+        "frontend/e2e/student-oidc-login.spec.ts",
+        "frontend/e2e/csp-websocket.spec.ts"
+      ],
+      "ciObservations": [
+        "student-oidc-login.spec.ts: 14 linhas de aprovação nos logs (não somar como casos únicos)",
+        "csp-websocket.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Smoke HTTPS, cookie Secure, CSRF, proxy e identidade após deploy; preview não substitui produção."
+    },
+    {
+      "id": "offline_journey_safari_android_cold_start_sync_revocation",
+      "control": "G09",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/offline-journeys.spec.ts",
+        "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineHttpIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineBrowserIT.java"
+      ],
+      "ciObservations": [
+        "offline-journeys.spec.ts: 23 linhas de aprovação nos logs (não somar como casos únicos)",
+        "SelectiveOfflineHttpIT: 2 casos executados, sem falha/skip"
+      ],
+      "residual": "Cold start, sincronização, revogação e isolamento físicos conforme flags; manter download desligado se não homologado."
+    },
+    {
+      "id": "onboarding_verified_google_scoped_join_link_xp_continuity",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/ClassroomJoinLinkHttpIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountFoundationIT.java",
+        "frontend/e2e/onboarding-simple.spec.ts"
+      ],
+      "ciObservations": [
+        "ClassroomJoinLinkHttpIT: 13 casos executados, sem falha/skip",
+        "StudentAccountFoundationIT: 15 casos executados, sem falha/skip",
+        "onboarding-simple.spec.ts: 5 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Google real, ingresso scoped, matrícula/XP preservados, sem merge por e-mail."
+    },
+    {
+      "id": "v71_v72_representative_backup_restore",
+      "control": "G04",
+      "mode": "H",
+      "references": [
+        "scripts/release/verify-v0.12.1-contract.sh",
+        "docs/v0.12.1/RELEASE_CANDIDATE_HANDOFF_2026-11-19.md"
+      ],
+      "ciObservations": [],
+      "residual": "Não há atestado integral recuperado; confirmar rotas de upgrade suportadas e exigir ensaio se origem V71/V72."
+    },
+    {
+      "id": "legacy_device_claim_revocation_rollout_decision",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/ParticipantCredentialMigrationIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/account/DeviceClaimRevocationOnLinkHttpIT.java",
+        "docs/adr/ADR-0103-participant-credential-provenance-and-async-locks.md"
+      ],
+      "ciObservations": [
+        "ParticipantCredentialMigrationIT: 1 casos executados, sem falha/skip",
+        "DeviceClaimRevocationOnLinkHttpIT: 2 casos executados, sem falha/skip"
+      ],
+      "residual": "V90 altera política; comunicar novo ingresso e confirmar comportamento de credenciais e rollback."
+    },
+    {
+      "id": "join_link_google_oidc_https_csrf_and_teacher_approval",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/ClassroomJoinLinkHttpIT.java",
+        "frontend/e2e/classroom-join-requests-inline.spec.ts",
+        "frontend/e2e/student-oidc-login.spec.ts"
+      ],
+      "ciObservations": [
+        "ClassroomJoinLinkHttpIT: 13 casos executados, sem falha/skip",
+        "classroom-join-requests-inline.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)",
+        "student-oidc-login.spec.ts: 14 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Fluxo real HTTPS com aprovação/recusa docente e anti-CSRF; OIDC fixture não é Google real."
+    },
+    {
+      "id": "teacher_classroom_authorization_scope_decision",
+      "control": "G06",
+      "mode": "A",
+      "references": [
+        "docs/adr/ADR-0053-single-operator-teacher-security-boundary.md",
+        "docs/adr/ADR-0104-teacher-ownership-and-institutional-isolation.md"
+      ],
+      "ciObservations": [],
+      "residual": "Limite aprovado de operador único; ADR de isolamento institucional proposto. Não ampliar para multi-tenant."
+    },
+    {
+      "id": "v73_representative_backup_restore_and_binary_rollback",
+      "control": "G04",
+      "mode": "H",
+      "references": [
+        "scripts/release/verify-v0.12.2-contract.sh",
+        "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md"
+      ],
+      "ciObservations": [],
+      "residual": "Não presumir evidência histórica; ensaio somente se rota V73 suportada, com declaração explícita de compatibilidade."
+    },
+    {
+      "id": "classroom_hub_session_lifecycle_pilot_teacher",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/ClassroomHubHttpIT.java",
+        "frontend/e2e/teach-mobile-top-nav.spec.ts"
+      ],
+      "ciObservations": [
+        "ClassroomHubHttpIT: 6 casos executados, sem falha/skip",
+        "teach-mobile-top-nav.spec.ts: 102 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Iniciar/retomar/encerrar sessão, estado stale e piloto professor; validar flag."
+    },
+    {
+      "id": "live_member_join_real_oidc_https_two_devices",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/LiveMemberJoinHttpIT.java",
+        "frontend/e2e/student-oidc-login.spec.ts"
+      ],
+      "ciObservations": [
+        "LiveMemberJoinHttpIT: 12 casos executados, sem falha/skip",
+        "student-oidc-login.spec.ts: 14 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Dois dispositivos, Google real, isolamento e revogação de sessão."
+    },
+    {
+      "id": "library_share_token_privacy_copyright_review",
+      "control": "G06",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/LibraryShareHttpIT.java",
+        "frontend/e2e/interactive-library-sharing.spec.ts"
+      ],
+      "ciObservations": [
+        "LibraryShareHttpIT: 13 casos executados, sem falha/skip",
+        "interactive-library-sharing.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Revisão humana privacidade/copyright e compartilhamento real; manter flag OFF sem aceite."
+    },
+    {
+      "id": "personal_library_cross_device_lgpd_retention_decision",
+      "control": "G06",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/v0122-classroom-library.spec.ts",
+        "docs/v0.13.0/MEDIA_SECURITY.md"
+      ],
+      "ciObservations": [
+        "v0122-classroom-library.spec.ts: 20 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Política de retenção e exclusão aprovada; verificar flags e isolamento em dois dispositivos."
+    },
+    {
+      "id": "v0122_flags_off_until_cohort_acceptance",
+      "control": "G06",
+      "mode": "A",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/V0122FlagsOffHttpIT.java",
+        "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md"
+      ],
+      "ciObservations": [
+        "V0122FlagsOffHttpIT: 1 casos executados, sem falha/skip"
+      ],
+      "residual": "Conferir matriz efetiva produção/homologação/candidata; sem ativação implícita."
+    },
+    {
+      "id": "verified_account_live_session_isolation_shared_browser",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/LiveMemberJoinHttpIT.java",
+        "frontend/e2e/student-return-access.spec.ts"
+      ],
+      "ciObservations": [
+        "LiveMemberJoinHttpIT: 12 casos executados, sem falha/skip",
+        "student-return-access.spec.ts: 1 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Cenário de navegador compartilhado com troca de conta e encerramento."
+    },
+    {
+      "id": "no_implicit_device_fallback_revocation_and_guest_choice",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/DeviceClaimRevocationOnLinkHttpIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/account/StudentAccessMethodsHttpIT.java",
+        "frontend/e2e/student-access-methods.spec.ts"
+      ],
+      "ciObservations": [
+        "DeviceClaimRevocationOnLinkHttpIT: 2 casos executados, sem falha/skip",
+        "StudentAccessMethodsHttpIT: 1 casos executados, sem falha/skip",
+        "student-access-methods.spec.ts: 12 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "V90 e mecanismos de acesso alterados; retestar fallback, revogação e escolha visitante."
+    },
+    {
+      "id": "v0123_architectural_audit_regression_and_release_ci",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.12.3/RELEASE_PLAN_AND_AUDIT.md",
+        "docs/audit/2026-11-19-ramuvi-review.md"
+      ],
+      "ciObservations": [],
+      "residual": "CI exata verde; vincular revisão de impacto atual sem repetir relatório histórico inteiro."
+    },
+    {
+      "id": "v74_v75_representative_backup_restore_and_binary_rollback",
+      "control": "G04",
+      "mode": "H",
+      "references": [
+        "scripts/release/verify-v0.12.7-contract.sh",
+        "docs/adr/ADR-0079-release-lineage-and-build-identity.md"
+      ],
+      "ciObservations": [],
+      "residual": "Manter linhagem; exigir ensaio se suporte explícito a upgrade V74/V75."
+    },
+    {
+      "id": "deployed_build_identity_frontend_backend_schema_matches_candidate",
+      "control": "G02",
+      "mode": "A",
+      "references": [
+        "docs/adr/ADR-0079-release-lineage-and-build-identity.md",
+        "docs/v0.14/RELEASE_STABILIZATION_20261209.md"
+      ],
+      "ciObservations": [],
+      "residual": "Preview validado SHA/V92; confirmação de produção é gate pós-deploy, não PASS antecipado."
+    },
+    {
+      "id": "formative_check_projector_pilot_two_projectors_reconnect",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+        "frontend/e2e/projector-immersive.spec.ts"
+      ],
+      "ciObservations": [
+        "ProjectorAccessIT: 2 casos executados, sem falha/skip",
+        "projector-immersive.spec.ts: 12 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Acoplar ao mesmo piloto físico de projetor/rede sem perder cenário Formativo."
+    },
+    {
+      "id": "teacher_socket_role_and_account_device_isolation_shared_browser",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/realtime/TeacherSocketAuthorizationTest.java",
+        "frontend/e2e/csp-websocket.spec.ts",
+        "docs/v0.14/I7_2C_2B_REVOGACAO_E_PROJECAO.md"
+      ],
+      "ciObservations": [
+        "TeacherSocketAuthorizationTest: 3 casos executados, sem falha/skip",
+        "csp-websocket.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Testar papel docente e isolamento pós-revogação em sessão real."
+    },
+    {
+      "id": "v0127_independent_review_regression_and_release_ci",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.12.7/AUDIT.md",
+        "docs/adr/ADR-0079-release-lineage-and-build-identity.md"
+      ],
+      "ciObservations": [],
+      "residual": "CI exata confirmada; revisão independente com escopo e responsável, não presumida."
+    },
+    {
+      "id": "v76_database_and_media_backup_restore_with_hash_verification",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "scripts/release/verify-recovery-point.sh",
+        "docs/v0.13.0/MEDIA_SECURITY.md"
+      ],
+      "ciObservations": [],
+      "residual": "Restore externo real verificado (mídia vazia); ensaio não vazio e manifesto conforme impacto, novo ponto pré-deploy."
+    },
+    {
+      "id": "media_contextual_authorization_cross_class_revocation_projector",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/media/ContentMediaIT.java",
+        "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+        "docs/v0.13.0/MEDIA_SECURITY.md"
+      ],
+      "ciObservations": [
+        "ContentMediaIT: 9 casos executados, sem falha/skip",
+        "ProjectorAccessIT: 2 casos executados, sem falha/skip"
+      ],
+      "residual": "Cobrir referências, turmas e revogação; validar exposição externa na configuração real."
+    },
+    {
+      "id": "media_upload_validation_polyglot_bomb_svg_active_content",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/media/RasterImageProcessorTest.java",
+        "backend/src/test/java/br/com/arenadev/content/media/SvgSanitizerTest.java",
+        "backend/src/test/java/br/com/arenadev/content/media/ContentMediaIT.java"
+      ],
+      "ciObservations": [
+        "RasterImageProcessorTest: 7 casos executados, sem falha/skip",
+        "SvgSanitizerTest: 6 casos executados, sem falha/skip",
+        "ContentMediaIT: 9 casos executados, sem falha/skip"
+      ],
+      "residual": "Testes unitários/IT específicos aprovados; revisar limites e risco residual de parsers/conteúdo ativo."
+    },
+    {
+      "id": "notion_import_ssrf_controls_and_temporary_url_internalization",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/media/SafeMediaFetcherTest.java",
+        "backend/src/test/java/br/com/arenadev/content/ingestion/NotionMediaImporterTest.java",
+        "docs/v0.14/I7_2C_2B_SEGURANCA_CONTEUDO.md"
+      ],
+      "ciObservations": [
+        "SafeMediaFetcherTest: 6 casos executados, sem falha/skip",
+        "NotionMediaImporterTest: 3 casos executados, sem falha/skip"
+      ],
+      "residual": "Revisar DNS/allowlist/redirect e limites reais; fixtures não comprovam integração Notion real."
+    },
+    {
+      "id": "mermaid_and_static_html_without_csp_relaxation",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/content-static-html.spec.ts",
+        "frontend/e2e/content-diagrams.spec.ts",
+        "backend/src/test/java/br/com/arenadev/content/HtmlStaticPolicyTest.java"
+      ],
+      "ciObservations": [
+        "content-static-html.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)",
+        "content-diagrams.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)",
+        "HtmlStaticPolicyTest: 4 casos executados, sem falha/skip"
+      ],
+      "residual": "Testar renderização/fallback e headers reais; não habilitar HTML executável arbitrário."
+    },
+    {
+      "id": "offline_package_v2_media_account_isolation_quota",
+      "control": "G09",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/offline-journeys.spec.ts",
+        "backend/src/test/java/br/com/arenadev/identity/account/SelectiveOfflineHttpIT.java",
+        "docs/v0.13.0/MEDIA_SECURITY.md"
+      ],
+      "ciObservations": [
+        "offline-journeys.spec.ts: 23 linhas de aprovação nos logs (não somar como casos únicos)",
+        "SelectiveOfflineHttpIT: 2 casos executados, sem falha/skip"
+      ],
+      "residual": "Quota, cifragem, troca de conta e mídia em dispositivo real quando ativo."
+    },
+    {
+      "id": "media_retention_lgpd_policy_human_decision",
+      "control": "G06",
+      "mode": "A",
+      "references": [
+        "docs/v0.13.0/MEDIA_SECURITY.md",
+        "docs/adr/ADR-0096-encrypted-recovery-points.md"
+      ],
+      "ciObservations": [],
+      "residual": "Política de prazo, finalidade, exclusão e backups; sem exclusão automática até decisão."
+    },
+    {
+      "id": "production_media_volume_persistence_permissions_and_disk_monitoring",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "scripts/release/media-capacity.sh",
+        "docs/v0.13.0/MEDIA_SECURITY.md"
+      ],
+      "ciObservations": [],
+      "residual": "Verificar volumes, permissões e timer/alerta de capacidade em produção; não confundir espaço livre com monitoramento."
+    },
+    {
+      "id": "v0130_cross_surface_pilot_and_independent_review_release_ci",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.13.0/AUDIT.md",
+        "frontend/e2e/content-cross-surface.spec.ts"
+      ],
+      "ciObservations": [
+        "content-cross-surface.spec.ts: 1 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Revisão atual e piloto transversal; consolidar junto aos demais, evidência independente."
+    },
+    {
+      "id": "mind_map_explorer_side_reading_keyboard_mobile_and_zoom_200",
+      "control": "G07",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/content-explorer-reuse.spec.ts",
+        "docs/v0.13.1/ACCEPTANCE_CRITERIA.md"
+      ],
+      "ciObservations": [
+        "content-explorer-reuse.spec.ts: 7 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Validar mapa/leitura, zoom, teclado e aparelho físico após alterações de CSS."
+    },
+    {
+      "id": "library_to_journey_whole_and_structured_draft_review_and_publish",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/LibraryJourneyCreationIT.java",
+        "frontend/e2e/content-explorer-reuse.spec.ts"
+      ],
+      "ciObservations": [
+        "LibraryJourneyCreationIT: 4 casos executados, sem falha/skip",
+        "content-explorer-reuse.spec.ts: 7 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Fluxo inteiro e estruturado, revisão explícita e publicação real em ambiente teste."
+    },
+    {
+      "id": "library_reuse_revision_isolation_media_preservation_and_no_silent_update",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/LibraryJourneyConcurrencyIT.java",
+        "backend/src/test/java/br/com/arenadev/content/LibraryInteractiveCompositionIT.java",
+        "docs/v0.13.1/ACCEPTANCE_CRITERIA.md"
+      ],
+      "ciObservations": [
+        "LibraryJourneyConcurrencyIT: 12 casos executados, sem falha/skip",
+        "LibraryInteractiveCompositionIT: 3 casos executados, sem falha/skip"
+      ],
+      "residual": "Revisão e mídia preservadas, nenhuma atualização silenciosa; teste de concorrência."
+    },
+    {
+      "id": "notion_with_media_into_journey_and_external_image_feedback",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/ingestion/NotionMediaImporterTest.java",
+        "docs/v0.14/I7_2C_2B_SEGURANCA_CONTEUDO.md"
+      ],
+      "ciObservations": [
+        "NotionMediaImporterTest: 3 casos executados, sem falha/skip"
+      ],
+      "residual": "Importação Notion autorizada real e feedback de imagem externa; não transmitir dados privados a terceiros."
+    },
+    {
+      "id": "media_capacity_signal_and_integrated_db_media_recovery_rehearsal",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "scripts/release/media-capacity.sh",
+        "scripts/release/verify-recovery-point.sh"
+      ],
+      "ciObservations": [],
+      "residual": "Combinar com G03; evidenciar alerta e restore representativo, mídia não vazia quando necessário."
+    },
+    {
+      "id": "v0131_cross_surface_pilot_and_independent_review_release_ci",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.13.1/AUDIT.md",
+        "frontend/e2e/content-cross-surface.spec.ts"
+      ],
+      "ciObservations": [
+        "content-cross-surface.spec.ts: 1 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Consolidar revisão e piloto transversal com anteriores; não apagar critérios."
+    },
+    {
+      "id": "v0132_explorer_viewport_pan_zoom_menu_scrollspy_and_keyboard",
+      "control": "G07",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/content-explorer-reuse.spec.ts",
+        "docs/v0.13.2/ACCEPTANCE_CRITERIA.md"
+      ],
+      "ciObservations": [
+        "content-explorer-reuse.spec.ts: 7 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Pan/zoom, scrollspy, menu e teclado nos breakpoints modificados."
+    },
+    {
+      "id": "v0132_backup_readiness_and_empty_media_backup_regressions",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "scripts/release/verify-media-backup.sh",
+        "scripts/release/tests/test_media_backup_edge_cases.py"
+      ],
+      "ciObservations": [],
+      "residual": "Restore real vazio aprovado; manter regressão e prova de mídia não vazia quando aplicável."
+    },
+    {
+      "id": "v0133_import_integrity_irregular_markdown_files_and_manual_review",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/content-explorer-reuse.spec.ts",
+        "backend/src/test/java/br/com/arenadev/content/LibraryIngestionServiceTest.java"
+      ],
+      "ciObservations": [
+        "content-explorer-reuse.spec.ts: 7 linhas de aprovação nos logs (não somar como casos únicos)",
+        "LibraryIngestionServiceTest: 6 casos executados, sem falha/skip"
+      ],
+      "residual": "Cenário Markdown irregular WebKit confirmado; testar demais formatos alterados e revisão sem perda."
+    },
+    {
+      "id": "v0133_notion_authorized_workspace_oauth_and_block_pagination",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/integration/provider/notion/NotionDelegatedOAuthServiceTest.java",
+        "backend/src/test/java/br/com/arenadev/content/ingestion/NotionApiPageProviderTest.java"
+      ],
+      "ciObservations": [
+        "NotionDelegatedOAuthServiceTest: 1 casos executados, sem falha/skip",
+        "NotionApiPageProviderTest: 3 casos executados, sem falha/skip"
+      ],
+      "residual": "OAuth e paginação reais ou capacidade comprovadamente desativada; não inferir autorização por fixture."
+    },
+    {
+      "id": "v0133_explicit_ai_consent_and_deterministic_fallback",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/teach-mobile-top-nav.spec.ts",
+        "docs/v0.13.3/ACCEPTANCE_CRITERIA.md"
+      ],
+      "ciObservations": [
+        "teach-mobile-top-nav.spec.ts: 102 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Consentimento explícito, fallback determinístico e sem envio não autorizado; verificar provedores e flags."
+    },
+    {
+      "id": "v0134_declarative_contract_renderer_and_instance_isolation",
+      "control": "G10",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/interactive/DeclarativeInteractiveContractTest.java",
+        "frontend/e2e/interactive-isolation.spec.ts",
+        "frontend/e2e/interactive-nested-isolation.spec.ts"
+      ],
+      "ciObservations": [
+        "DeclarativeInteractiveContractTest: 4 casos executados, sem falha/skip",
+        "interactive-isolation.spec.ts: 3 linhas de aprovação nos logs (não somar como casos únicos)",
+        "interactive-nested-isolation.spec.ts: 3 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Isolamento, renderização e contrato em stack isolada; não habilitar execução arbitrária."
+    },
+    {
+      "id": "v0134_immutable_revisions_authorization_and_restore",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/content/interactive/InteractiveResourceIT.java",
+        "backend/src/test/java/br/com/arenadev/journey/JourneyOverwriteIT.java",
+        "docs/v0.13.4/CONSOLIDATION_AUDIT.md"
+      ],
+      "ciObservations": [
+        "InteractiveResourceIT: 10 casos executados, sem falha/skip",
+        "JourneyOverwriteIT: 1 casos executados, sem falha/skip"
+      ],
+      "residual": "Revisões imutáveis, autorização e recuperação; comprovar integridade sem alteração silenciosa."
+    },
+    {
+      "id": "v0134_journey_snapshot_and_student_access",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/journey/JourneyInteractiveCompositionIT.java",
+        "frontend/e2e/interactive-publication.spec.ts"
+      ],
+      "ciObservations": [
+        "JourneyInteractiveCompositionIT: 11 casos executados, sem falha/skip",
+        "interactive-publication.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Snapshot publicado e acesso discente contextual; testes em mais de uma identidade."
+    },
+    {
+      "id": "v0135_objective_key_revision_integrity",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "docs/v0.13.5/RELEASE_ACCEPTANCE_TEMPLATE.json",
+        "frontend/e2e/activities-workspace.spec.ts"
+      ],
+      "ciObservations": [
+        "activities-workspace.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "V89 e atividades modificadas; checar gabarito por revisão e concorrência sem alterar notas anteriores."
+    },
+    {
+      "id": "v0135_live_round_snapshot_and_recovery",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/realtime/SessionRuntimeSnapshotServiceTest.java",
+        "backend/src/test/java/br/com/arenadev/auth/session/PersistentSessionRestartIT.java"
+      ],
+      "ciObservations": [
+        "SessionRuntimeSnapshotServiceTest: 1 casos executados, sem falha/skip",
+        "PersistentSessionRestartIT: 6 casos executados, sem falha/skip"
+      ],
+      "residual": "Restaurar estado de rodadas e reconexão após reinício; compatibilidade com persistência."
+    },
+    {
+      "id": "v0136_live_lesson_grants_and_expiry",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/ProjectorAccessIT.java",
+        "frontend/e2e/participant-material-catalog.spec.ts",
+        "docs/adr/ADR-0098-live-lesson-material-grants.md"
+      ],
+      "ciObservations": [
+        "ProjectorAccessIT: 2 casos executados, sem falha/skip",
+        "participant-material-catalog.spec.ts: 2 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Concessão expira e não vaza entre turmas/contas; novo acesso após revogação."
+    },
+    {
+      "id": "v0136_word_cloud_capacity_and_mobile",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/WordCloudCapacityMigrationIT.java",
+        "backend/src/test/java/br/com/arenadev/WordCloudIT.java",
+        "frontend/e2e/mobile-reflow.spec.ts"
+      ],
+      "ciObservations": [
+        "WordCloudCapacityMigrationIT: 1 casos executados, sem falha/skip",
+        "WordCloudIT: 8 casos executados, sem falha/skip",
+        "mobile-reflow.spec.ts: 3 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Capacidade e layout; cenário real representativo, não deduzir carga pela migração."
+    },
+    {
+      "id": "v0136_ordered_migration_and_encrypted_recovery",
+      "control": "G04",
+      "mode": "A",
+      "references": [
+        "scripts/release/verify-v0.13.6-contract.sh",
+        "scripts/release/verify-recovery-point.sh"
+      ],
+      "ciObservations": [],
+      "residual": "Linhagem V86 restaurada, checksums e novo V92; não repetir origem obsoleta sem suporte."
+    },
+    {
+      "id": "v0137_dependency_audit_and_browser_regression",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.13.7/RELEASE_NOTES.md",
+        "docs/v0.14/RELEASE_STABILIZATION_20261209.md"
+      ],
+      "ciObservations": [],
+      "residual": "Quatro jobs exatos aprovados; inventariar skips e exceções sem ocultar falhas."
+    },
+    {
+      "id": "v014_v86_v92_upgrade_binary_rollback_and_credential_invalidation",
+      "control": "G04",
+      "mode": "A",
+      "references": [
+        "scripts/release/rehearse-v0137-v014-rollback.py",
+        "docs/adr/ADR-0103-participant-credential-provenance-and-async-locks.md"
+      ],
+      "ciObservations": [],
+      "residual": "Ensaio com binários exatos PASS; em implantação, congelar escritas, novo ponto V86 e aplicar invalidação se rollback."
+    },
+    {
+      "id": "v014_encrypted_offsite_recovery_station_measured_rpo_rto",
+      "control": "G03",
+      "mode": "A",
+      "references": [
+        "scripts/release/verify-recovery-point.sh",
+        "docs/adr/ADR-0096-encrypted-recovery-points.md"
+      ],
+      "ciObservations": [],
+      "residual": "Restore real 8 s apenas etapa isolada; medir ciclo recorrente/RPO e RTO total; rotacionar segredo OAuth."
+    },
+    {
+      "id": "v014_teams_scope_xp_activity_authorization_and_flag_rollout",
+      "control": "G11",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/SessionTeamsHttpIT.java",
+        "frontend/e2e/teams-integrated-real.spec.ts",
+        "docs/v0.14/I5_5_HOMOLOGACAO_EQUIPES.md"
+      ],
+      "ciObservations": [
+        "SessionTeamsHttpIT: 7 casos executados, sem falha/skip",
+        "teams-integrated-real.spec.ts: 4 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "CI Teams ON/OFF real com fixtures; rollout separado, flags OFF até piloto/decisão; XP e escopo não negociáveis."
+    },
+    {
+      "id": "v014_arena_timer_mobile_dock_and_cross_device_pilot",
+      "control": "G08",
+      "mode": "I",
+      "references": [
+        "frontend/e2e/arena-timer-import.spec.ts",
+        "frontend/e2e/teach-mobile-top-nav.spec.ts",
+        "docs/v0.14/I10_2_ARENA_MOBILE_INTERACTION_PLAN.md"
+      ],
+      "ciObservations": [
+        "arena-timer-import.spec.ts: 4 linhas de aprovação nos logs (não somar como casos únicos)",
+        "teach-mobile-top-nav.spec.ts: 102 linhas de aprovação nos logs (não somar como casos únicos)"
+      ],
+      "residual": "Timer, som, dock, projetor e dispositivos físicos; integrar no roteiro G08."
+    },
+    {
+      "id": "v014_institutional_identity_linking_and_provider_flag_decision",
+      "control": "G05",
+      "mode": "I",
+      "references": [
+        "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountLinkHttpIT.java",
+        "backend/src/test/java/br/com/arenadev/identity/account/StudentAccountLinkFlagOffHttpIT.java",
+        "docs/adr/ADR-0105-student-identity-continuity-and-academic-integrations.md"
+      ],
+      "ciObservations": [
+        "StudentAccountLinkHttpIT: 14 casos executados, sem falha/skip",
+        "StudentAccountLinkFlagOffHttpIT: 1 casos executados, sem falha/skip"
+      ],
+      "residual": "Provedor real, expiração e continuidade; manter Microsoft/vinculação OFF sem aceite; Google existente não desativar implicitamente."
+    },
+    {
+      "id": "v014_exact_candidate_container_security_and_release_regression",
+      "control": "G01",
+      "mode": "A",
+      "references": [
+        "docs/v0.14/RELEASE_STABILIZATION_20261209.md",
+        "scripts/release/verify-v0.14.0-contract.sh"
+      ],
+      "ciObservations": [],
+      "residual": "Scan Trivy exato 0 HIGH/CRITICAL e CI verde em 09/12; renovar se artefato/base/ameaça mudar."
+    }
+  ]
+}

@@ -570,6 +570,8 @@ class BackupSafetyTests(unittest.TestCase):
     def test_recovery_station_refuses_unmarked_or_unprotected_workspace(self):
         workspace = self.root / "workspace"
         workspace.mkdir(mode=0o755)
+        # mkdir honors the process umask; deliberately establish the unsafe fixture.
+        workspace.chmod(0o755)
         result = self.run_script("verify-recovery-point.sh", self.root / "missing.recovery.json", workspace,
                                  "--confirm-isolated")
         self.assertNotEqual(result.returncode, 0)
