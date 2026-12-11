@@ -39,3 +39,19 @@ Um critério só fica PASS na sombra se **todas** as condições abaixo valerem:
 ## Execução real (candidata 2798e311, 10/12)
 
 O resultado foi `authorizes=false`, com sombra NO-GO e gate vigente NO-GO, e sem divergência permissiva. O único achado é que o PASS de `deployed_build_identity_frontend_backend_schema_matches_candidate` não se sustenta, porque é um critério pós-deploy.
+
+## Revisão independente de 11/12
+
+A referência de evidência exige arquivo relativo a uma raiz autorizada,
+sem traversal ou symlink, com SHA-256 conferido; flags devem estar presentes
+e ser booleanas; skips precisam ser inteiros não negativos; reuso exige
+arquivo original íntegro, SHA e PASS declarados e ancestralidade comprovada.
+Decisão histórica não pode ocultar FAIL/PARTIAL e exige evidência íntegra,
+SHA e flags correspondentes e data não futura. O parâmetro
+`--evidence-root` é obrigatório; registros antigos sem hashes ficam
+pendentes/parciais, não recebem hashes ou PASS automaticamente.
+
+Estas medidas comprovam integridade do arquivo, não a veracidade de seu
+conteúdo ou a identidade do revisor. Ainda exigem revisão independente
+e validação da origem e do escopo antes de adoção normativa. A fase
+pré/pós-deploy está proposta em [PHASED_RELEASE_GATE_PROPOSAL.md](PHASED_RELEASE_GATE_PROPOSAL.md).

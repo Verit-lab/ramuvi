@@ -83,6 +83,30 @@ def validate_catalog(catalog: dict, required: tuple[str, ...] | None = None) -> 
     return problems
 
 
+def evidence_verified(record: dict, ctx: dict) -> bool:
+    """Check a local, bounded, immutable evidence file; a reference string is not proof."""
+    ref, expected = record.get("evidenceRef"), record.get("evidenceSha256")
+    root = ctx.get("evidenceRoot")
+    if not (root and isinstance(ref, str) and isinstance(expected, str)
+            and re.fullmatch(r"[0-9a-f]{64}", expected)):
+        return False
+    try:
+        root = Path(root).resolve(strict=True)
+        rel = Path(ref)
+        if rel.is_absolute() or ".." in rel.parts:
+            return False
+        candidate = root / rel
+        if any((root.joinpath(*rel.parts[:i])).is_symlink() for i in range(1, len(rel.parts)+1)):
+            return False
+        path = candidate.resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            return False
+        with path.open("rb") as f:
+            return hashlib.file_digest(f, "sha256").hexdigest() == expected
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
 def evaluate_gate(gate: dict, ev: dict | None, ctx: dict) -> dict:
     """Returns {'id','mode','effective','reasons'}; effective PASS only if every rule holds."""
     gid, mode = gate["id"], gate["mode"]
@@ -99,15 +123,19 @@ def evaluate_gate(gate: dict, ev: dict | None, ctx: dict) -> dict:
     if mode == "H" and ev.get("routeDecision") == "UNSUPPORTED":
         if not (str(ev.get("decidedBy") or "").strip() and _parse(ev.get("decidedAt"))):
             reasons.append("rota histórica declarada sem decisão nomeada")
-        elif declared == "PASS":
-            # A route cannot be both unsupported and proven: contradictory record.
+        elif declared != "PENDING":
+            # A route decision must not hide a failed or partially verified control.
             reasons.append("registro contraditório: rota não suportada com resultado PASS")
+        elif not evidence_verified(ev, ctx) or _parse(ev.get("decidedAt")) > ctx["now"] + CLOCK_SKEW:
+            reasons.append("decisão histórica sem evidência íntegra ou data futura")
+        elif ev.get("sha") != ctx["candidate"] or ev.get("flags") != ctx["intendedFlags"]:
+            reasons.append("decisão histórica não vinculada à candidata e configuração")
         else:
             return {"id": gid, "mode": mode, "effective": "NOT_APPLICABLE_BY_DECISION", "reasons": []}
     if declared != "PASS":
         reasons.append(f"resultado declarado {declared}")
-    if not str(ev.get("evidenceRef") or "").strip():
-        reasons.append("referência de evidência ausente")
+    if not evidence_verified(ev, ctx):
+        reasons.append("evidência ausente, inacessível ou SHA-256 divergente")
     if not (str(ev.get("verifiedBy") or "").strip() and str(ev.get("verifiedAt") or "").strip()):
         reasons.append("aprovação incompleta (verifiedBy/verifiedAt)")
     sha = ev.get("sha")
@@ -123,8 +151,12 @@ def evaluate_gate(gate: dict, ev: dict | None, ctx: dict) -> dict:
             reasons.append("reuso sem revisão do diff que demonstre ausência de impacto")
         elif not (isinstance(sha, str) and SHA_RE.match(sha)):
             reasons.append("reuso sem SHA de origem completo")
-        elif ctx.get("ancestor") and not ctx["ancestor"](sha, ctx["candidate"]):
-            reasons.append("reuso de SHA que não é ancestral da candidata")
+        elif not ctx.get("ancestor") or not ctx["ancestor"](sha, ctx["candidate"]):
+            reasons.append("reuso de SHA sem ancestralidade comprovada")
+        elif not isinstance(reuse.get("originalEvidence"), dict) or not evidence_verified(reuse["originalEvidence"], ctx):
+            reasons.append("reuso sem evidência original íntegra")
+        elif reuse["originalEvidence"].get("sha") != sha or reuse["originalEvidence"].get("result") != "PASS":
+            reasons.append("evidência original não vinculada ao SHA e PASS")
     when = _parse(ev.get("verifiedAt"))
     if str(ev.get("verifiedAt") or "").strip() and when is None:
         reasons.append("verifiedAt inválido")
@@ -132,11 +164,8 @@ def evaluate_gate(gate: dict, ev: dict | None, ctx: dict) -> dict:
         reasons.append("verifiedAt no futuro")
     elif when and ctx["now"] - when > MAX_AGE[mode]:
         reasons.append(f"evidência expirada ({(ctx['now'] - when).days}d > {MAX_AGE[mode].days}d)")
-    try:
-        skipped = int(ev.get("skipped", 0) or 0)
-    except (TypeError, ValueError):
-        skipped = -1
-    if skipped < 0:
+    skipped = ev.get("skipped")
+    if type(skipped) is not int or skipped < 0:
         reasons.append("contagem de testes ignorados inválida")
     elif skipped > 0 and not str(ev.get("skipsJustified") or "").strip():
         reasons.append(f"{skipped} teste(s) ignorado(s) sem justificativa aceita")
@@ -146,8 +175,11 @@ def evaluate_gate(gate: dict, ev: dict | None, ctx: dict) -> dict:
     elif fp and fp != ctx["fingerprint"]:
         reasons.append("dependências alteradas desde a evidência")
     flags = ev.get("flags")
-    if flags is not None:
-        diverge = sorted(k for k, v in ctx["intendedFlags"].items() if k not in flags or flags[k] != v)
+    if not isinstance(flags, dict):
+        reasons.append("flags ausentes ou inválidas")
+    else:
+        diverge = sorted(k for k, v in ctx["intendedFlags"].items()
+                         if k not in flags or type(flags[k]) is not bool or flags[k] is not v)
         if diverge:
             reasons.append("flags ausentes ou divergentes da configuração pretendida: " + ",".join(diverge))
     effective = "PASS" if not reasons else ("FAIL" if declared == "FAIL" else
@@ -217,13 +249,14 @@ def main() -> int:
     p.add_argument("--candidate", required=True)
     p.add_argument("--version", default="0.14.0")
     p.add_argument("--intended-flags", type=Path, required=True)
+    p.add_argument("--evidence-root", type=Path, required=True)
     p.add_argument("--now")
     a = p.parse_args()
     ctx = {"candidate": a.candidate, "version": a.version,
            "now": _parse(a.now) if a.now else datetime.now(timezone.utc),
            "fingerprint": dependency_fingerprint(a.repo, a.candidate),
            "ancestor": lambda old, new: is_ancestor(a.repo, old, new),
-           "intendedFlags": json.loads(a.intended_flags.read_text())}
+           "intendedFlags": json.loads(a.intended_flags.read_text()), "evidenceRoot": a.evidence_root}
     out = evaluate(json.loads(a.catalog.read_text()), json.loads(a.evidence.read_text()),
                    json.loads(a.attestation.read_text()), ctx, load_current_gate(a.repo))
     print(json.dumps(out, ensure_ascii=False, indent=1))

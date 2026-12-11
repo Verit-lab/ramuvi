@@ -1,5 +1,7 @@
 """Tests for the NON-NORMATIVE ADR-0106 shadow evaluator (never a release signal)."""
 import copy
+import hashlib
+import tempfile
 import importlib.util
 import json
 import unittest
@@ -16,7 +18,11 @@ SHA = "2798e311df4d7f0e55bae92941c73653b7dfb9b9"
 NOW = datetime(2026, 12, 10, 18, 0, tzinfo=timezone.utc)
 CTX = {"candidate": SHA, "version": "0.14.0", "now": NOW, "fingerprint": "fp-ok",
        "intendedFlags": {"APP_SESSION_TEAMS_ENABLED": False, "APP_STUDENT_OIDC_ENABLED": True}}
-GOOD = {"gateId": "g", "result": "PASS", "sha": SHA, "evidenceRef": "log", "verifiedBy": "QA",
+FIXTURE = tempfile.TemporaryDirectory()
+EVIDENCE_ROOT = Path(FIXTURE.name)
+(EVIDENCE_ROOT / "log").write_text("synthetic test evidence")
+CTX.update(evidenceRoot=EVIDENCE_ROOT, ancestor=lambda old, new: True)
+GOOD = {"gateId": "g", "result": "PASS", "sha": SHA, "evidenceRef": "log", "evidenceSha256": hashlib.sha256(b"synthetic test evidence").hexdigest(), "verifiedBy": "QA",
         "verifiedAt": "2026-12-10T12:00:00Z", "skipped": 0, "dependencyFingerprint": "fp-ok",
         "flags": {"APP_SESSION_TEAMS_ENABLED": False, "APP_STUDENT_OIDC_ENABLED": True}}
 
@@ -62,7 +68,7 @@ class GateRules(unittest.TestCase):
         self.check("I", ev(sha="0" * 40, reuseOf={"originalResult": "PASS"}), "PARTIAL", "revisão do diff")
 
     def test_reuse_valid_impact_gate(self):
-        self.check("I", ev(sha="0" * 40, reuseOf={"originalResult": "PASS", "diffReviewedBy": "x", "impactFree": True}), "PASS")
+        self.check("I", ev(sha="0" * 40, reuseOf={"originalResult": "PASS", "diffReviewedBy": "x", "impactFree": True, "originalEvidence": {**GOOD, "sha": "0"*40}}), "PASS")
 
     def test_expired(self):
         self.check("A", ev(verifiedAt="2026-11-01T00:00:00Z"), "PARTIAL", "expirada")
@@ -143,6 +149,38 @@ class GapRules(unittest.TestCase):
 
     def test_invalid_mode_fails_closed(self):
         self.check("X", ev(), "FAIL", "modo inválido")
+
+
+class IndependentAudit(unittest.TestCase):
+    def test_absent_flags(self):
+        e = ev()
+        del e["flags"]
+        self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"I"},e,CTX)["effective"],"PASS")
+
+    def test_nonexistent_evidence(self):
+        self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"I"},ev(evidenceRef="missing"),CTX)["effective"],"PASS")
+
+    def test_hash_mismatch(self):
+        self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"A"},ev(evidenceSha256="0"*64),CTX)["effective"],"PASS")
+
+    def test_absolute_and_traversal_refs(self):
+        for ref in (str(EVIDENCE_ROOT/"log"), "../log"):
+            self.assertFalse(sg.evidence_verified(ev(evidenceRef=ref),CTX))
+
+    def test_fractional_or_boolean_skip(self):
+        for skipped in (0.5, True, "0", None):
+            self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"I"},ev(skipped=skipped),CTX)["effective"],"PASS")
+
+    def test_reuse_without_original_evidence(self):
+        self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"I"},ev(sha="0"*40,reuseOf={"originalResult":"PASS","diffReviewedBy":"QA","impactFree":True}),CTX)["effective"],"PASS")
+
+    def test_failed_route_not_exempted(self):
+        e=ev(result="FAIL",routeDecision="UNSUPPORTED",decidedBy="owner",decidedAt="2026-12-10")
+        self.assertEqual(sg.evaluate_gate({"id":"g","mode":"H"},e,CTX)["effective"],"FAIL")
+
+    def test_future_route_decision(self):
+        e=ev(result="PENDING",routeDecision="UNSUPPORTED",decidedBy="owner",decidedAt="2027-01-01")
+        self.assertNotEqual(sg.evaluate_gate({"id":"g","mode":"H"},e,CTX)["effective"],"NOT_APPLICABLE_BY_DECISION")
 
 
 class CatalogIntegrity(unittest.TestCase):
